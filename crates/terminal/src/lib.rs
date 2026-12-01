@@ -10,12 +10,19 @@
 #![forbid(unsafe_code)]
 
 pub mod export;
+mod feed;
+pub mod links;
+pub mod marks;
 mod osc7;
+pub mod osc_filter;
 mod palette;
 mod search;
 mod stream;
 mod tee;
 
+pub use feed::Feeder;
+pub use links::{LinkAction, LinkTable, Why};
+pub use marks::{ExitStatus, RowMark};
 pub use osc7::{
     CwdSlot, MAX_OSC7_LEN, Osc7Scanner, Osc7Watcher, WorkingDir, parse_osc7, parse_osc7_into,
     same_host,
@@ -34,7 +41,7 @@ use alacritty_terminal::grid::{Dimensions, Scroll};
 use alacritty_terminal::index::{Column, Line, Point, Side};
 use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::sync::FairMutex;
-use alacritty_terminal::term::cell::Flags;
+use alacritty_terminal::term::cell::{Flags, Hyperlink};
 use alacritty_terminal::term::{Config, Term, TermMode};
 use alacritty_terminal::tty;
 use std::borrow::Cow;
@@ -190,12 +197,35 @@ pub struct Run {
     pub italic: bool,
     pub underline: bool,
     pub selected: bool,
+    /// The cells carry an OSC 8 hyperlink (TERM-008).
+    pub link: bool,
+    /// They belong to the link under the pointer or keyboard focus ([`Session::set_link_hover`]).
+    pub link_hover: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SnapshotLine {
     pub text: String,
     pub runs: Vec<Run>,
+    /// OSC 133 marks on this row (TERM-010): prompt row, recorded exit status.
+    pub mark: RowMark,
+}
+
+/// Identifies one OSC 8 link (same `id` + target = same link) for hover highlighting.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkKey(Hyperlink);
+
+/// The OSC 8 link under a cell.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkHit {
+    pub key: LinkKey,
+    /// The real target, validated again (never the text on screen).
+    pub uri: String,
+    /// The text the link is drawn under on that row (for the "text names another host" check).
+    pub text: String,
+    pub row: u16,
+    pub start_col: u16,
+    pub end_col: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -231,19 +261,60 @@ impl CaptureSource {
     }
 }
 
-/// Feeds the PTY tap's chunks to the OSC 7 watcher and the output tee (session logging).
+/// Feeds the PTY tap's chunks to the OSC 7 watcher and the output tee (session logging), then (unless the legacy
+/// switch is set) parses them itself through the [`Feeder`] (TERM-008 / TERM-010).
 #[cfg(unix)]
 struct PtyObserver {
     osc7: Osc7Watcher,
     tee: tee::TeeReader,
+    feed: Option<PtyFeed>,
+}
+
+/// The tap's parsing side: our filter + parser on alacritty's terminal (design review OSC8_OSC133_R1 P2).
+#[cfg(unix)]
+struct PtyFeed {
+    feeder: Arc<Mutex<Feeder>>,
+    term: Arc<FairMutex<Term<Listener>>>,
+    listener: Listener,
+    /// A panic in the feeder (a bug) hands parsing back to alacritty for the rest of the session: one tab may show
+    /// garbage, none crashes.
+    broken: bool,
 }
 
 #[cfg(unix)]
 impl myxterm_pty_tap::Observer for PtyObserver {
-    fn observe(&mut self, bytes: &[u8]) {
+    fn observe(&mut self, bytes: &[u8]) -> bool {
         self.tee.observe(bytes);
         self.osc7.observe(bytes);
+        let Some(f) = self.feed.as_mut().filter(|f| !f.broken) else {
+            return false;
+        };
+        let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut feeder = f.feeder.lock().unwrap_or_else(|e| e.into_inner());
+            // Data lock only: alacritty holds this thread's lease (see myxterm-pty-tap).
+            let mut t = f.term.lock_unfair();
+            feeder.feed(&mut *t, bytes);
+        }));
+        if ok.is_err() {
+            f.broken = true;
+        }
+        true
     }
+
+    fn consumed(&mut self) {
+        // One redraw wake-up per read call, after the terminal lock is released (also when everything went into a
+        // synchronized update: the UI then arms the flush timer, see `Session::sync_deadline`).
+        if let Some(f) = &self.feed {
+            f.listener.send_event(Event::Wakeup);
+        }
+    }
+}
+
+/// Set `MYXTERM_PTY_PARSER=alacritty` to let alacritty parse local PTY output again (no OSC 8 filter, no OSC 133
+/// marks): the fallback switch for one release (design review OSC8_OSC133_R1 S10).
+#[cfg(unix)]
+fn own_pty_parser() -> bool {
+    std::env::var_os("MYXTERM_PTY_PARSER").is_none_or(|v| v != "alacritty")
 }
 
 /// The PTY as the event loop sees it: on Unix wrapped so OSC 7 reports and the output tee see every chunk
@@ -253,14 +324,18 @@ type LoopPty = myxterm_pty_tap::TapPty<PtyObserver>;
 #[cfg(not(unix))]
 type LoopPty = tty::Pty;
 
+type PtyThread = std::thread::JoinHandle<(
+    EventLoop<LoopPty, Listener>,
+    alacritty_terminal::event_loop::State,
+)>;
+
 /// The session's I/O: alacritty's PTY event loop, or a stream backend's reader/writer threads.
 enum Io {
     Pty {
         sender: EventLoopSender,
-        _io: std::thread::JoinHandle<(
-            EventLoop<LoopPty, Listener>,
-            alacritty_terminal::event_loop::State,
-        )>,
+        /// The event loop's thread. It hands the PTY back when it ends, so the PTY (and the hang-up of the child) is
+        /// dropped only once this handle is gone too: [`Session::shut_down`] lets go of it.
+        io: Mutex<Option<PtyThread>>,
     },
     Stream(stream::Handle),
 }
@@ -280,6 +355,12 @@ pub struct Session {
     /// Received-output observer mailbox (TERM-014); `None` where output can't be observed (Windows PTY).
     tee: Option<Arc<tee::Tee>>,
     input_lock: InputLock,
+    /// The PTY tap's feeder (local PTYs on Unix), for flushing a synchronized update from the UI.
+    feeder: Option<Arc<Mutex<Feeder>>>,
+    /// OSC 8 targets behind the filter's handles; `None` where output isn't filtered (Windows local shells).
+    links: Option<Arc<LinkTable>>,
+    /// The link under the pointer / keyboard focus, drawn underlined.
+    hover: Mutex<Option<LinkKey>>,
 }
 
 /// Lines of scrollback per session for the interim engine. `alacritty_terminal` stores ~24 bytes × columns per line,
@@ -355,12 +436,30 @@ impl Session {
         #[cfg(unix)]
         let tee = Arc::new(tee::Tee::default());
         #[cfg(unix)]
+        let (feeder, links) = if own_pty_parser() {
+            let links = Arc::new(LinkTable::new());
+            (
+                Some(Arc::new(Mutex::new(Feeder::new(links.clone())))),
+                Some(links),
+            )
+        } else {
+            (None, None)
+        };
+        #[cfg(not(unix))]
+        let (feeder, links): (Option<Arc<Mutex<Feeder>>>, Option<Arc<LinkTable>>) = (None, None);
+        #[cfg(unix)]
         let pty = {
             let notify = listener.notify.clone();
             let watcher = Osc7Watcher::new(cwd.clone(), Arc::new(move || notify(Notice::Cwd)));
             let observer = PtyObserver {
                 osc7: watcher,
                 tee: tee::TeeReader::new(tee.clone()),
+                feed: feeder.clone().map(|feeder| PtyFeed {
+                    feeder,
+                    term: term.clone(),
+                    listener: listener.clone(),
+                    broken: false,
+                }),
             };
             myxterm_pty_tap::TapPty::new(pty, observer)?
         };
@@ -375,7 +474,10 @@ impl Session {
         let io = event_loop.spawn();
         Ok(Session {
             term,
-            io: Io::Pty { sender, _io: io },
+            io: Io::Pty {
+                sender,
+                io: Mutex::new(Some(io)),
+            },
             size,
             clipboard,
             find: Mutex::new(None),
@@ -384,6 +486,9 @@ impl Session {
             exit,
             tee,
             input_lock,
+            feeder,
+            links,
+            hover: Mutex::new(None),
         })
     }
 
@@ -430,7 +535,19 @@ impl Session {
         let _ = sender_cell.set(ReplySink::Stream(tx.clone()));
         let tee = Arc::new(tee::Tee::default());
         let reader_tee = tee::TeeReader::new(tee.clone());
-        let handle = stream::start(spec, term.clone(), listener, size, tx, rx, reader_tee)?;
+        let links = Arc::new(LinkTable::new());
+        let handle = stream::start(
+            spec,
+            term.clone(),
+            listener,
+            size,
+            tx,
+            rx,
+            stream::OutputSide {
+                tee: reader_tee,
+                links: links.clone(),
+            },
+        )?;
         Ok(Session {
             term,
             io: Io::Stream(handle),
@@ -442,6 +559,9 @@ impl Session {
             exit,
             tee: Some(tee),
             input_lock,
+            feeder: None,
+            links: Some(links),
+            hover: Mutex::new(None),
         })
     }
 
@@ -523,10 +643,10 @@ impl Session {
         let t = self.term.lock();
         let history = i32::try_from(t.grid().history_size()).unwrap_or(i32::MAX);
         let bottom = i32::try_from(t.screen_lines()).unwrap_or(1) - 1;
-        t.bounds_to_string(
+        marks::strip(t.bounds_to_string(
             Point::new(Line(-history), Column(0)),
             Point::new(Line(bottom), t.last_column()),
-        )
+        ))
     }
 
     /// A handle that copies this terminal's rows from any thread ("Save output to file…"); it keeps the terminal
@@ -630,6 +750,7 @@ impl Session {
         self.term
             .lock()
             .selection_to_string()
+            .map(marks::strip)
             .filter(|s| !s.is_empty())
     }
 
@@ -652,6 +773,7 @@ impl Session {
             None => (&[][..], None),
         };
         let mut match_idx = 0usize;
+        let hover = self.hover.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let content = t.renderable_content();
         let cols = t.columns();
         let rows = t.screen_lines();
@@ -707,10 +829,19 @@ impl Session {
             let start = line.text.len();
             line.text.push(ch);
             if let Some(extra) = cell.zerowidth() {
-                for z in extra {
+                if indexed.point.column.0 == 0 {
+                    line.mark = marks::cell_mark(cell);
+                }
+                // Mark sentinels are never drawn (TERM-010).
+                for z in extra.iter().filter(|z| !marks::is_sentinel(**z)) {
                     line.text.push(*z);
                 }
             }
+            let link = cell.hyperlink();
+            let link_hover = match (&link, &hover) {
+                (Some(l), Some(h)) => *l == h.0,
+                _ => false,
+            };
             let len = line.text.len() - start;
             let run = Run {
                 len,
@@ -720,6 +851,8 @@ impl Session {
                 italic: cell.flags.contains(Flags::ITALIC),
                 underline: cell.flags.intersects(Flags::ALL_UNDERLINES),
                 selected,
+                link: link.is_some(),
+                link_hover,
             };
             match line.runs.last_mut() {
                 Some(last)
@@ -728,7 +861,9 @@ impl Session {
                         && last.bold == run.bold
                         && last.italic == run.italic
                         && last.underline == run.underline
-                        && last.selected == run.selected =>
+                        && last.selected == run.selected
+                        && last.link == run.link
+                        && last.link_hover == run.link_hover =>
                 {
                     last.len += run.len
                 }
@@ -756,6 +891,118 @@ impl Session {
             bracketed_paste: mode.contains(TermMode::BRACKETED_PASTE),
             alt_screen: mode.contains(TermMode::ALT_SCREEN),
         }
+    }
+
+    /// Scrolls the view so the previous (`older`) or next OSC 133 prompt row is at the top (TERM-010). Returns
+    /// whether the view moved.
+    pub fn jump_prompt(&self, older: bool) -> bool {
+        marks::jump(&mut *self.term.lock(), older)
+    }
+
+    /// The output of the last command with OSC 133 marks, as plain text (TERM-010).
+    pub fn last_command_output(&self) -> Option<String> {
+        marks::last_output(&*self.term.lock())
+    }
+
+    /// The OSC 8 link at a viewport cell, its target resolved and validated again (TERM-008). `None` for no link,
+    /// an evicted target, or one that fails validation.
+    pub fn link_at(&self, col: u16, row: u16) -> Option<LinkHit> {
+        let t = self.term.lock();
+        let p = viewport_point(&t, col, row);
+        let link = t.grid()[p.line][p.column].hyperlink()?;
+        let line = &t.grid()[p.line];
+        let cols = t.columns();
+        let same = |c: usize| line[Column(c)].hyperlink().as_ref() == Some(&link);
+        let mut start = p.column.0;
+        while start > 0 && same(start - 1) {
+            start -= 1;
+        }
+        let mut end = p.column.0;
+        while end + 1 < cols && same(end + 1) {
+            end += 1;
+        }
+        let text = marks::strip((start..=end).map(|c| line[Column(c)].c).collect());
+        drop(t);
+        let uri = links::resolve(link.uri(), self.links.as_deref())?;
+        Some(LinkHit {
+            key: LinkKey(link),
+            uri,
+            text,
+            row,
+            start_col: u16::try_from(start).unwrap_or(u16::MAX),
+            end_col: u16::try_from(end).unwrap_or(u16::MAX),
+        })
+    }
+
+    /// Every resolvable OSC 8 link on the visible screen, in reading order, one entry per run of cells (keyboard
+    /// access to links, TERM-008 acceptance 1). One pass under one lock; bounded by the screen size.
+    pub fn visible_links(&self) -> Vec<LinkHit> {
+        let mut runs = Vec::new();
+        {
+            let t = self.term.lock();
+            let (rows, cols) = (t.screen_lines(), t.columns());
+            for row in 0..rows {
+                let p = viewport_point(&t, 0, u16::try_from(row).unwrap_or(u16::MAX));
+                let line = &t.grid()[p.line];
+                let mut col = 0usize;
+                while col < cols {
+                    let Some(link) = line[Column(col)].hyperlink() else {
+                        col += 1;
+                        continue;
+                    };
+                    let start = col;
+                    let mut text = String::new();
+                    while col < cols && line[Column(col)].hyperlink().as_ref() == Some(&link) {
+                        text.push(line[Column(col)].c);
+                        col += 1;
+                    }
+                    runs.push((row, start, col - 1, link, text));
+                }
+            }
+        }
+        runs.into_iter()
+            .filter_map(|(row, start, end, link, text)| {
+                let uri = links::resolve(link.uri(), self.links.as_deref())?;
+                Some(LinkHit {
+                    key: LinkKey(link),
+                    uri,
+                    text: marks::strip(text),
+                    row: u16::try_from(row).unwrap_or(u16::MAX),
+                    start_col: u16::try_from(start).unwrap_or(u16::MAX),
+                    end_col: u16::try_from(end).unwrap_or(u16::MAX),
+                })
+            })
+            .collect()
+    }
+
+    /// Underlines the cells of `key`'s link (pointer hover or keyboard focus); `None` clears it.
+    pub fn set_link_hover(&self, key: Option<LinkKey>) {
+        *self.hover.lock().unwrap_or_else(|e| e.into_inner()) = key;
+    }
+
+    /// When an open synchronized update (DEC 2026) in a local PTY session must be flushed: the UI arms a one-shot
+    /// timer for it and calls [`Session::flush_sync`] (stream sessions flush on their own reader thread).
+    pub fn sync_deadline(&self) -> Option<std::time::Instant> {
+        let f = self.feeder.as_ref()?;
+        f.lock().unwrap_or_else(|e| e.into_inner()).sync_deadline()
+    }
+
+    /// Applies a synchronized update whose deadline passed. Returns whether the screen changed.
+    pub fn flush_sync(&self) -> bool {
+        let Some(f) = &self.feeder else {
+            return false;
+        };
+        // Lock order feeder → terminal data lock, as on the PTY thread; `lock_unfair` so the PTY thread's lease can't
+        // make the two wait on each other.
+        let mut feeder = f.lock().unwrap_or_else(|e| e.into_inner());
+        let mut t = self.term.lock_unfair();
+        feeder.flush_sync(&mut *t, false)
+    }
+
+    /// Whether OSC 8 targets go through the filter and link table in this session (false: Windows local shells,
+    /// or the legacy parser switch).
+    pub fn links_filtered(&self) -> bool {
+        self.links.is_some()
     }
 
     pub fn app_cursor(&self) -> bool {
@@ -797,16 +1044,28 @@ fn search_highlight(
     }
 }
 
-impl Drop for Session {
-    fn drop(&mut self) {
+impl Session {
+    /// Ends the session now, as dropping it would (a user's Disconnect): the PTY's child is hung up, a stream is
+    /// closed. The screen and scrollback stay readable; nothing more is read or written. Safe to call twice.
+    pub fn shut_down(&self) {
         match &self.io {
             // Ends the I/O thread; dropping the PTY hangs up the child (no orphans, REG-024).
-            Io::Pty { sender, .. } => {
+            Io::Pty { sender, io } => {
                 let _ = sender.send(Msg::Shutdown);
+                // Detach: the thread returns the PTY as it ends and, with no handle left to collect it, drops it.
+                if let Ok(mut io) = io.lock() {
+                    drop(io.take());
+                }
             }
             // Ends both stream threads; the backend's `close` unblocks a pending read.
             Io::Stream(h) => h.shutdown(),
         }
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.shut_down();
     }
 }
 
@@ -925,6 +1184,145 @@ mod tests {
         assert!(wait_for(&s, "bw=[]"));
     }
 
+    /// TERM-008 / TERM-010 end to end on a real PTY (Unix: the tap parses) or the engine's own loop (Windows).
+    #[cfg(unix)]
+    #[test]
+    fn a_local_shell_gets_marks_links_and_copyable_output() {
+        let script = concat!(
+            "printf '\\033]133;A\\007$ \\033]133;B\\007make\\r\\n\\033]133;C\\007built ok\\r\\n';",
+            "printf '\\033]133;D;2\\007\\033]133;A\\007$ \\033]133;B\\007';",
+            "printf 'see \\033]8;;https://example.com/docs\\033\\\\the docs\\033]8;;\\033\\\\ end';",
+            "sleep 3"
+        );
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec!["-c".into(), script.into()],
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), |_| {}).expect("spawn");
+        assert!(wait_for(&s, "end"));
+        let snap = s.snapshot(&Palette::default());
+        // Marks: the failed command's prompt row carries exit 2; sentinels never reach the text.
+        let marked: Vec<_> = snap
+            .lines
+            .iter()
+            .filter(|l| l.mark.prompt)
+            .map(|l| (l.text.trim_end().to_string(), l.mark.exit))
+            .collect();
+        assert_eq!(marked[0], ("$ make".into(), Some(ExitStatus::Code(2))));
+        assert_eq!(marked.len(), 2);
+        assert!(
+            snap.lines
+                .iter()
+                .all(|l| !l.text.chars().any(marks::is_sentinel))
+        );
+        assert_eq!(s.last_command_output().as_deref(), Some("built ok"));
+        // Links: the target is the real URI, under the visible text; runs flag the linked cells.
+        let row = snap
+            .lines
+            .iter()
+            .position(|l| l.text.contains("the docs"))
+            .expect("row");
+        let col = snap.lines[row].text.find("the docs").expect("col");
+        let hit = s.link_at(col as u16, row as u16).expect("link");
+        assert_eq!(hit.uri, "https://example.com/docs");
+        assert_eq!(hit.text, "the docs");
+        assert!(s.link_at(0, row as u16).is_none(), "\"see\" isn't linked");
+        assert!(snap.lines[row].runs.iter().any(|r| r.link));
+        s.set_link_hover(Some(hit.key.clone()));
+        let snap = s.snapshot(&Palette::default());
+        assert!(snap.lines[row].runs.iter().any(|r| r.link_hover));
+        assert_eq!(s.visible_links().len(), 1);
+        // Transcript and copy never carry sentinels.
+        assert!(!s.transcript().chars().any(marks::is_sentinel));
+    }
+
+    /// R1 M4: a synchronized update left open on a local PTY is flushed by the UI's one-shot timer (here: by hand).
+    #[cfg(unix)]
+    #[test]
+    fn an_open_synchronized_update_is_flushed_after_its_deadline() {
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec![
+                "-c".into(),
+                "printf 'before\\r\\n\\033[?2026hinside-sync'; sleep 5".into(),
+            ],
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), |_| {}).expect("spawn");
+        assert!(wait_for(&s, "before"));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let d = loop {
+            if let Some(d) = s.sync_deadline() {
+                break d;
+            }
+            assert!(Instant::now() < deadline, "no sync deadline published");
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        std::thread::sleep(d.saturating_duration_since(Instant::now()) + Duration::from_millis(20));
+        assert!(s.flush_sync());
+        assert!(wait_for(&s, "inside-sync"));
+        assert_eq!(s.sync_deadline(), None);
+    }
+
+    /// The same on a stream session (built-in SSH, telnet, serial use this path).
+    #[test]
+    fn a_stream_session_gets_marks_and_links() {
+        let (tx, rx) = mpsc::channel::<Vec<u8>>();
+        struct Chan(mpsc::Receiver<Vec<u8>>, Vec<u8>);
+        impl std::io::Read for Chan {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                if self.1.is_empty() {
+                    match self.0.recv() {
+                        Ok(b) => self.1 = b,
+                        Err(_) => return Ok(0),
+                    }
+                }
+                let n = self.1.len().min(buf.len());
+                buf[..n].copy_from_slice(&self.1[..n]);
+                self.1.drain(..n);
+                Ok(n)
+            }
+        }
+        let rx = std::sync::Mutex::new(Some(rx));
+        let spec = StreamSpec {
+            connecting: None,
+            connect: Box::new(move || {
+                Ok(Stream {
+                    reader: Box::new(Chan(rx.lock().unwrap().take().unwrap(), Vec::new())),
+                    writer: Box::new(std::io::sink()),
+                    control: Arc::new(NoControl),
+                    banner: None,
+                })
+            }),
+        };
+        let s = Session::spawn_stream(spec, size(), |_| {}).expect("spawn");
+        for chunk in [
+            &b"\x1b]133;A\x07$ \x1b]13"[..],
+            b"3;B\x07ls\r\n\x1b]133;C\x07a\r\n\x1b]133;D;0\x07\x1b]133;A\x07$ ",
+            b"\x1b]8;id=1;ssh://db1\x07db1\x1b]8;;\x07 done",
+        ] {
+            tx.send(chunk.to_vec()).unwrap();
+        }
+        assert!(wait_for(&s, "done"));
+        let snap = s.snapshot(&Palette::default());
+        let prompts = snap.lines.iter().filter(|l| l.mark.prompt).count();
+        assert_eq!(prompts, 2);
+        assert_eq!(s.last_command_output().as_deref(), Some("a"));
+        let row = snap
+            .lines
+            .iter()
+            .position(|l| l.text.contains("db1"))
+            .unwrap();
+        let col = snap.lines[row].text.find("db1").unwrap();
+        assert_eq!(
+            s.link_at(col as u16, row as u16).map(|h| h.uri).as_deref(),
+            Some("ssh://db1")
+        );
+        assert!(s.links_filtered());
+        assert!(s.jump_prompt(true) || snap.history == 0);
+    }
+
     #[test]
     fn input_reaches_the_child_and_echo_comes_back() {
         let cmd = Command {
@@ -957,6 +1355,44 @@ mod tests {
             .expect("line");
         assert_eq!(line.runs[0].fg, p.ansi[1], "first run is ANSI red");
         assert_ne!(line.runs[1].fg, p.ansi[1], "reset after RED");
+    }
+
+    /// A user's Disconnect: the child is hung up at once, the screen stays readable, a second call is harmless.
+    #[cfg(unix)]
+    #[test]
+    fn shut_down_ends_the_child_and_keeps_the_screen() {
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec!["-c".into(), "printf 'pid=%s;' $$; exec sleep 30".into()],
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), |_| {}).expect("spawn");
+        assert!(wait_for(&s, "pid="));
+        let text = s.transcript();
+        let pid: String = text
+            .split("pid=")
+            .nth(1)
+            .and_then(|r| r.split(';').next())
+            .expect("pid")
+            .trim()
+            .to_string();
+        let alive = |pid: &str| {
+            std::process::Command::new("kill")
+                .args(["-0", pid])
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|st| st.success())
+        };
+        assert!(alive(&pid));
+        s.shut_down();
+        s.shut_down();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while alive(&pid) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(!alive(&pid), "the child is gone after shut_down");
+        assert!(s.transcript().contains("pid="), "the screen stays readable");
+        s.write(b"ignored".to_vec());
     }
 
     #[test]

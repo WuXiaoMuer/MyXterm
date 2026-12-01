@@ -112,7 +112,8 @@ pub fn capture<T>(term: &FairMutex<Term<T>>, scope: Scope, palette: &Palette) ->
             for col in 0..cols {
                 let cell = &row[Column(col)];
                 if let Some(z) = cell.zerowidth() {
-                    for ch in z {
+                    // Command-mark sentinels (OSC 133) ride on cells as zero-width extras: never saved.
+                    for ch in z.iter().filter(|c| !crate::marks::is_sentinel(**c)) {
                         zero_width.push((cells.len(), *ch));
                     }
                 }
@@ -456,6 +457,46 @@ mod tests {
         let screen = text(&capture(&t, Scope::Screen, &Palette::default()));
         assert!(screen.ends_with("edge\n$\n"), "{screen}");
         assert!(!screen.contains("line 0"));
+    }
+
+    /// OSC 133 marks live on cells as U+FDD0..U+FDEF zero-width extras; a saved export never contains them.
+    #[test]
+    fn saved_output_has_no_command_mark_sentinels() {
+        let cfg = Config {
+            scrolling_history: 1000,
+            ..Config::default()
+        };
+        let t = FairMutex::new(Term::new(cfg, &Dims(30, 6), VoidListener));
+        let mut feeder =
+            crate::feed::Feeder::new(std::sync::Arc::new(crate::links::LinkTable::new()));
+        let mut feed = String::new();
+        for (i, rc) in [0, 1, 0, 2].iter().enumerate() {
+            feed += &format!(
+                "\x1b]133;A\x07$ \x1b]133;B\x07cmd{i}\r\n\x1b]133;C\x07out{i}\r\n\x1b]133;D;{rc}\x07"
+            );
+        }
+        feed += "\x1b]133;A\x07$ \x1b]133;B\x07";
+        feeder.feed(&mut *t.lock(), feed.as_bytes());
+        let marked = {
+            let g = t.lock();
+            let history = i32::try_from(g.grid().history_size()).expect("h");
+            (-history..6).any(|l| {
+                g.grid()[Line(l)][Column(0)]
+                    .zerowidth()
+                    .is_some_and(|z| z.iter().any(|c| crate::marks::is_sentinel(*c)))
+            })
+        };
+        assert!(marked, "the feed left prompt marks on the grid");
+        for scope in [Scope::Scrollback, Scope::Screen] {
+            let c = capture(&t, scope, &Palette::default());
+            let txt = text(&c);
+            assert!(txt.contains("out3"), "{txt}");
+            assert!(!txt.chars().any(crate::marks::is_sentinel), "{txt:?}");
+            let mut html = Vec::new();
+            c.write_html("t", &mut html).expect("html");
+            let html = String::from_utf8(html).expect("utf8");
+            assert!(!html.chars().any(crate::marks::is_sentinel));
+        }
     }
 
     #[test]

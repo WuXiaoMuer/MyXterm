@@ -74,6 +74,23 @@ class Keys(unittest.TestCase):
         canons = {s.canon for s in t.segments}
         self.assertTrue({"T", "Desc", "A picture", "<img/> Text", "Q?"} <= canons, canons)
 
+    def test_diagram_text_is_translated_other_svg_is_copied(self):
+        t = template('<figure><svg data-i18n="diagram" role="img" aria-label="A chain" viewBox="0 0 10 10">'
+                     '<title>Jump host chain</title><desc>Laptop to bastion</desc><rect x="0" y="0" width="5" height="5"/>'
+                     '<g><text x="1" y="1">Bastion &amp; target</text><text data-i18n="skip">ssh -J b t</text></g></svg><figcaption>Cap</figcaption></figure>'
+                     '<p><svg viewBox="0 0 1 1"><text>Icon</text></svg> Download</p>')
+        canons = [s.canon for s in t.segments]
+        for want in ("A chain", "Jump host chain", "Laptop to bastion", "Bastion &amp; target", "Cap", "<svg/> Download"):
+            self.assertIn(want, canons)
+        self.assertNotIn("Icon", canons)
+        self.assertNotIn("ssh -J b t", canons)
+        seg = next(s for s in t.segments if s.canon == "Bastion &amp; target")
+        lang = lang_with({seg.key: {"src": seg.canon, "tgt": "Бастион и цель"}})
+        ctx = i18n.Ctx(lang, {"ru": {"index"}}, i18n.Source(), [])
+        out = i18n.render_page(t, ctx, [lang], 0.0)
+        self.assertIn('<text x="1" y="1">Бастион и цель</text>', out)
+        self.assertIn('<rect x="0" y="0" width="5" height="5"/>', out)
+
     def test_language_codes(self):
         tmp = pathlib.Path(tempfile.mkdtemp())
         try:

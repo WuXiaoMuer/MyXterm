@@ -751,3 +751,39 @@ table.stack.stack-4 thead th:nth-child(4) { width: 36%; }
 }
 @media (max-width: 400px) { .site-header .wrap { gap: 6px; } .header-download { padding: 6px 10px; } }
 .lang-switch a[aria-current] { color: var(--text); font-weight: 600; text-decoration: none; }
+/* Guides (/guides/): drawn diagrams are inline SVG with these classes, so they follow the light and dark tokens.
+   Their text is translated by scripts/website/i18n.py (<svg data-i18n="diagram">). */
+.guide-meta { color: var(--text-2); font-size: .9375rem; }
+.tldr { margin: 0 0 1.5em; padding: 14px 18px; background: var(--surface); border-left: 3px solid var(--accent-fill); border-radius: 0 8px 8px 0; max-width: var(--measure); }
+.tldr > :last-child { margin-bottom: 0; }
+.diagram { margin: 8px 0 32px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); overflow: hidden; }
+.diagram svg { display: block; width: 100%; height: auto; max-height: 34rem; padding: 12px; }
+/* Phones: keep diagram text readable and let the drawing scroll sideways inside its frame. */
+@media (max-width: 600px) { .diagram { overflow-x: auto; } .diagram svg { min-width: 600px; max-height: none; } }
+.diagram svg text { font-family: var(--font-ui); font-size: 14px; fill: var(--text); }
+.diagram svg .dg-small { font-size: 12px; fill: var(--text-2); }
+.diagram svg .dg-mono { font-family: var(--font-mono); font-size: 12px; fill: var(--text-2); }
+.diagram svg .dg-big { font-family: var(--font-mono); font-size: 34px; fill: var(--text); }
+.diagram svg .dg-head { font-weight: 650; }
+.diagram svg .dg-box { fill: var(--raised); stroke: var(--border); stroke-width: 1.5; }
+.diagram svg .dg-accent { fill: var(--selected); stroke: var(--accent); stroke-width: 1.5; }
+.diagram svg .dg-prod { fill: none; stroke: var(--prod-mark); stroke-width: 2; }
+.diagram svg .dg-ok { fill: none; stroke: var(--ok); stroke-width: 2; }
+.diagram svg .dg-warn { fill: none; stroke: var(--warn); stroke-width: 2; stroke-dasharray: 5 4; }
+.diagram svg .dg-line { fill: none; stroke: var(--text-3); stroke-width: 1.5; }
+.diagram svg .dg-dash { fill: none; stroke: var(--text-3); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.diagram svg .dg-arrow { fill: var(--text-3); }
+.diagram svg .dg-prod-text { fill: var(--prod); font-weight: 650; }
+.diagram svg .dg-ok-text { fill: var(--ok); font-weight: 650; }
+.diagram svg .dg-warn-text { fill: var(--warn); font-weight: 650; }
+.diagram svg .dg-accent-text { fill: var(--accent); font-weight: 650; }
+@media (forced-colors: active) {
+  .diagram svg text { fill: CanvasText; }
+  .diagram svg .dg-box, .diagram svg .dg-accent { fill: Canvas; stroke: CanvasText; }
+  .diagram svg .dg-line, .diagram svg .dg-dash, .diagram svg .dg-prod, .diagram svg .dg-ok, .diagram svg .dg-warn { stroke: CanvasText; }
+  .diagram svg .dg-arrow { fill: CanvasText; }
+}
+.guide-list { list-style: none; padding: 0; margin: 0 0 1.5em; display: grid; gap: 16px; }
+.guide-list li { margin: 0; max-width: none; padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
+.guide-list h2 { margin: 0 0 .3em; font-size: 1.2rem; }
+.guide-list p { margin: .3em 0 0; color: var(--text-2); }

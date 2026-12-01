@@ -9,6 +9,54 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>X11-Weiterleitung, ein Tab für SSH-Schlüssel und Downloads, die auf einem frischen System starten</title>
+    <id>tag:myxterm.org,2026-11-30:de/news/x11-forwarding-and-ssh-keys</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/de/news/x11-forwarding-and-ssh-keys"/>
+    <published>2026-11-30T00:00:00Z</published>
+    <updated>2026-11-30T00:00:00Z</updated>
+    <summary>X11 in beiden SSH-Engines, ein Tab für SSH-Schlüssel mit Erzeugen und Verteilen, ein Build nach jedem Merge und Korrekturen für Windows- und macOS-Downloads.</summary>
+    <content type="html">&lt;p&gt;Alles hier ist am 30. November 2026 im Hauptzweig gelandet. Neue Funktionen sind erste Ausbaustufen und als teilweise markiert. X11-Weiterleitung, der Tab für SSH-Schlüssel und die SFTP-Korrekturen kommen in den nächsten Vorschau-Build; die übrigen Korrekturen stecken schon im &lt;a href=&quot;https://myxterm.org/de/download&quot;&gt;Vorschau-Build&lt;/a&gt; vom 30. November.&lt;/p&gt;
+&lt;h2 id=&quot;neu&quot;&gt;Neu&lt;/h2&gt;
+&lt;h3 id=&quot;x11-weiterleitung&quot;&gt;X11-Weiterleitung&lt;/h3&gt;
+&lt;p&gt;Die erweiterten Einstellungen (Advanced) einer Session haben &lt;strong&gt;X11 forwarding&lt;/strong&gt; und darunter &lt;strong&gt;Trusted X11&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/50&quot;&gt;#50&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Standard ist nicht vertrauenswürdig: Entfernte X-Programme sind durch die X-SECURITY-Erweiterung beschränkt und werden nie stillschweigend vertrauenswürdig.&lt;/li&gt;
+&lt;li&gt;Beide SSH-Engines unterstützen es. Die eingebaute Engine prüft bei jeder X-Verbindung ein zufälliges Cookie, bevor irgendetwas Ihren X-Server erreicht.&lt;/li&gt;
+&lt;li&gt;MyXterm findet Ihren X-Server (XQuartz, Xorg, XWayland, WSLg, VcXsrv, X410). Ohne einen verbindet sich die Session trotzdem, und der Bereich sagt, warum.&lt;/li&gt;
+&lt;li&gt;Eine PROD-Session vertrauenswürdig zu machen, verlangt ein zweites Save.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Von Hand geprüft von macOS mit XQuartz zu einem Ubuntu-Server, und in CI mit beiden Engines gegen einen echten OpenSSH-Server und Xvfb. &lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/docs/user/X11_FORWARDING.md&quot;&gt;Details&lt;/a&gt;.&lt;/p&gt;
+&lt;h3 id=&quot;ssh-schlüssel-und-bekannte-hosts&quot;&gt;SSH-Schlüssel und bekannte Hosts&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;Tools → SSH keys and known hosts&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/51&quot;&gt;#51&lt;/a&gt;):&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Keys&lt;/strong&gt;: die Schlüssel in &lt;code&gt;~/.ssh&lt;/code&gt; mit Typ, Fingerprints, Passphrase ja oder nein, Ablauf von Zertifikaten und Problemen, etwa eine &lt;code&gt;.pub&lt;/code&gt;, die nicht zu ihrem privaten Schlüssel passt. Der private Schlüssel wird nie angezeigt oder kopiert.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Generate&lt;/strong&gt;: neue Schlüssel vom Typ Ed25519, ECDSA oder RSA. Vorhandene Dateien werden nie überschrieben.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Agent&lt;/strong&gt;: die Schlüssel, die Ihr ssh-agent oder Pageant hält.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Known hosts&lt;/strong&gt;: Einträge filtern und entfernen. Sie bestätigen, indem Sie das Ende des Fingerprints eintippen; jede andere Zeile bleibt, wie sie war.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Deploy…&lt;/strong&gt; fügt einen öffentlichen Schlüssel über einen offenen SSH-Tab ohne zweite Anmeldung in &lt;code&gt;authorized_keys&lt;/code&gt; des Hosts ein (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/52&quot;&gt;#52&lt;/a&gt;). Die Karte zeigt zuerst Konto und Host-Key, und die Datei wird nie neu geschrieben. Vorerst nur für Tabs mit der eingebauten Engine.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;builds-und-projekt&quot;&gt;Builds und Projekt&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Jeder Merge in main veröffentlicht jetzt einen frischen unsignierten Vorschau-Build mit allen acht Paketen, nur wenn jedes Paket seine Prüfungen besteht (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/56&quot;&gt;#56&lt;/a&gt;). Der Updater der App bietet Vorschau-Builds nie an.&lt;/li&gt;
+&lt;li&gt;Der Name MyXterm ist im Microsoft Store reserviert, und das Store-Paket wird gebaut (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/44&quot;&gt;#44&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/45&quot;&gt;#45&lt;/a&gt;). Es ist noch nicht eingereicht.&lt;/li&gt;
+&lt;li&gt;Eine Nutzerrecherche brachte 10 neue Einträge in die Funktionsliste (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/47&quot;&gt;#47&lt;/a&gt;), und die Doku-Seiten wurden aktualisiert (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/49&quot;&gt;#49&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;behoben&quot;&gt;Behoben&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Windows-Downloads starteten auf einem frischen Windows nicht&lt;/strong&gt; („VCRUNTIME140.dll was not found“). Die C-Laufzeit wird wieder statisch gelinkt, und der Build prüft das (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/48&quot;&gt;#48&lt;/a&gt;). Geprüft auf Windows Server 2022 mit &lt;code&gt;--self-check&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;macOS meldete Downloads als „beschädigt“.&lt;/strong&gt; Die App ist jetzt als Ganzes ad hoc signiert, also zeigt macOS die übliche Meldung „kann nicht überprüft werden“, bis Builds notarisiert sind (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/54&quot;&gt;#54&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Diktat und synthetische Eingaben in RDP-Tabs&lt;/strong&gt; kamen in Windows-Konsolen nur als einzelne Buchstaben an. Live geprüft gegen Windows Server 2022 (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/46&quot;&gt;#46&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;SFTP auf langsamen Leitungen&lt;/strong&gt; bricht nicht mehr mitten in der Übertragung mit „Timeout“ ab, und Cancel greift bei einer hängenden Leitung. Uploads bei emulierten 50 ms stiegen von 6,4 auf 22,3 MiB/s (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/55&quot;&gt;#55&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Die eingebaute SSH-Engine lehnt Kanäle ab, die der Server öffnet, wenn MyXterm sie nicht angefordert hat (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/50&quot;&gt;#50&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Die Zeile „..“ und ausgerichtete Spalten im Files-Bereich sowie umbrechender Text auf der Startseite kamen erst jetzt in einen Download, mit dem Vorschau-Build vom 30. November (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/80e4ddb&quot;&gt;80e4ddb&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/ef9d779&quot;&gt;ef9d779&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Ein wackliger X11-Test in CI (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/59&quot;&gt;#59&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;Im Review:&lt;/strong&gt; Links im Terminal, ein Tab-Menü, Logging-Einstellungen, ZMODEM und gemerkte Passwörter.&lt;/p&gt;
+&lt;h2 id=&quot;noch-nicht-getestet&quot;&gt;Noch nicht getestet&lt;/h2&gt;
+&lt;p&gt;Windows 10 und 11 auf dem Desktop (nur Windows Server) und die Linux-Pakete von Hand. SFTP über eine echte WAN-Leitung oder von Windows aus. X11 von Windows- oder Linux-Clients. Der Tab für SSH-Schlüssel unter Windows und auf dem Bildschirm. Deploy gegen Netzwerkgeräte. Die macOS-Meldung auf dem Bildschirm. Die Zertifizierung durch den Microsoft Store.&lt;/p&gt;
+&lt;p&gt;Ausprobiert? Sagen Sie uns in einem &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;Issue&lt;/a&gt;, was funktioniert hat.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>Die Seite Hosts und der Session-Baum</title>
     <id>tag:myxterm.org,2026-11-30:de/news/hosts-page-and-sessions-tree</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/de/news/hosts-page-and-sessions-tree"/>

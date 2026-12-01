@@ -165,6 +165,11 @@ impl TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The whole box is the click target (owner review 2026-11-30: a click on the placeholder side of a field did
+        // nothing): the field focuses itself and keeps the press, so a clickable row, card or pane around it (an RDP
+        // view, a list row) can't take the focus straight back in the same click.
+        window.focus(&self.focus_handle, cx);
+        cx.stop_propagation();
         self.is_selecting = true;
         window.request_virtual_keyboard();
 
@@ -806,6 +811,11 @@ impl TextInput {
         self.content.to_string()
     }
 
+    /// Where the field's text line was drawn in the last frame (window coordinates), if it was drawn.
+    pub fn painted_bounds(&self) -> Option<Bounds<Pixels>> {
+        self.last_bounds
+    }
+
     pub fn set_text(&mut self, value: &str, cx: &mut Context<Self>) {
         self.content = value.to_string().into();
         let end = self.content.len();
@@ -921,5 +931,24 @@ where
 impl Focusable for TextInput {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus_handle.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Owner review 2026-11-30: the whole field is the click target. A press focuses the field itself and stops
+    /// there, so a clickable container (an RDP pane, a card, a list row) can't take the focus back in the same click.
+    #[test]
+    fn a_press_anywhere_in_the_field_focuses_it_and_stays_there() {
+        let src = include_str!("text_input.rs");
+        let start = src.find("fn on_mouse_down(").unwrap();
+        let body = &src[start..start + src[start..].find("\n    }\n").unwrap()];
+        assert!(body.contains("window.focus(&self.focus_handle, cx);"));
+        assert!(body.contains("cx.stop_propagation();"));
+        let render = &src[src.find("impl Render for TextInput").unwrap()..];
+        assert!(
+            render.contains(".on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))")
+        );
+        assert!(render.contains(".w_full()"));
     }
 }

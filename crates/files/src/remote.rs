@@ -237,6 +237,12 @@ pub(crate) trait RemoteFs {
         path: &'s str,
     ) -> Result<impl Future<Output = Result<String, NoHash>> + 's, NoHash>;
 
+    /// A transfer starts (`true`) or ended (`false`). Back ends whose requests time out by the clock (SFTP) allow
+    /// a reply to wait longer while a transfer fills the link: the transfer's own stall check bounds a dead peer.
+    fn transferring(&self, on: bool) {
+        let _ = on;
+    }
+
     /// Ends the session (best effort).
     async fn close(&self);
 }
