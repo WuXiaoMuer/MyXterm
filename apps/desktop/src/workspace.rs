@@ -3370,6 +3370,11 @@ impl Render for Workspace {
             )
             .on_action(cx.listener(|ws, _: &OpenPalette, window, cx| ws.open_palette(window, cx)))
             .on_action(cx.listener(|ws, _: &ShowOpenTabs, window, cx| ws.open_tab_list(window, cx)))
+            .on_action(cx.listener(|ws, _: &RenameTab, window, cx| {
+                if let Some(key) = ws.tabs.get(ws.active).map(Tab::key) {
+                    ws.start_tab_rename(key, window, cx);
+                }
+            }))
             .on_action(cx.listener(|ws, _: &TabActions, window, cx| {
                 if let Some(key) = ws.tabs.get(ws.active).map(Tab::key) {
                     ws.open_tab_menu_by_key(key, window, cx);

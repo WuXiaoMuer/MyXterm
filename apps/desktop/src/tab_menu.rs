@@ -117,6 +117,10 @@ fn row(action: Action, label: impl Into<String>, k: &'static str, group: u8) -> 
     }
 }
 
+/// "Rename tab…" from anywhere: ⌘⇧R on macOS (F2 is a media key there), Ctrl+Shift+F2 on Windows and Linux (plain F2
+/// also works on a focused tab, never inside a terminal).
+pub(crate) const RENAME_SHORTCUT: &str = key("⌘⇧R", "Ctrl+Shift+F2");
+
 /// The rows of a tab's menu, in order (R1 final list).
 pub(crate) fn rows(f: &Facts) -> Vec<Row> {
     let terminal = matches!(f.kind, TabKind::Local | TabKind::Remote);
@@ -134,7 +138,10 @@ pub(crate) fn rows(f: &Facts) -> Vec<Row> {
         });
     }
     if matches!(f.kind, TabKind::Local | TabKind::Remote | TabKind::Rdp) {
-        out.push(row(Action::Rename, "Rename tab…", "n", 2));
+        out.push(Row {
+            shortcut: shortcut(RENAME_SHORTCUT),
+            ..row(Action::Rename, "Rename tab…", "n", 2)
+        });
     }
     if matches!(f.kind, TabKind::Remote | TabKind::Rdp) {
         out.push(Row {
@@ -554,6 +561,24 @@ mod tests {
         f.right = 0;
         let a = actions(&f);
         assert!(!a.contains(&CloseMore));
+    }
+
+    #[test]
+    fn rename_has_a_shortcut_that_works_anywhere_on_each_os() {
+        let f = facts(TabKind::Remote);
+        let r = rows(&f);
+        let rename = r.iter().find(|r| r.action == Rename).unwrap();
+        assert_eq!(rename.shortcut, Some(RENAME_SHORTCUT));
+        if crate::platform::IS_MAC {
+            assert_eq!(RENAME_SHORTCUT, "⌘⇧R");
+        } else {
+            assert_eq!(RENAME_SHORTCUT, "Ctrl+Shift+F2");
+        }
+        let cmds = crate::palette::commands();
+        assert!(
+            cmds.iter()
+                .any(|c| c.id == "a-rename-tab" && c.shortcut == RENAME_SHORTCUT)
+        );
     }
 
     #[test]

@@ -332,6 +332,14 @@ pub fn commands() -> Vec<Cmd> {
             "",
             ShowOpenTabs
         ),
+        c!(
+            "a-rename-tab",
+            "Pane",
+            "file",
+            "Rename tab…",
+            crate::tab_menu::RENAME_SHORTCUT,
+            RenameTab
+        ),
         // TAB_MENU_R1: the active tab's context menu from the keyboard (inside a terminal Shift+F10 is the shell's).
         c!(
             "a-tab-actions",

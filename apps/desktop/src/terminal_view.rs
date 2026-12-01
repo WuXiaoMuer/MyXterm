@@ -569,7 +569,7 @@ impl TerminalView {
         self.auth = None;
         self._auth_events = None;
         self.exited = true;
-        self.link.dropped(Some(crate::reconnect::BY_USER.into()));
+        self.link.disconnected_by_user();
         cx.emit(TerminalEvent::Exited);
         cx.emit(TerminalEvent::Attention);
         cx.notify();
@@ -792,7 +792,9 @@ impl TerminalView {
         if self.exited {
             // Reconnect bar keys (SSH-012). Nothing runs in the pane, so no key is taken from a shell.
             if !k.modifiers.control && !k.modifiers.alt && !k.modifiers.function {
-                let p = self.link.key(&k.key.to_ascii_lowercase());
+                let p = self
+                    .link
+                    .key_with(&k.key.to_ascii_lowercase(), k.modifiers.shift);
                 // The same keystroke may also arrive as committed text (macOS text input): count it once, or a
                 // PROD pane would arm and confirm on a single press. Only a key the bar used counts.
                 self.bar_key_taken = !matches!(p, crate::reconnect::Press::Ignored);
@@ -1453,9 +1455,7 @@ impl TerminalView {
         let (state, state_col) = match link.phase() {
             Phase::Failed => ("RECONNECT FAILED", color::ERROR),
             Phase::Reconnecting => ("RECONNECTING", color::ACCENT),
-            _ if link.reason() == Some(crate::reconnect::BY_USER) => {
-                ("DISCONNECTED", color::TEXT_SECONDARY)
-            }
+            _ if link.is_by_user() => ("DISCONNECTED", color::TEXT_SECONDARY),
             _ if self.identity.is_stream() => ("DISCONNECTED", color::WARN),
             _ => ("EXITED", color::WARN),
         };
@@ -1471,8 +1471,8 @@ impl TerminalView {
             ),
             _ => match (link.error(), link.reason()) {
                 (Some(e), _) => (format!("Couldn't reconnect: {e}"), color::ERROR),
-                (None, Some(crate::reconnect::BY_USER)) => (
-                    "You disconnected this session. It reconnects only when you ask.".to_string(),
+                (None, _) if link.is_by_user() => (
+                    crate::reconnect::BY_USER_BAR.to_string(),
                     color::TEXT_SECONDARY,
                 ),
                 (None, Some(r)) => (r.to_string(), color::TEXT_SECONDARY),
@@ -1929,7 +1929,8 @@ impl EntityInputHandler for TerminalView {
             if !std::mem::take(&mut self.bar_key_taken) {
                 let t = text.trim();
                 if t.chars().count() == 1 {
-                    let p = self.link.key(&t.to_ascii_lowercase());
+                    let lower = t.to_ascii_lowercase();
+                    let p = self.link.key_with(&lower, lower != t);
                     self.apply_press(p, cx);
                 }
             }

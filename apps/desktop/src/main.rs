@@ -89,6 +89,7 @@ actions!(
         OpenPalette,
         ShowOpenTabs,
         TabActions,
+        RenameTab,
         OpenTunnels,
         SendBreak,
         OpenNetTools,
@@ -164,6 +165,9 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-[", "alt-["), PrevPane, None),
         KeyBinding::new(k("cmd-alt-i", "ctrl-shift-i"), ToggleMultiInput, None),
         KeyBinding::new("shift-f10", SessionActions, None),
+        // Rename the active tab from anywhere (owner test 2026-12-01: F2 is brightness on a Mac keyboard and belongs to
+        // the remote program inside a terminal). Shift-qualified, so a terminal never loses a chord (UI_SPEC §6).
+        KeyBinding::new(k("cmd-shift-r", "ctrl-shift-f2"), RenameTab, None),
         KeyBinding::new(k("cmd-f", "ctrl-shift-f"), Find, None),
         // The Sessions tree (SESSION_TREE_R1 §1.8): its own keys while it has focus, never in a terminal.
         KeyBinding::new(
