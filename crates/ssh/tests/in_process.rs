@@ -145,6 +145,35 @@ async fn changed_host_key_is_refused_before_any_prompt_or_auth() {
     assert_eq!(server.count("auth:"), 0, "no auth request on a changed key");
 }
 
+/// REG-063 (BUG-001): a known_hosts that exists but can't be read refuses the connection with "could not read
+/// known_hosts"; it is never taken as "no hosts known", which would turn a pinned (or changed) host into a first-use
+/// question. Nothing is asked and nothing is sent.
+#[tokio::test]
+async fn unreadable_known_hosts_refuses_instead_of_first_use() {
+    let server = password_server("pw1");
+    let (d, kh) = tmp();
+    // The real file pins a different key (so this host is Changed if it could be read), followed by an unreadable file.
+    let other = host_key_of(&ed25519(98));
+    KnownHosts::add(&kh, "127.0.0.1", server.port(), &other, false).unwrap();
+    let folder = d.path().join("known_hosts2");
+    std::fs::create_dir(&folder).unwrap();
+    let undecodable = d.path().join("known_hosts3");
+    std::fs::write(&undecodable, b"127.0.0.1 \xff\xfe\n").unwrap();
+    for bad in [folder, undecodable] {
+        let mut c = cfg(&server, &kh);
+        c.known_hosts = vec![bad.clone(), kh.clone()];
+        let broker = ScriptBroker::new(vec![accept_host(), password("pw1")]);
+        let err = connect(c, broker.clone()).await.unwrap_err();
+        assert!(matches!(err, Error::KnownHosts { .. }), "{bad:?}: {err}");
+        assert!(
+            err.to_string().contains("could not read known_hosts"),
+            "{err}"
+        );
+        assert!(broker.seen().is_empty(), "no first-use question: {bad:?}");
+        assert_eq!(server.count("auth:"), 0, "{:?}", server.events());
+    }
+}
+
 #[tokio::test]
 async fn revoked_and_cert_authority_hosts_are_refused() {
     let server = password_server("pw1");

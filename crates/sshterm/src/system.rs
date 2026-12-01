@@ -177,6 +177,8 @@ impl Probe for OpenSsh {
         parse_resolved(
             &String::from_utf8_lossy(&out.stdout),
             |files, name, port| {
+                // OpenSSH checks the host key itself here; this count only decides whether a stored password may be sent
+                // without asking. A read error counts as "no key known", which fails closed: the password is withheld.
                 let present: Vec<PathBuf> = files.iter().filter(|f| f.is_file()).cloned().collect();
                 myxterm_ssh::KnownHosts::load(&present)
                     .map_or(0, |kh| kh.known_algorithms(name, port).len())
