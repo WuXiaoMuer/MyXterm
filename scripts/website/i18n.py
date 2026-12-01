@@ -1104,7 +1104,7 @@ def header_switch(items, current, label=None):
              for c, n, h in items if c != current]
     # The accessible name contains the visible text (the name, or the code on phones): WCAG 2.5.3 label in name.
     return (f'<details class="lang-menu"><summary aria-label="{esc_attr(label)}: {esc_attr(names.get(current, current))}'
-            f' ({esc_attr(current.upper())})">'
+            f' {esc_attr(current.upper())}">'
             f'<span class="lang-name" lang="{current}">{esc_text(names.get(current, current))}</span>'
             f'<span class="lang-code" aria-hidden="true">{esc_text(current.upper())}</span></summary>'
             f'<nav aria-label="{esc_attr(label)}">{"".join(links)}</nav></details>')
