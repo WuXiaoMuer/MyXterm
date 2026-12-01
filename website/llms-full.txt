@@ -433,7 +433,7 @@ An opt-in import of MobaXterm saved passwords (with your master password, straig
 
 ## Termius, SecureCRT, Royal TS, PuTTY and Tabby compared: A free, open-source alternative to Termius, SecureCRT and Royal TS
 
-URL: https://myxterm.org/termius-securecrt-alternative · Last updated: 2026-11-28
+URL: https://myxterm.org/termius-securecrt-alternative · Last updated: 2026-12-01
 
 MyXterm is a free, open-source SSH client and connection manager for macOS, Linux and Windows. This page puts it next to the tools people usually compare it with: Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY and Tabby. What each vendor says about itself is quoted from its own site, with the date it was read; where MyXterm is behind, it says so.
 
@@ -464,7 +464,7 @@ Licences and prices as each vendor publishes them, read on 28 November 2026. Pri
 
 ### Where MyXterm is behind today
 
-- **Maturity.** MyXterm is pre-alpha: most features are partial against their specification ([feature status](https://myxterm.org/docs/features)), builds are unsigned previews, Windows has had one hands-on check and Linux none, and no human or third-party security audit has been done.
+- **Maturity.** MyXterm is pre-alpha: most features are partial against their specification ([feature status](https://myxterm.org/docs/features)), builds are unsigned previews, the Windows build has been checked by hand only on Windows Server 2022 (it starts and passes its self-check, not yet on Windows 10 or 11) and Linux not at all, and no human or third-party security audit has been done.
 - **No mobile apps and no sync.** Termius, Royal TS and Remote Desktop Manager list iOS and Android apps; MyXterm is desktop-only and has no sync between devices or shared team vault.
 - **Remote desktop.** RDP and VNC sessions live in the same tree but open in the system client (Windows App or Remote Desktop Connection, Remmina, FreeRDP, Screen Sharing). An embedded viewer is planned.
 - **Automation.** SecureCRT lists scripting; MyXterm's snippets, macros and login scripts are planned, not built.
@@ -616,7 +616,7 @@ Sources 1 to 14 read on 28 November 2026, 15 to 19 on 1 December 2026, except wh
 
 ## PuTTY alternative: A PuTTY alternative with tabs, for Mac, Linux and Windows
 
-URL: https://myxterm.org/putty-alternative · Last updated: 2026-11-28
+URL: https://myxterm.org/putty-alternative · Last updated: 2026-12-01
 
 MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. PuTTY describes itself as a free implementation of SSH and Telnet for Windows and Unix platforms [1]. This page is for PuTTY users who want tabs, a session tree and a file browser in the same window, and it says plainly where PuTTY is still the better pick.
 
@@ -655,7 +655,7 @@ PuTTY column: what the PuTTY site, manual and wishlist say, read on 28 November 
 
 ### Where MyXterm is behind today
 
-- **Maturity.** Pre-alpha: most features are partial against their specification, builds are unsigned previews, Windows has had one hands-on check and Linux none, and no human or third-party security audit has been done.
+- **Maturity.** Pre-alpha: most features are partial against their specification, builds are unsigned previews, the Windows build has been checked by hand only on Windows Server 2022 (it starts and passes its self-check, not yet on Windows 10 or 11) and Linux not at all, and no human or third-party security audit has been done.
 - **PuTTY keys.** Reading `.ppk` files is not tested yet. Convert them to OpenSSH format with PuTTYgen first (see below).
 - **Port forwarding.** The tunnel engine (local, remote, SOCKS, loopback by default) exists, but its tool tab is still being built [partial] `TUN-001`. X11 forwarding works in both SSH engines, untrusted by default [partial] `SSH-018`; agent forwarding [partial] `SSH-017` has a session setting with a warning, not yet checked in either SSH engine.
 - **Imported session types.** The PuTTY importer brings SSH sessions only. Telnet, serial, raw and Rlogin sessions are skipped and counted in the summary; you create those again by hand.
@@ -714,7 +714,7 @@ All read on 28 November 2026. Vendors change their pages, prices and licences; c
 
 ## Termius alternative: A free, open-source Termius alternative for the desktop
 
-URL: https://myxterm.org/termius-alternative · Last updated: 2026-11-28
+URL: https://myxterm.org/termius-alternative · Last updated: 2026-12-01
 
 MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. Termius calls itself a modern SSH client for Mac, Windows, Linux, iOS and Android [1], with a free Starter plan and paid plans that add cloud sync and team vaults [2]. MyXterm is a different trade: desktop only, nothing to sign up for, and no paid tier.
 
@@ -755,7 +755,7 @@ Termius column: Termius's home and pricing pages, read on 28 November 2026. Pric
 - **Autocomplete:** Termius lists AI-powered autocomplete on its free plan. MyXterm has nothing like it; an optional local assistant, off by default, is [planned] `AI-001`.
 - **Snippets:** [planned] `AUTO-001`.
 - **Port forwarding:** the tunnel engine exists, its tool tab doesn't yet [partial] `TUN-001`.
-- **Maturity:** unsigned preview builds, Windows checked by hand once and Linux not at all, no third-party security audit.
+- **Maturity:** unsigned preview builds; the Windows build checked by hand only on Windows Server 2022 (it starts and passes its self-check), not yet on Windows 10 or 11, and Linux not at all; no third-party security audit.
 
 ### Moving your hosts from Termius
 
@@ -846,7 +846,7 @@ SecureCRT column: VanDyke's product and pricing pages, read on 28 November 2026.
 - **Workspaces:** no snapshots or saved layouts; split panes don't resize yet.
 - **Protocols:** no Telnet/TLS, no SSH-1, no embedded RDP (RDP opens in the system client); ZMODEM transfers are [partial] `XFER-101`, XMODEM isn't there yet.
 - **Keyword highlighting:** built-in sets only; loading your own rules file in the app is not done.
-- **Maturity:** unsigned preview builds; Windows checked by hand once, Linux not yet; no third-party security audit.
+- **Maturity:** unsigned preview builds; the Windows build checked by hand only on Windows Server 2022 (it starts and passes its self-check), not yet on Windows 10 or 11, and Linux not yet; no third-party security audit.
 
 ### Importing SecureCRT sessions
 
@@ -1188,7 +1188,7 @@ Tabby column: its GitHub repository, README and releases, read on 28 November 20
 - **Features Tabby has and MyXterm doesn't yet:** plugins, login scripts, a web app.
 - **Port forwarding:** the tunnel engine is built, its tool tab isn't.
 - **Themes:** dark, light and system themes are in progress; no community theme gallery.
-- **Maturity:** unsigned preview builds; Windows checked by hand once and Linux not at all; no third-party security audit.
+- **Maturity:** unsigned preview builds; the Windows build checked by hand only on Windows Server 2022 (it starts and passes its self-check), not yet on Windows 10 or 11, and Linux not at all; no third-party security audit.
 
 ### Moving your hosts from Tabby
 
@@ -1275,7 +1275,7 @@ mRemoteNG column: its GitHub repository, README, releases and documentation, rea
 - **Remote desktop:** embedded RDP and VNC are planned; today they open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing.
 - **Session types:** no PowerShell remoting, HTTP, AnyDesk or raw socket sessions; rlogin is planned.
 - **Discovery:** no Active Directory import and no import from a port scan.
-- **Maturity:** unsigned preview builds; Windows checked by hand once; no third-party security audit.
+- **Maturity:** unsigned preview builds; the Windows build checked by hand only on Windows Server 2022 (it starts and passes its self-check), not yet on Windows 10 or 11; no third-party security audit.
 
 ### Moving your sessions from mRemoteNG
 
@@ -1447,7 +1447,7 @@ WindTerm column: its GitHub repository, README and releases, read on 1 December 
 
 ### Where MyXterm is behind today
 
-- **Maturity:** unsigned preview builds; Windows checked by hand once; no third-party security audit.
+- **Maturity:** unsigned preview builds; the Windows build checked by hand only on Windows Server 2022 (it starts and passes its self-check), not yet on Windows 10 or 11; no third-party security audit.
 - **Transfers:** ZMODEM works in SSH, Telnet and serial tabs, but XModem and YModem don't yet; the transfer queue is planned.
 - **tmux:** no integration; reattaching to a named session is planned.
 - **Themes:** dark, light and high-contrast terminal schemes exist; switching the whole interface is in progress.
@@ -1537,7 +1537,7 @@ electerm column: its GitHub repository, README, `package.json` and releases, rea
 - **Remote desktop:** embedded RDP and VNC are planned; SPICE is planned through an external client.
 - **Sync and mobile:** no sync, no mobile apps.
 - **FTP:** the FTP/FTPS client exists, but it isn't in the Files panel yet.
-- **Maturity:** unsigned preview builds; Windows checked by hand once; no third-party security audit.
+- **Maturity:** unsigned preview builds; the Windows build checked by hand only on Windows Server 2022 (it starts and passes its self-check), not yet on Windows 10 or 11; no third-party security audit.
 
 ### Moving your sessions from electerm
 

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Меню вкладки, ссылки в терминале, ZMODEM и журналы для каждой сессии · Новости MyXterm</title>
+  <meta name="description" content="Меню вкладки с Disconnect, ссылки в терминале с настоящим адресом, ZMODEM, журналы для каждой сессии, запоминание SSH-паролей и исправление known_hosts.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="alternate" type="application/atom+xml" title="Новости MyXterm" href="/ru/news.xml">
+  <link rel="canonical" href="https://myxterm.org/ru/news/tab-menu-terminal-links-and-zmodem">
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/news/tab-menu-terminal-links-and-zmodem">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/news/tab-menu-terminal-links-and-zmodem">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/news/tab-menu-terminal-links-and-zmodem">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/news/tab-menu-terminal-links-and-zmodem">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/news/tab-menu-terminal-links-and-zmodem">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/news/tab-menu-terminal-links-and-zmodem">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/news/tab-menu-terminal-links-and-zmodem">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/news/tab-menu-terminal-links-and-zmodem">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Меню вкладки, ссылки в терминале, ZMODEM и журналы для каждой сессии">
+  <meta property="og:description" content="Меню вкладки с Disconnect, ссылки в терминале с настоящим адресом, ZMODEM, журналы для каждой сессии, запоминание SSH-паролей и исправление known_hosts.">
+  <meta property="og:url" content="https://myxterm.org/ru/news/tab-menu-terminal-links-and-zmodem">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta property="article:published_time" content="2026-12-01">
+  <meta property="article:author" content="https://github.com/adramelech">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Меню вкладки, ссылки в терминале, ZMODEM и журналы для каждой сессии">
+  <meta name="twitter:description" content="Меню вкладки с Disconnect, ссылки в терминале с настоящим адресом, ZMODEM, журналы для каждой сессии, запоминание SSH-паролей и исправление known_hosts.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Меню вкладки, ссылки в терминале, ZMODEM и журналы для каждой сессии", "description": "Меню вкладки с Disconnect, ссылки в терминале с настоящим адресом, ZMODEM, журналы для каждой сессии, запоминание SSH-паролей и исправление known_hosts.", "datePublished": "2026-12-01", "dateModified": "2026-12-01", "url": "https://myxterm.org/ru/news/tab-menu-terminal-links-and-zmodem", "mainEntityOfPage": "https://myxterm.org/ru/news/tab-menu-terminal-links-and-zmodem", "inLanguage": "ru", "image": "https://myxterm.org/assets/og-card.png", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Новости", "item": "https://myxterm.org/ru/news"}, {"@type": "ListItem", "position": 2, "name": "Меню вкладки, ссылки в терминале, ZMODEM и журналы для каждой сессии", "item": "https://myxterm.org/ru/news/tab-menu-terminal-links-and-zmodem"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержимому</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/ru/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="/ru/docs/">Документация</a></li>
+          <li><a href="/ru/articles/">Статьи</a></li>
+          <li><a href="/ru/alternatives">Сравнение</a></li>
+          <li><a href="/ru/faq">Вопросы</a></li>
+          <li><a href="/ru/roadmap">Дорожная карта</a></li>
+          <li><a href="/ru/news" aria-current="page">Новости</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский RU"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/news/tab-menu-terminal-links-and-zmodem" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/news/tab-menu-terminal-links-and-zmodem" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/news/tab-menu-terminal-links-and-zmodem" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/news/tab-menu-terminal-links-and-zmodem" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/news/tab-menu-terminal-links-and-zmodem" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/news/tab-menu-terminal-links-and-zmodem" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/ru/download">Скачать</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub — на английском. Задачи мы читаем на английском; можно писать и по-русски.</p>
+      <p class="breadcrumbs"><a href="/ru/news">Новости</a> / Меню вкладки, ссылки в терминале, ZMODEM и журналы для каждой сессии</p>
+      <article class="doc post">
+<h1>Меню вкладки, ссылки в терминале, ZMODEM и журналы для каждой сессии</h1>
+<p class="doc-meta">Опубликовано <time datetime="2026-12-01">1 декабря 2026 г.</time> · <a href="/ru/news.xml">Atom-лента</a></p>
+<p>Всё описанное ниже влито в основную ветку 1 декабря 2026 г. Новые функции — первые этапы, отмечены как частичные. Всё это уже есть в <a href="https://github.com/adramelech/MyXterm/releases/tag/preview-f1fe4e2">предварительной сборке f1fe4e2 от 1 декабря</a>.</p>
+<h2 id="добавлено">Добавлено</h2>
+<h3 id="меню-на-каждой-вкладке">Меню на каждой вкладке</h3>
+<p>Щёлкните вкладку правой кнопкой или нажмите на ней Shift+F10 (<a href="https://github.com/adramelech/MyXterm/pull/57">#57</a>):</p>
+<ul>
+<li><strong>Duplicate</strong>, <strong>Rename</strong> (⌘⇧R в macOS, Ctrl+Shift+F2 в остальных системах), <strong>Edit session</strong>, <strong>Open Files</strong>, <strong>Split right</strong>, <strong>Copy SSH command</strong>.</li>
+<li><strong>Disconnect</strong> разрывает подключение, но оставляет вкладку и её вывод. Подключиться снова можно только клавишей R или кнопкой Reconnect.</li>
+<li><strong>Close other tabs</strong> или вкладки слева либо справа. Боевые хосты (PROD) всегда называются по имени.</li>
+<li>Вкладки можно перетаскивать или переставлять командами Move tab left и right.</li>
+</ul>
+<h3 id="ссылки-в-терминале-и-отметки-команд">Ссылки в терминале и отметки команд</h3>
+<p>Ссылки OSC 8 (<code>ls --hyperlink</code>, <code>gcc</code>, <code>git</code>) показывают настоящий адрес, прежде чем что-либо откроется (<a href="https://github.com/adramelech/MyXterm/pull/53">#53</a>). Веб-ссылки открываются по ⌘-щелчку или Ctrl-щелчку; ссылки ssh, mailto и rdp сначала спрашивают; ссылки javascript и data не открываются никогда. С отметками OSC 133 от оболочки появляются переходы между приглашениями, метка у неудачных команд и <strong>Copy last command output</strong> (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/LINKS_AND_PROMPTS.md">настройка оболочки</a>).</p>
+<h3 id="журналы-zmodem-и-пароли">Журналы, ZMODEM и пароли</h3>
+<ul>
+<li>В редакторе сессии есть вкладка <strong>Logging</strong>: вести журнал автоматически или никогда, папка, имя файла с живым предпросмотром, дописывать или создавать новый файл, обычный текст или сырые байты, метки времени. Набранный ввод никогда не попадает в журнал. <strong>Edit → Save output to file</strong> или <strong>as HTML</strong> сохраняет буфер прокрутки (<a href="https://github.com/adramelech/MyXterm/pull/58">#58</a>).</li>
+<li>Запустите <code>sz</code> или <code>rz</code> на сервере, коммутаторе или serial-консоли, и панель предложит принять или отправить файлы прямо через терминал (<a href="https://github.com/adramelech/MyXterm/pull/60">#60</a>). Принятые файлы никогда не заменяют существующие.</li>
+<li>С системным ssh, который используется по умолчанию в macOS и Linux, запрос пароля показывает карточку с <strong>Remember this password</strong>; флажок по умолчанию никогда не установлен (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>). Как в MobaXterm, сохранённая сессия затем входит сама, но только на хост, который уже есть в known_hosts.</li>
+</ul>
+<h3 id="x11-и-сайт">X11 и сайт</h3>
+<ul>
+<li>X11 работает с запущенным XQuartz сразу после его установки, без выхода из системы, и предлагает <strong>Start XQuartz</strong>. Заметки панели больше не закрывают терминал (<a href="https://github.com/adramelech/MyXterm/pull/62">#62</a>).</li>
+<li>На сайте появились <a href="/ru/articles/">Статьи</a>, руководства в разделе <a href="/ru/docs/guides/">Документация</a> и страница <a href="/ru/alternatives">Сравнение</a> с 12 инструментами, среди них mRemoteNG, Remmina, WindTerm и electerm (<a href="https://github.com/adramelech/MyXterm/pull/64">#64</a>, <a href="https://github.com/adramelech/MyXterm/pull/68">#68</a>). Имя меню языков теперь содержит его видимый текст — на это указывал Lighthouse (<a href="https://github.com/adramelech/MyXterm/pull/65">#65</a>).</li>
+</ul>
+<h2 id="исправлено">Исправлено</h2>
+<ul>
+<li><strong>Windows: подключение, открытое в момент, когда MyXterm сохранял known_hosts, могло не установиться.</strong> Теперь записывающие процессы блокируют отдельный файл и заменяют known_hosts новым за один шаг, а нечитаемый known_hosts останавливает подключение, а не считается «известных хостов нет» (<a href="https://github.com/adramelech/MyXterm/pull/67">#67</a>). Ошибку нашёл CI на Windows.</li>
+<li>Редактор сессии снова прокручивается, текстовые поля принимают щелчок в любом месте своей рамки, а команда палитры «Edit selected session» работает (<a href="https://github.com/adramelech/MyXterm/pull/57">#57</a>).</li>
+<li>Сохранённый вывод никогда не содержит скрытых отметок команд (<a href="https://github.com/adramelech/MyXterm/commit/03be1dc">03be1dc</a>).</li>
+</ul>
+<h2 id="ещё-не-проверено">Ещё не проверено</h2>
+<p>Видели на экране в macOS: ссылки в терминале, меню вкладки, Rename и Disconnect из него и закрытие вкладок слева или справа. Ещё не видели на экране: перетаскивание вкладок, ⌘⇧R, вкладку Logging, Save output, полосу заметок X11, карточку ZMODEM и карточку запоминания пароля. Не проверено: настольные Windows и Linux, ZMODEM через настоящий Telnet, Disconnect на реальном хосте, запоминание паролей с системным ssh в Windows (там без изменений, он по-прежнему спрашивает в терминале).</p>
+<p>Попробовали? Расскажите, что сработало, в <a href="https://github.com/adramelech/MyXterm/issues">issue</a>.</p>
+<nav class="post-nav" aria-label="Другие новости"><a href="/ru/news/x11-forwarding-and-ssh-keys" rel="prev">Раньше: Перенаправление X11, вкладка SSH-ключей и загрузки, которые запускаются на чистой системе</a> <a href="/ru/news">Все новости</a></nav>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Бесплатно и с открытым кодом навсегда. Без аккаунтов. Без телеметрии.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/ru/download">Скачать</a></li>
+            <li><a href="/ru/docs/">Документация</a></li>
+            <li><a href="/ru/alternatives">Сравнение</a></li>
+            <li><a href="/ru/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/ru/docs/guides/">Руководства</a></li>
+            <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
+            <li><a href="/ru/faq">Вопросы</a></li>
+            <li><a href="/ru/news">Новости</a></li>
+            <li><a href="/ru/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/docs/security">Безопасность</a></li>
+            <li><a href="/ru/privacy">Конфиденциальность</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторий</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релизы</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Язык">
+          <h2 class="footer-h">Язык</h2>
+          <ul><li><a href="/news/tab-menu-terminal-links-and-zmodem" hreflang="en" lang="en">English</a></li><li><a href="/de/news/tab-menu-terminal-links-and-zmodem" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/news/tab-menu-terminal-links-and-zmodem" hreflang="es" lang="es">Español</a></li><li><a href="/fr/news/tab-menu-terminal-links-and-zmodem" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/news/tab-menu-terminal-links-and-zmodem" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/news/tab-menu-terminal-links-and-zmodem" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="/uk/news/tab-menu-terminal-links-and-zmodem" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Этот перевод ещё не проверен носителем языка&nbsp;— помогите улучшить его на GitHub: <a href="/ru/docs/contributing#translations">как помочь с переводом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
+      <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-12-01">01.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

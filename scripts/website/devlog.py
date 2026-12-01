@@ -71,6 +71,12 @@ DAY_NOTES = {
                   "Windows downloads that start on a clean system and macOS downloads that are no longer called "
                   "damaged; dictation and synthetic typing that reach Windows consoles in RDP tabs; SFTP transfers that no "
                   "longer time out on slow links.",
+    "2026-12-01": "A tab menu with Duplicate, Rename, Disconnect and closing other tabs, and tabs that reorder by drag "
+                  "or by keys; per-session logging settings and Save output to a file or as HTML; terminal links that "
+                  "show their real address and command marks for jumping between prompts; ZMODEM sz and rz in the "
+                  "terminal; remembered SSH passwords with the system ssh; X11 with a running XQuartz without logging "
+                  "out; a Windows fix for connections made while known_hosts was being saved; and an Articles section "
+                  "and four more comparison pages on the website.",
 }
 
 SECTIONS = [
