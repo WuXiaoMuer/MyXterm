@@ -27,6 +27,8 @@ use unicode_width::UnicodeWidthChar;
 
 #[path = "find_bar.rs"]
 mod find_bar;
+#[path = "zmodem_card.rs"]
+mod zmodem_card;
 
 /// Inner padding of the terminal pane in logical px (VISUAL_POLISH_R1 §4.5), before device-pixel snapping.
 const PAD_X: f32 = 8.0;
@@ -213,6 +215,8 @@ pub struct TerminalView {
     bar_key_taken: bool,
     /// The pane's session log (TERM-014).
     log: Option<PaneLog>,
+    /// In-band ZMODEM transfers (XFER-101); `None` where the session's output can't be filtered.
+    zm: Option<zmodem_card::Zm>,
     /// Notes for this pane (engine notes, X11 status): a bar under the identity strip that pushes the terminal down,
     /// never drawn over its lines (PR #50 live test). Oldest dropped beyond [`MAX_NOTES`].
     notes: Vec<Note>,
@@ -397,7 +401,7 @@ impl TerminalView {
         let io = Self::pump(rx, cx);
         let title = identity.default_title();
         let notes = initial_notes(&identity);
-        TerminalView {
+        let mut view = TerminalView {
             session,
             focus: cx.focus_handle(),
             typed_at: None,
@@ -434,8 +438,11 @@ impl TerminalView {
             environment: None,
             bar_key_taken: false,
             log: None,
+            zm: None,
             notes,
-        }
+        };
+        view.attach_zmodem(cx);
+        view
     }
 
     /// Opens a built-in-engine SSH tab: the stream connects on the session's thread while `requests` (the broker's
@@ -548,6 +555,7 @@ impl TerminalView {
         // The old notice queue goes with its task, so a late notice from the old session can't reach this one.
         self._io = Self::pump(rx, cx);
         self.session = session;
+        self.attach_zmodem(cx);
         self.auth = None;
         self._auth_events = None;
         if let Some((requests, prod)) = auth {
@@ -713,6 +721,7 @@ impl TerminalView {
         self.auth
             .as_ref()
             .is_some_and(|a| a.read(cx).needs_attention())
+            || self.zmodem_attention()
     }
 
     /// Until a built-in-engine shell is open, typed input is dropped, never queued for the remote shell (a password
@@ -815,6 +824,7 @@ impl TerminalView {
                 }
                 Notice::Exited => {
                     self.exited = true;
+                    self.zmodem_session_ended();
                     self.link.dropped(self.session.exit_reason());
                     cx.emit(TerminalEvent::Exited);
                 }
@@ -949,6 +959,17 @@ impl TerminalView {
         }
         if k.modifiers.platform {
             // macOS: ⌘ shortcuts are app actions (UI_SPEC §6). Windows/Linux: the Win/Super key belongs to the OS.
+            return;
+        }
+        // A ZMODEM transfer owns the connection (XFER-101): Ctrl+C cancels it, other keys are not sent.
+        if self.zmodem_key(
+            &k.key,
+            k.modifiers.control,
+            k.modifiers.shift,
+            k.modifiers.alt,
+            cx,
+        ) {
+            cx.stop_propagation();
             return;
         }
         if let Some(chord) = clip_chord(
@@ -2237,6 +2258,7 @@ impl Render for TerminalView {
                         .size_full(),
                     )
                     .when_some(self.overlay(), |d, o| d.child(o))
+                    .when_some(self.zmodem_overlay(cx), |d, o| d.child(o))
                     .when_some(self.link_status(), |d, o| d.child(o))
                     .when_some(self.auth.clone(), |d, a| d.child(a))
                     // Overlay: absolutely positioned, so the canvas bounds (and the grid) stay the same.

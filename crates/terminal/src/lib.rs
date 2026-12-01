@@ -11,6 +11,7 @@
 
 pub mod export;
 mod feed;
+mod filter;
 pub mod links;
 pub mod marks;
 mod osc7;
@@ -21,6 +22,7 @@ mod stream;
 mod tee;
 
 pub use feed::Feeder;
+pub use filter::{OutputFilter, RawWriter};
 pub use links::{LinkAction, LinkTable, Why};
 pub use marks::{ExitStatus, RowMark};
 pub use osc7::{
@@ -129,6 +131,8 @@ struct Listener {
     exit: Arc<Mutex<Option<String>>>,
     /// While set, the terminal's own replies are dropped too ([`Session::input_lock`]).
     input_lock: InputLock,
+    /// While a protocol owns the wire (ZMODEM), the terminal's own replies are dropped too.
+    gate: Arc<filter::WireGate>,
 }
 
 /// "exit code N" or "killed by signal N" for a child's exit status.
@@ -164,7 +168,7 @@ impl EventListener for Listener {
             }
             Event::Exit => (self.notify)(Notice::Exited),
             // Replies the terminal must send back to the application (DSR, DA, …).
-            Event::PtyWrite(_) if tee::locked(&self.input_lock) => {}
+            Event::PtyWrite(t) if tee::locked(&self.input_lock) || self.gate.blocks(t.len()) => {}
             Event::PtyWrite(text) => match self.sender.get() {
                 Some(ReplySink::Pty(s)) => {
                     let _ = s.send(Msg::Input(Cow::Owned(text.into_bytes())));
@@ -261,10 +265,13 @@ impl CaptureSource {
     }
 }
 
-/// Feeds the PTY tap's chunks to the OSC 7 watcher and the output tee (session logging), then (unless the legacy
-/// switch is set) parses them itself through the [`Feeder`] (TERM-008 / TERM-010).
+/// Feeds the PTY tap's chunks to the output filter (in-band transfers, XFER-101) first, on the raw bytes; what it
+/// leaves goes to the output tee (session logging) and the OSC 7 watcher, then (unless the legacy switch is set) is
+/// parsed through the [`Feeder`] (OSC filter + parser, TERM-008 / TERM-010). While a transfer runs neither the tee nor
+/// the OSC filter nor any parser sees its protocol bytes; when it ends they resume with the bytes after it.
 #[cfg(unix)]
 struct PtyObserver {
+    filter: filter::FilterReader,
     osc7: Osc7Watcher,
     tee: tee::TeeReader,
     feed: Option<PtyFeed>,
@@ -283,22 +290,28 @@ struct PtyFeed {
 
 #[cfg(unix)]
 impl myxterm_pty_tap::Observer for PtyObserver {
-    fn observe(&mut self, bytes: &[u8]) -> bool {
-        self.tee.observe(bytes);
-        self.osc7.observe(bytes);
+    fn observe(&mut self, bytes: &mut [u8]) -> myxterm_pty_tap::Verdict {
+        use myxterm_pty_tap::Verdict;
+        let keep = self.filter.filter(bytes);
+        if keep == 0 {
+            return Verdict::Taken;
+        }
+        let rest = &bytes[..keep];
+        self.tee.observe(rest);
+        self.osc7.observe(rest);
         let Some(f) = self.feed.as_mut().filter(|f| !f.broken) else {
-            return false;
+            return Verdict::Pass(keep);
         };
         let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let mut feeder = f.feeder.lock().unwrap_or_else(|e| e.into_inner());
             // Data lock only: alacritty holds this thread's lease (see myxterm-pty-tap).
             let mut t = f.term.lock_unfair();
-            feeder.feed(&mut *t, bytes);
+            feeder.feed(&mut *t, rest);
         }));
         if ok.is_err() {
             f.broken = true;
         }
-        true
+        Verdict::Parsed
     }
 
     fn consumed(&mut self) {
@@ -355,6 +368,9 @@ pub struct Session {
     /// Received-output observer mailbox (TERM-014); `None` where output can't be observed (Windows PTY).
     tee: Option<Arc<tee::Tee>>,
     input_lock: InputLock,
+    /// Output filter mailbox (in-band transfers, XFER-101); `None` where output can't be filtered (Windows PTY).
+    filter: Option<Arc<filter::FilterSlot>>,
+    gate: Arc<filter::WireGate>,
     /// The PTY tap's feeder (local PTYs on Unix), for flushing a synchronized update from the UI.
     feeder: Option<Arc<Mutex<Feeder>>>,
     /// OSC 8 targets behind the filter's handles; `None` where output isn't filtered (Windows local shells).
@@ -392,6 +408,7 @@ impl Session {
         let output_since_find = Arc::new(AtomicBool::new(false));
         let exit = Arc::new(Mutex::new(None));
         let input_lock = InputLock::default();
+        let gate = Arc::new(filter::WireGate::default());
         let listener = Listener {
             notify,
             sender: sender_cell.clone(),
@@ -399,6 +416,7 @@ impl Session {
             output: output_since_find.clone(),
             exit: exit.clone(),
             input_lock: input_lock.clone(),
+            gate: gate.clone(),
         };
 
         let mut env: HashMap<String, String> = cmd.env.iter().cloned().collect();
@@ -436,6 +454,8 @@ impl Session {
         #[cfg(unix)]
         let tee = Arc::new(tee::Tee::default());
         #[cfg(unix)]
+        let filter_slot = Arc::new(filter::FilterSlot::default());
+        #[cfg(unix)]
         let (feeder, links) = if own_pty_parser() {
             let links = Arc::new(LinkTable::new());
             (
@@ -452,6 +472,7 @@ impl Session {
             let notify = listener.notify.clone();
             let watcher = Osc7Watcher::new(cwd.clone(), Arc::new(move || notify(Notice::Cwd)));
             let observer = PtyObserver {
+                filter: filter::FilterReader::new(filter_slot.clone()),
                 osc7: watcher,
                 tee: tee::TeeReader::new(tee.clone()),
                 feed: feeder.clone().map(|feeder| PtyFeed {
@@ -465,9 +486,9 @@ impl Session {
         };
         // Windows: the ConPTY reader can't be wrapped (see myxterm-pty-tap), so its output can't be observed yet.
         #[cfg(unix)]
-        let tee = Some(tee);
+        let (tee, filter_slot) = (Some(tee), Some(filter_slot));
         #[cfg(not(unix))]
-        let tee = None;
+        let (tee, filter_slot) = (None, None);
         let event_loop = EventLoop::new(term.clone(), listener, pty, true, false)?;
         let sender = event_loop.channel();
         let _ = sender_cell.set(ReplySink::Pty(sender.clone()));
@@ -486,6 +507,8 @@ impl Session {
             exit,
             tee,
             input_lock,
+            filter: filter_slot,
+            gate,
             feeder,
             links,
             hover: Mutex::new(None),
@@ -516,6 +539,7 @@ impl Session {
         let output_since_find = Arc::new(AtomicBool::new(false));
         let exit = Arc::new(Mutex::new(None));
         let input_lock = InputLock::default();
+        let gate = Arc::new(filter::WireGate::default());
         let listener = Listener {
             notify,
             sender: sender_cell.clone(),
@@ -523,6 +547,7 @@ impl Session {
             output: output_since_find.clone(),
             exit: exit.clone(),
             input_lock: input_lock.clone(),
+            gate: gate.clone(),
         };
         let config = Config {
             scrolling_history: SCROLLBACK_LINES,
@@ -535,6 +560,8 @@ impl Session {
         let _ = sender_cell.set(ReplySink::Stream(tx.clone()));
         let tee = Arc::new(tee::Tee::default());
         let reader_tee = tee::TeeReader::new(tee.clone());
+        let filter_slot = Arc::new(filter::FilterSlot::default());
+        let reader_filter = filter::FilterReader::new(filter_slot.clone());
         let links = Arc::new(LinkTable::new());
         let handle = stream::start(
             spec,
@@ -544,6 +571,7 @@ impl Session {
             tx,
             rx,
             stream::OutputSide {
+                filter: reader_filter,
                 tee: reader_tee,
                 links: links.clone(),
             },
@@ -559,6 +587,8 @@ impl Session {
             exit,
             tee: Some(tee),
             input_lock,
+            filter: Some(filter_slot),
+            gate,
             feeder: None,
             links: Some(links),
             hover: Mutex::new(None),
@@ -570,12 +600,55 @@ impl Session {
         if tee::locked(&self.input_lock) {
             return;
         }
+        let bytes = bytes.into();
+        if self.gate.blocks(bytes.len()) {
+            return;
+        }
         match &self.io {
             Io::Pty { sender, .. } => {
-                let _ = sender.send(Msg::Input(bytes.into()));
+                let _ = sender.send(Msg::Input(bytes));
             }
-            Io::Stream(h) => h.write(bytes.into()),
+            Io::Stream(h) => h.write(bytes),
         }
+    }
+
+    /// Installs (or with `None` removes) the filter in front of the parser (in-band file transfers, XFER-101). Applies
+    /// from the next received chunk; never waits for the I/O thread. `Unsupported` where output can't be filtered
+    /// (local shells on Windows).
+    pub fn set_output_filter(&self, filter: Option<Box<dyn OutputFilter>>) -> std::io::Result<()> {
+        match &self.filter {
+            Some(f) => {
+                f.set(filter);
+                Ok(())
+            }
+            None => Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "output of local shells can't be filtered on this platform yet",
+            )),
+        }
+    }
+
+    /// Whether [`Session::set_output_filter`] works for this session.
+    pub fn can_filter_output(&self) -> bool {
+        self.filter.is_some()
+    }
+
+    /// A writer for protocol bytes that bypasses [`RawWriter::own_wire`] (but not the input lock).
+    pub fn raw_writer(&self) -> RawWriter {
+        let sink = match &self.io {
+            Io::Pty { sender, .. } => filter::RawSink::Pty(sender.clone()),
+            Io::Stream(h) => filter::RawSink::Stream(h.sender()),
+        };
+        RawWriter {
+            sink: Arc::new(sink),
+            gate: self.gate.clone(),
+            input_lock: self.input_lock.clone(),
+        }
+    }
+
+    /// Bytes of input dropped because a protocol owned the wire.
+    pub fn dropped_while_transferring(&self) -> u64 {
+        self.gate.dropped()
     }
 
     /// Installs (or with `None` removes) the observer of received output (session logging, TERM-014). It sees each
@@ -618,6 +691,12 @@ impl Session {
     /// Sends a serial BREAK of `duration` after any input already queued. Returns at once; fails on PTY sessions,
     /// on transports without BREAK (reported when the writer runs it) and when the session is closed.
     pub fn send_break(&self, duration: Duration) -> std::io::Result<()> {
+        if self.gate.blocks(0) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::ResourceBusy,
+                "a file transfer is using the connection",
+            ));
+        }
         match &self.io {
             Io::Pty { .. } => Err(std::io::Error::new(
                 std::io::ErrorKind::Unsupported,
@@ -1321,6 +1400,122 @@ mod tests {
         );
         assert!(s.links_filtered());
         assert!(s.jump_prompt(true) || snap.history == 0);
+    }
+
+    /// A stand-in for an in-band transfer (XFER-101): everything from `{` to `}` (across chunks) is protocol and taken
+    /// out; the rest is compacted to the front, like the ZMODEM engine does at a transfer's end.
+    #[derive(Default)]
+    struct Fence {
+        inside: bool,
+    }
+
+    impl OutputFilter for Fence {
+        fn filter(&mut self, chunk: &mut [u8]) -> usize {
+            let mut keep = 0;
+            for i in 0..chunk.len() {
+                let b = chunk[i];
+                match (self.inside, b) {
+                    (false, b'{') => self.inside = true,
+                    (true, b'}') => self.inside = false,
+                    (true, _) => {}
+                    (false, _) => {
+                        chunk[keep] = b;
+                        keep += 1;
+                    }
+                }
+            }
+            keep
+        }
+    }
+
+    /// Output with a "transfer" in the middle that carries OSC 133 / OSC 8 bytes of its own: none of them may reach
+    /// the OSC filter or the grid; the link before it and the prompt after it must.
+    const FENCED: &[u8] = b"pre \x1b]8;;http://a.example/\x07L1\x1b]8;;\x07 {\x1b]133;A\x07\x1b]8;;http://evil.example/\x07EVIL\x1b]133;D;1\x07} post\x1b]133;A\x07$ done";
+
+    fn check_fenced(s: &Session) {
+        assert!(wait_for(s, "done"));
+        let snap = s.snapshot(&Palette::default());
+        let all: String = snap.lines.iter().map(|l| l.text.as_str()).collect();
+        assert!(!all.contains("EVIL"), "{all}");
+        assert!(all.contains("pre L1  post$ done"), "{all}");
+        assert_eq!(snap.lines.iter().filter(|l| l.mark.prompt).count(), 1);
+        assert!(snap.lines.iter().all(|l| l.mark.exit.is_none()));
+        let row = snap
+            .lines
+            .iter()
+            .position(|l| l.text.contains("post"))
+            .unwrap();
+        let text = &snap.lines[row].text;
+        let at = |needle: &str| {
+            s.link_at(text.find(needle).unwrap() as u16, row as u16)
+                .map(|h| h.uri)
+        };
+        assert_eq!(at("L1").as_deref(), Some("http://a.example/"));
+        assert_eq!(at("post"), None, "a link opened inside the transfer leaked");
+    }
+
+    /// XFER-101 + TERM-008/010 on a stream session: the transfer filter sees raw bytes first, the OSC filter only
+    /// what it leaves, and both resume after the transfer.
+    #[test]
+    fn a_stream_transfer_hides_its_bytes_from_the_osc_filter() {
+        let (tx, rx) = mpsc::channel::<Vec<u8>>();
+        struct Chan(mpsc::Receiver<Vec<u8>>, Vec<u8>);
+        impl std::io::Read for Chan {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                if self.1.is_empty() {
+                    match self.0.recv() {
+                        Ok(b) => self.1 = b,
+                        Err(_) => return Ok(0),
+                    }
+                }
+                let n = self.1.len().min(buf.len());
+                buf[..n].copy_from_slice(&self.1[..n]);
+                self.1.drain(..n);
+                Ok(n)
+            }
+        }
+        let rx = std::sync::Mutex::new(Some(rx));
+        let spec = StreamSpec {
+            connecting: None,
+            connect: Box::new(move || {
+                Ok(Stream {
+                    reader: Box::new(Chan(rx.lock().unwrap().take().unwrap(), Vec::new())),
+                    writer: Box::new(std::io::sink()),
+                    control: Arc::new(NoControl),
+                    banner: None,
+                })
+            }),
+        };
+        let s = Session::spawn_stream(spec, size(), |_| {}).expect("spawn");
+        s.set_output_filter(Some(Box::new(Fence::default())))
+            .expect("filter");
+        // Split everywhere that matters: inside the transfer's own OSCs and right at its edges.
+        for chunk in FENCED.chunks(7) {
+            tx.send(chunk.to_vec()).unwrap();
+        }
+        check_fenced(&s);
+    }
+
+    /// The same through the PTY tap (local shells on Unix): transfer filter, then the session's own OSC filter.
+    #[cfg(unix)]
+    #[test]
+    fn a_pty_transfer_hides_its_bytes_from_the_osc_filter() {
+        let mut script = String::from("read x; printf '");
+        for b in FENCED {
+            script += &format!("\\{:03o}", b);
+        }
+        script.push('\'');
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec!["-c".into(), script],
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), |_| {}).expect("spawn");
+        s.set_output_filter(Some(Box::new(Fence::default())))
+            .expect("filter");
+        // The filter is in place before the shell prints anything (it waits for this line).
+        s.write(b"\r".to_vec());
+        check_fenced(&s);
     }
 
     #[test]

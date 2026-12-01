@@ -109,6 +109,11 @@ impl Handle {
         }
     }
 
+    /// The writer queue, for protocol bytes ([`crate::RawWriter`]).
+    pub(crate) fn sender(&self) -> SyncSender<Out> {
+        self.tx.clone()
+    }
+
     pub(crate) fn resize(&self, size: Size) {
         *self.shared.size.lock().unwrap_or_else(|e| e.into_inner()) = size;
         self.shared.resize_pending.store(true, Ordering::Release);
@@ -158,8 +163,10 @@ impl Handle {
 }
 
 /// Starts the reader thread (which connects, then starts the writer). Returns the session's handle.
-/// Where received output goes besides the grid: the session-log tee and the OSC 8 link table.
+/// Where received output goes besides the grid: the in-band transfer filter (first, on the raw bytes), the
+/// session-log tee and the OSC 8 link table.
 pub(crate) struct OutputSide {
+    pub filter: crate::filter::FilterReader,
     pub tee: crate::tee::TeeReader,
     pub links: Arc<LinkTable>,
 }
@@ -173,7 +180,6 @@ pub(crate) fn start(
     rx: Receiver<Out>,
     out: OutputSide,
 ) -> io::Result<Handle> {
-    let OutputSide { tee, links } = out;
     let shared = Arc::new(Shared {
         closed: AtomicBool::new(false),
         control: OnceLock::new(),
@@ -185,7 +191,7 @@ pub(crate) fn start(
     let reader_shared = shared.clone();
     std::thread::Builder::new()
         .name("myxterm-stream-read".into())
-        .spawn(move || reader(spec, term, listener, reader_shared, rx, tee, links))?;
+        .spawn(move || reader(spec, term, listener, reader_shared, rx, out))?;
     Ok(Handle { tx, shared })
 }
 
@@ -228,9 +234,13 @@ fn reader(
     listener: Listener,
     shared: Arc<Shared>,
     rx: Receiver<Out>,
-    mut tee: crate::tee::TeeReader,
-    links: Arc<LinkTable>,
+    out: OutputSide,
 ) {
+    let OutputSide {
+        mut filter,
+        mut tee,
+        links,
+    } = out;
     // Filter + parser + OSC 133 marks (TERM-008, TERM-010).
     let mut parser = Feeder::new(links);
     if let Some(msg) = &spec.connecting {
@@ -288,20 +298,24 @@ fn reader(
         match reader.read(&mut buf) {
             Ok(0) => break Some("closed by the remote end".to_string()),
             Ok(n) => {
-                // The output tee (session logging) sees exactly what the parser gets, before it.
-                tee.observe(&buf[..n]);
-                let mut t = term.lock();
-                // A bug in the feeder ends this session with a reason instead of a silently dead tab (R2 S7).
-                let fed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    parser.feed(&mut *t, &buf[..n]);
-                }));
-                drop(t);
-                if fed.is_err() {
-                    break Some("terminal engine error (output parser)".to_string());
-                }
-                // Unless every byte went into an open synchronized update, the screen changed.
-                if parser.sync_bytes_count() < n {
-                    listener.send_event(Event::Wakeup);
+                // An in-band transfer (ZMODEM) takes its bytes out first, before the OSC filter or the parser sees
+                // anything; the output tee (session logging) sees exactly what the parser gets, before it.
+                let keep = filter.filter(&mut buf[..n]);
+                if keep > 0 {
+                    tee.observe(&buf[..keep]);
+                    let mut t = term.lock();
+                    // A bug in the feeder ends this session with a reason instead of a silently dead tab (R2 S7).
+                    let fed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        parser.feed(&mut *t, &buf[..keep]);
+                    }));
+                    drop(t);
+                    if fed.is_err() {
+                        break Some("terminal engine error (output parser)".to_string());
+                    }
+                    // Unless every byte went into an open synchronized update, the screen changed.
+                    if parser.sync_bytes_count() < keep {
+                        listener.send_event(Event::Wakeup);
+                    }
                 }
             }
             Err(e)

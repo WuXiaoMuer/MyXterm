@@ -2314,11 +2314,19 @@ id = "XFER-101"
 name = "In-band ZMODEM/XMODEM/YMODEM transfers (rz/sz) in SSH, telnet and serial terminals"
 area = "files"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
-notes = "MobaXterm experimental Z-modem (8.6) via lrzsz plugin. Needed for serial-only devices (firmware/config upload)."
+notes = "v0.1 (2026-11-30, design review ZMODEM_R1): ZMODEM only (new crate myxterm-zmodem over zmodem2 =0.7.3). Detection of a waiting sz/rz (hex header + CRC, cheap per chunk, offer withdrawn by any other output, handshake hidden), in-pane card (no Enter default, second press on PROD), downloads into Downloads or a chosen folder (sanitized names, never overwrite, temp file + hard-link commit, quarantine/MotW, SHA-256 shown), uploads of chosen files, progress strip, Ctrl+C cancel with abort + drain, extra escaping for ssh/telnet escape characters in the chain. Session output filter + wire gate in myxterm-terminal (PTY on macOS/Linux and every stream backend). Tested: unit + loopback engine tests; lrzsz sz/rz through a PTY and a stream (Linux CI, incl. 50 MiB and 200 files). Not done: XMODEM/YMODEM (no in-band signature; needs explicit commands), local shells on Windows (no output filter), session-log line per file, telnet BINARY negotiation during a transfer (telnet not verified), free-disk check, keyboard accept of the card, screen-reader announcements, on-screen check of the card (not verified). MobaXterm experimental Z-modem (8.6) via lrzsz plugin. Needed for serial-only devices (firmware/config upload)."
+acceptance = '''
+1. `sz` and `rz` from lrzsz interoperate through a PTY session and a stream session: 0 B, 1 B, 1 MiB, 50 MiB and 200 files arrive byte-identical in both directions. [linux]
+2. Nothing is written or read before the user accepts the in-pane card; a printed header followed by other output is not offered; PROD needs a second press at least 1 s later. [all]
+3. Remote file names never leave the destination folder, never replace an existing file, and lose control, bidi and zero-width characters and Windows device names; downloads appear only when complete. [all]
+4. Cancel at any time sends the abort sequence, removes the partial file, and the terminal shows later output normally. [all]
+5. With no transfer, the filter costs no allocation per chunk and parser throughput stays within noise. [all]
+Ambiguity: XMODEM/YMODEM have no in-band announcement; their trigger (explicit commands) is not specified yet.
+'''
 
 [[feature]]
 id = "XFER-102"

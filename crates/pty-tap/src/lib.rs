@@ -3,8 +3,9 @@
 //! `alacritty_terminal` 0.26 ignores OSC 7 and exposes no hook for it, and its `EventLoop` is generic only over the
 //! PTY. So the loop gets [`TapPty`] instead of the bare PTY: its reader reads from a duplicate of the PTY descriptor
 //! (same open file description, so the same non-blocking flag and readiness) and hands each chunk to the observer
-//! before returning it, or lets it consume them (it parses them itself; see [`Observer`]). Polling, writing,
-//! resizing and child events go to the real PTY unchanged. Unix only: on Windows the ConPTY reader can't be duplicated.
+//! before returning it, or lets it take them (see [`Observer`]): it may parse them itself, or take protocol bytes out
+//! (in-band file transfers). Polling, writing, resizing and child events go to the real PTY unchanged. Unix only: on
+//! Windows the ConPTY reader can't be duplicated.
 //!
 //! This crate exists so that the one `unsafe` item it needs, forwarding alacritty's `unsafe fn register`, lives in
 //! ~100 reviewed lines and `myxterm-terminal` stays `#![forbid(unsafe_code)]` (design review PTY_TAP_AND_FILES_R1,
@@ -24,17 +25,31 @@ mod unix {
     /// Sees the PTY output, chunk by chunk, in stream order, exactly once, before the VT parser does.
     ///
     /// Contract: runs on the PTY thread inside alacritty's `pty_read`, where alacritty holds only the terminal's
-    /// *lease* (`FairMutex::lease`), never its data lock, until a read returns bytes. It must not allocate per byte.
+    /// *lease* (`FairMutex::lease`), never its data lock, until a read returns bytes. It must be cheap, must not block
+    /// and must not allocate per byte.
     ///
-    /// An observer either only watches (returns `false`: the bytes go on to alacritty's parser, as before) or
-    /// **consumes** them (returns `true`): it parses them itself, under `FairMutex::lock_unfair` (never `lock`, which
-    /// would wait for the lease held by this very thread). Consumed bytes are never returned to alacritty: after up to
-    /// [`CONSUME_BUDGET`] bytes the read reports `WouldBlock`, so alacritty's loop has nothing to parse and goes back
-    /// to polling (level-triggered: remaining bytes wake it again). A mode is fixed for the observer's lifetime.
+    /// For each chunk the observer returns a [`Verdict`]:
+    /// - [`Verdict::Pass`]`(n)`: alacritty's parser gets the first `n` bytes of the chunk, which the observer may have
+    ///   rewritten in place (an in-band transfer takes its protocol bytes out); `bytes.len()` passes it unchanged.
+    /// - [`Verdict::Parsed`]: the observer parsed the chunk itself, under `FairMutex::lock_unfair` (never `lock`, which
+    ///   would wait for the lease held by this very thread). Parsed bytes are never returned to alacritty: after up to
+    ///   [`CONSUME_BUDGET`] bytes the read reports `WouldBlock`, so alacritty's loop has nothing to parse and goes back
+    ///   to polling (level-triggered: remaining bytes wake it again).
+    /// - [`Verdict::Taken`] (or `Pass(0)`): the chunk held nothing for any parser (a transfer is running). The read
+    ///   returns `WouldBlock` at once, so alacritty's loop gets to write the transfer's replies or a cancel before it
+    ///   reads on.
     pub trait Observer: Send + 'static {
-        fn observe(&mut self, bytes: &[u8]) -> bool;
-        /// Called once per read call that consumed bytes, before it returns (e.g. to send one redraw wake-up).
+        fn observe(&mut self, bytes: &mut [u8]) -> Verdict;
+        /// Called once per read call that parsed bytes, before it returns (e.g. to send one redraw wake-up).
         fn consumed(&mut self) {}
+    }
+
+    /// What became of one chunk (see [`Observer`]).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Verdict {
+        Pass(usize),
+        Parsed,
+        Taken,
     }
 
     /// Bytes a consuming observer takes per read call (alacritty's own `MAX_LOCKED_READ` is 64 KiB too).
@@ -66,16 +81,31 @@ mod unix {
                     // EOF and errors pass through untouched, before the observer sees anything.
                     Ok(0) => return Ok(0),
                     Err(e) => return Err(e),
-                    Ok(n) => {
-                        if !self.observer.observe(&buf[..n]) {
-                            return Ok(n);
+                    Ok(n) => match self.observer.observe(&mut buf[..n]) {
+                        Verdict::Pass(keep) if keep > 0 => {
+                            if consumed > 0 {
+                                self.observer.consumed();
+                            }
+                            return Ok(keep.min(n));
                         }
-                        consumed += n;
-                        if consumed >= CONSUME_BUDGET {
-                            self.observer.consumed();
+                        // The observer took the whole chunk. `Ok(0)` would mean end of file, and reading on here
+                        // would keep alacritty's loop (and the terminal lease it holds) busy for as long as the remote
+                        // keeps sending, with no chance to write a transfer's replies or a cancel. "Would block" hands
+                        // control back to the loop; its poller is level-triggered, so pending data wakes it again.
+                        Verdict::Pass(_) | Verdict::Taken => {
+                            if consumed > 0 {
+                                self.observer.consumed();
+                            }
                             return Err(io::ErrorKind::WouldBlock.into());
                         }
-                    }
+                        Verdict::Parsed => {
+                            consumed += n;
+                            if consumed >= CONSUME_BUDGET {
+                                self.observer.consumed();
+                                return Err(io::ErrorKind::WouldBlock.into());
+                            }
+                        }
+                    },
                 }
             }
         }
@@ -155,7 +185,7 @@ mod unix {
 }
 
 #[cfg(unix)]
-pub use unix::{CONSUME_BUDGET, Observer, TapPty, TapReader};
+pub use unix::{CONSUME_BUDGET, Observer, TapPty, TapReader, Verdict};
 
 #[cfg(all(test, unix))]
 mod tests {
@@ -170,9 +200,9 @@ mod tests {
 
     struct Consume(Seen);
     impl Observer for Consume {
-        fn observe(&mut self, bytes: &[u8]) -> bool {
+        fn observe(&mut self, bytes: &mut [u8]) -> Verdict {
             self.0.0.lock().unwrap().0.extend_from_slice(bytes);
-            true
+            Verdict::Parsed
         }
         fn consumed(&mut self) {
             self.0.0.lock().unwrap().1 += 1;
@@ -181,9 +211,32 @@ mod tests {
 
     struct Watch(Seen);
     impl Observer for Watch {
-        fn observe(&mut self, bytes: &[u8]) -> bool {
+        fn observe(&mut self, bytes: &mut [u8]) -> Verdict {
             self.0.0.lock().unwrap().0.extend_from_slice(bytes);
-            false
+            Verdict::Pass(bytes.len())
+        }
+    }
+
+    /// An in-band transfer: drops every `#` and moves what is left to the front; takes chunks of `#` only.
+    struct Transfer(Seen);
+    impl Observer for Transfer {
+        fn observe(&mut self, bytes: &mut [u8]) -> Verdict {
+            self.0.0.lock().unwrap().0.extend_from_slice(bytes);
+            let mut keep = 0;
+            for i in 0..bytes.len() {
+                if bytes[i] != b'#' {
+                    bytes[keep] = bytes[i];
+                    keep += 1;
+                }
+            }
+            if keep == 0 {
+                Verdict::Taken
+            } else {
+                Verdict::Pass(keep)
+            }
+        }
+        fn consumed(&mut self) {
+            self.0.0.lock().unwrap().1 += 1;
         }
     }
 
@@ -241,5 +294,25 @@ mod tests {
         assert_eq!(&buf[..n], b"hello");
         assert_eq!(seen.0.lock().unwrap().0, b"hello");
         assert_eq!(r.read(&mut buf).unwrap_err().kind(), ErrorKind::WouldBlock);
+    }
+
+    #[test]
+    fn a_transfer_observer_rewrites_or_takes_chunks_and_yields_at_once() {
+        let (mut w, file) = pair();
+        let seen = Seen::default();
+        let mut r = TapReader::new_for_test(file, Transfer(seen.clone()));
+        let mut buf = [0u8; 64];
+        // Protocol bytes only: nothing for the parser, and the read yields after this one chunk (no EOF, no loop).
+        w.write_all(b"####").unwrap();
+        assert_eq!(r.read(&mut buf).unwrap_err().kind(), ErrorKind::WouldBlock);
+        assert_eq!(seen.0.lock().unwrap().0, b"####");
+        // A chunk that ends a transfer: the text after it is moved to the front and only it reaches the parser.
+        w.write_all(b"##$ ").unwrap();
+        let n = r.read(&mut buf).unwrap();
+        assert_eq!(&buf[..n], b"$ ");
+        // Nothing was parsed by the observer, so no wake-up.
+        assert_eq!(seen.0.lock().unwrap().1, 0);
+        drop(w);
+        assert_eq!(r.read(&mut buf).unwrap(), 0);
     }
 }
