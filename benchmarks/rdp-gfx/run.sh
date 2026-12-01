@@ -12,7 +12,7 @@ ROOT="$(git rev-parse --show-toplevel)"
 OUT="${1:-$ROOT/target/rdp-gfx-bench}"
 IMAGE="${RDP_BENCH_IMAGE:-debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2}"
 NAME=myxterm-rdp-bench
-export MYXTERM_RDP_BENCH_ROUNDS="${MYXTERM_RDP_BENCH_ROUNDS:-2}"
+export MYXTERM_RDP_BENCH_ROUNDS="${MYXTERM_RDP_BENCH_ROUNDS:-3}"
 export MYXTERM_RDP_BENCH_SIZES="${MYXTERM_RDP_BENCH_SIZES:-1920x1080,3840x2160}"
 sizes=$(echo "$MYXTERM_RDP_BENCH_SIZES" | tr ',' '\n' | wc -l)
 n=$((MYXTERM_RDP_BENCH_ROUNDS * sizes * 2))
@@ -48,6 +48,8 @@ docker logs "$NAME" 2>&1 | grep -E '^(xrdp|xorgxrdp|ffmpeg)\s' || true
 
 MYXTERM_RDP_BENCH=1 MYXTERM_RDP_BENCH_USERS="$users" MYXTERM_RDP_TEST_PASSWORD="$pw" \
 MYXTERM_RDP_BENCH_CTL="$CTL" MYXTERM_RDP_BENCH_OUT="$OUT" \
+MYXTERM_RDP_BENCH_SERVER_LOG="docker exec $NAME cat /var/log/xrdp.log" \
+MYXTERM_RDP_BENCH_GFX_MARK="egfx created" \
   cargo test --release --manifest-path "$ROOT/engines/rdp-engine/Cargo.toml" --locked \
   ${CARGO_TARGET_DIR:+--target-dir "$CARGO_TARGET_DIR"} --test gfx_bench -- --ignored --nocapture
 
