@@ -1485,24 +1485,8 @@ fn capitalize(s: &str) -> String {
 /// link at the path's place.
 fn write_private(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
-    if std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink()) {
-        return Err(std::io::Error::other("the file is a link"));
-    }
-    let mut o = std::fs::OpenOptions::new();
-    o.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        o.mode(0o600);
-    }
-    let mut f = o.open(path)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        f.set_permissions(std::fs::Permissions::from_mode(0o600))?;
-    }
-    f.write_all(data)?;
-    f.sync_data()
+    // Private temp file, synced, renamed into place: no truncate-then-write, no link followed (R1 S9).
+    myxterm_sessionlog::save_atomic(path, |w| w.write_all(data))
 }
 
 impl Render for RunOnView {

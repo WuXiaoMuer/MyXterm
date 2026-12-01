@@ -235,6 +235,9 @@ pub struct KeyFileEntry {
     /// The `.pub` file holds a different key than the private file: `key` is then the private file's public half, and
     /// the `.pub` must not be offered for copying or deploying (KEY_MANAGER_R2 M3).
     pub public_conflict: bool,
+    /// `key` was read from the private file itself (OpenSSH envelope, PPK public lines), not only from a `.pub`. Only
+    /// such keys are offered for deploying (KEY_MANAGER_R3 M2): a `.pub` next to a PEM key can't be cross-checked.
+    pub key_from_private: bool,
     /// Something the user should know (unparseable `.pub`, `.pub` that does not match the private key …).
     pub problems: Vec<String>,
 }
@@ -372,6 +375,7 @@ pub fn scan_key_dir(dir: &Path) -> io::Result<KeyScan> {
             format: g.format,
             encrypted: g.encrypted,
             public_conflict,
+            key_from_private: g.private_public.is_some(),
             // The private file's own public half wins over a possibly planted `.pub` (KEY_MANAGER_R2 M3).
             key: g.private_public.or(g.public_key),
             certificate: g.cert,
@@ -1035,6 +1039,9 @@ mod tests {
         assert!(by("a").public_conflict);
         assert_eq!(by("a").key.as_ref().unwrap().sha256, a.info.sha256);
         assert!(!by("b").public_conflict);
+        assert!(by("b").key_from_private);
+        // A PEM key's public half can't be read without decrypting: its .pub is not trusted for deploying.
+        assert!(!by("legacy").key_from_private);
         assert_eq!(by("legacy").format, Some(KeyFormat::Pem));
         assert_eq!(by("legacy").encrypted, Some(true));
         assert!(!by("broken").problems.is_empty());

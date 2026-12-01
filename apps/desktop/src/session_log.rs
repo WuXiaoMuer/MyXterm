@@ -1,9 +1,10 @@
 //! Session logging in the app (TERM-014): what a pane's log is doing, the names its file template sees, and what
 //! the user is told. The writing itself is `myxterm-sessionlog`; the pane wiring is in `terminal_view.rs`.
 
+use crate::app_settings::LogSettings;
 use crate::terminal_view::Identity;
 use myxterm_sessionlog::{Event, Names};
-use myxterm_sessions::Entry;
+use myxterm_sessions::{Entry, LogFormat, LogMode, LogOptions, LogStamps};
 use std::path::PathBuf;
 
 /// A pane's log, as the identity strip shows it.
@@ -51,7 +52,85 @@ pub fn on_event(e: &Event) -> (Option<LogState>, Option<Tell>) {
             (Some(LogState::On(path.clone())), Some(tell))
         }
         Event::Stopped { .. } => (None, None),
+        Event::Note(m) => (None, Some(Tell::Info(m.clone()))),
     }
+}
+
+/// How a pane logs: whether it starts by itself, and with which settings.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Effective {
+    /// Start logging when the pane opens.
+    pub auto: bool,
+    pub settings: LogSettings,
+}
+
+/// The app's log settings with a saved session's own settings over them, field by field (TERM-014). The one way a
+/// pane gets log settings: the automatic start, Pane → Start or stop logging and the editor's preview all use it
+/// (SESSION_LOGGING_R1 M7). `forced` (a policy requiring logs for PROD) wins over the session's "never"; "never" only
+/// means "not automatically", so a manual start still uses the session's folder and name.
+pub fn effective(global: &LogSettings, per: Option<&LogOptions>, forced: bool) -> Effective {
+    let mut s = global.clone();
+    s.sub_folder = None;
+    s.resume = None;
+    let Some(o) = per else {
+        return Effective {
+            auto: global.enabled || forced,
+            settings: s,
+        };
+    };
+    let auto = forced
+        || match o.mode {
+            LogMode::Follow => global.enabled,
+            LogMode::Always => true,
+            LogMode::Never => false,
+        };
+    if let Some(f) = o.folder.as_deref().map(str::trim).filter(|f| !f.is_empty()) {
+        if o.folder_is_absolute() {
+            s.folder = f.to_string();
+        } else {
+            s.sub_folder = Some(f.to_string());
+        }
+    }
+    if let Some(t) = o
+        .template
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+    {
+        s.template = t.to_string();
+    }
+    if let Some(x) = o.if_exists {
+        s.if_exists = x;
+    }
+    if let Some(f) = o.format {
+        s.format = match f {
+            LogFormat::Plain => crate::app_settings::LogFormat::Plain,
+            LogFormat::Raw => crate::app_settings::LogFormat::Raw,
+        };
+    }
+    if let Some(t) = o.timestamps {
+        s.timestamps = match t {
+            LogStamps::Off => crate::app_settings::LogStamps::Off,
+            LogStamps::Local => crate::app_settings::LogStamps::Local,
+            LogStamps::Utc => crate::app_settings::LogStamps::Utc,
+        };
+    }
+    Effective { auto, settings: s }
+}
+
+/// The full path a log would get now with `settings` (the editor's preview). Uses the same template expansion and
+/// folder rules as a real log; a file that exists gets a number (or is appended to) when the log starts.
+pub fn preview_path(settings: &LogSettings, names: &Names) -> Result<PathBuf, String> {
+    let root = settings.root()?;
+    let rel = myxterm_sessionlog::expand(
+        &settings.template,
+        names,
+        &jiff::ZonedDateTime::now(),
+        std::process::id(),
+        myxterm_sessionlog::Os::CURRENT,
+    )
+    .map_err(|e| format!("file name: {e}"))?;
+    Ok(root.join(rel))
 }
 
 fn bytes_text(n: u64) -> String {
@@ -79,6 +158,13 @@ pub fn names_for(identity: &Identity, entry: Option<&Entry>, title: &str) -> Nam
             None => (label.clone(), String::new()),
         },
     };
+    // {port}: the port the pane connects to (22 / 23 when none was given).
+    let port = match identity {
+        Identity::Ssh(t) => t.port.unwrap_or(22).to_string(),
+        Identity::Telnet { port, .. } => port.to_string(),
+        Identity::Mosh { .. } => entry.and_then(|e| e.port).unwrap_or(22).to_string(),
+        Identity::Local { .. } | Identity::Serial { .. } => String::new(),
+    };
     match entry {
         Some(e) => Names {
             folder: e.folder.join("/"),
@@ -89,12 +175,14 @@ pub fn names_for(identity: &Identity, entry: Option<&Entry>, title: &str) -> Nam
             },
             user: e.user.clone().filter(|u| !u.is_empty()).unwrap_or(user),
             session: e.name.clone(),
+            port,
         },
         None => Names {
             folder: String::new(),
             host,
             user,
             session: title.to_string(),
+            port,
         },
     }
 }
@@ -216,6 +304,107 @@ mod tests {
             "x",
         );
         assert_eq!(serial.host, "cu.usbserial-1");
+        assert_eq!(serial.port, "");
+        assert_eq!(names_for(&ssh(), None, "x").port, "22");
+    }
+
+    fn global() -> LogSettings {
+        LogSettings {
+            enabled: false,
+            folder: std::env::temp_dir()
+                .join("myxterm-logs")
+                .to_string_lossy()
+                .into_owned(),
+            ..LogSettings::default()
+        }
+    }
+
+    /// TERM-014: session fields win one by one; absent ones follow the app.
+    #[test]
+    fn session_settings_override_the_app_field_by_field() {
+        let g = global();
+        let none = effective(&g, None, false);
+        assert!(!none.auto);
+        assert_eq!(none.settings, g);
+        let follow = effective(&g, Some(&LogOptions::default()), false);
+        assert_eq!(follow, none, "an empty table is the app settings");
+        let o = LogOptions {
+            mode: LogMode::Always,
+            folder: Some("DC-East/Core".into()),
+            template: Some("{host}.log".into()),
+            if_exists: Some(myxterm_sessions::LogIfExists::Append),
+            format: Some(LogFormat::Raw),
+            timestamps: Some(LogStamps::Utc),
+        };
+        let e = effective(&g, Some(&o), false);
+        assert!(e.auto, "always starts even with the app switch off");
+        assert_eq!(
+            e.settings.folder, g.folder,
+            "a relative folder stays inside"
+        );
+        assert_eq!(e.settings.sub_folder.as_deref(), Some("DC-East/Core"));
+        assert_eq!(e.settings.template, "{host}.log");
+        assert_eq!(e.settings.if_exists, myxterm_sessions::LogIfExists::Append);
+        assert_eq!(e.settings.format, crate::app_settings::LogFormat::Raw);
+        assert_eq!(e.settings.timestamps, crate::app_settings::LogStamps::Utc);
+        assert_eq!(e.settings.lock_input, g.lock_input, "not overridable");
+        let root = e.settings.root().expect("root");
+        assert!(root.starts_with(std::env::temp_dir().join("myxterm-logs")));
+        assert!(root.ends_with("DC-East/Core"));
+        // Only the template changes; everything else follows the app.
+        let t = LogOptions {
+            template: Some("{session}.txt".into()),
+            ..LogOptions::default()
+        };
+        let e = effective(&g, Some(&t), false);
+        assert_eq!(e.settings.template, "{session}.txt");
+        assert_eq!(e.settings.format, g.format);
+        assert!(!e.auto);
+    }
+
+    #[test]
+    fn never_means_not_automatically_and_policy_wins() {
+        let g = LogSettings {
+            enabled: true,
+            ..global()
+        };
+        let never = LogOptions {
+            mode: LogMode::Never,
+            template: Some("{host}.log".into()),
+            ..LogOptions::default()
+        };
+        let e = effective(&g, Some(&never), false);
+        assert!(!e.auto, "never beats the app switch");
+        assert_eq!(
+            e.settings.template, "{host}.log",
+            "a manual start uses the session's name"
+        );
+        assert!(
+            effective(&g, Some(&never), true).auto,
+            "a PROD policy beats never"
+        );
+        assert!(effective(&global(), None, true).auto);
+    }
+
+    #[test]
+    fn the_preview_is_the_real_expansion() {
+        let g = global();
+        let o = LogOptions {
+            folder: Some("Lab".into()),
+            template: Some("{host}_{port}".into()),
+            ..LogOptions::default()
+        };
+        let e = effective(&g, Some(&o), false);
+        let n = names_for(&ssh(), None, "x");
+        let p = preview_path(&e.settings, &n).expect("preview");
+        assert_eq!(
+            p,
+            std::env::temp_dir()
+                .join("myxterm-logs")
+                .join("Lab")
+                .join("core1.example.test_22.log"),
+            "same folder rules and forced .log as a real log"
+        );
     }
 
     #[test]

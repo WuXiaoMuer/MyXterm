@@ -29,6 +29,14 @@ pub(crate) trait LogFile: Write + Send {
     /// Errors when the file is no longer reachable at its path (deleted, folder removed, replaced).
     fn check(&self) -> io::Result<()>;
     fn path(&self) -> &Path;
+    /// The appended file doesn't end with a line end.
+    fn needs_newline(&self) -> bool {
+        false
+    }
+    /// A one-time notice about the file (see [`Event::Note`](crate::Event::Note)).
+    fn take_note(&mut self) -> Option<String> {
+        None
+    }
 }
 
 /// Creates log files: `part` 0 is the first file of a run, 1… the rotated ones; `fresh` starts a new run (a retry,
@@ -71,6 +79,33 @@ impl Stamper {
     }
 }
 
+impl Stamper {
+    /// Now, ISO 8601 with offset (UTC when line stamps are UTC), for header and footer lines.
+    fn now_text(&self) -> String {
+        let now = jiff::Timestamp::now();
+        match self.mode {
+            Timestamps::Utc => now.strftime("%Y-%m-%dT%H:%M:%SZ").to_string(),
+            _ => now
+                .to_zoned_datetime(jiff::tz::TimeZone::system())
+                .strftime("%Y-%m-%dT%H:%M:%S%:z")
+                .to_string(),
+        }
+    }
+}
+
+/// Why a header line is written.
+#[derive(Clone, Copy)]
+enum Mark {
+    /// The first file of a pane's log.
+    Started,
+    /// A later file of the same pane (reconnect) or the same file continued.
+    Continued,
+    /// The next file after a size rotation.
+    Part(u32),
+    /// A retry after a failure; `n` bytes were lost.
+    Resumed(u64),
+}
+
 /// The file side, split from the plain converter so the converter's callback can borrow it.
 struct Out {
     opener: Box<dyn Opener>,
@@ -87,17 +122,63 @@ struct Out {
     /// First error inside a batch (later writes are skipped).
     error: Option<io::Error>,
     shared: Arc<Shared>,
+    /// Header and footer lines (plain only), with the session label.
+    header: Option<String>,
 }
 
 impl Out {
     fn open(&mut self, part: u32, fresh: bool) -> io::Result<()> {
-        let f = self.opener.open(part, fresh)?;
+        let mut f = self.opener.open(part, fresh)?;
+        let note = f.take_note();
+        let glue = f.needs_newline();
         self.path = Some(f.path().to_path_buf());
         self.file = Some(BufWriter::with_capacity(crate::BUF_CAP, f));
         self.part = part;
         self.in_file = 0;
         self.since_check = 0;
         self.at_line_start = true;
+        if let Some(n) = note {
+            self.shared.emit(Event::Note(n));
+        }
+        if glue && self.header.is_some() {
+            self.put(b"\n")?;
+        }
+        Ok(())
+    }
+
+    /// `=== MyXterm log · session "x" · ops@h:22 · started 2026-11-30T14:03:07+01:00 ===` (plain logs with headers).
+    fn header_line(&mut self, mark: Mark) -> io::Result<()> {
+        let Some(label) = self.header.clone() else {
+            return Ok(());
+        };
+        let now = self.stamps.now_text();
+        let what = match mark {
+            Mark::Started => format!("started {now}"),
+            Mark::Continued => format!("continued {now}"),
+            Mark::Part(n) => format!("part {} · {now}", n + 1),
+            Mark::Resumed(0) => format!("logging resumed {now}"),
+            Mark::Resumed(n) => {
+                format!("logging resumed {now} · {n} bytes received meanwhile are missing")
+            }
+        };
+        self.end_partial_line()?;
+        let line = format!("=== MyXterm log · {label} · {what} ===\n");
+        self.put(line.as_bytes())
+    }
+
+    fn footer_line(&mut self) -> io::Result<()> {
+        if self.header.is_none() || self.file.is_none() {
+            return Ok(());
+        }
+        let line = format!("=== MyXterm log · ended {} ===\n", self.stamps.now_text());
+        self.end_partial_line()?;
+        self.put(line.as_bytes())
+    }
+
+    fn end_partial_line(&mut self) -> io::Result<()> {
+        if !self.at_line_start && self.in_file > 0 {
+            self.put(b"\n")?;
+        }
         Ok(())
     }
 
@@ -111,6 +192,7 @@ impl Out {
             f.get_ref().check()?;
         }
         self.open(self.part + 1, false)?;
+        self.header_line(Mark::Part(self.part))?;
         if let Some(p) = &self.path {
             self.shared.emit(Event::Rotated { path: p.clone() });
         }
@@ -188,11 +270,20 @@ pub(crate) struct Writer {
     format: Format,
     plain: PlainText,
     out: Out,
+    /// This pane already had a log file (reconnect): the header says "continued".
+    continued: bool,
 }
 
 impl Writer {
-    pub(crate) fn new(opener: Box<dyn Opener>, config: &Config, shared: Arc<Shared>) -> Writer {
+    pub(crate) fn new(
+        opener: Box<dyn Opener>,
+        config: &Config,
+        shared: Arc<Shared>,
+        label: String,
+    ) -> Writer {
+        let append = config.if_exists == crate::IfExists::Append;
         Writer {
+            continued: config.resume.is_some(),
             format: config.format,
             plain: PlainText::new(),
             out: Out {
@@ -204,10 +295,12 @@ impl Writer {
                 since_check: 0,
                 total: 0,
                 at_line_start: true,
-                rotate: config.rotate_bytes.filter(|n| *n > 0),
+                // An appended file's size isn't this run's: size rotation is off for Append (R1 M6).
+                rotate: config.rotate_bytes.filter(|n| *n > 0 && !append),
                 stamps: Stamper::new(config.timestamps),
                 error: None,
                 shared,
+                header: config.writes_header().then_some(label),
             },
         }
     }
@@ -219,7 +312,16 @@ impl Writer {
     pub(crate) fn run(mut self) {
         let shared = self.out.shared.clone();
         let _gone = Gone(shared.clone());
-        match self.out.open(0, false) {
+        let mark = if self.continued {
+            Mark::Continued
+        } else {
+            Mark::Started
+        };
+        match self
+            .out
+            .open(0, false)
+            .and_then(|()| self.out.header_line(mark))
+        {
             Ok(()) => {
                 if let Some(p) = &self.out.path {
                     self.shared().emit(Event::Opened { path: p.clone() });
@@ -326,7 +428,12 @@ impl Writer {
             let _ = f.flush();
         }
         self.plain.reset();
-        match self.out.open(0, true) {
+        let lost = self.out.shared.unlogged();
+        match self
+            .out
+            .open(0, true)
+            .and_then(|()| self.out.header_line(Mark::Resumed(lost)))
+        {
             Ok(()) => {
                 let p = self.out.path.clone().unwrap_or_default();
                 self.out.shared.resumed(p);
@@ -346,6 +453,11 @@ impl Writer {
             let out = &mut self.out;
             self.plain
                 .finish(SystemTime::now(), &mut |l, t| out.line(l, t));
+            if self.out.error.is_none()
+                && let Err(e) = self.out.footer_line()
+            {
+                self.out.error = Some(e);
+            }
         }
         if let Some(mut f) = self.out.file.take() {
             let r = f.flush().and_then(|()| f.get_ref().check());

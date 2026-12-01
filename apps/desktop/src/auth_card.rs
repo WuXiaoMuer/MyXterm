@@ -7,7 +7,8 @@
 //! - one card at a time for the broker's questions: host key (first use), password, key passphrase,
 //!   keyboard-interactive, "send stored password?";
 //! - the host-key hard stop (changed, revoked, unverifiable, unsupported) with Disconnect as the only action;
-//! - non-blocking notes (stored password rejected, host key saved) that the user dismisses;
+//! - non-blocking notes (stored password rejected, host key saved, X11 status) are handed to the terminal view
+//!   ([`AuthEvent::Note`]), which shows them in a bar above the terminal: never over its first lines;
 //! - the server's pre-login banner under a "from the server, not verified" label.
 //!
 //! Focus: a card never takes focus by itself. The terminal view moves focus into the card only while its own pane
@@ -24,14 +25,10 @@ use gpui::{
     MouseButton, Task, Window, div, prelude::*, px,
 };
 use myxterm_ssh::{Answer, HopLabel, PromptKind, Secret, Unverified};
-use myxterm_sshterm::{
-    Ask, Card, Connected, Failure, HardStop, Note, NoteLevel, Reply, Request, Step,
-};
+use myxterm_sshterm::{Ask, Card, Connected, Failure, HardStop, Note, Reply, Request, Step};
 use std::collections::VecDeque;
 use tokio::sync::mpsc;
 
-/// Notes kept on screen at most (oldest dropped).
-const MAX_NOTES: usize = 4;
 /// Cards queued behind the visible one at most. The engine asks one question at a time, so this is only a bound.
 const MAX_QUEUED: usize = 4;
 
@@ -40,6 +37,8 @@ pub enum AuthEvent {
     Changed,
     /// Disconnect on a hard stop: close this pane.
     CloseRequested,
+    /// A note for the pane's note bar (terminal_view.rs).
+    Note(Note),
 }
 
 enum Field {
@@ -80,7 +79,6 @@ pub struct AuthPane {
     prod: bool,
     step: Option<(HopLabel, Step)>,
     banner: Option<Unverified>,
-    notes: VecDeque<Note>,
     active: Option<Active>,
     queue: VecDeque<Card>,
     connected: Option<Connected>,
@@ -125,7 +123,6 @@ impl AuthPane {
             prod,
             step: None,
             banner: None,
-            notes: VecDeque::new(),
             active: None,
             queue: VecDeque::new(),
             connected: None,
@@ -147,12 +144,7 @@ impl AuthPane {
             }
             Request::Progress { hop, step } => self.step = Some((hop, step)),
             Request::Banner { text, .. } => self.banner = Some(text),
-            Request::Note(n) => {
-                if self.notes.len() == MAX_NOTES {
-                    self.notes.pop_front();
-                }
-                self.notes.push_back(n);
-            }
+            Request::Note(n) => cx.emit(AuthEvent::Note(n)),
             Request::Connected(c) => {
                 self.connected = Some(c);
                 self.step = None;
@@ -308,13 +300,6 @@ impl AuthPane {
             _ => return,
         }
         cx.stop_propagation();
-    }
-
-    fn dismiss_note(&mut self, i: usize, cx: &mut Context<Self>) {
-        if i < self.notes.len() {
-            self.notes.remove(i);
-            cx.notify();
-        }
     }
 }
 
@@ -809,51 +794,6 @@ impl AuthPane {
         )
     }
 
-    fn notes_view(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
-        if self.notes.is_empty() {
-            return None;
-        }
-        let mut col = div().flex().flex_col().gap_1().w_full().max_w(px(540.0));
-        for (i, n) in self.notes.iter().enumerate() {
-            col = col.child(
-                div()
-                    .px_2()
-                    .py_1()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .bg(c(color::RAISED))
-                    .border_1()
-                    .border_color(c(match n.level {
-                        NoteLevel::Warn => color::WARN,
-                        NoteLevel::Info => color::SEPARATOR_STRONG,
-                    }))
-                    .rounded(px(size::R_MD))
-                    .text_size(px(size::UI_SECONDARY))
-                    .child(icon(
-                        match n.level {
-                            NoteLevel::Warn => "status-error",
-                            NoteLevel::Info => "info",
-                        },
-                        12.0,
-                        match n.level {
-                            NoteLevel::Warn => color::WARN,
-                            NoteLevel::Info => color::TEXT_TERTIARY,
-                        },
-                    ))
-                    .child(div().flex_1().min_w_0().child(n.text.clone()))
-                    .child(
-                        div()
-                            .id(("note-close", i))
-                            .cursor_pointer()
-                            .child(icon("close", 11.0, color::TEXT_TERTIARY))
-                            .on_click(cx.listener(move |p, _, _, cx| p.dismiss_note(i, cx))),
-                    ),
-            );
-        }
-        Some(col)
-    }
-
     fn banner_view(&self) -> Option<gpui::Div> {
         if self.connected.is_some() {
             return None;
@@ -890,7 +830,6 @@ impl Render for AuthPane {
             .or_else(|| self.hard_stop_view(cx))
             .or_else(|| self.other_failure_view());
         let progress = self.progress_view();
-        let notes = self.notes_view(cx);
         let banner = if card.is_some() || progress.is_some() {
             self.banner_view()
         } else {
@@ -922,6 +861,5 @@ impl Render for AuthPane {
                 )
             })
             .when_some(banner, |d, b| d.child(b))
-            .when_some(notes, |d, n| d.child(n))
     }
 }

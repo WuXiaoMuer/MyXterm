@@ -10,11 +10,17 @@ use crate::remote::{
     Caps, DirEntry, ErrorKind, FsError, HashCap, Kind, Meta, NoHash, NoclobberCommit, RemoteFs,
     Seal,
 };
-use crate::{CommandOutput, Helper, Transport, parse_sha256, run_helper};
+use crate::{
+    CommandOutput, Helper, SFTP_REQUEST_TIMEOUT, SFTP_TRANSFER_REQUEST_TIMEOUT, Transport,
+    parse_sha256, run_helper,
+};
 use russh_sftp::client::SftpSession;
 use russh_sftp::client::fs::{File, Metadata};
 use std::future::Future;
 use tokio::io::AsyncWriteExt;
+
+/// How long an aborted upload waits for its writes in flight before the handle is dropped (closed without waiting).
+const ABORT_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
 pub(crate) struct SftpFs<'a> {
     pub sftp: &'a SftpSession,
@@ -35,7 +41,7 @@ impl<'a> SftpFs<'a> {
 }
 
 fn err(e: impl std::fmt::Display) -> FsError {
-    FsError::other(e.to_string())
+    FsError::other(crate::io_message(&e.to_string()))
 }
 
 fn meta(m: &Metadata) -> Meta {
@@ -179,7 +185,9 @@ impl RemoteFs for SftpFs<'_> {
     }
 
     async fn abort(&self, handle: &mut File) {
-        let _ = handle.shutdown().await;
+        // Closing waits for the writes still in flight; on a slow or dead link that can take minutes, and the
+        // queue must move on. The handle is closed without waiting when it is dropped.
+        let _ = tokio::time::timeout(ABORT_WAIT, handle.shutdown()).await;
     }
 
     async fn commit_free(&self, from: &str, to: &str) -> Result<bool, FsError> {
@@ -252,6 +260,17 @@ impl RemoteFs for SftpFs<'_> {
                 ))
             }
         })
+    }
+
+    fn transferring(&self, on: bool) {
+        self.sftp.set_timeout(
+            if on {
+                SFTP_TRANSFER_REQUEST_TIMEOUT
+            } else {
+                SFTP_REQUEST_TIMEOUT
+            }
+            .as_secs(),
+        );
     }
 
     async fn close(&self) {

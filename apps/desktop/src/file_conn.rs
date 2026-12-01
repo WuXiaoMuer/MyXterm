@@ -425,6 +425,8 @@ pub(crate) struct FileConn {
     upload_sources: std::collections::HashMap<u64, (PathBuf, String)>,
     /// Uploads waiting for "replace in place?" (SCP mode), oldest first.
     pub in_place: InPlaceQueue,
+    /// Stopped by the user's Disconnect of the terminal (see [`FileConn::disconnect`]).
+    pub user_disconnected: bool,
     _task: Task<()>,
 }
 
@@ -459,6 +461,7 @@ impl FileConn {
             ops: VecDeque::new(),
             upload_sources: std::collections::HashMap::new(),
             in_place: InPlaceQueue::default(),
+            user_disconnected: false,
             _task: Task::ready(()),
         };
         c.connect(cx);
@@ -469,6 +472,29 @@ impl FileConn {
     pub(crate) fn rebind(&mut self, link: myxterm_sshterm::EngineLink, cx: &mut Context<Self>) {
         self.source = Some(Source::Engine(std::sync::Arc::new(link)));
         self.connect(cx);
+    }
+
+    /// The terminal this connection rides on was disconnected by the user: transfers in flight are cancelled (the
+    /// engine is dropped, which stops them and removes their partial files) and Files says why. A reconnect of the
+    /// terminal rebinds it ([`FileConn::rebind`]); Files' own Reconnect starts it again.
+    pub(crate) fn disconnect(&mut self, cx: &mut Context<Self>) {
+        let why = "the terminal was disconnected";
+        self.transfers.connection_lost(why);
+        self.client = None;
+        self.ops.clear();
+        self.in_place.clear();
+        self.upload_sources.clear();
+        self._task = Task::ready(());
+        self.conn =
+            Conn::Unavailable("Disconnected: reconnect the terminal to use Files again.".into());
+        self.user_disconnected = true;
+        cx.emit(ConnEvent::State);
+    }
+
+    /// File operations (delete, move, chmod, new folder …) sent and not yet answered: a Disconnect stops them
+    /// part-way.
+    pub(crate) fn ops_in_flight(&self) -> usize {
+        self.ops.len()
     }
 
     pub(crate) fn can_reconnect(&self) -> bool {
@@ -497,6 +523,7 @@ impl FileConn {
     /// Starts (or restarts, after a disconnect) the engine for the bound host. The old engine, if any, is dropped,
     /// which stops its thread, transfers and `ssh` child.
     pub(crate) fn connect(&mut self, cx: &mut Context<Self>) {
+        self.user_disconnected = false;
         self.transfers.connection_lost("the connection ended");
         self.client = None;
         self.ops.clear();

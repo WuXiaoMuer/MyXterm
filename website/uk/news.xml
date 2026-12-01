@@ -9,6 +9,54 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>Переспрямування X11, вкладка SSH-ключів і завантаження, що запускаються на чистій системі</title>
+    <id>tag:myxterm.org,2026-11-30:uk/news/x11-forwarding-and-ssh-keys</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/uk/news/x11-forwarding-and-ssh-keys"/>
+    <published>2026-11-30T00:00:00Z</published>
+    <updated>2026-11-30T00:00:00Z</updated>
+    <summary>X11 в обох SSH-рушіях, вкладка SSH-ключів із генерацією та встановленням ключів, збірка після кожного злиття й виправлення для Windows і macOS.</summary>
+    <content type="html">&lt;p&gt;Усе описане нижче влито в основну гілку 30 листопада 2026 р. Нові функції — перші етапи, позначені як часткові. Переспрямування X11, вкладка SSH-ключів і виправлення SFTP увійдуть до наступної попередньої збірки; решта виправлень уже є в &lt;a href=&quot;https://myxterm.org/uk/download&quot;&gt;попередній збірці&lt;/a&gt; від 30 листопада.&lt;/p&gt;
+&lt;h2 id=&quot;додано&quot;&gt;Додано&lt;/h2&gt;
+&lt;h3 id=&quot;переспрямування-x11&quot;&gt;Переспрямування X11&lt;/h3&gt;
+&lt;p&gt;У розширених налаштуваннях сесії (Advanced) є &lt;strong&gt;X11 forwarding&lt;/strong&gt;, а під ним — &lt;strong&gt;Trusted X11&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/50&quot;&gt;#50&lt;/a&gt;).&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Типово режим недовірений: віддалені X-програми обмежені розширенням X SECURITY і ніколи не стають довіреними потай.&lt;/li&gt;
+&lt;li&gt;Працює в обох SSH-рушіях. Вбудований рушій перевіряє випадковий cookie на кожному X-з’єднанні, перш ніж будь-що дійде до вашого X-сервера.&lt;/li&gt;
+&lt;li&gt;MyXterm сам знаходить X-сервер (XQuartz, Xorg, XWayland, WSLg, VcXsrv, X410). Якщо його немає, сесія однаково підключається, а в панелі написано чому.&lt;/li&gt;
+&lt;li&gt;Щоб зробити PROD-сесію довіреною, треба натиснути Save вдруге.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Перевірено вручну: з macOS і XQuartz на сервер Ubuntu, а також у CI з обома рушіями проти справжнього сервера OpenSSH і Xvfb. &lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/docs/user/X11_FORWARDING.md&quot;&gt;Докладніше&lt;/a&gt;.&lt;/p&gt;
+&lt;h3 id=&quot;ssh-ключі-та-відомі-хости&quot;&gt;SSH-ключі та відомі хости&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;Tools → SSH keys and known hosts&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/51&quot;&gt;#51&lt;/a&gt;):&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Keys&lt;/strong&gt; — ключі з &lt;code&gt;~/.ssh&lt;/code&gt;: тип, відбитки, чи є парольна фраза, строк дії сертифіката й проблеми, наприклад &lt;code&gt;.pub&lt;/code&gt;, що не збігається зі своїм закритим ключем. Закритий ключ ніколи не показується й не копіюється.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Generate&lt;/strong&gt; — нові ключі Ed25519, ECDSA або RSA. Наявні файли ніколи не перезаписуються.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Agent&lt;/strong&gt; — ключі, які тримає ваш ssh-agent або Pageant.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Known hosts&lt;/strong&gt; — фільтр і видалення записів. Видалення підтверджується введенням кінця відбитка; усі інші рядки лишаються як були.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Deploy…&lt;/strong&gt; додає відкритий ключ до &lt;code&gt;authorized_keys&lt;/code&gt; хоста через уже відкриту SSH-вкладку, без повторного входу (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/52&quot;&gt;#52&lt;/a&gt;). Картка спершу показує обліковий запис і ключ хоста, а файл ніколи не переписується цілком. Поки лише для вкладок із вбудованим рушієм.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;збірки-та-проєкт&quot;&gt;Збірки та проєкт&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Кожне злиття в main тепер публікує свіжу непідписану попередню збірку з усіма вісьмома пакетами — лише якщо кожен пакет пройшов свої перевірки (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/56&quot;&gt;#56&lt;/a&gt;). Вбудоване оновлення застосунку ніколи не пропонує такі збірки.&lt;/li&gt;
+&lt;li&gt;Назву MyXterm зарезервовано в Microsoft Store, пакет для Store збирається (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/44&quot;&gt;#44&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/45&quot;&gt;#45&lt;/a&gt;). Його ще не подано.&lt;/li&gt;
+&lt;li&gt;Дослідження користувачів додало 10 пунктів до списку функцій (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/47&quot;&gt;#47&lt;/a&gt;), сторінки документації оновлено (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/49&quot;&gt;#49&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;виправлено&quot;&gt;Виправлено&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Завантаження для Windows не запускалися на чистій Windows&lt;/strong&gt; («VCRUNTIME140.dll was not found»). Середовище виконання C знову зв’язується статично, і збірка це перевіряє (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/48&quot;&gt;#48&lt;/a&gt;). Перевірено на Windows Server 2022 з &lt;code&gt;--self-check&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;macOS називала завантажений застосунок «пошкодженим».&lt;/strong&gt; Тепер застосунок підписано ad hoc цілком, тож macOS показує звичайне попередження «неможливо перевірити», доки збірки не нотаризовано (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/54&quot;&gt;#54&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Диктування й синтетичне введення у вкладках RDP&lt;/strong&gt; доходили до консолей Windows лише окремими літерами. Перевірено наживо на Windows Server 2022 (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/46&quot;&gt;#46&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;SFTP на повільних каналах&lt;/strong&gt; більше не обривається з «Timeout» посеред передавання, а Cancel спрацьовує на завислому каналі. Вивантаження за емульованої затримки 50 мс прискорилося з 6,4 до 22,3 МіБ/с (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/55&quot;&gt;#55&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Вбудований SSH-рушій відхиляє канали, які відкриває сервер, якщо MyXterm їх не запитував (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/50&quot;&gt;#50&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Рядок «..» і вирівняні стовпці в панелі Files, а також перенесення тексту на стартовій сторінці потрапили до завантаження лише зараз, у попередню збірку від 30 листопада (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/80e4ddb&quot;&gt;80e4ddb&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/ef9d779&quot;&gt;ef9d779&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Нестабільний тест X11 у CI (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/59&quot;&gt;#59&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;На рев’ю:&lt;/strong&gt; посилання в терміналі, меню вкладки, налаштування журналювання, ZMODEM і запам’ятовування паролів.&lt;/p&gt;
+&lt;h2 id=&quot;ще-не-перевірено&quot;&gt;Ще не перевірено&lt;/h2&gt;
+&lt;p&gt;Настільні Windows 10 і 11 (пробували лише Windows Server) та пакети Linux вручну. SFTP справжнім WAN-каналом або з Windows. X11 із клієнтів на Windows чи Linux. Вкладка SSH-ключів у Windows і на екрані. Deploy на мережевих пристроях. Попередження macOS на екрані. Сертифікація Microsoft Store.&lt;/p&gt;
+&lt;p&gt;Спробували? Розкажіть, що спрацювало, у &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;issue&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>Сторінка Hosts і дерево сесій</title>
     <id>tag:myxterm.org,2026-11-30:uk/news/hosts-page-and-sessions-tree</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/uk/news/hosts-page-and-sessions-tree"/>
