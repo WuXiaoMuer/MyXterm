@@ -86,6 +86,10 @@ TEMPLATES = {
     "royal-ts-alternative": ("royal-ts-alternative", "royal-ts-alternative.html"),
     "remote-desktop-manager-alternative": ("remote-desktop-manager-alternative", "remote-desktop-manager-alternative.html"),
     "tabby-alternative": ("tabby-alternative", "tabby-alternative.html"),
+    "mremoteng-alternative": ("mremoteng-alternative", "mremoteng-alternative.html"),
+    "remmina-alternative": ("remmina-alternative", "remmina-alternative.html"),
+    "windterm-alternative": ("windterm-alternative", "windterm-alternative.html"),
+    "electerm-alternative": ("electerm-alternative", "electerm-alternative.html"),
     "news": ("news", "news.html"),
     "releases": ("releases", "releases.html"),
     "docs/index": ("docs/", "docs/index.html"),
@@ -816,9 +820,23 @@ class Ctx:
         if pid and pid in self.rendered.get(self.lang.code, set()):
             new = f"/{self.lang.folder}{path_q}" if path_q != "/" else f"/{self.lang.folder}/"
             return new + (qsep + query) + (sep + frag), False
+        if self.news_post_translated(path_q):
+            return f"/{self.lang.folder}{path_q}" + (qsep + query) + (sep + frag), False
         if path_q.startswith("/assets/") or not self.is_html_page(path_q):
             return href, False
         return href, True
+
+    def news_post_translated(self, path):
+        """A published English news post (/news/<slug>) whose translation exists for this language.
+
+        news.py publishes every translation on the same day as its English post (a missing one fails the build),
+        so a translated draft plus the English post page is enough to link to the translated post."""
+        m = re.fullmatch(r"/news/([a-z0-9-]+)", path)
+        if not m or "news" not in self.rendered.get(self.lang.code, set()):
+            return False
+        slug = m.group(1)
+        drafts = ROOT / "scripts" / "website" / "news" / self.lang.folder
+        return (self.source.site / "news" / f"{slug}.html").is_file() and any(drafts.glob(f"????-??-??-{slug}.md"))
 
 
 def date_local(lang, iso, long_form):

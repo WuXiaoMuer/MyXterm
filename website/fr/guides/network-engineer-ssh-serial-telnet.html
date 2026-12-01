@@ -54,7 +54,8 @@
       <nav class="site-nav" aria-label="Navigation principale">
         <ul>
           <li><a href="/fr/docs/">Docs</a></li>
-          <li><a href="/fr/mobaxterm-alternative">Comparer</a></li>
+          <li><a href="/fr/guides/" aria-current="true">Guides</a></li>
+          <li><a href="/fr/alternatives">Comparer</a></li>
           <li><a href="/fr/faq">FAQ</a></li>
           <li><a href="/fr/roadmap">Feuille de route</a></li>
           <li><a href="/fr/news">Actualités</a></li>
@@ -63,7 +64,7 @@
       </nav>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Langue: Français FR"><span class="lang-name" lang="fr">Français</span><span class="lang-code" aria-hidden="true">FR</span></summary><nav aria-label="Langue"><a class="lang-link" href="/guides/network-engineer-ssh-serial-telnet" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/guides/network-engineer-ssh-serial-telnet" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/guides/network-engineer-ssh-serial-telnet" hreflang="es" lang="es">Español</a><a class="lang-link" href="/pt-br/guides/network-engineer-ssh-serial-telnet" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/guides/network-engineer-ssh-serial-telnet" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/guides/network-engineer-ssh-serial-telnet" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/fr/download">Télécharger</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/fr/docs/">Docs</a><a href="/fr/mobaxterm-alternative">Comparer</a><a href="/fr/faq">FAQ</a><a href="/fr/roadmap">Feuille de route</a><a href="/fr/news">Actualités</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/fr/docs/">Docs</a><a href="/fr/guides/">Guides</a><a href="/fr/alternatives">Comparer</a><a href="/fr/faq">FAQ</a><a href="/fr/roadmap">Feuille de route</a><a href="/fr/news">Actualités</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -201,7 +202,7 @@ Their offer: diffie-hellman-group1-sha1</code></pre>
             <tr><th scope="row">Vieux SSH</th><td data-label="Besoin">Algorithmes anciens par hôte, jamais en silence</td><td data-label="MyXterm">Ordre des algorithmes par session <span class="st st-partial">partiel</span> <span class="id">SSH-106</span>&nbsp;; activation explicite des algorithmes anciens par hôte <span class="st st-planned">prévu</span> <span class="id">SSH-015</span></td></tr>
             <tr><th scope="row">Commandes en masse</th><td data-label="Besoin">Aperçu, canari, résultats par équipement</td><td data-label="MyXterm">Exécution d’une commande sur des hôtes avec canari et résultats regroupés <span class="st st-partial">partiel</span> <span class="id">AUTO-002</span>&nbsp;; saisie diffusée sur des volets divisés <span class="st st-partial">partiel</span> <span class="id">AUTO-003</span></td></tr>
             <tr><th scope="row">Preuves</th><td data-label="Besoin">Journaux horodatés avec modèles de nom&nbsp;; échec bruyant</td><td data-label="MyXterm">Journalisation des sessions <span class="st st-partial">partiel</span> <span class="id">TERM-014</span>&nbsp;; mise en évidence par mots-clés <span class="st st-partial">partiel</span> <span class="id">TERM-015</span></td></tr>
-            <tr><th scope="row">Fichiers</th><td data-label="Besoin">SFTP, repli sur SCP, ZMODEM</td><td data-label="MyXterm">SFTP sur la connexion de l’onglet <span class="st st-partial">partiel</span> <span class="id">SFTP-003</span>&nbsp;; mode SCP pour les équipements sans SFTP <span class="st st-partial">partiel</span> <span class="id">SFTP-002</span>&nbsp;; ZMODEM <span class="st st-planned">prévu</span> <span class="id">XFER-101</span></td></tr>
+            <tr><th scope="row">Fichiers</th><td data-label="Besoin">SFTP, repli sur SCP, ZMODEM</td><td data-label="MyXterm">SFTP sur la connexion de l’onglet <span class="st st-partial">partiel</span> <span class="id">SFTP-003</span>&nbsp;; mode SCP pour les équipements sans SFTP <span class="st st-partial">partiel</span> <span class="id">SFTP-002</span>&nbsp;; ZMODEM <span class="st st-partial">partiel</span> <span class="id">XFER-101</span></td></tr>
             <tr><th scope="row">Étapes de connexion</th><td data-label="Besoin">Envoyer la commande de pagination après la connexion</td><td data-label="MyXterm">Scripts de connexion <span class="st st-planned">prévu</span> <span class="id">AUTO-107</span></td></tr>
             <tr><th scope="row">Outils graphiques</th><td data-label="Besoin">Transfert X11, en mode untrusted par défaut</td><td data-label="MyXterm">Transfert X11 <span class="st st-partial">partiel</span> <span class="id">SSH-018</span></td></tr>
           </tbody>
@@ -253,8 +254,8 @@ Their offer: diffie-hellman-group1-sha1</code></pre>
           <ul>
             <li><a href="/fr/download">Télécharger</a></li>
             <li><a href="/fr/docs/">Docs</a></li>
-            <li><a href="/fr/mobaxterm-alternative">Comparer</a></li>
-            <li><a href="/fr/alternatives">Alternatives</a></li>
+            <li><a href="/fr/alternatives">Comparer</a></li>
+            <li><a href="/fr/mobaxterm-alternative">Alternative à MobaXterm</a></li>
             <li><a href="/fr/guides/">Guides</a></li>
             <li><a href="/fr/termius-securecrt-alternative">Alternative à Termius et SecureCRT</a></li>
             <li><a href="/fr/faq">FAQ</a></li>

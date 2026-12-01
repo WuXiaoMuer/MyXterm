@@ -6,7 +6,7 @@
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Альтернативи PuTTY, Termius, SecureCRT та інших | MyXterm</title>
-  <meta data-i18n="fact" name="description" content="Альтернативи PuTTY, Termius, SecureCRT: MyXterm поряд із MobaXterm, Xshell, Royal TS, Remote Desktop Manager і Tabby. Платформи, ціни, імпорт, з джерелами.">
+  <meta data-i18n="fact" name="description" content="Порівняння SSH-клієнтів і менеджерів підключень: MobaXterm, PuTTY, Termius, SecureCRT, mRemoteNG, Remmina, Tabby, WindTerm, electerm та інші, з джерелами.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -29,7 +29,7 @@
   <meta property="og:locale" content="uk_UA">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Альтернативи PuTTY, Termius, SecureCRT та інших | MyXterm">
-  <meta property="og:description" content="Альтернативи PuTTY, Termius, SecureCRT: MyXterm поряд із MobaXterm, Xshell, Royal TS, Remote Desktop Manager і Tabby. Платформи, ціни, імпорт, з джерелами.">
+  <meta property="og:description" content="Порівняння SSH-клієнтів і менеджерів підключень: MobaXterm, PuTTY, Termius, SecureCRT, mRemoteNG, Remmina, Tabby, WindTerm, electerm та інші, з джерелами.">
   <meta property="og:url" content="https://myxterm.org/uk/alternatives">
   <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
@@ -37,11 +37,12 @@
   <meta property="og:image:alt" content="Сторінка Hosts у MyXterm: картки хостів із мітками PROD, STG і LAB (вигадані демонстраційні дані).">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Альтернативи PuTTY, Termius, SecureCRT та інших | MyXterm">
-  <meta name="twitter:description" content="Альтернативи PuTTY, Termius, SecureCRT: MyXterm поряд із MobaXterm, Xshell, Royal TS, Remote Desktop Manager і Tabby. Платформи, ціни, імпорт, з джерелами.">
+  <meta name="twitter:description" content="Порівняння SSH-клієнтів і менеджерів підключень: MobaXterm, PuTTY, Termius, SecureCRT, mRemoteNG, Remmina, Tabby, WindTerm, electerm та інші, з джерелами.">
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Альтернативи", "item": "https://myxterm.org/uk/alternatives"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "WebPage", "name": "Alternatives to PuTTY, Termius, SecureCRT and more: SSH clients and connection managers compared", "description": "Порівняння SSH-клієнтів і менеджерів підключень: MobaXterm, PuTTY, Termius, SecureCRT, mRemoteNG, Remmina, Tabby, WindTerm, electerm та інші, з джерелами.", "url": "https://myxterm.org/uk/alternatives", "datePublished": "2026-11-28", "dateModified": "2026-12-01", "isPartOf": {"@type": "WebSite", "name": "MyXterm", "url": "https://myxterm.org/uk/"}}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "З яких інструментів MyXterm може імпортувати сесії?", "acceptedAnswer": {"@type": "Answer", "text": "Сьогодні: MobaXterm, PuTTY і SecureCRT (SSH-сесії з їхніми папками) та ~/.ssh/config. Імпорт із Royal TS, Remote Desktop Manager, mRemoteNG, RDCMan і CSV/JSON заплановано. Паролі ніколи не імпортуються."}}, {"@type": "Question", "name": "Чи MyXterm безкоштовний для компаній?", "acceptedAnswer": {"@type": "Answer", "text": "Так. MyXterm має відкритий код під ліцензією Apache-2.0 і одну безкоштовну редакцію для всіх, зокрема для компаній: без ліцензійних ключів, без оплати за кожного користувача й без облікового запису."}}, {"@type": "Question", "name": "Чи готовий MyXterm замінити мій поточний SSH-клієнт?", "acceptedAnswer": {"@type": "Answer", "text": "Поки що не для всіх. Він на стадії пре-альфа, з непідписаними попередніми збірками, і багато функцій реалізовано частково. На кожній сторінці порівняння вказано, кому поки що варто залишитися з іншим інструментом."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
 </head>
@@ -53,7 +54,8 @@
       <nav class="site-nav" aria-label="Основна навігація">
         <ul>
           <li><a href="/uk/docs/">Документація</a></li>
-          <li><a href="/uk/mobaxterm-alternative" aria-current="true">Порівняння</a></li>
+          <li><a href="/uk/guides/">Посібники</a></li>
+          <li><a href="/uk/alternatives" aria-current="page">Порівняння</a></li>
           <li><a href="/uk/faq">FAQ</a></li>
           <li><a href="/uk/roadmap">Дорожня карта</a></li>
           <li><a href="/uk/news">Новини</a></li>
@@ -62,22 +64,22 @@
       </nav>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/alternatives" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/alternatives" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/alternatives" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/alternatives" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/alternatives" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/alternatives" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/uk/download">Завантажити</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/mobaxterm-alternative">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/guides/">Посібники</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
       <p class="i18n-note" role="note">Інтерфейс застосунку та трекер завдань (issues) на GitHub&nbsp;— англійською. Завдання ми читаємо англійською (також приймаємо російською).</p>
       <p class="breadcrumbs"><a href="/uk/">Головна</a> / Альтернативи</p>
-      <h1>MyXterm як альтернатива PuTTY, Termius, SecureCRT та іншим SSH-клієнтам і менеджерам підключень</h1>
+      <h1>Альтернативи PuTTY, Termius, SecureCRT та інших: порівняння SSH-клієнтів і менеджерів підключень</h1>
 
-      <p data-i18n="fact" class="lede">MyXterm&nbsp;— безкоштовний SSH-клієнт і менеджер підключень з відкритим кодом (Apache-2.0) для macOS, Linux і Windows, зараз на стадії пре-альфа. На цій сторінці перелічено інструменти, з якими його зазвичай порівнюють, і для кожного є окрема сторінка: що про нього каже постачальник, кому варто на ньому залишитися, чим відрізняється MyXterm, у чому MyXterm відстає і як перенести сесії.</p>
+      <p data-i18n="fact" class="lede">MyXterm&nbsp;— безкоштовний SSH-клієнт і менеджер підключень з відкритим кодом (Apache-2.0) для macOS, Linux і Windows, зараз на стадії пре-альфа. На цій сторінці в одній таблиці зібрано дванадцять інструментів, з якими його найчастіше порівнюють, і для кожного є окрема сторінка: що про нього каже постачальник, кому варто на ньому залишитися, чим відрізняється MyXterm, у чому MyXterm відстає і як перенести сесії.</p>
       <p data-i18n="fact" class="strip" role="note"><span class="plate plate-warn">PRE-ALPHA</span> <span><strong>Підписаного релізу немає. Непідписані попередні збірки для деяких платформ або збирання з вихідного коду.</strong></span> <span>Розробляється й запускається на macOS (Apple silicon); Windows і Linux здебільшого перевірено лише в CI</span></p>
 
-      <nav class="on-this-page" aria-label="На цій сторінці"><strong>На цій сторінці</strong><ul><li><a href="#table">Огляд інструментів</a></li><li><a href="#choose">Як читати ці сторінки</a></li><li><a href="#imports">Що імпортує MyXterm</a></li><li><a href="#faq">Питання й відповіді</a></li><li><a href="#sources">Джерела</a></li></ul></nav>
+      <nav class="on-this-page" aria-label="На цій сторінці"><strong>На цій сторінці</strong><ul><li><a href="#table">Огляд інструментів</a></li><li><a href="#pick">Що з цього підходить вам</a></li><li><a href="#choose">Як читати ці сторінки</a></li><li><a href="#imports">Що імпортує MyXterm</a></li><li><a href="#faq">Питання й відповіді</a></li><li><a href="#sources">Джерела</a></li></ul></nav>
 
       <h2 id="table">Огляд інструментів</h2>
-      <p data-i18n="fact">Описи, платформи й ціни в тому вигляді, як їх публікує кожен постачальник; прочитано 28 листопада 2026 р. (MobaXterm&nbsp;— також 27 листопада, для його повного порівняння). Ціни змінюються: перевірте джерело, перш ніж ухвалювати рішення. Назва кожного інструмента веде на його окрему сторінку порівняння.</p>
+      <p data-i18n="fact">Описи, платформи й ціни в тому вигляді, як їх публікує кожен постачальник; прочитано 28&nbsp;листопада 2026&nbsp;р. (MobaXterm&nbsp;— також 27&nbsp;листопада, для його повного порівняння; mRemoteNG, Remmina, WindTerm і electerm&nbsp;— 1&nbsp;грудня 2026&nbsp;р.). Ціни змінюються: перевірте джерело, перш ніж ухвалювати рішення. Назва кожного інструмента веде на його окрему сторінку порівняння.</p>
       <div data-i18n="fact" class="table-wrap" role="region" aria-label="Порівняння SSH-клієнтів і менеджерів підключень з MyXterm" tabindex="0">
         <table class="stack stack-4">
           <thead><tr><th scope="col">Інструмент</th><th scope="col">Що це, платформи</th><th scope="col">Імпорт у MyXterm</th><th scope="col">Ліцензія та ціна, як опубліковано</th></tr></thead>
@@ -90,11 +92,29 @@
             <tr><th scope="row"><a href="/uk/royal-ts-alternative">Royal TS / TSX</a></th><td data-label="Що це">Багатопротокольне віддалене керування <a class="src" href="#s-royal">[12]</a>. Платформи: Windows, macOS, iOS, Android <a class="src" href="#s-royal">[12]</a></td><td data-label="Імпорт у MyXterm">Заплановано <span class="id">SESS-008</span></td><td data-label="Ліцензія та ціна">Безкоштовний Lite (10 підключень); Single User&nbsp;— €49, без підписки <a class="src" href="#s-royal">[12]</a></td></tr>
             <tr><th scope="row"><a href="/uk/remote-desktop-manager-alternative">Remote Desktop Manager</a></th><td data-label="Що це">Централізовані віддалені підключення для команд <a class="src" href="#s-rdm">[13]</a>. Платформи: Windows, macOS, Linux, iOS, Android <a class="src" href="#s-rdm">[13]</a></td><td data-label="Імпорт у MyXterm">Заплановано <span class="id">SESS-107</span></td><td data-label="Ліцензія та ціна">Безкоштовна редакція для індивідуального використання; платна редакція Team <a class="src" href="#s-rdm">[13]</a></td></tr>
             <tr><th scope="row"><a href="/uk/tabby-alternative">Tabby</a></th><td data-label="Що це">Гнучко налаштовуваний термінал, SSH- і serial-клієнт <a class="src" href="#s-tabby">[14]</a>. Платформи: Windows, macOS, Linux <a class="src" href="#s-tabby">[14]</a></td><td data-label="Імпорт у MyXterm">Ні</td><td data-label="Ліцензія та ціна">Безкоштовний, ліцензія MIT <a class="src" href="#s-tabby">[14]</a></td></tr>
+            <tr><th scope="row"><a href="/uk/mremoteng-alternative">mRemoteNG</a></th><td data-label="Що це">Багатопротокольний менеджер віддалених підключень із вкладками: RDP, VNC, SSH, Telnet та інші <a class="src" href="#s-mremoteng">[15]</a>. Платформи: Windows <a class="src" href="#s-mremoteng">[15]</a></td><td data-label="Імпорт у MyXterm">Заплановано <span class="id">SESS-107</span></td><td data-label="Ліцензія та ціна">Безкоштовний, GPL-2.0 <a class="src" href="#s-mremoteng">[15]</a></td></tr>
+            <tr><th scope="row"><a href="/uk/remmina-alternative">Remmina</a></th><td data-label="Що це">Клієнт віддаленого робочого стола: RDP, VNC, SPICE, X2Go, SSH <a class="src" href="#s-remmina">[16]</a>. Платформи: Linux <a class="src" href="#s-remmina-install">[17]</a></td><td data-label="Імпорт у MyXterm">Ні</td><td data-label="Ліцензія та ціна">Безкоштовний, GPLv2+ <a class="src" href="#s-remmina">[16]</a></td></tr>
+            <tr><th scope="row"><a href="/uk/windterm-alternative">WindTerm</a></th><td data-label="Що це">Термінал для SSH, SFTP, Telnet, serial і локальної оболонки <a class="src" href="#s-windterm">[18]</a>. Платформи: Windows, macOS, Linux <a class="src" href="#s-windterm">[18]</a></td><td data-label="Імпорт у MyXterm">Ні</td><td data-label="Ліцензія та ціна">Безкоштовний, зокрема для комерційного використання; код відкрито частково (Apache-2.0) <a class="src" href="#s-windterm">[18]</a></td></tr>
+            <tr><th scope="row"><a href="/uk/electerm-alternative">electerm</a></th><td data-label="Що це">Клієнт для термінала, SSH, SFTP, FTP, Telnet, serial, RDP і VNC <a class="src" href="#s-electerm">[19]</a>. Платформи: Windows, macOS, Linux, Android, iOS <a class="src" href="#s-electerm">[19]</a></td><td data-label="Імпорт у MyXterm">Ні</td><td data-label="Ліцензія та ціна">Безкоштовний, ліцензія MIT <a class="src" href="#s-electerm">[19]</a></td></tr>
             <tr><th scope="row">MyXterm</th><td data-label="Що це">SSH-клієнт і менеджер підключень із SFTP, serial, Telnet, mosh і запуском RDP/VNC. Платформи: macOS, Windows, Linux (лише десктоп)</td><td data-label="Імпорт у MyXterm">Також <code>~/.ssh/config</code> <span class="st st-partial">частково</span> <span class="id">SSH-011</span></td><td data-label="Ліцензія та ціна">Безкоштовний, Apache-2.0, одна редакція, без облікового запису</td></tr>
           </tbody>
         </table>
       </div>
       <p data-i18n="fact">Порівнюєте кілька одразу? <a href="/uk/termius-securecrt-alternative">Огляд Termius, SecureCRT і Royal TS</a> показує шість із них на одній сторінці.</p>
+
+      <h2 id="pick">Що з цього підходить вам</h2>
+      <p data-i18n="fact">Короткі відповіді на основі фактів із таблиці та окремих сторінок. Якщо вам підходить більше ніж один варіант, відкрийте обидві сторінки.</p>
+      <ul data-i18n="fact">
+        <li><strong>Один застосунок для Windows з X-сервером і багатьма протоколами вже сьогодні:</strong> <a href="/uk/mobaxterm-alternative">MobaXterm</a>.</li>
+        <li><strong>Невеликий перевірений SSH- і Telnet-клієнт, і вам достатньо списку хостів:</strong> <a href="/uk/putty-alternative">PuTTY</a>.</li>
+        <li><strong>SSH із телефона чи планшета, з хостами на кожному пристрої:</strong> <a href="/uk/termius-alternative">Termius</a> або <a href="/uk/electerm-alternative">electerm</a>.</li>
+        <li><strong>Робота зі скриптами на мережевому обладнанні з підтримкою від виробника:</strong> <a href="/uk/securecrt-alternative">SecureCRT</a>; лише для Windows&nbsp;— також <a href="/uk/xshell-alternative">Xshell</a>.</li>
+        <li><strong>Команда, що спільно використовує підключення й облікові дані, переважно RDP:</strong> <a href="/uk/royal-ts-alternative">Royal TS</a> або <a href="/uk/remote-desktop-manager-alternative">Remote Desktop Manager</a>.</li>
+        <li><strong>Безкоштовні RDP і SSH в одному вікні Windows:</strong> <a href="/uk/mremoteng-alternative">mRemoteNG</a>.</li>
+        <li><strong>Віддалені робочі столи на машині з Linux:</strong> <a href="/uk/remmina-alternative">Remmina</a>.</li>
+        <li><strong>Випущений безкоштовний кросплатформний термінал із SSH, SFTP і serial:</strong> <a href="/uk/tabby-alternative">Tabby</a> (плагіни, Electron), <a href="/uk/windterm-alternative">WindTerm</a> (код відкрито частково) або <a href="/uk/electerm-alternative">electerm</a> (Electron, також RDP і VNC).</li>
+        <li><strong>Безкоштовний нативний застосунок із повністю відкритим кодом для великих парків SSH-хостів, з позначенням продакшну, і стадія пре-альфа вас влаштовує:</strong> MyXterm.</li>
+      </ul>
 
       <h2 id="choose">Як читати ці сторінки</h2>
       <ul data-i18n="fact">
@@ -126,7 +146,7 @@
       </section>
 
       <h2 id="sources">Джерела</h2>
-      <p data-i18n="fact" class="small muted">Усе прочитано 28 листопада 2026 р., крім випадків, коли сторінка порівняння вказує іншу дату. Постачальники змінюють свої сторінки, ціни й ліцензії; перш ніж ухвалювати рішення, перевірте джерело.</p>
+      <p data-i18n="fact" class="small muted">Джерела з 1 по 14 прочитано 28&nbsp;листопада 2026&nbsp;р., з 15 по 19&nbsp;— 1&nbsp;грудня 2026&nbsp;р., крім випадків, коли сторінка порівняння вказує іншу дату. Постачальники змінюють свої сторінки, ціни й ліцензії; перш ніж ухвалювати рішення, перевірте джерело.</p>
       <ol data-i18n="fact" class="small">
         <li id="s-moba">Головна сторінка MobaXterm: <a href="https://mobaxterm.mobatek.net/">mobaxterm.mobatek.net</a></li>
         <li id="s-moba-dl">Завантаження й редакції MobaXterm: <a href="https://mobaxterm.mobatek.net/download.html">mobaxterm.mobatek.net/download.html</a></li>
@@ -142,6 +162,11 @@
         <li id="s-royal">Royal TS для Windows, функції та редакції: <a href="https://www.royalapps.com/ts/win/features">royalapps.com/ts/win/features</a></li>
         <li id="s-rdm">Сторінка продукту Remote Desktop Manager: <a href="https://devolutions.net/remote-desktop-manager/">devolutions.net/remote-desktop-manager</a></li>
         <li id="s-tabby">Репозиторій і README Tabby: <a href="https://github.com/Eugeny/tabby">github.com/Eugeny/tabby</a></li>
+        <li id="s-mremoteng">Репозиторій і README mRemoteNG: <a href="https://github.com/mRemoteNG/mRemoteNG">github.com/mRemoteNG/mRemoteNG</a></li>
+        <li id="s-remmina">Репозиторій і README Remmina: <a href="https://gitlab.com/Remmina/Remmina">gitlab.com/Remmina/Remmina</a></li>
+        <li id="s-remmina-install">Як установити Remmina: <a href="https://remmina.org/how-to-install-remmina/">remmina.org/how-to-install-remmina</a></li>
+        <li id="s-windterm">Репозиторій і README WindTerm: <a href="https://github.com/kingToolbox/WindTerm">github.com/kingToolbox/WindTerm</a></li>
+        <li id="s-electerm">Репозиторій і README electerm: <a href="https://github.com/electerm/electerm">github.com/electerm/electerm</a></li>
       </ol>
 
       <h2 id="more">Більше</h2>
@@ -163,8 +188,8 @@
           <ul>
             <li><a href="/uk/download">Завантажити</a></li>
             <li><a href="/uk/docs/">Документація</a></li>
-            <li><a href="/uk/mobaxterm-alternative">Порівняння</a></li>
-            <li><a href="/uk/alternatives">Альтернативи</a></li>
+            <li><a href="/uk/alternatives">Порівняння</a></li>
+            <li><a href="/uk/mobaxterm-alternative">Аналог MobaXterm</a></li>
             <li><a href="/uk/guides/">Посібники</a></li>
             <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
             <li><a href="/uk/faq">FAQ</a></li>
@@ -195,7 +220,7 @@
       </div>
       <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
-      <p>MobaXterm, PuTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager і Tabby&nbsp;— торговельні марки їхніх власників; MyXterm не пов’язаний із жодним із них, і жоден із них не схвалює й не спонсорує MyXterm. Їх згадано лише для опису сумісності та відмінностей.</p>
+      <p>MobaXterm, PuTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm і electerm&nbsp;— торговельні марки їхніх власників; MyXterm не пов’язаний із жодним із них, і жоден із них не схвалює й не спонсорує MyXterm. Їх згадано лише для опису сумісності та відмінностей.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
       <p class="updated footer-updated">Оновлено <time datetime="2026-12-01">01.12.2026</time></p>
     </div>

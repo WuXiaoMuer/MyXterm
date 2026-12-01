@@ -512,17 +512,17 @@ All read on 28 November 2026. Product names are trademarks of their owners; MyXt
 - Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux)
 - [What works today, feature by feature](https://myxterm.org/docs/features)
 
-## Alternatives: MyXterm next to other SSH clients and connection managers: MyXterm as an alternative to other SSH clients and connection managers
+## Compare: MyXterm next to twelve other SSH clients and connection managers: Alternatives to PuTTY, Termius, SecureCRT and more: SSH clients and connection managers compared
 
 URL: https://myxterm.org/alternatives · Last updated: 2026-12-01
 
-MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. This page lists the tools people usually compare it with, each with its own page: what the vendor says about it, who should stay with it, where MyXterm differs, where MyXterm is behind, and how to move your sessions.
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. This page lists the twelve tools people most often compare it with, in one table, each with its own page: what the vendor says about it, who should stay with it, where MyXterm differs, where MyXterm is behind, and how to move your sessions.
 
 No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon); Windows and Linux mostly checked in CI only.
 
 ### The tools at a glance
 
-Descriptions, platforms and prices as each vendor publishes them, read on 28 November 2026 (MobaXterm also on 27 November for its full comparison). Prices change; check the source before you decide. Each tool name links to its own comparison page.
+Descriptions, platforms and prices as each vendor publishes them, read on 28 November 2026 (MobaXterm also on 27 November for its full comparison; mRemoteNG, Remmina, WindTerm and electerm on 1 December 2026). Prices change; check the source before you decide. Each tool name links to its own comparison page.
 
 | Tool | What it is, platforms | Imports into MyXterm | Licence and price, as published |
 |---|---|---|---|
@@ -534,9 +534,27 @@ Descriptions, platforms and prices as each vendor publishes them, read on 28 Nov
 | [Royal TS / TSX](https://myxterm.org/royal-ts-alternative) | Multi-protocol remote management [12]. Runs on Windows, macOS, iOS, Android [12] | Planned `SESS-008` | Free Lite (10 connections); Single User €49, no subscription [12] |
 | [Remote Desktop Manager](https://myxterm.org/remote-desktop-manager-alternative) | Centralised remote connections for teams [13]. Runs on Windows, macOS, Linux, iOS, Android [13] | Planned `SESS-107` | Free edition for individual use; paid Team edition [13] |
 | [Tabby](https://myxterm.org/tabby-alternative) | Configurable terminal, SSH and serial client [14]. Runs on Windows, macOS, Linux [14] | No | Free, MIT licence [14] |
+| [mRemoteNG](https://myxterm.org/mremoteng-alternative) | Multi-protocol, tabbed remote connections manager: RDP, VNC, SSH, Telnet and more [15]. Runs on Windows [15] | Planned `SESS-107` | Free, GPL-2.0 [15] |
+| [Remmina](https://myxterm.org/remmina-alternative) | Remote desktop client: RDP, VNC, SPICE, X2Go, SSH [16]. Runs on Linux [17] | No | Free, GPLv2+ [16] |
+| [WindTerm](https://myxterm.org/windterm-alternative) | SSH, SFTP, Telnet, serial and shell terminal [18]. Runs on Windows, macOS, Linux [18] | No | Free, also for commercial use; partly open source (Apache-2.0) [18] |
+| [electerm](https://myxterm.org/electerm-alternative) | Terminal, SSH, SFTP, FTP, Telnet, serial, RDP and VNC client [19]. Runs on Windows, macOS, Linux, Android, iOS [19] | No | Free, MIT licence [19] |
 | MyXterm | SSH client and connection manager with SFTP, serial, Telnet, mosh and RDP/VNC launchers. Runs on macOS, Windows, Linux (desktop only) | Also `~/.ssh/config` [partial] `SSH-011` | Free, Apache-2.0, one edition, no account |
 
 Comparing several at once? The [Termius, SecureCRT and Royal TS overview](https://myxterm.org/termius-securecrt-alternative) puts six of them on one page.
+
+### Which one fits you
+
+Short answers, from the facts in the table and on each page. If more than one fits, open both pages.
+
+- **One Windows app with an X server and many protocols, today:** [MobaXterm](https://myxterm.org/mobaxterm-alternative).
+- **A small, proven SSH and Telnet client, and a list of hosts is enough:** [PuTTY](https://myxterm.org/putty-alternative).
+- **SSH from a phone or tablet, with hosts on every device:** [Termius](https://myxterm.org/termius-alternative) or [electerm](https://myxterm.org/electerm-alternative).
+- **Scripted work on network gear, with vendor support:** [SecureCRT](https://myxterm.org/securecrt-alternative); on Windows only, also [Xshell](https://myxterm.org/xshell-alternative).
+- **A team sharing connections and credentials, mostly RDP:** [Royal TS](https://myxterm.org/royal-ts-alternative) or [Remote Desktop Manager](https://myxterm.org/remote-desktop-manager-alternative).
+- **Free RDP and SSH in one Windows window:** [mRemoteNG](https://myxterm.org/mremoteng-alternative).
+- **Remote desktops on a Linux machine:** [Remmina](https://myxterm.org/remmina-alternative).
+- **A released, free, cross-platform terminal with SSH, SFTP and serial:** [Tabby](https://myxterm.org/tabby-alternative) (plugins, Electron), [WindTerm](https://myxterm.org/windterm-alternative) (partly open source) or [electerm](https://myxterm.org/electerm-alternative) (Electron, also RDP and VNC).
+- **A free, fully open-source, native app for large SSH inventories with production marking, and pre-alpha is acceptable:** MyXterm.
 
 ### How to read these pages
 
@@ -567,7 +585,7 @@ Not for everyone yet. It is pre-alpha, with unsigned preview builds, and many fe
 
 ### Sources
 
-All read on 28 November 2026, except where a comparison page gives another date. Vendors change their pages, prices and licences; check the source before you decide.
+Sources 1 to 14 read on 28 November 2026, 15 to 19 on 1 December 2026, except where a comparison page gives another date. Vendors change their pages, prices and licences; check the source before you decide.
 
 1. MobaXterm home page: [mobaxterm.mobatek.net](https://mobaxterm.mobatek.net/)
 2. MobaXterm download and editions: [mobaxterm.mobatek.net/download.html](https://mobaxterm.mobatek.net/download.html)
@@ -583,6 +601,11 @@ All read on 28 November 2026, except where a comparison page gives another date.
 12. Royal TS for Windows, features and editions: [royalapps.com/ts/win/features](https://www.royalapps.com/ts/win/features)
 13. Remote Desktop Manager product page: [devolutions.net/remote-desktop-manager](https://devolutions.net/remote-desktop-manager/)
 14. Tabby repository and README: [github.com/Eugeny/tabby](https://github.com/Eugeny/tabby)
+15. mRemoteNG repository and README: [github.com/mRemoteNG/mRemoteNG](https://github.com/mRemoteNG/mRemoteNG)
+16. Remmina repository and README: [gitlab.com/Remmina/Remmina](https://gitlab.com/Remmina/Remmina)
+17. How to install Remmina: [remmina.org/how-to-install-remmina](https://remmina.org/how-to-install-remmina/)
+18. WindTerm repository and README: [github.com/kingToolbox/WindTerm](https://github.com/kingToolbox/WindTerm)
+19. electerm repository and README: [github.com/electerm/electerm](https://github.com/electerm/electerm)
 
 ### More
 
@@ -781,7 +804,7 @@ All read on 28 November 2026. Vendors change their pages, prices and licences; c
 
 ## SecureCRT alternative: A free, open-source SecureCRT alternative for network and systems engineers
 
-URL: https://myxterm.org/securecrt-alternative · Last updated: 2026-11-28
+URL: https://myxterm.org/securecrt-alternative · Last updated: 2026-12-01
 
 MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. SecureCRT is VanDyke Software's commercial terminal client for Windows, macOS and Linux [1], sold per licence with a year or three of updates [2]. It is mature and scriptable; MyXterm is younger and free. This page sets out what that means in practice.
 
@@ -821,7 +844,7 @@ SecureCRT column: VanDyke's product and pricing pages, read on 28 November 2026.
 
 - **Automation:** no scripting, macros, button bar or login scripts yet.
 - **Workspaces:** no snapshots or saved layouts; split panes don't resize yet.
-- **Protocols:** no Telnet/TLS, no SSH-1, no embedded RDP (RDP opens in the system client); ZMODEM and XMODEM transfers are [planned] `XFER-101`.
+- **Protocols:** no Telnet/TLS, no SSH-1, no embedded RDP (RDP opens in the system client); ZMODEM transfers are [partial] `XFER-101`, XMODEM isn't there yet.
 - **Keyword highlighting:** built-in sets only; loading your own rules file in the app is not done.
 - **Maturity:** unsigned preview builds; Windows checked by hand once, Linux not yet; no third-party security audit.
 
@@ -1123,7 +1146,7 @@ All read on 28 November 2026. Vendors change their pages, prices and licences; c
 
 ## Tabby alternative: A Tabby alternative: a native, open-source SSH client
 
-URL: https://myxterm.org/tabby-alternative · Last updated: 2026-11-28
+URL: https://myxterm.org/tabby-alternative · Last updated: 2026-12-01
 
 MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. Tabby is also open source (MIT): its README calls it a highly configurable terminal emulator, SSH and serial client for Windows, macOS and Linux [1]. Both are free, so the choice is about design and maturity, not price.
 
@@ -1140,7 +1163,7 @@ Tabby column: its GitHub repository, README and releases, read on 28 November 20
 | Release state | v1.0.238, published 7 October 2026 [3] | Pre-alpha; no signed release |
 | SSH | SSH2 client with a connection manager; X11 and port forwarding; automatic jump hosts; agent forwarding incl. Pageant; login scripts [1] | SSH-2 with ProxyJump chains [partial] `SSH-009`, ssh-agent [partial] `SSH-005`; port forwarding engine [partial] `TUN-001`; agent forwarding [partial] `SSH-017`; X11 forwarding [partial] `SSH-018`; login scripts [planned] `AUTO-107` |
 | Secrets | Integrated encrypted container for SSH secrets and configuration [1] | OS keychain only, no file fallback [partial] `VAULT-001` |
-| Files | Zmodem transfers from and to SSH sessions [1] | SFTP Files dock and two-panel Commander on the tab's connection [partial] `SFTP-003` `SFTP-005`; ZMODEM [planned] `XFER-101` |
+| Files | Zmodem transfers from and to SSH sessions [1] | SFTP Files dock and two-panel Commander on the tab's connection [partial] `SFTP-003` `SFTP-005`; ZMODEM [partial] `XFER-101` |
 | Serial and Telnet | Integrated serial terminal; Telnet client [1] | Serial with vendor presets and BREAK; Telnet [partial] `SER-001` `PROTO-001` |
 | Extending it | Plugins and themes installed from Settings; portable on Windows; also a web app [1] | Plugins [planned] `PLUG-001`; themes [in progress] `APP-002`; portable mode [implemented] `APP-101`; no web app |
 
@@ -1148,7 +1171,7 @@ Tabby column: its GitHub repository, README and releases, read on 28 November 20
 
 - **You want a released, general-purpose terminal** (Tabby is at v1.0.238). MyXterm is pre-alpha.
 - **You live in plugins and themes.** Tabby has a plugin ecosystem; MyXterm has none yet.
-- **You need Zmodem, agent forwarding or login scripts today.** In MyXterm those are planned.
+- **You need login scripts today.** In MyXterm they are planned.
 - **You want a browser version.** Tabby offers a web app, also self-hostable; MyXterm is desktop-only.
 
 ### Where MyXterm differs
@@ -1162,7 +1185,7 @@ Tabby column: its GitHub repository, README and releases, read on 28 November 20
 
 ### Where MyXterm is behind today
 
-- **Features Tabby has and MyXterm doesn't yet:** plugins, Zmodem, agent forwarding, login scripts, portable mode, a web app.
+- **Features Tabby has and MyXterm doesn't yet:** plugins, login scripts, a web app.
 - **Port forwarding:** the tunnel engine is built, its tool tab isn't.
 - **Themes:** dark, light and system themes are in progress; no community theme gallery.
 - **Maturity:** unsigned preview builds; Windows checked by hand once and Linux not at all; no third-party security audit.
@@ -1207,6 +1230,356 @@ All read on 28 November 2026. Vendors change their pages, prices and licences; c
 - Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
 - [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
 - [Termius alternative](https://myxterm.org/termius-alternative), another cross-platform SSH client
+
+## mRemoteNG alternative: An mRemoteNG alternative for macOS, Linux and Windows
+
+URL: https://myxterm.org/mremoteng-alternative · Last updated: 2026-12-01
+
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. mRemoteNG is also free and open source (GPL-2.0): its README calls it an open source, multi-protocol, tabbed remote connections manager, and lists Windows as its only supported system [1]. If you are looking for an mRemoteNG alternative because you moved to a Mac or Linux, or because your work is mostly SSH, this page shows where MyXterm fits and where mRemoteNG is still the better tool.
+
+No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon); Windows and Linux mostly checked in CI only.
+
+### mRemoteNG and MyXterm at a glance
+
+mRemoteNG column: its GitHub repository, README, releases and documentation, read on 1 December 2026.
+
+| Area | mRemoteNG (per its repository and docs) | MyXterm |
+|---|---|---|
+| Licence and price | Free, GPL-2.0 [1] | Free, Apache-2.0, one edition, no account |
+| Runs on | Windows 11, 10, 8.1 and Windows Server 2012 R2 to 2022; needs the .NET Desktop Runtime [1] | macOS, Windows, Linux (desktop only) |
+| Release state | Latest stable release v1.76.20, published 12 April 2019; nightly builds of 1.78.2, the newest on 11 November 2026 [2] | Pre-alpha; no signed release, unsigned preview builds |
+| Protocols | RDP, VNC, SSH, Telnet, HTTP/HTTPS, rlogin, raw sockets, PowerShell remoting, AnyDesk [1] | SSH [partial] `SSH-001`, SFTP [partial] `SFTP-001`, serial [partial] `SER-001`, Telnet [partial] `PROTO-001`, mosh [partial] `PROTO-002`; rlogin [planned] `PROTO-101` |
+| SSH | Through PuTTYNG, a customised PuTTY fork bundled with the app [3] | Your system OpenSSH or the built-in engine, per session; reads `~/.ssh/config` [partial] `SSH-011`; a changed host key is a hard stop [partial] `SSH-008` |
+| Remote desktop | RDP and VNC inside the app [1] | RDP and VNC open in the system client [partial] `SESS-111`; embedded RDP [planned] `PROTO-003` (an experimental RDP tab is in preview builds behind a setting, see the [28 November news post](https://myxterm.org/news/rdp-in-a-tab)); embedded VNC [planned] `PROTO-004` |
+| Getting hosts in | Import from mRemoteNG XML or CSV files, Active Directory, and a port scan that uses nmap; export to XML or CSV [4] | Imports from MobaXterm, PuTTY, SecureCRT and `~/.ssh/config` [partial] `SESS-005` `SESS-006` `SESS-008` `SSH-011`; mRemoteNG import [planned] `SESS-107` |
+| Files | Not a protocol in its list; its README names an SshTransfer plugin [1] | SFTP Files dock and two-panel Commander on the tab's own connection [partial] `SFTP-003` `SFTP-005`; ZMODEM [partial] `XFER-101` |
+
+### Who should stay with mRemoteNG
+
+- **Remote desktop is most of your day.** mRemoteNG embeds RDP and VNC; MyXterm hands them to the system client, and its own RDP tab is experimental.
+- **You import hosts from Active Directory or a port scan.** MyXterm has neither.
+- **You use PowerShell remoting, HTTP or AnyDesk sessions.** MyXterm doesn't open those.
+- **You need something proven today.** mRemoteNG has years of use behind it; MyXterm is pre-alpha.
+
+### Where MyXterm differs
+
+- **It runs on macOS and Linux too.** mRemoteNG lists only Windows [1]. MyXterm keeps the same session tree on all three systems.
+- **SSH without a bundled PuTTY.** Use your system OpenSSH with your `~/.ssh/config`, keys and agent, or the built-in engine with known_hosts checks and jump-host chains.
+- **Passwords stay off the command line.** mRemoteNG's known-issues page says that for SSH passwords it passes the value to the command line that starts PuTTY [3]. MyXterm keeps passwords in the OS keychain and never puts them on a command line, RDP and VNC launches included.
+- **Files beside the terminal.** The Files dock browses the host of the SSH tab over that same connection, and transfers are checked with SHA-256.
+- **Serial consoles.** mRemoteNG's protocol list has no serial; MyXterm has serial sessions with vendor presets and BREAK.
+- **Production marking.** A non-hideable identity strip, PROD in words, a paste guard that's always on for PROD, and a second confirmation before risky actions.
+
+### Where MyXterm is behind today
+
+- **Remote desktop:** embedded RDP and VNC are planned; today they open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing.
+- **Session types:** no PowerShell remoting, HTTP, AnyDesk or raw socket sessions; rlogin is planned.
+- **Discovery:** no Active Directory import and no import from a port scan.
+- **Maturity:** unsigned preview builds; Windows checked by hand once; no third-party security audit.
+
+### Moving your sessions from mRemoteNG
+
+MyXterm can't read mRemoteNG's connection file yet. An mRemoteNG importer that keeps the folder structure is on the feature list, but not built:
+
+- mRemoteNG import [planned] `SESS-107`, and CSV import [planned] `SESS-007` for its CSV export.
+- If your SSH hosts are also in `~/.ssh/config`, MyXterm imports that file today [partial] `SSH-011`.
+- Quick connect takes `user@host:port`, `ssh://` URLs and common `ssh` flags; save the result as a session. RDP and VNC sessions are added in the session editor.
+- Passwords are never imported. Add them again in MyXterm and they go straight to the OS keychain.
+
+### FAQ
+
+#### Is there an mRemoteNG for Mac or Linux?
+
+No. mRemoteNG's README lists only Windows and Windows Server. MyXterm runs on macOS, Linux and Windows with one session tree, but it is pre-alpha, and RDP sessions open in the system client.
+
+#### Can MyXterm import mRemoteNG connections?
+
+Not yet. An mRemoteNG importer is planned, and so is CSV import. Today MyXterm imports MobaXterm, PuTTY, SecureCRT and ~/.ssh/config.
+
+#### Does MyXterm do RDP like mRemoteNG?
+
+Not in the same way. By default MyXterm opens RDP and VNC sessions in the system client. Embedded RDP is planned; an experimental RDP tab is in preview builds behind a setting.
+
+#### Is MyXterm free for companies?
+
+Yes. Like mRemoteNG it is free and open source. MyXterm uses Apache-2.0, with one edition for everyone and no account.
+
+### Sources
+
+All read on 1 December 2026. Vendors change their pages, prices and licences; check the source before you decide. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day, with the feature ID; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. mRemoteNG repository and README: [github.com/mRemoteNG/mRemoteNG](https://github.com/mRemoteNG/mRemoteNG)
+2. mRemoteNG releases: [github.com/mRemoteNG/mRemoteNG/releases](https://github.com/mRemoteNG/mRemoteNG/releases)
+3. mRemoteNG documentation, known issues: [mremoteng.readthedocs.io/en/latest/known_issues.html](https://mremoteng.readthedocs.io/en/latest/known_issues.html)
+4. mRemoteNG documentation, import and export: [mremoteng.readthedocs.io/en/latest/user_interface/import_export.html](https://mremoteng.readthedocs.io/en/latest/user_interface/import_export.html)
+
+### More
+
+- [All alternatives compared](https://myxterm.org/alternatives), and the full [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative)
+- Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
+- [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
+- Guides: [what a connection manager is](https://myxterm.org/guides/what-is-a-connection-manager) and [managing hundreds of SSH and RDP sessions](https://myxterm.org/guides/manage-many-ssh-sessions)
+- [Remote Desktop Manager alternative](https://myxterm.org/remote-desktop-manager-alternative) and [Royal TS alternative](https://myxterm.org/royal-ts-alternative), two other multi-protocol managers
+
+## Remmina alternative: A Remmina alternative for SSH work, on Linux, Mac and Windows
+
+URL: https://myxterm.org/remmina-alternative · Last updated: 2026-12-01
+
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. Remmina is a free, copyleft (GPLv2+) remote desktop client written in GTK; it supports RDP, VNC, SPICE, X2Go, SSH, WWW and EXEC [1]. The two overlap less than the word “alternative” suggests: Remmina is built around remote desktops, MyXterm around terminals. On Linux, MyXterm even opens RDP sessions in Remmina when it is installed.
+
+No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon); Windows and Linux mostly checked in CI only.
+
+### Remmina and MyXterm at a glance
+
+Remmina column: its GitLab repository, README, releases and website, read on 1 December 2026.
+
+| Area | Remmina (per its repository and website) | MyXterm |
+|---|---|---|
+| Licence and price | Free, GPLv2+ [1] | Free, Apache-2.0, one edition, no account |
+| Runs on | Linux: the install guide lists Flatpak, Snap and packages for many distributions, plus a FreeBSD build from source; Windows and macOS are not listed [2] | macOS, Windows, Linux (desktop only) |
+| Release state | v1.4.44, released 12 November 2026 [3] | Pre-alpha; no signed release, unsigned preview builds |
+| Protocols | RDP, VNC, SPICE, X2Go, SSH, WWW (HTTP) and EXEC [1] | SSH [partial] `SSH-001`, SFTP [partial] `SFTP-001`, serial [partial] `SER-001`, Telnet [partial] `PROTO-001`, mosh [partial] `PROTO-002`; SPICE and X2Go [planned] `PROTO-108` |
+| Remote desktop | RDP, VNC and SPICE inside the app [1] | RDP and VNC open in the system client [partial] `SESS-111`; embedded RDP [planned] `PROTO-003` (an experimental RDP tab is in preview builds behind a setting, see the [28 November news post](https://myxterm.org/news/rdp-in-a-tab)); embedded VNC [planned] `PROTO-004`; on Linux the system client is Remmina or FreeRDP |
+| Terminal work | SSH is one protocol plugin among several | Tabs and split panes, a session tree for thousands of hosts [partial] `SESS-001` `SESS-002`, jump-host chains [partial] `SSH-009`, typing into several panes at once [partial] `AUTO-003` |
+
+### Who should stay with Remmina
+
+- **Your day is remote desktops.** Remmina embeds RDP, VNC and SPICE and is released and packaged for many distributions; MyXterm's own RDP tab is experimental.
+- **You use SPICE or X2Go.** MyXterm has neither yet.
+- **You want a released tool from your distribution's repository.** MyXterm is pre-alpha with unsigned preview packages.
+- **You only need an occasional SSH shell.** Remmina plus your terminal is enough; a connection manager adds little.
+
+### Where MyXterm differs
+
+- **Built for terminal work.** Tabs and split panes, a session tree with folders, favourites and environment tags, quick search across thousands of saved hosts.
+- **SSH the OpenSSH way.** Use your system OpenSSH with `~/.ssh/config`, keys and agent, or the built-in engine with known_hosts checks, jump-host chains and a hard stop on a changed host key.
+- **Files beside the terminal.** The Files dock browses the host of the SSH tab over that same connection, with SHA-256 checked transfers.
+- **Serial, Telnet and mosh** for network gear and flaky links, in the same tree as SSH.
+- **The same app on Mac and Windows.** Remmina's install guide covers Linux and FreeBSD only [2]; MyXterm keeps one session tree on all three systems.
+- **Remmina and MyXterm work together.** On Linux, an RDP session in MyXterm opens in Remmina when it is installed (FreeRDP otherwise), with the password never on the command line.
+
+### Where MyXterm is behind today
+
+- **Remote desktop:** embedded RDP and VNC are planned; MyXterm can't show a desktop inside a tab outside the experimental RDP preview.
+- **SPICE, X2Go and web sessions:** SPICE and X2Go are planned through external clients; web sessions are not built.
+- **Packaging:** not in any distribution's repository and no Flatpak yet; unsigned .deb, .rpm, AppImage and .tar.gz preview packages.
+- **Maturity:** Linux is checked mostly in CI; no third-party security audit.
+
+### Moving your sessions from Remmina
+
+MyXterm has no Remmina importer, and none is on the feature list. What works today:
+
+- If your SSH hosts are in `~/.ssh/config`, MyXterm imports them [partial] `SSH-011`.
+- Keep Remmina installed for RDP: MyXterm's RDP sessions on Linux open in it.
+- Quick connect takes `user@host:port`, `ssh://` URLs and common `ssh` flags; save the result as a session.
+- Your OpenSSH key files and ssh-agent work as they are. Passwords you add go to the OS keychain.
+
+### FAQ
+
+#### Is there a Remmina for Windows or Mac?
+
+Remmina's install guide lists Linux distributions, Flatpak and Snap, and a FreeBSD build, not Windows or macOS. For SSH, SFTP and serial work MyXterm runs on all three; its RDP sessions open in Windows App on macOS and in Remote Desktop Connection on Windows.
+
+#### Can MyXterm replace Remmina?
+
+For SSH, SFTP, serial and Telnet, that is what MyXterm is built for. For RDP, VNC and SPICE desktops, Remmina is the better tool today, and on Linux MyXterm opens RDP sessions in it.
+
+#### Can MyXterm import Remmina profiles?
+
+No, and no Remmina importer is planned. MyXterm imports ~/.ssh/config, MobaXterm, PuTTY and SecureCRT.
+
+#### Is MyXterm free?
+
+Yes. MyXterm is free and open source under Apache-2.0, with one edition for everyone and no account.
+
+### Sources
+
+All read on 1 December 2026. Vendors change their pages, prices and licences; check the source before you decide. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day, with the feature ID; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. Remmina repository and README: [gitlab.com/Remmina/Remmina](https://gitlab.com/Remmina/Remmina)
+2. How to install Remmina: [remmina.org/how-to-install-remmina](https://remmina.org/how-to-install-remmina/)
+3. Remmina releases: [gitlab.com/Remmina/Remmina/-/releases](https://gitlab.com/Remmina/Remmina/-/releases)
+
+### More
+
+- [All alternatives compared](https://myxterm.org/alternatives), and the full [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative)
+- Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
+- [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
+- Guides: [what a connection manager is](https://myxterm.org/guides/what-is-a-connection-manager) and [serial and Telnet for network engineers](https://myxterm.org/guides/network-engineer-ssh-serial-telnet)
+- [mRemoteNG alternative](https://myxterm.org/mremoteng-alternative), a Windows manager for RDP and SSH
+
+## WindTerm alternative: A WindTerm alternative that is fully open source
+
+URL: https://myxterm.org/windterm-alternative · Last updated: 2026-12-01
+
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. WindTerm describes itself as a professional cross-platform SSH/SFTP/Shell/Telnet/Tmux/Serial terminal, free for commercial and non-commercial use [1]. Both cover the same ground on all three systems; they differ in how open the code is, in maturity, and in what each puts first.
+
+No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon); Windows and Linux mostly checked in CI only.
+
+### WindTerm and MyXterm at a glance
+
+WindTerm column: its GitHub repository, README and releases, read on 1 December 2026.
+
+| Area | WindTerm (per its repository) | MyXterm |
+|---|---|---|
+| Licence and price | Free for commercial and non-commercial use; a partial open source project: released source is Apache-2.0, except the third-party directory [1] | Free, Apache-2.0 for all of the code, one edition, no account |
+| Runs on | Windows, macOS and Linux [1] | macOS, Windows, Linux (desktop only) |
+| Release state | 2.7.0, published 11 March 2025 [2] | Pre-alpha; no signed release, unsigned preview builds |
+| Protocols | SSH v2, Telnet, raw TCP, serial and local shell [1] | SSH [partial] `SSH-001`, serial [partial] `SER-001`, Telnet [partial] `PROTO-001`, mosh [partial] `PROTO-002`, local shell; RDP and VNC in the system client [partial] `SESS-111` |
+| Files | Integrated SFTP and SCP client; XModem, YModem and ZModem [1] | SFTP Files dock and two-panel Commander on the tab's own connection [partial] `SFTP-003` `SFTP-005`; SCP fallback [partial] `SFTP-002`; ZMODEM [partial] `XFER-101` |
+| tmux | tmux integration [1] | Reattach to a named tmux or screen session [planned] `SSH-108` |
+| Getting hosts in | No importer is listed in the README | Imports from MobaXterm, PuTTY, SecureCRT and `~/.ssh/config` [partial] `SESS-005` `SESS-006` `SESS-008` `SSH-011` |
+
+### Who should stay with WindTerm
+
+- **You want a released tool today.** WindTerm has published releases on GitHub since 2019 [2]; MyXterm is pre-alpha.
+- **You use its tmux integration or XModem and YModem.** MyXterm has no tmux integration, and its ZMODEM support doesn't cover XModem or YModem yet.
+- **Partly open source is fine for you,** and WindTerm already does what you need.
+
+### Where MyXterm differs
+
+- **All of the code is open.** WindTerm's README says it is a partial open source project whose source will be gradually opened [1]. Every line of MyXterm is Apache-2.0 on GitHub, and every change goes through a public pull request.
+- **A connection manager for large inventories.** A session tree with folders, environment tags and favourites, designed for 10,000+ saved sessions, with imports from MobaXterm, PuTTY, SecureCRT and `~/.ssh/config`.
+- **Secrets in the OS keychain:** macOS Keychain, Windows Credential Manager or the Linux Secret Service.
+- **SFTP bound to the connection.** The Files dock reuses the SSH tab's own connection and can't drift to another host; transfers are verified with SHA-256.
+- **Production marking.** A non-hideable identity strip, PROD in words, a paste guard that's always on for PROD, and a hard stop on a changed host key.
+- **Remote desktop in the same tree.** RDP and VNC sessions launch the system client.
+
+### Where MyXterm is behind today
+
+- **Maturity:** unsigned preview builds; Windows checked by hand once; no third-party security audit.
+- **Transfers:** ZMODEM works in SSH, Telnet and serial tabs, but XModem and YModem don't yet; the transfer queue is planned.
+- **tmux:** no integration; reattaching to a named session is planned.
+- **Themes:** dark, light and high-contrast terminal schemes exist; switching the whole interface is in progress.
+
+### Moving your sessions from WindTerm
+
+MyXterm has no WindTerm importer, and none is on the feature list. What works today:
+
+- If your hosts are in `~/.ssh/config`, MyXterm imports them (Host, HostName, User, Port, ProxyJump, IdentityFile, Include) [partial] `SSH-011`.
+- Quick connect takes `user@host:port`, `ssh://` URLs and common `ssh` flags; save the result as a session.
+- Your OpenSSH key files and ssh-agent work as they are. Passwords you add go to the OS keychain.
+
+### FAQ
+
+#### Is WindTerm open source?
+
+Partly. Its README calls it a partial open source project: the source released so far is Apache-2.0, except the third-party directory, and the rest is to be opened gradually. All of MyXterm's code is Apache-2.0.
+
+#### Was WindTerm abandoned?
+
+The issue titled "This project has been abandoned" was the maintainer's April Fools' post of 1 April 2023, and the same post says WindTerm will not be easily abandoned [3]. Its latest GitHub release, as of 1 December 2026, is 2.7.0 from 11 March 2025.
+
+#### Does MyXterm support ZMODEM like WindTerm?
+
+Partly. MyXterm detects rz and sz in SSH, Telnet and serial tabs and transfers with ZMODEM. XModem and YModem are not there yet.
+
+#### Can MyXterm import WindTerm sessions?
+
+No. If the hosts are in ~/.ssh/config, MyXterm imports that file; MobaXterm, PuTTY and SecureCRT imports also work.
+
+### Sources
+
+All read on 1 December 2026. Vendors change their pages, prices and licences; check the source before you decide. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day, with the feature ID; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. WindTerm repository and README: [github.com/kingToolbox/WindTerm](https://github.com/kingToolbox/WindTerm)
+2. WindTerm releases: [github.com/kingToolbox/WindTerm/releases](https://github.com/kingToolbox/WindTerm/releases)
+3. WindTerm issue 1596, 1 April 2023: [github.com/kingToolbox/WindTerm/issues/1596](https://github.com/kingToolbox/WindTerm/issues/1596)
+
+### More
+
+- [All alternatives compared](https://myxterm.org/alternatives), and the full [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative)
+- Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
+- [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
+- Guides: [managing hundreds of SSH and RDP sessions](https://myxterm.org/guides/manage-many-ssh-sessions) and [serial and Telnet for network engineers](https://myxterm.org/guides/network-engineer-ssh-serial-telnet)
+- [Tabby alternative](https://myxterm.org/tabby-alternative) and [electerm alternative](https://myxterm.org/electerm-alternative), two other free cross-platform clients
+
+## electerm alternative: An electerm alternative: a native, open-source SSH client
+
+URL: https://myxterm.org/electerm-alternative · Last updated: 2026-12-01
+
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently pre-alpha. electerm is also free and open source (MIT): its repository calls it a terminal/ssh/sftp/ftp/telnet/serialport/RDP/VNC/Spice client for desktop and mobile systems [1]. Both are free, so the choice is about design, scope and maturity, not price.
+
+No signed release. Unsigned preview builds for some platforms, or build from source · Developed and run on macOS (Apple silicon); Windows and Linux mostly checked in CI only.
+
+### electerm and MyXterm at a glance
+
+electerm column: its GitHub repository, README, `package.json` and releases, read on 1 December 2026.
+
+| Area | electerm (per its repository) | MyXterm |
+|---|---|---|
+| Licence and price | Free, MIT [1] | Free, Apache-2.0, one edition, no account |
+| Built with | Electron (listed in its `package.json`) [2] | Rust, with a GPU-rendered native interface |
+| Runs on | Windows 7+, macOS 10.15+, Linux on several architectures, Android, iOS and HarmonyOS [1] | macOS, Windows, Linux (desktop only) |
+| Release state | v5.20.0, published 27 November 2026 [3] | Pre-alpha; no signed release, unsigned preview builds |
+| Protocols | SSH, SFTP, FTP, Telnet, serial, RDP, VNC and Spice [1] | SSH [partial] `SSH-001`, SFTP [partial] `SFTP-001`, serial [partial] `SER-001`, Telnet [partial] `PROTO-001`, mosh [partial] `PROTO-002`; FTP/FTPS client [partial] `PROTO-006`, not yet in the Files panel; RDP and VNC open in the system client [partial] `SESS-111`; embedded RDP [planned] `PROTO-003` (an experimental RDP tab is in preview builds behind a setting, see the [28 November news post](https://myxterm.org/news/rdp-in-a-tab)); embedded VNC [planned] `PROTO-004` |
+| Sync | Bookmarks and settings to a GitHub or Gitee secret gist, WebDAV, a custom server or electerm cloud [1] | No sync; export to a TOML tree [planned] `SESS-003` |
+| AI | AI assistant for command suggestions and scripts, with an agent mode that runs terminal operations [1] | None; optional local assistant, off by default [planned] `AI-001` |
+| In-band transfers | Zmodem (rz, sz) and Trzsz [1] | ZMODEM [partial] `XFER-101` |
+
+### Who should stay with electerm
+
+- **You want SSH, SFTP, FTP, RDP and VNC in one released app today.** electerm lists all of them; MyXterm hands RDP and VNC to the system client and its FTP client isn't in the Files panel yet.
+- **You work from a phone or tablet,** or want bookmarks synced between devices. MyXterm is desktop-only and has no sync.
+- **You want an AI assistant in the terminal.** MyXterm has none.
+
+### Where MyXterm differs
+
+- **A native app, not a web runtime.** MyXterm is written in Rust with a GPU-rendered interface and a performance budget. We don't publish speed or memory comparisons until a reproducible benchmark suite exists.
+- **Secrets in the OS keychain:** macOS Keychain, Windows Credential Manager or the Linux Secret Service, never in a sync service.
+- **No AI and no cloud by default.** Nothing in MyXterm sends your sessions or terminal output anywhere; a planned assistant would be local and off unless you turn it on.
+- **Host keys checked before anything is sent.** A first-use card shows the fingerprint; a changed host key is a hard stop with both fingerprints, before any password or key is offered.
+- **A connection manager for large inventories.** A session tree with folders, environment tags and favourites, designed for 10,000+ saved sessions, with imports from MobaXterm, PuTTY, SecureCRT and `~/.ssh/config`.
+- **Production marking.** A non-hideable identity strip, PROD in words, and a paste guard that's always on for PROD.
+
+### Where MyXterm is behind today
+
+- **Remote desktop:** embedded RDP and VNC are planned; SPICE is planned through an external client.
+- **Sync and mobile:** no sync, no mobile apps.
+- **FTP:** the FTP/FTPS client exists, but it isn't in the Files panel yet.
+- **Maturity:** unsigned preview builds; Windows checked by hand once; no third-party security audit.
+
+### Moving your sessions from electerm
+
+MyXterm has no electerm importer, and none is on the feature list. What works today:
+
+- If your hosts are in `~/.ssh/config`, MyXterm imports them (Host, HostName, User, Port, ProxyJump, IdentityFile, Include) [partial] `SSH-011`.
+- Quick connect takes `user@host:port`, `ssh://` URLs and common `ssh` flags; save the result as a session.
+- Your OpenSSH key files and ssh-agent work as they are. Passwords you add go to the OS keychain.
+
+### FAQ
+
+#### What is the difference between electerm and MyXterm?
+
+Both are free, open-source SSH and SFTP clients. electerm is a released Electron app that also covers FTP, RDP, VNC and Spice, mobile systems, sync and an AI assistant. MyXterm is a pre-alpha native app in Rust focused on large session inventories, SFTP bound to the connection, production marking and secrets in the OS keychain.
+
+#### Is MyXterm built on Electron?
+
+No. MyXterm is written in Rust with a GPU-rendered native interface. We don't claim it is lighter or faster than electerm until a published benchmark shows it.
+
+#### Can MyXterm sync my sessions like electerm?
+
+Not yet. MyXterm has no sync and no account. Export to a plain TOML folder that you can keep in your own storage is planned.
+
+#### Can MyXterm import electerm bookmarks?
+
+No. If the hosts are in ~/.ssh/config, MyXterm imports that file; MobaXterm, PuTTY and SecureCRT imports also work.
+
+### Sources
+
+All read on 1 December 2026. Vendors change their pages, prices and licences; check the source before you decide. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day, with the feature ID; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. electerm repository and README: [github.com/electerm/electerm](https://github.com/electerm/electerm)
+2. electerm `package.json` (Electron dependency): [github.com/electerm/electerm/blob/master/package.json](https://github.com/electerm/electerm/blob/master/package.json)
+3. electerm releases: [github.com/electerm/electerm/releases](https://github.com/electerm/electerm/releases)
+
+### More
+
+- [All alternatives compared](https://myxterm.org/alternatives), and the full [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative)
+- Free SSH client downloads for [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos) and [Linux](https://myxterm.org/download-linux), or [all downloads](https://myxterm.org/download)
+- [What works today, feature by feature](https://myxterm.org/docs/features) and the [security model](https://myxterm.org/docs/security)
+- Guides: [what a connection manager is](https://myxterm.org/guides/what-is-a-connection-manager) and [managing hundreds of SSH and RDP sessions](https://myxterm.org/guides/manage-many-ssh-sessions)
+- [Tabby alternative](https://myxterm.org/tabby-alternative), another Electron-based SSH client, and the [WindTerm alternative](https://myxterm.org/windterm-alternative)
 
 ## Download and build: Download MyXterm for Windows, macOS and Linux
 
@@ -1868,7 +2241,7 @@ MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for 
 - Imports from `~/.ssh/config`, MobaXterm, PuTTY and SecureCRT [partial] `SSH-011` `SESS-005` `SESS-006` `SESS-008`; export and backup [planned] `SESS-007`.
 - RDP and VNC sessions open in the system client [partial] `SESS-111`; embedded RDP and VNC [planned] `PROTO-003` `PROTO-004`.
 
-If you need a mature, released tool today, MyXterm isn't it yet. The [alternatives page](https://myxterm.org/alternatives) compares it honestly with the tools above.
+If you need a mature, released tool today, MyXterm isn't it yet. The [Compare page](https://myxterm.org/alternatives) sets it beside the tools above, with a page for each, such as [mRemoteNG](https://myxterm.org/mremoteng-alternative), [Remote Desktop Manager](https://myxterm.org/remote-desktop-manager-alternative) and [Tabby](https://myxterm.org/tabby-alternative).
 
 ### FAQ
 
@@ -2158,7 +2531,7 @@ MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for 
 | Old SSH | Legacy algorithms per host, never silently | Per-session algorithm order [partial] `SSH-106`; per-host legacy opt-in [planned] `SSH-015` |
 | Bulk commands | Preview, canary, per-device results | Run command on hosts with a canary and grouped results [partial] `AUTO-002`; broadcast input across split panes [partial] `AUTO-003` |
 | Evidence | Logs with timestamps and name templates; loud failure | Session logging [partial] `TERM-014`; keyword highlighting [partial] `TERM-015` |
-| Files | SFTP, SCP fallback, ZMODEM | SFTP on the tab's connection [partial] `SFTP-003`; SCP mode for devices without SFTP [partial] `SFTP-002`; ZMODEM [planned] `XFER-101` |
+| Files | SFTP, SCP fallback, ZMODEM | SFTP on the tab's connection [partial] `SFTP-003`; SCP mode for devices without SFTP [partial] `SFTP-002`; ZMODEM [partial] `XFER-101` |
 | Login steps | Send the pager command after login | Login scripts [planned] `AUTO-107` |
 | GUI tools | X11 forwarding, untrusted by default | X11 forwarding [partial] `SSH-018` |
 

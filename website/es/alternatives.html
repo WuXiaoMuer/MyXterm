@@ -6,7 +6,7 @@
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Alternativas a PuTTY, Termius, SecureCRT y más | MyXterm</title>
-  <meta data-i18n="fact" name="description" content="MyXterm frente a MobaXterm, PuTTY, Termius, SecureCRT, Xshell, Royal TS, Remote Desktop Manager y Tabby: plataformas, precios, importación. Con fuentes.">
+  <meta data-i18n="fact" name="description" content="Clientes SSH y gestores de conexiones comparados, con fuentes: MobaXterm, PuTTY, Termius, SecureCRT, mRemoteNG, Remmina, Tabby, WindTerm, electerm y más.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -29,7 +29,7 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Alternativas a PuTTY, Termius, SecureCRT y más | MyXterm">
-  <meta property="og:description" content="MyXterm frente a MobaXterm, PuTTY, Termius, SecureCRT, Xshell, Royal TS, Remote Desktop Manager y Tabby: plataformas, precios, importación. Con fuentes.">
+  <meta property="og:description" content="Clientes SSH y gestores de conexiones comparados, con fuentes: MobaXterm, PuTTY, Termius, SecureCRT, mRemoteNG, Remmina, Tabby, WindTerm, electerm y más.">
   <meta property="og:url" content="https://myxterm.org/es/alternatives">
   <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
@@ -37,11 +37,12 @@
   <meta property="og:image:alt" content="La página Hosts de MyXterm con tarjetas de hosts etiquetadas como PROD, STG y LAB (datos de demostración ficticios).">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Alternativas a PuTTY, Termius, SecureCRT y más | MyXterm">
-  <meta name="twitter:description" content="MyXterm frente a MobaXterm, PuTTY, Termius, SecureCRT, Xshell, Royal TS, Remote Desktop Manager y Tabby: plataformas, precios, importación. Con fuentes.">
+  <meta name="twitter:description" content="Clientes SSH y gestores de conexiones comparados, con fuentes: MobaXterm, PuTTY, Termius, SecureCRT, mRemoteNG, Remmina, Tabby, WindTerm, electerm y más.">
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Inicio", "item": "https://myxterm.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Alternativas", "item": "https://myxterm.org/es/alternatives"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "WebPage", "name": "Alternatives to PuTTY, Termius, SecureCRT and more: SSH clients and connection managers compared", "description": "Clientes SSH y gestores de conexiones comparados, con fuentes: MobaXterm, PuTTY, Termius, SecureCRT, mRemoteNG, Remmina, Tabby, WindTerm, electerm y más.", "url": "https://myxterm.org/es/alternatives", "datePublished": "2026-11-28", "dateModified": "2026-12-01", "isPartOf": {"@type": "WebSite", "name": "MyXterm", "url": "https://myxterm.org/es/"}}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "¿Desde qué herramientas puede MyXterm importar sesiones?", "acceptedAnswer": {"@type": "Answer", "text": "Hoy: MobaXterm, PuTTY y SecureCRT (sesiones SSH con sus carpetas) y ~/.ssh/config. Están previstos importadores de Royal TS, Remote Desktop Manager, mRemoteNG, RDCMan y CSV/JSON. Las contraseñas nunca se importan."}}, {"@type": "Question", "name": "¿Es MyXterm gratuito para empresas?", "acceptedAnswer": {"@type": "Answer", "text": "Sí. MyXterm es de código abierto bajo Apache-2.0, con una única edición gratuita para todos, empresas incluidas: sin claves de licencia, sin precio por usuario y sin cuenta."}}, {"@type": "Question", "name": "¿Está MyXterm listo para sustituir a mi cliente SSH actual?", "acceptedAnswer": {"@type": "Answer", "text": "Todavía no para todo el mundo. Está en fase prealfa, con versiones preliminares sin firmar, y muchas funciones son parciales. Cada página de comparación indica a quién le conviene seguir de momento con la otra herramienta."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics está activado en este navegador.", "analytics_off": "La analítica está desactivada: Google Analytics no se ejecuta en este navegador.", "analytics_gpc": "El navegador envía Global Privacy Control, así que Google Analytics está desactivado.", "analytics_opt_out": "Desactivar la analítica", "analytics_opt_in": "Volver a activar la analítica"}</script>
 </head>
@@ -53,7 +54,8 @@
       <nav class="site-nav" aria-label="Principal">
         <ul>
           <li><a href="/es/docs/">Documentación</a></li>
-          <li><a href="/es/mobaxterm-alternative" aria-current="true">Comparativa</a></li>
+          <li><a href="/es/guides/">Guías</a></li>
+          <li><a href="/es/alternatives" aria-current="page">Comparativa</a></li>
           <li><a href="/es/faq">Preguntas frecuentes</a></li>
           <li><a href="/es/roadmap">Hoja de ruta</a></li>
           <li><a href="/es/news">Noticias</a></li>
@@ -62,22 +64,22 @@
       </nav>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Español ES"><span class="lang-name" lang="es">Español</span><span class="lang-code" aria-hidden="true">ES</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/alternatives" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/alternatives" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/fr/alternatives" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/alternatives" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/alternatives" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/alternatives" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/es/download">Descargar</a>
-      <details class="mobile-menu"><summary>Menú</summary><nav aria-label="Navegación principal (móvil)"><a href="/es/docs/">Documentación</a><a href="/es/mobaxterm-alternative">Comparativa</a><a href="/es/faq">Preguntas frecuentes</a><a href="/es/roadmap">Hoja de ruta</a><a href="/es/news">Noticias</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menú</summary><nav aria-label="Navegación principal (móvil)"><a href="/es/docs/">Documentación</a><a href="/es/guides/">Guías</a><a href="/es/alternatives">Comparativa</a><a href="/es/faq">Preguntas frecuentes</a><a href="/es/roadmap">Hoja de ruta</a><a href="/es/news">Noticias</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="wrap">
       <p class="i18n-note" role="note">La interfaz de la aplicación y el gestor de incidencias (issues) de GitHub están en inglés. Las incidencias se leen en inglés (también se aceptan en ruso).</p>
       <p class="breadcrumbs"><a href="/es/">Inicio</a> / Alternativas</p>
-      <h1>MyXterm como alternativa a otros clientes SSH y gestores de conexiones</h1>
+      <h1>Alternativas a PuTTY, Termius, SecureCRT y más: clientes SSH y gestores de conexiones comparados</h1>
 
-      <p data-i18n="fact" class="lede">MyXterm es un cliente SSH y gestor de conexiones gratuito y de código abierto (Apache-2.0) para macOS, Linux y Windows; actualmente está en fase prealfa. Esta página reúne las herramientas con las que suele compararse, cada una con su propia página: lo que dice el fabricante, a quién le conviene quedarse con ella, en qué se diferencia MyXterm, en qué va por detrás y cómo migrar las sesiones.</p>
+      <p data-i18n="fact" class="lede">MyXterm es un cliente SSH y gestor de conexiones gratuito y de código abierto (Apache-2.0) para macOS, Linux y Windows, actualmente en fase prealfa. Esta página reúne en una tabla las doce herramientas con las que más a menudo se compara, cada una con su propia página: lo que dice el fabricante, a quién le conviene quedarse con ella, en qué se diferencia MyXterm, en qué va por detrás y cómo migrar las sesiones.</p>
       <p data-i18n="fact" class="strip" role="note"><span class="plate plate-warn">PREALFA</span> <span><strong>No hay versión firmada. Hay versiones preliminares sin firmar para algunas plataformas, o se puede compilar desde el código fuente.</strong></span> <span>Se desarrolla y se usa en macOS (Apple silicon); Windows y Linux se comprueban sobre todo solo en CI</span></p>
 
-      <nav class="on-this-page" aria-label="En esta página"><strong>En esta página</strong><ul><li><a href="#table">Las herramientas de un vistazo</a></li><li><a href="#choose">Cómo leer estas páginas</a></li><li><a href="#imports">Qué importa MyXterm</a></li><li><a href="#faq">Preguntas frecuentes</a></li><li><a href="#sources">Fuentes</a></li></ul></nav>
+      <nav class="on-this-page" aria-label="En esta página"><strong>En esta página</strong><ul><li><a href="#table">Las herramientas de un vistazo</a></li><li><a href="#pick">Cuál elegir</a></li><li><a href="#choose">Cómo leer estas páginas</a></li><li><a href="#imports">Qué importa MyXterm</a></li><li><a href="#faq">Preguntas frecuentes</a></li><li><a href="#sources">Fuentes</a></li></ul></nav>
 
       <h2 id="table">Las herramientas de un vistazo</h2>
-      <p data-i18n="fact">Descripciones, plataformas y precios tal como los publica cada fabricante, consultados el 28/11/2026 (MobaXterm también el 27/11 para su comparativa completa). Los precios cambian; conviene comprobar la fuente antes de decidir. El nombre de cada herramienta enlaza con su propia página de comparación.</p>
+      <p data-i18n="fact">Descripciones, plataformas y precios tal como los publica cada fabricante, consultados el 28/11/2026 (MobaXterm también el 27/11 para su comparativa completa; mRemoteNG, Remmina, WindTerm y electerm, el 1/12/2026). Los precios cambian; conviene comprobar la fuente antes de decidir. El nombre de cada herramienta enlaza con su propia página de comparación.</p>
       <div data-i18n="fact" class="table-wrap" role="region" aria-label="Clientes SSH y gestores de conexiones comparados con MyXterm" tabindex="0">
         <table class="stack stack-4">
           <thead><tr><th scope="col">Herramienta</th><th scope="col">Qué es, plataformas</th><th scope="col">Importación en MyXterm</th><th scope="col">Licencia y precio, según lo publicado</th></tr></thead>
@@ -90,11 +92,29 @@
             <tr><th scope="row"><a href="/es/royal-ts-alternative">Royal TS / TSX</a></th><td data-label="Qué es">Gestión remota multiprotocolo <a class="src" href="#s-royal">[12]</a>. Funciona en Windows, macOS, iOS, Android <a class="src" href="#s-royal">[12]</a></td><td data-label="Importación en MyXterm">Previsto <span class="id">SESS-008</span></td><td data-label="Licencia y precio">Lite gratuito (10 conexiones); Single User €49, sin suscripción <a class="src" href="#s-royal">[12]</a></td></tr>
             <tr><th scope="row"><a href="/es/remote-desktop-manager-alternative">Remote Desktop Manager</a></th><td data-label="Qué es">Conexiones remotas centralizadas para equipos <a class="src" href="#s-rdm">[13]</a>. Funciona en Windows, macOS, Linux, iOS, Android <a class="src" href="#s-rdm">[13]</a></td><td data-label="Importación en MyXterm">Previsto <span class="id">SESS-107</span></td><td data-label="Licencia y precio">Edición gratuita para uso individual; edición Team de pago <a class="src" href="#s-rdm">[13]</a></td></tr>
             <tr><th scope="row"><a href="/es/tabby-alternative">Tabby</a></th><td data-label="Qué es">Terminal configurable, cliente SSH y serie <a class="src" href="#s-tabby">[14]</a>. Funciona en Windows, macOS, Linux <a class="src" href="#s-tabby">[14]</a></td><td data-label="Importación en MyXterm">No</td><td data-label="Licencia y precio">Gratuito, licencia MIT <a class="src" href="#s-tabby">[14]</a></td></tr>
+            <tr><th scope="row"><a href="/es/mremoteng-alternative">mRemoteNG</a></th><td data-label="Qué es">Gestor de conexiones remotas multiprotocolo con pestañas: RDP, VNC, SSH, Telnet y más <a class="src" href="#s-mremoteng">[15]</a>. Funciona en Windows <a class="src" href="#s-mremoteng">[15]</a></td><td data-label="Importación en MyXterm">Previsto <span class="id">SESS-107</span></td><td data-label="Licencia y precio">Gratuito, GPL-2.0 <a class="src" href="#s-mremoteng">[15]</a></td></tr>
+            <tr><th scope="row"><a href="/es/remmina-alternative">Remmina</a></th><td data-label="Qué es">Cliente de escritorio remoto: RDP, VNC, SPICE, X2Go, SSH <a class="src" href="#s-remmina">[16]</a>. Funciona en Linux <a class="src" href="#s-remmina-install">[17]</a></td><td data-label="Importación en MyXterm">No</td><td data-label="Licencia y precio">Gratuito, GPLv2+ <a class="src" href="#s-remmina">[16]</a></td></tr>
+            <tr><th scope="row"><a href="/es/windterm-alternative">WindTerm</a></th><td data-label="Qué es">Terminal SSH, SFTP, Telnet, serie y shell <a class="src" href="#s-windterm">[18]</a>. Funciona en Windows, macOS, Linux <a class="src" href="#s-windterm">[18]</a></td><td data-label="Importación en MyXterm">No</td><td data-label="Licencia y precio">Gratuito, también para uso comercial; de código abierto solo en parte (Apache-2.0) <a class="src" href="#s-windterm">[18]</a></td></tr>
+            <tr><th scope="row"><a href="/es/electerm-alternative">electerm</a></th><td data-label="Qué es">Cliente de terminal, SSH, SFTP, FTP, Telnet, serie, RDP y VNC <a class="src" href="#s-electerm">[19]</a>. Funciona en Windows, macOS, Linux, Android, iOS <a class="src" href="#s-electerm">[19]</a></td><td data-label="Importación en MyXterm">No</td><td data-label="Licencia y precio">Gratuito, licencia MIT <a class="src" href="#s-electerm">[19]</a></td></tr>
             <tr><th scope="row">MyXterm</th><td data-label="Qué es">Cliente SSH y gestor de conexiones con SFTP, puerto serie, Telnet, mosh y lanzadores de RDP/VNC. Funciona en macOS, Windows, Linux (solo escritorio)</td><td data-label="Importación en MyXterm">También <code>~/.ssh/config</code> <span class="st st-partial">parcial</span> <span class="id">SSH-011</span></td><td data-label="Licencia y precio">Gratuito, Apache-2.0, una sola edición, sin cuenta</td></tr>
           </tbody>
         </table>
       </div>
       <p data-i18n="fact">¿Se comparan varias a la vez? La <a href="/es/termius-securecrt-alternative">vista general de Termius, SecureCRT y Royal TS</a> reúne seis de ellas en una sola página.</p>
+
+      <h2 id="pick">Cuál elegir</h2>
+      <p data-i18n="fact">Respuestas breves, a partir de los datos de la tabla y de cada página. Si encaja más de una, conviene abrir ambas páginas.</p>
+      <ul data-i18n="fact">
+        <li><strong>Una sola aplicación de Windows con servidor X y muchos protocolos, hoy:</strong> <a href="/es/mobaxterm-alternative">MobaXterm</a>.</li>
+        <li><strong>Un cliente SSH y Telnet pequeño y probado, cuando basta con una lista de hosts:</strong> <a href="/es/putty-alternative">PuTTY</a>.</li>
+        <li><strong>SSH desde un teléfono o una tableta, con los hosts en todos los dispositivos:</strong> <a href="/es/termius-alternative">Termius</a> o <a href="/es/electerm-alternative">electerm</a>.</li>
+        <li><strong>Trabajo con scripts sobre equipos de red, con soporte del fabricante:</strong> <a href="/es/securecrt-alternative">SecureCRT</a>; solo en Windows, también <a href="/es/xshell-alternative">Xshell</a>.</li>
+        <li><strong>Un grupo de trabajo que comparte conexiones y credenciales, sobre todo RDP:</strong> <a href="/es/royal-ts-alternative">Royal TS</a> o <a href="/es/remote-desktop-manager-alternative">Remote Desktop Manager</a>.</li>
+        <li><strong>RDP y SSH gratuitos en una sola ventana de Windows:</strong> <a href="/es/mremoteng-alternative">mRemoteNG</a>.</li>
+        <li><strong>Escritorios remotos en un equipo Linux:</strong> <a href="/es/remmina-alternative">Remmina</a>.</li>
+        <li><strong>Un terminal gratuito, multiplataforma y ya publicado, con SSH, SFTP y puerto serie:</strong> <a href="/es/tabby-alternative">Tabby</a> (plugins, Electron), <a href="/es/windterm-alternative">WindTerm</a> (de código abierto solo en parte) o <a href="/es/electerm-alternative">electerm</a> (Electron, también RDP y VNC).</li>
+        <li><strong>Una aplicación nativa, gratuita y totalmente de código abierto para grandes inventarios SSH, con marcado de producción, si la fase prealfa es aceptable:</strong> MyXterm.</li>
+      </ul>
 
       <h2 id="choose">Cómo leer estas páginas</h2>
       <ul data-i18n="fact">
@@ -126,7 +146,7 @@
       </section>
 
       <h2 id="sources">Fuentes</h2>
-      <p data-i18n="fact" class="small muted">Todas consultadas el 28/11/2026, salvo cuando una página de comparación indica otra fecha. Los fabricantes cambian sus páginas, precios y licencias; conviene comprobar la fuente antes de decidir.</p>
+      <p data-i18n="fact" class="small muted">Fuentes 1 a 14 consultadas el 28/11/2026 y 15 a 19 el 1/12/2026, salvo cuando una página de comparación indica otra fecha. Los fabricantes cambian sus páginas, precios y licencias; conviene comprobar la fuente antes de decidir.</p>
       <ol data-i18n="fact" class="small">
         <li id="s-moba">Página de inicio de MobaXterm: <a href="https://mobaxterm.mobatek.net/">mobaxterm.mobatek.net</a></li>
         <li id="s-moba-dl">Descarga y ediciones de MobaXterm: <a href="https://mobaxterm.mobatek.net/download.html">mobaxterm.mobatek.net/download.html</a></li>
@@ -142,6 +162,11 @@
         <li id="s-royal">Royal TS para Windows, funciones y ediciones: <a href="https://www.royalapps.com/ts/win/features">royalapps.com/ts/win/features</a></li>
         <li id="s-rdm">Página del producto Remote Desktop Manager: <a href="https://devolutions.net/remote-desktop-manager/">devolutions.net/remote-desktop-manager</a></li>
         <li id="s-tabby">Repositorio y README de Tabby: <a href="https://github.com/Eugeny/tabby">github.com/Eugeny/tabby</a></li>
+        <li id="s-mremoteng">Repositorio y README de mRemoteNG: <a href="https://github.com/mRemoteNG/mRemoteNG">github.com/mRemoteNG/mRemoteNG</a></li>
+        <li id="s-remmina">Repositorio y README de Remmina: <a href="https://gitlab.com/Remmina/Remmina">gitlab.com/Remmina/Remmina</a></li>
+        <li id="s-remmina-install">Cómo instalar Remmina: <a href="https://remmina.org/how-to-install-remmina/">remmina.org/how-to-install-remmina</a></li>
+        <li id="s-windterm">Repositorio y README de WindTerm: <a href="https://github.com/kingToolbox/WindTerm">github.com/kingToolbox/WindTerm</a></li>
+        <li id="s-electerm">Repositorio y README de electerm: <a href="https://github.com/electerm/electerm">github.com/electerm/electerm</a></li>
       </ol>
 
       <h2 id="more">Más</h2>
@@ -163,8 +188,8 @@
           <ul>
             <li><a href="/es/download">Descargar</a></li>
             <li><a href="/es/docs/">Documentación</a></li>
-            <li><a href="/es/mobaxterm-alternative">Comparativa</a></li>
-            <li><a href="/es/alternatives">Alternativas</a></li>
+            <li><a href="/es/alternatives">Comparativa</a></li>
+            <li><a href="/es/mobaxterm-alternative">Alternativa a MobaXterm</a></li>
             <li><a href="/es/guides/">Guías</a></li>
             <li><a href="/es/termius-securecrt-alternative">Alternativa a Termius y SecureCRT</a></li>
             <li><a href="/es/faq">Preguntas frecuentes</a></li>
@@ -195,7 +220,7 @@
       </div>
       <p>© 2026 Pavel Stegnii y colaboradores de MyXterm · Licencia <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desarrollado por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Este sitio usa Google Analytics, que instala cookies, para contar las visitas (<a href="/es/privacy#analytics">privacidad y desactivación</a>); las páginas de descarga y de versiones también consultan la API pública de GitHub para obtener la lista de versiones.</p>
-      <p>MobaXterm, PuTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager y Tabby son marcas comerciales de sus propietarios; MyXterm no está afiliado a ninguno de ellos ni cuenta con su respaldo o patrocinio. Se mencionan solo para describir la compatibilidad y las diferencias.</p>
+      <p>MobaXterm, PuTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm y electerm son marcas comerciales de sus propietarios; MyXterm no está afiliado a ninguno de ellos ni cuenta con su respaldo o patrocinio. Se mencionan solo para describir la compatibilidad y las diferencias.</p>
       <p>Apple y macOS son marcas comerciales de Apple Inc. Windows es una marca comercial de Microsoft Corporation. Linux es una marca registrada de Linus Torvalds. Iconos de Apple y Linux de <a href="https://simpleicons.org/">Simple Icons</a> (CC0); el icono de Windows es una ventana genérica dibujada para este sitio.</p>
       <p class="updated footer-updated">Última actualización: <time datetime="2026-12-01">01/12/2026</time></p>
     </div>

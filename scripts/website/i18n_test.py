@@ -416,6 +416,25 @@ class RegionCode(SiteCopy):
         self.assertNotIn("/pt-br/", self.page(plan, "index.html"))
 
 
+class NewsPostLinks(unittest.TestCase):
+    """A link to a published news post goes to the same post in the page's language when that translation exists."""
+
+    def ctx(self, rendered):
+        return i18n.Ctx(lang_with({}), {"ru": rendered}, i18n.Source(), [])
+
+    def test_translated_post_is_localized(self):
+        slug = next(p.stem for p in sorted((i18n.SITE / "news").glob("*.html")))
+        self.assertTrue(any((i18n.ROOT / "scripts/website/news/ru").glob(f"????-??-??-{slug}.md")))
+        self.assertEqual(self.ctx({"index", "news"}).href(f"/news/{slug}#top"), (f"/ru/news/{slug}#top", False))
+
+    def test_without_the_news_page_it_stays_english(self):
+        slug = next(p.stem for p in sorted((i18n.SITE / "news").glob("*.html")))
+        self.assertEqual(self.ctx({"index"}).href(f"/news/{slug}"), (f"/news/{slug}", True))
+
+    def test_unknown_post_is_not_localized(self):
+        self.assertEqual(self.ctx({"index", "news"}).href("/news/no-such-post"), ("/news/no-such-post", False))
+
+
 class RealSite(unittest.TestCase):
     """The committed website/: what CI checks."""
 

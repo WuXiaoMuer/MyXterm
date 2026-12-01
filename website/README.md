@@ -11,11 +11,11 @@ due (see "Scheduled news"); with no post due it changes nothing.
 | `download.html` | Per-platform download buttons filled from the GitHub Releases API at runtime; build from source |
 | `download-windows.html`, `download-macos.html`, `download-linux.html` | One system each: its live download card, SHA-256 steps, requirements, package formats, install, first-run warning, data locations, uninstall, build from source, platform differences, honest status, FAQ (`FAQPage` from the visible text) |
 | `releases.html` | Every entry on GitHub Releases, read live from the API (not in the sitemap: empty without JavaScript) |
-| `mobaxterm-alternative.html` | Sourced comparison with MobaXterm (nav label "Compare") and migration steps |
+| `mobaxterm-alternative.html` | Sourced comparison with MobaXterm and migration steps (linked from the home page, the hub and every footer) |
 | `ssh-client-mac-linux.html` | MyXterm as an SSH/SFTP client for Mac and Linux |
 | `termius-securecrt-alternative.html` | Sourced, dated comparison with Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY and Tabby, including where MyXterm is behind |
-| `alternatives.html` | Hub: one comparison table (vendor-published facts, dated) linking every "alternative to X" page and what MyXterm imports from each |
-| `putty-alternative.html`, `termius-alternative.html`, `securecrt-alternative.html`, `xshell-alternative.html`, `royal-ts-alternative.html`, `remote-desktop-manager-alternative.html`, `tabby-alternative.html` | One page per tool: vendor facts with a dated Sources list, who should stay with that tool, where MyXterm differs, where it is behind, migration notes (only importers that exist in `features.toml`), FAQ (`FAQPage` from the visible text), `BreadcrumbList` |
+| `alternatives.html` | Hub, nav label "Compare": one comparison table across all tools (vendor-published facts, dated) linking every "alternative to X" page, what MyXterm imports from each, and "which one fits you" guidance |
+| `putty-alternative.html`, `termius-alternative.html`, `securecrt-alternative.html`, `xshell-alternative.html`, `royal-ts-alternative.html`, `remote-desktop-manager-alternative.html`, `tabby-alternative.html`, `mremoteng-alternative.html`, `remmina-alternative.html`, `windterm-alternative.html`, `electerm-alternative.html` | One page per tool: vendor facts with a dated Sources list, who should stay with that tool, where MyXterm differs, where it is behind, migration notes (only importers that exist in `features.toml`), FAQ (`FAQPage` from the visible text), `BreadcrumbList` (the four newest also `WebPage` with dates) |
 | `faq.html` | FAQ (with schema.org `FAQPage` data built from the visible questions) |
 | `guides/index.html`, `guides/<slug>.html` | Guides hub and long-form guides (connection managers, large SSH/RDP inventories, network engineers): useful without MyXterm, MyXterm statuses with feature IDs, a dated Sources list, `Article`, `FAQPage` (from the visible text) and `BreadcrumbList`; diagrams are inline SVG (see "Diagrams") |
 | `news.html`, `news.xml` | News posts (newest first) and the devlog below them, and their Atom feed |
@@ -280,7 +280,7 @@ keywords in visible text. The facts stay as they are: no claim gets stronger to 
 | `/mobaxterm-alternative` | MobaXterm alternative | MobaXterm alternative for Mac; for Linux; open-source MobaXterm alternative |
 | `/ssh-client-mac-linux` | SSH client for Mac and Linux | SSH manager for Mac; multi-session terminal; SSH client with tabs |
 | `/termius-securecrt-alternative` | Termius and SecureCRT alternative (the combined phrase) | free, open-source remote session manager; SSH clients compared |
-| `/alternatives` | alternatives to PuTTY, Termius, SecureCRT | SSH client alternatives; SSH connection manager comparison |
+| `/alternatives` | alternatives to PuTTY, Termius, SecureCRT | compare SSH clients; SSH connection manager comparison |
 | `/putty-alternative` | PuTTY alternative | PuTTY alternative for Mac; PuTTY alternative with tabs; import PuTTY sessions |
 | `/termius-alternative` | Termius alternative | free Termius alternative; open-source Termius alternative; SSH client without an account |
 | `/securecrt-alternative` | SecureCRT alternative | free SecureCRT alternative; SecureCRT alternative for network engineers; import SecureCRT sessions |
@@ -288,6 +288,10 @@ keywords in visible text. The facts stay as they are: no claim gets stronger to 
 | `/royal-ts-alternative` | Royal TS alternative | Royal TSX alternative for Mac; free Royal TS alternative for SSH |
 | `/remote-desktop-manager-alternative` | Remote Desktop Manager alternative | Devolutions RDM alternative for SSH; open-source alternative to Remote Desktop Manager |
 | `/tabby-alternative` | Tabby alternative | Tabby terminal alternative; native SSH client (not Electron) |
+| `/mremoteng-alternative` | mRemoteNG alternative | mRemoteNG alternative for Mac; mRemoteNG alternative for Linux; mRemoteNG for Mac (question form, FAQ) |
+| `/remmina-alternative` | Remmina alternative | Remmina alternative for SSH; Remmina for Windows or Mac (question form, FAQ) |
+| `/windterm-alternative` | WindTerm alternative | open-source WindTerm alternative; is WindTerm open source (question form, FAQ) |
+| `/electerm-alternative` | electerm alternative | native alternative to electerm; SSH client not built on Electron |
 | `/guides/` | SSH and connection manager guides | none |
 | `/guides/what-is-a-connection-manager` | what is a connection manager | SSH connection manager; remote connection manager; connection manager vs terminal emulator |
 | `/guides/manage-many-ssh-sessions` | manage many SSH sessions | organise SSH connections; ssh config Include; ProxyJump jump host; remote host identification has changed |

@@ -52,7 +52,8 @@
       <nav class="site-nav" aria-label="Основное меню">
         <ul>
           <li><a href="/ru/docs/">Документация</a></li>
-          <li><a href="/ru/mobaxterm-alternative">Сравнение</a></li>
+          <li><a href="/ru/guides/" aria-current="page">Руководства</a></li>
+          <li><a href="/ru/alternatives">Сравнение</a></li>
           <li><a href="/ru/faq">Вопросы</a></li>
           <li><a href="/ru/roadmap">Дорожная карта</a></li>
           <li><a href="/ru/news">Новости</a></li>
@@ -61,7 +62,7 @@
       </nav>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский RU"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/guides/" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/guides/" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/guides/" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/guides/" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/guides/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/guides/" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/ru/download">Скачать</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/mobaxterm-alternative">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/guides/">Руководства</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -76,7 +77,7 @@
         <li><h2><a href="/ru/guides/manage-many-ssh-sessions">Как управлять сотнями SSH- и RDP-сессий и не запутаться</a></h2><p>Один источник истины, имена для поиска, папки и метки окружения, разбиение <code>ssh_config</code> через <code>Include</code>, jump-хосты, изменившиеся ключи хоста и маркировка продакшена.</p></li>
         <li><h2><a href="/ru/guides/network-engineer-ssh-serial-telnet">SSH, serial и Telnet для сетевых инженеров: рабочая настройка</a></h2><p>Параметры консоли и USB-serial-адаптеры, Telnet, устаревшие алгоритмы SSH, массовые команды начиная с канарейки, журналы сессий и передача файлов через SCP, TFTP или ZMODEM.</p></li>
       </ul>
-      <p>Сравнения с конкретными продуктами&nbsp;— на <a href="/ru/alternatives">странице аналогов</a>. Что MyXterm умеет сегодня, функция за функцией,&nbsp;— в разделе <a href="/ru/docs/features">функции и статус</a>.</p>
+      <p>Сравнения с конкретными продуктами&nbsp;— на <a href="/ru/alternatives">странице сравнения</a>, по одной странице на инструмент: например, <a href="/ru/mobaxterm-alternative">MobaXterm</a>, <a href="/ru/securecrt-alternative">SecureCRT</a>, <a href="/ru/mremoteng-alternative">mRemoteNG</a> и <a href="/ru/remmina-alternative">Remmina</a>. Что MyXterm умеет сегодня, функция за функцией,&nbsp;— в разделе <a href="/ru/docs/features">функции и статус</a>.</p>
       <p class="updated">Обновлено <time datetime="2026-12-01">01.12.2026</time></p>
       </article>
     </div>
@@ -90,8 +91,8 @@
           <ul>
             <li><a href="/ru/download">Скачать</a></li>
             <li><a href="/ru/docs/">Документация</a></li>
-            <li><a href="/ru/mobaxterm-alternative">Сравнение</a></li>
-            <li><a href="/ru/alternatives">Альтернативы</a></li>
+            <li><a href="/ru/alternatives">Сравнение</a></li>
+            <li><a href="/ru/mobaxterm-alternative">Аналог MobaXterm</a></li>
             <li><a href="/ru/guides/">Руководства</a></li>
             <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
             <li><a href="/ru/faq">Вопросы</a></li>
@@ -122,6 +123,7 @@
       </div>
       <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
+      <p>SecureCRT, mRemoteNG и Remmina&nbsp;— товарные знаки их владельцев; MyXterm не связан с ними, не одобрен и не спонсируется ни одним из них. Они упоминаются только для описания совместимости и различий.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
       <p class="updated footer-updated">Обновлено <time datetime="2026-12-01">01.12.2026</time></p>
     </div>

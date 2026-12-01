@@ -54,7 +54,8 @@
       <nav class="site-nav" aria-label="Hauptnavigation">
         <ul>
           <li><a href="/de/docs/">Doku</a></li>
-          <li><a href="/de/mobaxterm-alternative">Vergleich</a></li>
+          <li><a href="/de/guides/" aria-current="true">Ratgeber</a></li>
+          <li><a href="/de/alternatives">Vergleich</a></li>
           <li><a href="/de/faq">FAQ</a></li>
           <li><a href="/de/roadmap">Roadmap</a></li>
           <li><a href="/de/news">News</a></li>
@@ -63,7 +64,7 @@
       </nav>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Sprache: Deutsch DE"><span class="lang-name" lang="de">Deutsch</span><span class="lang-code" aria-hidden="true">DE</span></summary><nav aria-label="Sprache"><a class="lang-link" href="/guides/network-engineer-ssh-serial-telnet" hreflang="en" lang="en">English</a><a class="lang-link" href="/es/guides/network-engineer-ssh-serial-telnet" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/guides/network-engineer-ssh-serial-telnet" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/guides/network-engineer-ssh-serial-telnet" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/guides/network-engineer-ssh-serial-telnet" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/guides/network-engineer-ssh-serial-telnet" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/de/download">Download</a>
-      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/mobaxterm-alternative">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/roadmap">Roadmap</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/guides/">Ratgeber</a><a href="/de/alternatives">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/roadmap">Roadmap</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -201,7 +202,7 @@ Their offer: diffie-hellman-group1-sha1</code></pre>
             <tr><th scope="row">Altes SSH</th><td data-label="Bedarf">Alte Algorithmen pro Host, nie stillschweigend</td><td data-label="MyXterm">Algorithmus-Reihenfolge pro Session <span class="st st-partial">teilweise</span> <span class="id">SSH-106</span>; Opt-in für alte Algorithmen pro Host <span class="st st-planned">geplant</span> <span class="id">SSH-015</span></td></tr>
             <tr><th scope="row">Massenbefehle</th><td data-label="Bedarf">Vorschau, Canary, Ergebnisse pro Gerät</td><td data-label="MyXterm">Befehl auf Hosts ausführen, mit Canary und gruppierten Ergebnissen <span class="st st-partial">teilweise</span> <span class="id">AUTO-002</span>; Broadcast-Eingabe über geteilte Bereiche <span class="st st-partial">teilweise</span> <span class="id">AUTO-003</span></td></tr>
             <tr><th scope="row">Nachweise</th><td data-label="Bedarf">Logs mit Zeitstempeln und Namensvorlagen; Fehler deutlich melden</td><td data-label="MyXterm">Session-Logging <span class="st st-partial">teilweise</span> <span class="id">TERM-014</span>; Schlüsselwort-Hervorhebung <span class="st st-partial">teilweise</span> <span class="id">TERM-015</span></td></tr>
-            <tr><th scope="row">Dateien</th><td data-label="Bedarf">SFTP, SCP als Ausweichlösung, ZMODEM</td><td data-label="MyXterm">SFTP über die Verbindung des Tabs <span class="st st-partial">teilweise</span> <span class="id">SFTP-003</span>; SCP-Modus für Geräte ohne SFTP <span class="st st-partial">teilweise</span> <span class="id">SFTP-002</span>; ZMODEM <span class="st st-planned">geplant</span> <span class="id">XFER-101</span></td></tr>
+            <tr><th scope="row">Dateien</th><td data-label="Bedarf">SFTP, SCP als Ausweichlösung, ZMODEM</td><td data-label="MyXterm">SFTP über die Verbindung des Tabs <span class="st st-partial">teilweise</span> <span class="id">SFTP-003</span>; SCP-Modus für Geräte ohne SFTP <span class="st st-partial">teilweise</span> <span class="id">SFTP-002</span>; ZMODEM <span class="st st-partial">teilweise</span> <span class="id">XFER-101</span></td></tr>
             <tr><th scope="row">Login-Schritte</th><td data-label="Bedarf">Pager-Befehl nach dem Login senden</td><td data-label="MyXterm">Login-Skripte <span class="st st-planned">geplant</span> <span class="id">AUTO-107</span></td></tr>
             <tr><th scope="row">GUI-Werkzeuge</th><td data-label="Bedarf">X11-Forwarding, standardmäßig nicht vertrauenswürdig</td><td data-label="MyXterm">X11-Forwarding <span class="st st-partial">teilweise</span> <span class="id">SSH-018</span></td></tr>
           </tbody>
@@ -253,8 +254,8 @@ Their offer: diffie-hellman-group1-sha1</code></pre>
           <ul>
             <li><a href="/de/download">Download</a></li>
             <li><a href="/de/docs/">Doku</a></li>
-            <li><a href="/de/mobaxterm-alternative">Vergleich</a></li>
-            <li><a href="/de/alternatives">Alternativen</a></li>
+            <li><a href="/de/alternatives">Vergleich</a></li>
+            <li><a href="/de/mobaxterm-alternative">MobaXterm-Alternative</a></li>
             <li><a href="/de/guides/">Ratgeber</a></li>
             <li><a href="/de/termius-securecrt-alternative">Alternative zu Termius, SecureCRT</a></li>
             <li><a href="/de/faq">FAQ</a></li>
