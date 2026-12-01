@@ -48,6 +48,18 @@ pub(crate) struct Facts {
     pub left: usize,
     /// Tabs "Close tabs to the right" would close.
     pub right: usize,
+    /// The tab can move one place left / right (never past the pinned Hosts tab).
+    pub can_left: bool,
+    pub can_right: bool,
+}
+
+/// Which rows the open tab menu shows: its own, or one of its in-place sections (each with a Back row).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Section {
+    #[default]
+    Main,
+    Close,
+    Move,
 }
 
 /// A row's action.
@@ -61,10 +73,14 @@ pub(crate) enum Action {
     SplitRight,
     CopyAddress,
     CopySsh,
+    MoveLeft,
+    MoveRight,
     Disconnect,
     Close,
     /// Opens the "close several tabs" section (others / left / right) in place of the menu's rows.
     CloseMore,
+    /// Opens the "Move tab" section (left / right) in place of the menu's rows.
+    MoveMore,
     /// Back from that section.
     Back,
     CloseLeft,
@@ -121,6 +137,59 @@ fn row(action: Action, label: impl Into<String>, k: &'static str, group: u8) -> 
 /// also works on a focused tab, never inside a terminal).
 pub(crate) const RENAME_SHORTCUT: &str = key("⌘⇧R", "Ctrl+Shift+F2");
 
+/// Move the active tab one place (owner request 2026-12-01; UI_SPEC §18: every drag has a keyboard route).
+/// macOS ⌘⇧← / ⌘⇧→ (not in text fields, where they select to the line's ends). Windows/Linux Ctrl+Shift+Alt+PgUp /
+/// PgDn: Ctrl+Shift+PgUp/PgDn are the terminal's prompt jumps (TERM-010) and Ctrl+PgUp/PgDn switch tabs.
+pub(crate) const MOVE_LEFT_SHORTCUT: &str = key("⌘⇧←", "Ctrl+Shift+Alt+PgUp");
+pub(crate) const MOVE_RIGHT_SHORTCUT: &str = key("⌘⇧→", "Ctrl+Shift+Alt+PgDn");
+
+/// Where the tab at `from` goes when moved one place (`left`: towards the start): `None` at an end, for Hosts, and
+/// never past Hosts (it stays where it is pinned).
+pub(crate) fn step_target(
+    n: usize,
+    from: usize,
+    left: bool,
+    is_home: impl Fn(usize) -> bool,
+) -> Option<usize> {
+    if from >= n || is_home(from) {
+        return None;
+    }
+    let to = if left { from.checked_sub(1)? } else { from + 1 };
+    (to < n && !is_home(to)).then_some(to)
+}
+
+/// A tab dragged from `from` and dropped on the tab at `onto` takes `onto`'s place (the others shift by one).
+/// `None`: nothing moves (same place, Hosts, out of range). Dropped on the strip's empty end: `onto == n`, the last
+/// place.
+pub(crate) fn drop_target(
+    n: usize,
+    from: usize,
+    onto: usize,
+    is_home: impl Fn(usize) -> bool,
+) -> Option<usize> {
+    if from >= n || is_home(from) {
+        return None;
+    }
+    let to = onto.min(n - 1);
+    (to != from && !is_home(to)).then_some(to)
+}
+
+/// Moves the item at `from` to `to` (both in range), shifting the ones between. Returns where the item that was at
+/// `keep` is now, so the active tab stays active.
+pub(crate) fn move_item<T>(v: &mut Vec<T>, from: usize, to: usize, keep: usize) -> usize {
+    let item = v.remove(from);
+    v.insert(to, item);
+    if keep == from {
+        to
+    } else if from < keep && keep <= to {
+        keep - 1
+    } else if to <= keep && keep < from {
+        keep + 1
+    } else {
+        keep
+    }
+}
+
 /// The rows of a tab's menu, in order (R1 final list).
 pub(crate) fn rows(f: &Facts) -> Vec<Row> {
     let terminal = matches!(f.kind, TabKind::Local | TabKind::Remote);
@@ -142,6 +211,9 @@ pub(crate) fn rows(f: &Facts) -> Vec<Row> {
             shortcut: shortcut(RENAME_SHORTCUT),
             ..row(Action::Rename, "Rename tab…", "n", 2)
         });
+    }
+    if f.can_left || f.can_right {
+        out.push(row(Action::MoveMore, "Move tab \u{203a}", "m", 2));
     }
     if matches!(f.kind, TabKind::Remote | TabKind::Rdp) {
         out.push(Row {
@@ -188,6 +260,34 @@ pub(crate) fn rows(f: &Facts) -> Vec<Row> {
     });
     if f.others > 0 {
         out.push(row(Action::CloseMore, "Close other tabs \u{203a}", "o", 5));
+    }
+    out
+}
+
+/// The rows of a section of the menu (`Main`: [`rows`]).
+pub(crate) fn section_rows(f: &Facts, s: Section) -> Vec<Row> {
+    match s {
+        Section::Main => rows(f),
+        Section::Close => close_rows(f),
+        Section::Move => move_rows(f),
+    }
+}
+
+/// The "Move tab" section: one place left / right (hidden at an end), Back. Shortcuts as everywhere (active tab).
+pub(crate) fn move_rows(f: &Facts) -> Vec<Row> {
+    let shortcut = |s: &'static str| f.active.then_some(s);
+    let mut out = vec![row(Action::Back, "\u{2039} Back", "b", 0)];
+    if f.can_left {
+        out.push(Row {
+            shortcut: shortcut(MOVE_LEFT_SHORTCUT),
+            ..row(Action::MoveLeft, "Move tab left", "l", 1)
+        });
+    }
+    if f.can_right {
+        out.push(Row {
+            shortcut: shortcut(MOVE_RIGHT_SHORTCUT),
+            ..row(Action::MoveRight, "Move tab right", "r", 1)
+        });
     }
     out
 }
@@ -411,6 +511,8 @@ mod tests {
             others: 3,
             left: 1,
             right: 2,
+            can_left: false,
+            can_right: false,
         }
     }
 
@@ -561,6 +663,101 @@ mod tests {
         f.right = 0;
         let a = actions(&f);
         assert!(!a.contains(&CloseMore));
+    }
+
+    #[test]
+    fn moving_a_tab_one_place_never_passes_hosts_or_an_end() {
+        // [Hosts, a, b, c]
+        let home = |j: usize| j == 0;
+        assert_eq!(step_target(4, 2, true, home), Some(1));
+        assert_eq!(step_target(4, 2, false, home), Some(3));
+        assert_eq!(step_target(4, 1, true, home), None, "Hosts stays first");
+        assert_eq!(step_target(4, 3, false, home), None, "already last");
+        assert_eq!(step_target(4, 0, false, home), None, "Hosts never moves");
+        assert_eq!(step_target(4, 9, true, home), None);
+        // Without a Hosts tab the first tab can't go further left.
+        assert_eq!(step_target(3, 0, true, |_| false), None);
+        assert_eq!(step_target(3, 1, true, |_| false), Some(0));
+    }
+
+    #[test]
+    fn a_drop_takes_the_target_place_and_hosts_takes_no_drop() {
+        let home = |j: usize| j == 0;
+        assert_eq!(drop_target(5, 1, 3, home), Some(3));
+        assert_eq!(drop_target(5, 4, 2, home), Some(2));
+        assert_eq!(drop_target(5, 2, 2, home), None, "same place");
+        assert_eq!(drop_target(5, 2, 0, home), None, "onto Hosts");
+        assert_eq!(drop_target(5, 0, 3, home), None, "Hosts isn't dragged");
+        assert_eq!(
+            drop_target(5, 2, 5, home),
+            Some(4),
+            "the strip's empty end: last"
+        );
+        assert_eq!(drop_target(5, 4, 5, home), None, "already last");
+    }
+
+    #[test]
+    fn moving_keeps_the_active_tab_active_and_keys_with_their_tabs() {
+        // Keys stand for tabs; `keep` is the active index.
+        let start = vec![0u64, 10, 20, 30, 40];
+        for (from, to, keep, want_order, want_keep) in [
+            (1, 3, 1, vec![0, 20, 30, 10, 40], 3), // the active tab itself moves
+            (1, 3, 2, vec![0, 20, 30, 10, 40], 1), // active shifts left
+            (3, 1, 2, vec![0, 30, 10, 20, 40], 3), // active shifts right
+            (1, 2, 4, vec![0, 20, 10, 30, 40], 4), // outside the range: unchanged
+            (4, 1, 0, vec![0, 40, 10, 20, 30], 0), // Hosts (0) stays active and first
+        ] {
+            let mut v = start.clone();
+            let k = move_item(&mut v, from, to, keep);
+            assert_eq!(v, want_order, "{from}->{to}");
+            assert_eq!(k, want_keep, "{from}->{to} keep {keep}");
+            assert_eq!(v[k], start[keep], "the same tab is active");
+        }
+        // Identity-based targets: a menu or close sheet captured key 20 still finds it after the move.
+        let mut v = start.clone();
+        move_item(&mut v, 1, 4, 0);
+        assert_eq!(resolve(&[20], &v), [1]);
+    }
+
+    #[test]
+    fn the_move_section_and_its_shortcuts() {
+        let mut f = facts(TabKind::Remote);
+        assert!(!actions(&f).contains(&MoveMore), "nowhere to move: no row");
+        f.can_left = true;
+        f.can_right = true;
+        assert!(actions(&f).contains(&MoveMore));
+        let r = move_rows(&f);
+        assert_eq!(
+            r.iter().map(|r| r.action).collect::<Vec<_>>(),
+            [Back, MoveLeft, MoveRight]
+        );
+        assert_eq!(r[1].shortcut, Some(MOVE_LEFT_SHORTCUT));
+        f.active = false;
+        assert!(move_rows(&f).iter().all(|r| r.shortcut.is_none()));
+        f.can_right = false;
+        assert_eq!(move_rows(&f).len(), 2);
+        if crate::platform::IS_MAC {
+            assert_eq!((MOVE_LEFT_SHORTCUT, MOVE_RIGHT_SHORTCUT), ("⌘⇧←", "⌘⇧→"));
+        } else {
+            assert_eq!(
+                (MOVE_LEFT_SHORTCUT, MOVE_RIGHT_SHORTCUT),
+                ("Ctrl+Shift+Alt+PgUp", "Ctrl+Shift+Alt+PgDn")
+            );
+        }
+        let cmds = crate::palette::commands();
+        assert!(
+            cmds.iter()
+                .any(|c| c.id == "a-tab-left" && c.shortcut == MOVE_LEFT_SHORTCUT)
+        );
+        assert!(
+            cmds.iter()
+                .any(|c| c.id == "a-tab-right" && c.shortcut == MOVE_RIGHT_SHORTCUT)
+        );
+        // Every row still fits: worst case with the Move row.
+        let mut worst = facts(TabKind::Remote);
+        worst.dropped = true;
+        worst.can_left = true;
+        assert_eq!(rows(&worst).len(), 12);
     }
 
     #[test]

@@ -90,6 +90,8 @@ actions!(
         ShowOpenTabs,
         TabActions,
         RenameTab,
+        MoveTabLeft,
+        MoveTabRight,
         OpenTunnels,
         SendBreak,
         OpenNetTools,
@@ -168,6 +170,18 @@ fn key_bindings() -> Vec<KeyBinding> {
         // Rename the active tab from anywhere (owner test 2026-12-01: F2 is brightness on a Mac keyboard and belongs to
         // the remote program inside a terminal). Shift-qualified, so a terminal never loses a chord (UI_SPEC §6).
         KeyBinding::new(k("cmd-shift-r", "ctrl-shift-f2"), RenameTab, None),
+        // Move the active tab (UI_SPEC §18: the keyboard route of dragging a tab). Not in text fields, where ⌘⇧←/→
+        // select to the line's ends; off-mac Ctrl+Shift+PgUp/PgDn are the terminal's prompt jumps (TERM-010).
+        KeyBinding::new(
+            k("cmd-shift-left", "ctrl-shift-alt-pageup"),
+            MoveTabLeft,
+            Some("Workspace && !TextInput"),
+        ),
+        KeyBinding::new(
+            k("cmd-shift-right", "ctrl-shift-alt-pagedown"),
+            MoveTabRight,
+            Some("Workspace && !TextInput"),
+        ),
         KeyBinding::new(k("cmd-f", "ctrl-shift-f"), Find, None),
         // The Sessions tree (SESSION_TREE_R1 §1.8): its own keys while it has focus, never in a terminal.
         KeyBinding::new(
@@ -418,6 +432,40 @@ fn main() {
 #[cfg(test)]
 mod tests {
     /// `KeyBinding::new` panics on an unparsable keystroke, which would crash the app at launch.
+    #[test]
+    fn tab_rename_and_move_have_their_platform_keys() {
+        use gpui::Keystroke;
+        let b = super::key_bindings();
+        let hits = |action: &str, typed: &'static str| {
+            let ks = Keystroke::parse(typed).unwrap();
+            b.iter().any(|kb| {
+                kb.action().name().ends_with(action)
+                    && kb.match_keystrokes(std::slice::from_ref(&ks)) == Some(false)
+            })
+        };
+        let (rename, left, right) = if super::platform::IS_MAC {
+            ("cmd-shift-r", "cmd-shift-left", "cmd-shift-right")
+        } else {
+            (
+                "ctrl-shift-f2",
+                "ctrl-shift-alt-pageup",
+                "ctrl-shift-alt-pagedown",
+            )
+        };
+        assert!(hits("RenameTab", rename));
+        assert!(hits("MoveTabLeft", left));
+        assert!(hits("MoveTabRight", right));
+        // Plain ⌘R / Ctrl+R stays free (Files refresh, the shell's reverse search).
+        assert!(!hits(
+            "RenameTab",
+            if super::platform::IS_MAC {
+                "cmd-r"
+            } else {
+                "ctrl-r"
+            }
+        ));
+    }
+
     #[test]
     fn every_shortcut_parses_on_this_platform() {
         assert!(super::key_bindings().len() > 20);

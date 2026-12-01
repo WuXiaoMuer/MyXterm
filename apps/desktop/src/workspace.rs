@@ -352,7 +352,7 @@ pub struct Workspace {
     /// Keyboard row of the tab / strip menu (Up/Down, Enter); `None` after a right-click until an arrow key.
     menu_cursor: Option<usize>,
     /// The tab menu shows its "Close other tabs" section (all others / left / right) instead of its rows.
-    menu_close_section: bool,
+    menu_section: crate::tab_menu::Section,
     /// The close sheet is a Disconnect confirmation for the one tab in `pending_close` (the tab stays).
     pending_disconnect: bool,
     /// Where each drawn tab pill is (for the keyboard route: the menu opens under the tab).
@@ -591,7 +591,7 @@ impl Workspace {
             menu_focus: cx.focus_handle(),
             menu_return: None,
             menu_cursor: None,
-            menu_close_section: false,
+            menu_section: crate::tab_menu::Section::Main,
             pending_disconnect: false,
             tab_bounds: Default::default(),
             tab_names: std::collections::HashMap::new(),
@@ -2804,6 +2804,7 @@ impl Workspace {
                 .map(|r| r.input.clone());
             let bounds = self.tab_bounds.clone();
             let is_renaming = renaming.is_some();
+            let custom_title_for_drag = custom.clone().unwrap_or_else(|| self.tab_title(tab, cx));
             let mut t = focusable(div().id(("tab", i)))
                 .group(group.clone())
                 .relative()
@@ -2875,6 +2876,35 @@ impl Workspace {
                     }
                     cx.stop_propagation();
                 }))
+                // Drag along the strip to reorder (owner request 2026-12-01). The marker is an accent edge on the side the
+                // tab will land; a drop outside the strip does nothing. Hosts neither moves nor takes a drop.
+                .when(!home && !is_renaming, |d| {
+                    let title: gpui::SharedString = custom_title_for_drag.clone().into();
+                    d.on_drag(
+                        tab_menu_view::DraggedTab {
+                            key,
+                            from: i,
+                            title,
+                        },
+                        |v, _, _, cx| cx.new(|_| tab_menu_view::TabChip(v.title.clone())),
+                    )
+                })
+                .when(!home, |d| {
+                    d.drag_over::<tab_menu_view::DraggedTab>(move |style, dragged, _, _| {
+                        if dragged.key == key {
+                            style
+                        } else if dragged.from < i {
+                            style.border_r_2().border_color(c(color::ACCENT))
+                        } else {
+                            style.border_l_2().border_color(c(color::ACCENT))
+                        }
+                    })
+                    .on_drop(cx.listener(
+                        move |ws, d: &tab_menu_view::DraggedTab, _, cx| {
+                            ws.drop_tab(d, i, cx);
+                        },
+                    ))
+                })
                 .when(!home, |d| {
                     // Middle-click closes, through the same close guard as every close.
                     d.on_mouse_down(
@@ -3370,6 +3400,12 @@ impl Render for Workspace {
             )
             .on_action(cx.listener(|ws, _: &OpenPalette, window, cx| ws.open_palette(window, cx)))
             .on_action(cx.listener(|ws, _: &ShowOpenTabs, window, cx| ws.open_tab_list(window, cx)))
+            .on_action(
+                cx.listener(|ws, _: &MoveTabLeft, _, cx| ws.move_tab_step(ws.active, true, cx)),
+            )
+            .on_action(
+                cx.listener(|ws, _: &MoveTabRight, _, cx| ws.move_tab_step(ws.active, false, cx)),
+            )
             .on_action(cx.listener(|ws, _: &RenameTab, window, cx| {
                 if let Some(key) = ws.tabs.get(ws.active).map(Tab::key) {
                     ws.start_tab_rename(key, window, cx);

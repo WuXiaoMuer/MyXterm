@@ -682,6 +682,16 @@ impl Workspace {
             .flex_1()
             .min_w(px(8.0))
             .h_full()
+            // A tab dropped on the strip's empty end goes last (a drop outside the strip does nothing).
+            .drag_over::<super::tab_menu_view::DraggedTab>(|style, _, _, _| {
+                style.border_l_2().border_color(c(color::ACCENT))
+            })
+            .on_drop(
+                cx.listener(|ws, d: &super::tab_menu_view::DraggedTab, _, cx| {
+                    let n = ws.tabs.len();
+                    ws.drop_tab(d, n, cx);
+                }),
+            )
             // The strip's empty area: New local terminal / New session… / Connect… (TAB_MENU_R1).
             .on_mouse_down(
                 MouseButton::Right,

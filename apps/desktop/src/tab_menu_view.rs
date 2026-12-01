@@ -34,6 +34,36 @@ fn end_control_master(args: Vec<String>) {
     });
 }
 
+/// A tab being dragged along the strip (by key: the tab set may change while it is in the air).
+#[derive(Clone)]
+pub(crate) struct DraggedTab {
+    pub key: u64,
+    /// Its place when the drag started: the drop marker goes on the side the tab will land.
+    pub from: usize,
+    pub title: gpui::SharedString,
+}
+
+/// What follows the pointer while a tab is dragged.
+pub(crate) struct TabChip(pub gpui::SharedString);
+
+impl Render for TabChip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .px_2()
+            .h(px(24.0))
+            .flex()
+            .items_center()
+            .rounded(px(size::R_MD))
+            .bg(c(color::RAISED))
+            .border_1()
+            .border_color(c(color::ACCENT))
+            .shadow(theme::elevation(2))
+            .text_size(px(size::UI_TEXT))
+            .text_color(c(color::TEXT))
+            .child(self.0.clone())
+    }
+}
+
 impl Workspace {
     /// Opens the tab or strip menu at `at`. `keyboard`: the first row gets the keyboard cursor.
     pub(super) fn open_tab_menu(
@@ -58,7 +88,7 @@ impl Workspace {
         if rows.is_empty() {
             return;
         }
-        self.menu_close_section = false;
+        self.menu_section = tab_menu::Section::Main;
         self.menu_cursor =
             keyboard.then(|| rows.iter().position(|r| r.enabled.is_ok()).unwrap_or(0));
         self.menu = Some(ContextMenu { target, at });
@@ -100,7 +130,7 @@ impl Workspace {
     /// Closes the menu and gives the keyboard back to what had it (R1 M3).
     pub(super) fn dismiss_tab_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.menu = None;
-        self.menu_close_section = false;
+        self.menu_section = tab_menu::Section::Main;
         self.menu_cursor = None;
         self.give_focus_back(window, cx);
         cx.notify();
@@ -119,13 +149,7 @@ impl Workspace {
             MenuTarget::Strip => tab_menu::strip_rows(),
             MenuTarget::Tab(k) => self
                 .tab_facts(*k, cx)
-                .map(|f| {
-                    if self.menu_close_section {
-                        tab_menu::close_rows(&f)
-                    } else {
-                        tab_menu::rows(&f)
-                    }
-                })
+                .map(|f| tab_menu::section_rows(&f, self.menu_section))
                 .unwrap_or_default(),
             _ => Vec::new(),
         }
@@ -166,6 +190,8 @@ impl Workspace {
             live_remote: false,
             others: tab_menu::others(n, i, is_home).len(),
             left: tab_menu::left_of(n, i, is_home).len(),
+            can_left: tab_menu::step_target(n, i, true, is_home).is_some(),
+            can_right: tab_menu::step_target(n, i, false, is_home).is_some(),
             right: tab_menu::right_of(n, i, is_home).len(),
         };
         match tab {
@@ -244,15 +270,19 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         // The close section opens in place: the menu stays, the keyboard cursor goes to its first row.
-        if matches!(action, Action::CloseMore | Action::Back) {
-            self.menu_close_section = action == Action::CloseMore;
-            self.menu_cursor = Some(usize::from(action == Action::CloseMore));
+        if matches!(action, Action::CloseMore | Action::MoveMore | Action::Back) {
+            self.menu_section = match action {
+                Action::CloseMore => tab_menu::Section::Close,
+                Action::MoveMore => tab_menu::Section::Move,
+                _ => tab_menu::Section::Main,
+            };
+            self.menu_cursor = Some(usize::from(action != Action::Back));
             cx.notify();
             return;
         }
         self.menu = None;
         self.menu_cursor = None;
-        self.menu_close_section = false;
+        self.menu_section = tab_menu::Section::Main;
         let i = match key {
             Some(k) => match self.tab_index(k) {
                 Some(i) => Some(i),
@@ -331,6 +361,10 @@ impl Workspace {
                 let set = tab_menu::others(n, i, |j| matches!(self.tabs.get(j), Some(Tab::Home)));
                 self.request_close(set, window, cx);
             }
+            (Action::MoveLeft | Action::MoveRight, Some(i)) => {
+                self.give_focus_back(window, cx);
+                self.move_tab_step(i, action == Action::MoveLeft, cx);
+            }
             (Action::Disconnect, Some(i)) => {
                 self.give_focus_back(window, cx);
                 self.request_disconnect(i, window, cx);
@@ -400,15 +434,16 @@ impl Workspace {
         let n = rows.len();
         let k = &ev.keystroke;
         match k.key.as_str() {
-            "escape" | "left" if self.menu_close_section => {
+            "escape" | "left" if self.menu_section != tab_menu::Section::Main => {
                 self.run_menu_action(key, Action::Back, window, cx)
             }
             "escape" => self.dismiss_tab_menu(window, cx),
             "right" => {
                 if let Some(r) = self.menu_cursor.and_then(|c| rows.get(c))
-                    && r.action == Action::CloseMore
+                    && matches!(r.action, Action::CloseMore | Action::MoveMore)
                 {
-                    self.run_menu_action(key, Action::CloseMore, window, cx);
+                    let a = r.action;
+                    self.run_menu_action(key, a, window, cx);
                 }
             }
             "down" => self.step_menu_cursor(1, cx),
@@ -708,6 +743,41 @@ impl Workspace {
             && c.read(cx).user_disconnected
         {
             c.update(cx, |c, cx| c.connect(cx));
+        }
+    }
+
+    /// Moves the tab at `from` to `to` (owner request 2026-12-01). Only the order changes: sessions, connections,
+    /// focus and the active tab stay as they are, and menus and close sheets target tabs by key, so they still mean the
+    /// same tab afterwards.
+    pub(super) fn move_tab(&mut self, from: usize, to: usize, cx: &mut Context<Self>) {
+        let n = self.tabs.len();
+        if from >= n || to >= n || from == to {
+            return;
+        }
+        self.active = tab_menu::move_item(&mut self.tabs, from, to, self.active);
+        cx.notify();
+    }
+
+    /// Move tab left / right by one place (keyboard, tab menu, palette); never past the pinned Hosts tab.
+    pub(super) fn move_tab_step(&mut self, i: usize, left: bool, cx: &mut Context<Self>) {
+        let n = self.tabs.len();
+        let to = tab_menu::step_target(n, i, left, |j| matches!(self.tabs.get(j), Some(Tab::Home)));
+        if let Some(to) = to {
+            self.move_tab(i, to, cx);
+        }
+    }
+
+    /// A dragged tab dropped on the tab at `onto` (or `onto == len`: the strip's empty end).
+    pub(super) fn drop_tab(&mut self, d: &DraggedTab, onto: usize, cx: &mut Context<Self>) {
+        let Some(from) = self.tab_index(d.key) else {
+            return;
+        };
+        let n = self.tabs.len();
+        let to = tab_menu::drop_target(n, from, onto, |j| {
+            matches!(self.tabs.get(j), Some(Tab::Home))
+        });
+        if let Some(to) = to {
+            self.move_tab(from, to, cx);
         }
     }
 

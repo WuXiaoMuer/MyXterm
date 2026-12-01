@@ -162,6 +162,23 @@ pub fn commands() -> Vec<Cmd> {
             key("⌘K", "Ctrl+Shift+K"),
             OpenPalette
         ),
+        // Tab order (the Pane menu is full at 12 rows).
+        c!(
+            "a-tab-left",
+            "Edit",
+            "chevron-left",
+            "Move tab left",
+            crate::tab_menu::MOVE_LEFT_SHORTCUT,
+            MoveTabLeft
+        ),
+        c!(
+            "a-tab-right",
+            "Edit",
+            "chevron-right",
+            "Move tab right",
+            crate::tab_menu::MOVE_RIGHT_SHORTCUT,
+            MoveTabRight
+        ),
         c!(
             "a-sidebar",
             "View",
