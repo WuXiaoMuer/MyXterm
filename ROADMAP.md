@@ -2,7 +2,7 @@
 
 Tiers come from `docs/design/UI_SPEC.md` §8. Nothing is released yet; dates are not promised. Every tier is free.
 
-## Where we are (2026-11-30)
+## Where we are (2026-12-01)
 The public version of this summary is [myxterm.org/roadmap](https://myxterm.org/roadmap); statuses come from
 `docs/features.toml` (nothing is `verified` yet; most shipped items are `partial`).
 
@@ -17,15 +17,20 @@ CONNECT/ProxyCommand proxies (SSH-010, #38); Run on N hosts with preview, canary
 export (AUTO-002, #40); SCP fallback for devices without SFTP (SFTP-002, #41). Builds (2026-11-30): an unsigned preview
 pre-release after every merge to `main`, all-or-nothing (#56); Windows release builds link the C runtime statically
 again (#48); the macOS bundle is ad-hoc signed as a whole (#54); Microsoft Store MSIX built, identity reserved, not
-submitted yet (APP-102, #44, #45). Merged 2026-11-30 (partial, in the next preview build): X11 forwarding in both
+submitted yet (APP-102, #44, #45). Landed 2026-11-30 (partial): X11 forwarding in both
 engines, untrusted by default, and X server detection (SSH-018, PROTO-005, #50); SSH keys tab with key list,
 generation, agent, known-hosts removal and deploy public key (SSH-014, SSH-111, #51, #52); SFTP slow-link timeouts,
-prompt cancel and 64-deep upload pipelining, with an SFTP scale harness and CI job (SFTP-001, XFER-002, #55).
+prompt cancel and 64-deep upload pipelining, with an SFTP scale harness and CI job (SFTP-001, XFER-002, #55). Landed
+2026-12-01 (partial): tab menu with Duplicate, Rename, Disconnect that keeps the tab, close other/left/right tabs, and
+tab reordering by drag and keys (TERM-003, #57); per-session logging settings and Save output to file / as HTML
+(TERM-014, #58); OSC 8 links with the real target shown and a scheme policy, OSC 133 prompt jumps, failed-command marker
+and copy last output (TERM-008, TERM-010, #53); ZMODEM sz/rz in the terminal (XFER-101, #60); remembered passwords,
+now also with system OpenSSH on macOS and Linux (VAULT-101, #25); X11 with a running XQuartz without a log-out and the
+pane note bar (SSH-018, PROTO-005, #62); known_hosts writers lock a sidecar file and replace atomically, unreadable
+known_hosts fails closed (BUG-001, #67).
 
 **In review:** RDP tab TLS without NLA, graphics pipeline, GNOME servers, Linux packages with the RDP helper and a
-glibc 2.34 baseline (#28); RDP copy and paste of text and files (`feature/rdp-clipboard`); remembered passwords (#25);
-resizable splits (#4); OSC 8 and OSC 133 (TERM-008, TERM-010, #53); tab menu (#57);
-per-session logging settings (TERM-014, #58); ZMODEM (XFER-101, #60).
+glibc 2.34 baseline (#28); RDP copy and paste of text and files (`feature/rdp-clipboard`); resizable splits (#4).
 
 **Next (P0, not started):** workspaces (WS-001); FIDO2, certificates, smart cards (SSH-007, SSH-006, SSH-105); bulk
 edit, CSV import/export, backups (SESS-007, APP-104); full MobaXterm import incl. passwords with consent (VAULT-103);

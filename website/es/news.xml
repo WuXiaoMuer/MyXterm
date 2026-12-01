@@ -5,9 +5,49 @@
   <id>tag:myxterm.org,2026:news-es</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/es/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/es/news"/>
-  <updated>2026-11-30T00:00:00Z</updated>
+  <updated>2026-12-01T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>Un menú de pestaña, enlaces en el terminal, ZMODEM y registro por sesión</title>
+    <id>tag:myxterm.org,2026-12-01:es/news/tab-menu-terminal-links-and-zmodem</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/es/news/tab-menu-terminal-links-and-zmodem"/>
+    <published>2026-12-01T00:00:00Z</published>
+    <updated>2026-12-01T00:00:00Z</updated>
+    <summary>Un menú de pestaña con Disconnect, enlaces que muestran su dirección real, ZMODEM, registro por sesión, contraseñas SSH recordadas y un arreglo de known_hosts.</summary>
+    <content type="html">&lt;p&gt;Todo esto llegó a main el 1 de diciembre de 2026. Las novedades son primeras etapas, parciales. Todo está en la &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/preview-f1fe4e2&quot;&gt;versión preliminar f1fe4e2 del 1 de diciembre&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 id=&quot;añadido&quot;&gt;Añadido&lt;/h2&gt;
+&lt;h3 id=&quot;un-menú-en-cada-pestaña&quot;&gt;Un menú en cada pestaña&lt;/h3&gt;
+&lt;p&gt;Haga clic derecho en una pestaña o pulse Shift+F10 sobre ella (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/57&quot;&gt;#57&lt;/a&gt;):&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Duplicate&lt;/strong&gt;, &lt;strong&gt;Rename&lt;/strong&gt; (⌘⇧R en macOS, Ctrl+Shift+F2 en los demás), &lt;strong&gt;Edit session&lt;/strong&gt;, &lt;strong&gt;Open Files&lt;/strong&gt;, &lt;strong&gt;Split right&lt;/strong&gt;, &lt;strong&gt;Copy SSH command&lt;/strong&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Disconnect&lt;/strong&gt; cierra la conexión pero conserva la pestaña y su salida. Solo R o el botón Reconnect vuelven a conectar.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Close other tabs&lt;/strong&gt;, o las de la izquierda o la derecha. Los hosts PROD siempre se nombran.&lt;/li&gt;
+&lt;li&gt;Arrastre las pestañas para reordenarlas, o use Move tab left y right.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;enlaces-en-el-terminal-y-marcas-de-comandos&quot;&gt;Enlaces en el terminal y marcas de comandos&lt;/h3&gt;
+&lt;p&gt;Los enlaces OSC 8 (&lt;code&gt;ls --hyperlink&lt;/code&gt;, &lt;code&gt;gcc&lt;/code&gt;, &lt;code&gt;git&lt;/code&gt;) muestran su dirección real antes de abrir nada (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/53&quot;&gt;#53&lt;/a&gt;). Los enlaces web se abren con ⌘-clic o Ctrl-clic; los de ssh, mailto y rdp preguntan antes; los de javascript y data nunca se abren. Con las marcas OSC 133 del shell tiene saltos entre prompts, un marcador en los comandos fallidos y &lt;strong&gt;Copy last command output&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/docs/user/LINKS_AND_PROMPTS.md&quot;&gt;configuración del shell&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;registro-zmodem-y-contraseñas&quot;&gt;Registro, ZMODEM y contraseñas&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;El editor de sesiones tiene una pestaña &lt;strong&gt;Logging&lt;/strong&gt;: registrar automáticamente o nunca, carpeta, nombre de archivo con vista previa en vivo, añadir o crear un archivo nuevo, texto plano o bytes sin procesar, marcas de tiempo. Lo que se escribe nunca se registra. &lt;strong&gt;Edit → Save output to file&lt;/strong&gt; o &lt;strong&gt;as HTML&lt;/strong&gt; guarda el historial de desplazamiento (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/58&quot;&gt;#58&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Ejecute &lt;code&gt;sz&lt;/code&gt; o &lt;code&gt;rz&lt;/code&gt; en un servidor, switch o consola serie, y el panel ofrece recibir o enviar archivos a través del propio terminal (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/60&quot;&gt;#60&lt;/a&gt;). Los archivos recibidos nunca sustituyen a los existentes.&lt;/li&gt;
+&lt;li&gt;Con el ssh del sistema, el predeterminado en macOS y Linux, una pregunta de contraseña muestra una tarjeta con &lt;strong&gt;Remember this password&lt;/strong&gt;, nunca marcada por defecto (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/25&quot;&gt;#25&lt;/a&gt;). Como en MobaXterm, la sesión guardada inicia sesión sola después, pero solo en un host que ya está en known_hosts.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;x11-y-el-sitio-web&quot;&gt;X11 y el sitio web&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;X11 usa un XQuartz en marcha justo después de instalarlo, sin cerrar sesión, y ofrece &lt;strong&gt;Start XQuartz&lt;/strong&gt;. Las notas del panel ya no tapan el terminal (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/62&quot;&gt;#62&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;El sitio tiene &lt;a href=&quot;https://myxterm.org/es/articles/&quot;&gt;Artículos&lt;/a&gt;, guías dentro de &lt;a href=&quot;https://myxterm.org/es/docs/guides/&quot;&gt;Docs&lt;/a&gt; y una página &lt;a href=&quot;https://myxterm.org/es/alternatives&quot;&gt;Comparar&lt;/a&gt; con 12 herramientas, entre ellas mRemoteNG, Remmina, WindTerm y electerm (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/64&quot;&gt;#64&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/68&quot;&gt;#68&lt;/a&gt;). El nombre del menú de idioma ya contiene su texto visible, algo que Lighthouse había señalado (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/65&quot;&gt;#65&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;corregido&quot;&gt;Corregido&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Windows: una conexión abierta mientras MyXterm guardaba known_hosts podía fallar.&lt;/strong&gt; Ahora las escrituras bloquean un archivo aparte y cambian known_hosts por uno nuevo en un solo paso, y un known_hosts ilegible detiene la conexión en vez de contar como «ningún host conocido» (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/67&quot;&gt;#67&lt;/a&gt;). Lo detectó la CI de Windows.&lt;/li&gt;
+&lt;li&gt;El editor de sesiones vuelve a desplazarse, los campos de texto aceptan un clic en cualquier punto de su caja y «Edit selected session» de la paleta funciona (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/57&quot;&gt;#57&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;La salida guardada nunca contiene las marcas de comandos ocultas (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/03be1dc&quot;&gt;03be1dc&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;aún-sin-probar&quot;&gt;Aún sin probar&lt;/h2&gt;
+&lt;p&gt;Visto en pantalla en macOS: los enlaces del terminal, el menú de pestaña, Rename y Disconnect desde él, y cerrar las pestañas de la izquierda o la derecha. Aún no visto en pantalla: arrastrar pestañas, ⌘⇧R, la pestaña Logging, Save output, la barra de notas de X11, la tarjeta de ZMODEM y la de recordar contraseña. Sin probar: escritorios Windows y Linux, ZMODEM por Telnet real, Disconnect contra un host real y contraseñas recordadas con el ssh del sistema en Windows (sin cambios: sigue preguntando en el terminal).&lt;/p&gt;
+&lt;p&gt;¿Lo ha probado? Cuéntenos qué funcionó en una &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;incidencia&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>Reenvío X11, una pestaña de claves SSH y descargas que arrancan en un sistema limpio</title>
     <id>tag:myxterm.org,2026-11-30:es/news/x11-forwarding-and-ssh-keys</id>

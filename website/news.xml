@@ -5,9 +5,49 @@
   <id>tag:myxterm.org,2026:devlog</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/news"/>
-  <updated>2026-12-01T11:09:26Z</updated>
+  <updated>2026-12-01T12:35:22Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>A tab menu, terminal links, ZMODEM and per-session logging</title>
+    <id>tag:myxterm.org,2026-12-01:news/tab-menu-terminal-links-and-zmodem</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news/tab-menu-terminal-links-and-zmodem"/>
+    <published>2026-12-01T00:00:00Z</published>
+    <updated>2026-12-01T00:00:00Z</updated>
+    <summary>A tab menu with Disconnect, terminal links that show their real address, ZMODEM, per-session logging, remembered SSH passwords and a known_hosts fix.</summary>
+    <content type="html">&lt;p&gt;All of this landed in main on 1 December 2026. New features are first slices, marked partial. All of it is in the &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/preview-f1fe4e2&quot;&gt;preview build f1fe4e2 of 1 December&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 id=&quot;added&quot;&gt;Added&lt;/h2&gt;
+&lt;h3 id=&quot;a-menu-on-every-tab&quot;&gt;A menu on every tab&lt;/h3&gt;
+&lt;p&gt;Right-click a tab or press Shift+F10 on it (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/57&quot;&gt;#57&lt;/a&gt;):&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Duplicate&lt;/strong&gt;, &lt;strong&gt;Rename&lt;/strong&gt; (⌘⇧R on macOS, Ctrl+Shift+F2 elsewhere), &lt;strong&gt;Edit session&lt;/strong&gt;, &lt;strong&gt;Open Files&lt;/strong&gt;, &lt;strong&gt;Split right&lt;/strong&gt;, &lt;strong&gt;Copy SSH command&lt;/strong&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Disconnect&lt;/strong&gt; ends the connection but keeps the tab and its output. Only R or the Reconnect button connects again.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Close other tabs&lt;/strong&gt;, or those to the left or right. PROD hosts are always named.&lt;/li&gt;
+&lt;li&gt;Drag tabs to reorder them, or use Move tab left and right.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;terminal-links-and-command-marks&quot;&gt;Terminal links and command marks&lt;/h3&gt;
+&lt;p&gt;OSC 8 links (&lt;code&gt;ls --hyperlink&lt;/code&gt;, &lt;code&gt;gcc&lt;/code&gt;, &lt;code&gt;git&lt;/code&gt;) show their real address before anything opens (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/53&quot;&gt;#53&lt;/a&gt;). Web links open with ⌘-click or Ctrl-click; ssh, mailto and rdp links ask first; javascript and data links never open. With OSC 133 marks from the shell you get prompt jumps, a marker on failed commands and &lt;strong&gt;Copy last command output&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/docs/user/LINKS_AND_PROMPTS.md&quot;&gt;shell setup&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;logging-zmodem-and-passwords&quot;&gt;Logging, ZMODEM and passwords&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;The session editor has a &lt;strong&gt;Logging&lt;/strong&gt; tab: log automatically or never, folder, file name with a live preview, append or a new file, plain text or raw bytes, timestamps. Typed input is never logged. &lt;strong&gt;Edit → Save output to file&lt;/strong&gt; or &lt;strong&gt;as HTML&lt;/strong&gt; saves the scrollback (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/58&quot;&gt;#58&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Run &lt;code&gt;sz&lt;/code&gt; or &lt;code&gt;rz&lt;/code&gt; on a server, switch or serial console, and the pane offers to receive or send files through the terminal itself (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/60&quot;&gt;#60&lt;/a&gt;). Received files never replace existing ones.&lt;/li&gt;
+&lt;li&gt;With the default system ssh on macOS and Linux, a password question shows a card with &lt;strong&gt;Remember this password&lt;/strong&gt;, never ticked by default (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/25&quot;&gt;#25&lt;/a&gt;). As in MobaXterm, the saved session then signs in by itself, but only to a host already in known_hosts.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;x11-and-the-website&quot;&gt;X11 and the website&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;X11 uses a running XQuartz right after you install it, without logging out, and offers &lt;strong&gt;Start XQuartz&lt;/strong&gt;. Pane notes no longer cover the terminal (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/62&quot;&gt;#62&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;The website has &lt;a href=&quot;https://myxterm.org/articles/&quot;&gt;Articles&lt;/a&gt;, guides under &lt;a href=&quot;https://myxterm.org/docs/guides/&quot;&gt;Docs&lt;/a&gt;, and a &lt;a href=&quot;https://myxterm.org/alternatives&quot;&gt;Compare&lt;/a&gt; page with 12 tools, including mRemoteNG, Remmina, WindTerm and electerm (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/64&quot;&gt;#64&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/68&quot;&gt;#68&lt;/a&gt;). The language menu&#x27;s name now contains its visible text, which Lighthouse had flagged (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/65&quot;&gt;#65&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;fixed&quot;&gt;Fixed&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Windows: a connection opened while MyXterm saved known_hosts could fail.&lt;/strong&gt; Writers now lock a separate file and swap in a new known_hosts in one step, and an unreadable known_hosts stops the connection instead of counting as &quot;no hosts known&quot; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/67&quot;&gt;#67&lt;/a&gt;). Windows CI found it.&lt;/li&gt;
+&lt;li&gt;The session editor scrolls again, text fields take a click anywhere in their box, and the palette&#x27;s &quot;Edit selected session&quot; works (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/57&quot;&gt;#57&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Saved output never contains the hidden command marks (&lt;a href=&quot;https://github.com/adramelech/MyXterm/commit/03be1dc&quot;&gt;03be1dc&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;not-tested-yet&quot;&gt;Not tested yet&lt;/h2&gt;
+&lt;p&gt;Seen on screen on macOS: terminal links, the tab menu, Rename and Disconnect from it, and closing tabs to the left or right. Not seen on screen yet: dragging tabs, ⌘⇧R, the Logging tab, Save output, the X11 note bar, the ZMODEM card and the remember-password card. Not tested: Windows and Linux desktops, ZMODEM over real Telnet, Disconnect against a real host, remembered passwords with the Windows system ssh (unchanged, it still asks in the terminal).&lt;/p&gt;
+&lt;p&gt;Tried it? Tell us what worked in an &lt;a href=&quot;https://github.com/adramelech/MyXterm/issues&quot;&gt;issue&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>X11 forwarding, an SSH keys tab, and downloads that start on a clean system</title>
     <id>tag:myxterm.org,2026-11-30:news/x11-forwarding-and-ssh-keys</id>
@@ -214,8 +254,8 @@
     <title>MyXterm devlog, 2026-12-01</title>
     <id>tag:myxterm.org,2026-12-01:devlog</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/news#d-2026-12-01"/>
-    <updated>2026-12-01T11:09:26Z</updated>
-    <summary>5 commits landed on 2026-12-01. (5 commits)</summary>
+    <updated>2026-12-01T12:35:22Z</updated>
+    <summary>A tab menu with Duplicate, Rename, Disconnect and closing other tabs, and tabs that reorder by drag or by keys; per-session logging settings and Save output to a file or as HTML; terminal links that show their real address and command marks for jumping between prompts; ZMODEM sz and rz in the terminal; remembered SSH passwords with the system ssh; X11 with a running XQuartz without logging out; a Windows fix for connections made while known_hosts was being saved; and an Articles section and four more comparison pages on the website. (9 commits)</summary>
   </entry>
   <entry>
     <title>MyXterm devlog, 2026-11-30</title>

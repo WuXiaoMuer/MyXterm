@@ -473,7 +473,7 @@ The free open-source alternatives are where users run into memory leaks, weak va
   - Integrated SFTP.
   - tmux integration.
 - **Complaints:**
-  - "Abandoned" thread with 81 comments ([#1596](https://github.com/kingToolbox/WindTerm/issues/1596)).
+  - "Abandoned" thread with 81 comments ([#1596](https://github.com/kingToolbox/WindTerm/issues/1596)); the post itself was an April Fools' joke of 1 April 2023 that says WindTerm will not be easily abandoned, but the comments show users fear it (corrected 2026-12-01).
   - No release after 2.7.0 (2025-03-11).
   - The promised scripting has not arrived.
   - **Post-login commands such as enable passwords are stored in plaintext** ([#3579](https://github.com/kingToolbox/WindTerm/issues/3579)).

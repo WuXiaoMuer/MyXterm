@@ -3703,11 +3703,11 @@ pages = ["termius-securecrt-alternative", "putty-alternative", "termius-alternat
 src = "Where MyXterm is behind today"
 tgt = "Là où MyXterm est en retard aujourd’hui"
 
-[segments.4b588857ee76]
+[segments.f3b1dcf1baeb]
 pages = ["termius-securecrt-alternative"]
 fact = true
-src = '''<strong>Maturity.</strong> MyXterm is pre-alpha: most features are partial against their specification (<a href="/docs/features">feature status</a>), builds are unsigned previews, Windows has had one hands-on check and Linux none, and no human or third-party security audit has been done.'''
-tgt = '''<strong>Maturité.</strong> MyXterm est en pré-alpha : la plupart des fonctions sont partielles par rapport à leur spécification (<a href="/docs/features">état des fonctions</a>), les builds sont des préversions non signées, Windows a connu une seule vérification manuelle et Linux aucune, et aucun audit de sécurité humain ou externe n’a été réalisé.'''
+src = '''<strong>Maturity.</strong> MyXterm is pre-alpha: most features are partial against their specification (<a href="/docs/features">feature status</a>), builds are unsigned previews, the Windows build has been checked by hand only on Windows Server 2022 (it starts and passes its self-check, not yet on Windows 10 or 11) and Linux not at all, and no human or third-party security audit has been done.'''
+tgt = '''<strong>Maturité.</strong> MyXterm est en pré-alpha : la plupart des fonctions sont partielles par rapport à leur spécification (<a href="/docs/features">état des fonctions</a>), les builds sont des préversions non signées, le build Windows n’a été vérifié à la main que sur Windows Server 2022 (il démarre et passe son autotest, pas encore sur Windows 10 ou 11) et Linux pas du tout, et aucun audit de sécurité humain ou externe n’a été réalisé.'''
 
 [segments.33340cea01c5]
 pages = ["termius-securecrt-alternative"]
@@ -4428,11 +4428,17 @@ fact = true
 src = '''<strong>Builds:</strong> a fresh unsigned preview after every merge, published only when all eight packages pass their checks; downloads that start on a clean Windows and open on macOS without the "damaged" message; a Microsoft Store package, not submitted yet <span class="st st-partial">partial</span> <span class="id">APP-102</span>'''
 tgt = '''<strong>Builds&nbsp;:</strong> une préversion non signée toute neuve après chaque fusion, publiée seulement si les huit paquets passent leurs vérifications&nbsp;; des téléchargements qui démarrent sur un Windows neuf et s’ouvrent sous macOS sans le message «&nbsp;endommagé&nbsp;»&nbsp;; un paquet pour le Microsoft Store, pas encore soumis <span class="st st-partial">partiel</span> <span class="id">APP-102</span>'''
 
-[segments.c853896d9e4e]
+[segments.2a65fb7c3a5d]
 pages = ["roadmap"]
 fact = true
-src = '''<strong>Merged on 30 November, in the next preview build:</strong> X11 forwarding in both SSH engines, untrusted by default <span class="st st-partial">partial</span> <span class="id">SSH-018</span>, and finding the local X server <span class="st st-partial">partial</span> <span class="id">PROTO-005</span>; an SSH keys tab with key generation, the agent's keys, known hosts and deploying a public key to a host <span class="st st-partial">partial</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>; SFTP transfers that no longer time out on slow links, cancel promptly and upload faster over high latency <span class="st st-partial">partial</span> <span class="id">SFTP-001</span>'''
-tgt = '''<strong>Fusionné le 30&nbsp;novembre, dans la prochaine préversion&nbsp;:</strong> redirection X11 dans les deux moteurs SSH, non fiable par défaut <span class="st st-partial">partiel</span> <span class="id">SSH-018</span>, et la détection du serveur X local <span class="st st-partial">partiel</span> <span class="id">PROTO-005</span>&nbsp;; un onglet de clés SSH avec génération de clés, clés de l’agent, hôtes connus et déploiement d’une clé publique sur un hôte <span class="st st-partial">partiel</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>&nbsp;; des transferts SFTP qui n’expirent plus sur les liens lents, s’annulent rapidement et envoient plus vite en forte latence <span class="st st-partial">partiel</span> <span class="id">SFTP-001</span>'''
+src = '''<strong>Landed on 30 November:</strong> X11 forwarding in both SSH engines, untrusted by default <span class="st st-partial">partial</span> <span class="id">SSH-018</span>, and finding the local X server <span class="st st-partial">partial</span> <span class="id">PROTO-005</span>; an SSH keys tab with key generation, the agent's keys, known hosts and deploying a public key to a host <span class="st st-partial">partial</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>; SFTP transfers that no longer time out on slow links, cancel promptly and upload faster over high latency <span class="st st-partial">partial</span> <span class="id">SFTP-001</span>'''
+tgt = '''<strong>Arrivé le 30&nbsp;novembre&nbsp;:</strong> redirection X11 dans les deux moteurs SSH, non fiable par défaut <span class="st st-partial">partiel</span> <span class="id">SSH-018</span>, et la détection du serveur X local <span class="st st-partial">partiel</span> <span class="id">PROTO-005</span>&nbsp;; un onglet de clés SSH avec génération de clés, clés de l’agent, hôtes connus et déploiement d’une clé publique sur un hôte <span class="st st-partial">partiel</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>&nbsp;; des transferts SFTP qui n’expirent plus sur les liens lents, s’annulent rapidement et envoient plus vite en forte latence <span class="st st-partial">partiel</span> <span class="id">SFTP-001</span>'''
+
+[segments.54df5591bee0]
+pages = ["roadmap"]
+fact = true
+src = '''<strong>Landed on 1 December:</strong> a tab menu (duplicate, rename, disconnect but keep the tab, close other tabs) and tabs that reorder by drag or by keys <span class="st st-partial">partial</span> <span class="id">TERM-003</span>; per-session logging settings and saving output to a file or as HTML <span class="st st-partial">partial</span> <span class="id">TERM-014</span>; terminal links that show their real address, and command marks for jumping between prompts <span class="st st-partial">partial</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; ZMODEM transfers in the terminal <span class="st st-partial">partial</span> <span class="id">XFER-101</span>; remembered passwords for SSH, now also with the system ssh on macOS and Linux <span class="st st-partial">partial</span> <span class="id">VAULT-101</span>'''
+tgt = '''<strong>Arrivé le 1er&nbsp;décembre&nbsp;:</strong> un menu d’onglet (dupliquer, renommer, déconnecter en gardant l’onglet, fermer les autres onglets) et des onglets qui se réordonnent par glisser ou au clavier <span class="st st-partial">partiel</span> <span class="id">TERM-003</span>&nbsp;; des réglages de journalisation par session et l’enregistrement de la sortie dans un fichier ou en HTML <span class="st st-partial">partiel</span> <span class="id">TERM-014</span>&nbsp;; des liens dans le terminal qui montrent leur vraie adresse, et des marques de commande pour sauter d’une invite à l’autre <span class="st st-partial">partiel</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>&nbsp;; des transferts ZMODEM dans le terminal <span class="st st-partial">partiel</span> <span class="id">XFER-101</span>&nbsp;; des mots de passe mémorisés pour SSH, désormais aussi avec le ssh système sous macOS et Linux <span class="st st-partial">partiel</span> <span class="id">VAULT-101</span>'''
 
 [segments.8b9d41912c4e]
 pages = ["roadmap"]
@@ -4458,17 +4464,11 @@ fact = true
 src = '''Copy and paste of text and files in RDP tabs (described in the <a href="/news">news</a>)'''
 tgt = '''Copier-coller de texte et de fichiers dans les onglets RDP (décrit dans les <a href="/news">actualités</a>)'''
 
-[segments.726700a36e0e]
+[segments.1f3be53cbc88]
 pages = ["roadmap"]
 fact = true
-src = '''Remembered passwords for SSH, FTP and Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>) and resizable splits (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)'''
-tgt = '''Mots de passe mémorisés pour SSH, FTP et Telnet (<a href="https://github.com/adramelech/MyXterm/pull/25">#25</a>) et volets redimensionnables (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)'''
-
-[segments.34703cf4849b]
-pages = ["roadmap"]
-fact = true
-src = '''Terminal links and command marks, OSC 8 and OSC 133 <span class="st st-partial">partial</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span> (<a href="https://github.com/adramelech/MyXterm/pull/53">#53</a>); a tab menu (<a href="https://github.com/adramelech/MyXterm/pull/57">#57</a>); per-session logging settings (<a href="https://github.com/adramelech/MyXterm/pull/58">#58</a>); ZMODEM transfers in the terminal <span class="st st-partial">partial</span> <span class="id">XFER-101</span> (<a href="https://github.com/adramelech/MyXterm/pull/60">#60</a>)'''
-tgt = '''Liens et marques de commande dans le terminal, OSC 8 et OSC 133 <span class="st st-partial">partiel</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span> (<a href="https://github.com/adramelech/MyXterm/pull/53">#53</a>) ; un menu d’onglet (<a href="https://github.com/adramelech/MyXterm/pull/57">#57</a>) ; des réglages de journalisation par session (<a href="https://github.com/adramelech/MyXterm/pull/58">#58</a>) ; des transferts ZMODEM dans le terminal <span class="st st-partial">partiel</span> <span class="id">XFER-101</span> (<a href="https://github.com/adramelech/MyXterm/pull/60">#60</a>)'''
+src = '''Resizable splits (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)'''
+tgt = '''Divisions redimensionnables (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)'''
 
 [segments.1ff57a29d7c9]
 pages = ["roadmap"]
@@ -5619,11 +5619,11 @@ fact = true
 src = "<strong>Saved passwords if you want them.</strong> PuTTY doesn't store passwords. MyXterm can, but only in the macOS Keychain, Windows Credential Manager or the Linux Secret Service; there is no file fallback. On Windows and Linux the keychain code is checked in CI, not yet by hand."
 tgt = "<strong>Des mots de passe enregistrés si vous le souhaitez.</strong> PuTTY ne stocke pas de mots de passe. MyXterm le peut, mais uniquement dans le Trousseau macOS, le Gestionnaire d’identification Windows ou le Secret Service de Linux&nbsp;; il n’y a aucun repli vers un fichier. Sous Windows et Linux, le code du trousseau est vérifié en CI, pas encore à la main."
 
-[segments.ed20c89cb6c1]
+[segments.62a706001a02]
 pages = ["putty-alternative"]
 fact = true
-src = "<strong>Maturity.</strong> Pre-alpha: most features are partial against their specification, builds are unsigned previews, Windows has had one hands-on check and Linux none, and no human or third-party security audit has been done."
-tgt = "<strong>Maturité.</strong> Pré-alpha&nbsp;: la plupart des fonctions sont partielles au regard de leur spécification, les builds sont des préversions non signées, Windows a eu une vérification manuelle et Linux aucune, et aucun audit de sécurité humain ou tiers n’a été réalisé."
+src = "<strong>Maturity.</strong> Pre-alpha: most features are partial against their specification, builds are unsigned previews, the Windows build has been checked by hand only on Windows Server 2022 (it starts and passes its self-check, not yet on Windows 10 or 11) and Linux not at all, and no human or third-party security audit has been done."
+tgt = "<strong>Maturité.</strong> Pré-alpha&nbsp;: la plupart des fonctions sont partielles au regard de leur spécification, les builds sont des préversions non signées, le build Windows n’a été vérifié à la main que sur Windows Server 2022 (il démarre et passe son autotest, pas encore sur Windows 10 ou 11) et Linux pas du tout, et aucun audit de sécurité humain ou tiers n’a été réalisé."
 
 [segments.6bde2e454bab]
 pages = ["putty-alternative"]
@@ -6049,11 +6049,11 @@ fact = true
 src = '''<strong>Port forwarding:</strong> the tunnel engine exists, its tool tab doesn't yet <span class="st st-partial">partial</span> <span class="id">TUN-001</span>.'''
 tgt = '''<strong>Redirection de ports&nbsp;:</strong> le moteur de tunnels existe, pas encore son onglet d’outil <span class="st st-partial">partiel</span> <span class="id">TUN-001</span>.'''
 
-[segments.23fc9d64008f]
-pages = ["termius-alternative"]
+[segments.f27db7fbbe30]
+pages = ["termius-alternative", "tabby-alternative"]
 fact = true
-src = "<strong>Maturity:</strong> unsigned preview builds, Windows checked by hand once and Linux not at all, no third-party security audit."
-tgt = "<strong>Maturité&nbsp;:</strong> préversions non signées, Windows vérifié une fois à la main et Linux pas du tout, aucun audit de sécurité tiers."
+src = "<strong>Maturity:</strong> unsigned preview builds; the Windows build checked by hand only on Windows Server 2022 (it starts and passes its self-check), not yet on Windows 10 or 11, and Linux not at all; no third-party security audit."
+tgt = "<strong>Maturité&nbsp;:</strong> préversions non signées&nbsp;; le build Windows vérifié à la main seulement sur Windows Server 2022 (il démarre et passe son autotest), pas encore sur Windows 10 ou 11, et Linux pas du tout&nbsp;; aucun audit de sécurité tiers."
 
 [segments.3372269f7878]
 pages = ["termius-alternative"]
@@ -6425,11 +6425,11 @@ fact = true
 src = "<strong>Keyword highlighting:</strong> built-in sets only; loading your own rules file in the app is not done."
 tgt = "<strong>Coloration par mots-clés&nbsp;:</strong> jeux intégrés uniquement&nbsp;; le chargement de votre propre fichier de règles dans l’application n’est pas fait."
 
-[segments.387e9ea226f7]
+[segments.8b69f63e2bc2]
 pages = ["securecrt-alternative"]
 fact = true
-src = "<strong>Maturity:</strong> unsigned preview builds; Windows checked by hand once, Linux not yet; no third-party security audit."
-tgt = "<strong>Maturité&nbsp;:</strong> préversions non signées&nbsp;; Windows vérifié une fois à la main, Linux pas encore&nbsp;; aucun audit de sécurité tiers."
+src = "<strong>Maturity:</strong> unsigned preview builds; the Windows build checked by hand only on Windows Server 2022 (it starts and passes its self-check), not yet on Windows 10 or 11, and Linux not yet; no third-party security audit."
+tgt = "<strong>Maturité&nbsp;:</strong> préversions non signées&nbsp;; le build Windows vérifié à la main seulement sur Windows Server 2022 (il démarre et passe son autotest), pas encore sur Windows 10 ou 11, et Linux pas encore&nbsp;; aucun audit de sécurité tiers."
 
 [segments.96b06c76605b]
 pages = ["securecrt-alternative"]
@@ -7859,12 +7859,6 @@ fact = true
 src = "<strong>Themes:</strong> dark, light and system themes are in progress; no community theme gallery."
 tgt = "<strong>Thèmes&nbsp;:</strong> les thèmes sombre, clair et système sont en cours&nbsp;; pas de galerie de thèmes communautaire."
 
-[segments.45a4def1ab03]
-pages = ["tabby-alternative"]
-fact = true
-src = "<strong>Maturity:</strong> unsigned preview builds; Windows checked by hand once and Linux not at all; no third-party security audit."
-tgt = "<strong>Maturité&nbsp;:</strong> préversions non signées&nbsp;; Windows vérifié une fois à la main et Linux pas du tout&nbsp;; aucun audit de sécurité tiers."
-
 [segments.2d4011204421]
 pages = ["tabby-alternative"]
 src = "Moving your hosts from Tabby"
@@ -8218,11 +8212,11 @@ fact = true
 src = "<strong>Discovery:</strong> no Active Directory import and no import from a port scan."
 tgt = "<strong>Découverte :</strong> pas d’import depuis Active Directory ni depuis un scan de ports."
 
-[segments.3b5bcec03c08]
+[segments.56c3b67c49e1]
 pages = ["mremoteng-alternative", "windterm-alternative", "electerm-alternative"]
 fact = true
-src = "<strong>Maturity:</strong> unsigned preview builds; Windows checked by hand once; no third-party security audit."
-tgt = "<strong>Maturité :</strong> préversions non signées ; Windows vérifié une fois à la main ; aucun audit de sécurité tiers."
+src = "<strong>Maturity:</strong> unsigned preview builds; the Windows build checked by hand only on Windows Server 2022 (it starts and passes its self-check), not yet on Windows 10 or 11; no third-party security audit."
+tgt = "<strong>Maturité&nbsp;:</strong> préversions non signées&nbsp;; le build Windows vérifié à la main seulement sur Windows Server 2022 (il démarre et passe son autotest), pas encore sur Windows 10 ou 11&nbsp;; aucun audit de sécurité tiers."
 
 [segments.60ad410c2ed9]
 pages = ["mremoteng-alternative"]
@@ -9282,6 +9276,11 @@ pages = ["news"]
 src = '''Last commit <strong><time/></strong> · <strong><data/></strong> commits since <time/> (merges not listed) · <a href="https://github.com/adramelech/MyXterm/commits/main">All commits on GitHub</a>'''
 tgt = '''Dernier commit <strong><time/></strong> · commits depuis le <time/>&nbsp;: <strong><data/></strong> (fusions non listées) · <a href="https://github.com/adramelech/MyXterm/commits/main">Tous les commits sur GitHub</a>'''
 
+[segments.ec2ccf239b1a]
+pages = ["news"]
+src = "A tab menu with Duplicate, Rename, Disconnect and closing other tabs, and tabs that reorder by drag or by keys; per-session logging settings and Save output to a file or as HTML; terminal links that show their real address and command marks for jumping between prompts; ZMODEM sz and rz in the terminal; remembered SSH passwords with the system ssh; X11 with a running XQuartz without logging out; a Windows fix for connections made while known_hosts was being saved; and an Articles section and four more comparison pages on the website."
+tgt = "Un menu d’onglet avec Duplicate, Rename, Disconnect et la fermeture des autres onglets, et des onglets qui se réordonnent par glisser ou au clavier&nbsp;; des réglages de journalisation par session et Save output dans un fichier ou en HTML&nbsp;; des liens dans le terminal qui montrent leur vraie adresse et des marques de commande pour sauter d’une invite à l’autre&nbsp;; ZMODEM sz et rz dans le terminal&nbsp;; des mots de passe SSH mémorisés avec le ssh système&nbsp;; X11 avec un XQuartz déjà lancé, sans fermer la session&nbsp;; un correctif Windows pour les connexions ouvertes pendant l’enregistrement de known_hosts&nbsp;; et sur le site une rubrique Articles et quatre pages de comparaison de plus."
+
 [segments.430d86bee4b6]
 pages = ["news"]
 src = "Every commit of <time/> (<data/>)"
@@ -9297,30 +9296,30 @@ pages = ["news"]
 src = '''Fixed <span class="muted small">(<data/>)</span>'''
 tgt = '''Corrections <span class="muted small">(<data/>)</span>'''
 
+[segments.96037deffd8d]
+pages = ["news"]
+src = '''Security <span class="muted small">(<data/>)</span>'''
+tgt = '''Sécurité <span class="muted small">(<data/>)</span>'''
+
 [segments.6465d1ef5aae]
 pages = ["news"]
 src = '''Design, research and docs <span class="muted small">(<data/>)</span>'''
 tgt = '''Conception, recherche et documentation <span class="muted small">(<data/>)</span>'''
-
-[segments.0d2e7d261cad]
-pages = ["news"]
-src = "X11 forwarding in both SSH engines, untrusted by default; an SSH keys tab with key generation, the agent's keys, known hosts and deploying a public key to a host; a preview build after every merge; Windows downloads that start on a clean system and macOS downloads that are no longer called damaged; dictation and synthetic typing that reach Windows consoles in RDP tabs; SFTP transfers that no longer time out on slow links."
-tgt = "La redirection X11 dans les deux moteurs SSH, non fiable par défaut&nbsp;; un onglet de clés SSH avec génération de clés, clés de l’agent, hôtes connus et déploiement d’une clé publique sur un hôte&nbsp;; une préversion après chaque fusion&nbsp;; des téléchargements Windows qui démarrent sur un système neuf et des téléchargements macOS qui ne sont plus dits endommagés&nbsp;; la dictée et la saisie synthétique qui atteignent les consoles Windows dans les onglets RDP&nbsp;; des transferts SFTP qui n’expirent plus sur les liens lents."
 
 [segments.911cc8383785]
 pages = ["news"]
 src = '''Under the hood <span class="muted small">(<data/>)</span>'''
 tgt = '''Sous le capot <span class="muted small">(<data/>)</span>'''
 
+[segments.0d2e7d261cad]
+pages = ["news"]
+src = "X11 forwarding in both SSH engines, untrusted by default; an SSH keys tab with key generation, the agent's keys, known hosts and deploying a public key to a host; a preview build after every merge; Windows downloads that start on a clean system and macOS downloads that are no longer called damaged; dictation and synthetic typing that reach Windows consoles in RDP tabs; SFTP transfers that no longer time out on slow links."
+tgt = "La redirection X11 dans les deux moteurs SSH, non fiable par défaut&nbsp;; un onglet de clés SSH avec génération de clés, clés de l’agent, hôtes connus et déploiement d’une clé publique sur un hôte&nbsp;; une préversion après chaque fusion&nbsp;; des téléchargements Windows qui démarrent sur un système neuf et des téléchargements macOS qui ne sont plus dits endommagés&nbsp;; la dictée et la saisie synthétique qui atteignent les consoles Windows dans les onglets RDP&nbsp;; des transferts SFTP qui n’expirent plus sur les liens lents."
+
 [segments.59471350a7af]
 pages = ["news"]
 src = "SSH through SOCKS5, HTTP CONNECT and proxy commands, one command on many hosts with a preview and a canary host, SCP for devices without SFTP, guarded OSC 52 clipboard writes and clickable web addresses, post-quantum key exchange first in the built-in engine, a fix for invisible white text in High contrast, the Microsoft Store package, and the public roadmap page."
 tgt = "SSH via SOCKS5, HTTP CONNECT et commandes proxy, une commande sur de nombreux hôtes avec aperçu et hôte témoin, SCP pour les équipements sans SFTP, écritures protégées dans le presse-papiers via OSC 52 et adresses web cliquables, échange de clés post-quantique en premier dans le moteur intégré, un correctif pour le texte blanc invisible du thème High contrast, le paquet Microsoft Store et la feuille de route publique."
-
-[segments.96037deffd8d]
-pages = ["news"]
-src = '''Security <span class="muted small">(<data/>)</span>'''
-tgt = '''Sécurité <span class="muted small">(<data/>)</span>'''
 
 [segments.e9c0cb71b9e2]
 pages = ["news"]
