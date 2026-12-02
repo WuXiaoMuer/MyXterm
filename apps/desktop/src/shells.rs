@@ -399,13 +399,18 @@ mod tests {
         let yes = |_: &Path| true;
         let no = |_: &Path| false;
         assert_eq!(command_for(None, None, false, None, &yes), Ok(None));
-        let (p, a, n) = command_for(Some("/bin/zsh"), None, false, None, &yes)
-            .expect("ok")
-            .expect("some");
-        assert_eq!(
-            (p.as_str(), a, n.as_str()),
-            ("/bin/zsh", vec!["-l".to_string()], "zsh")
-        );
+        // `/bin/zsh` is an absolute path on Unix only; on Windows it is refused like any relative path.
+        if cfg!(windows) {
+            assert!(command_for(Some("/bin/zsh"), None, false, None, &yes).is_err());
+        } else {
+            let (p, a, n) = command_for(Some("/bin/zsh"), None, false, None, &yes)
+                .expect("ok")
+                .expect("some");
+            assert_eq!(
+                (p.as_str(), a, n.as_str()),
+                ("/bin/zsh", vec!["-l".to_string()], "zsh")
+            );
+        }
         assert!(command_for(Some("/gone/fish"), None, false, None, &no).is_err());
         assert!(
             command_for(Some("fish"), None, false, None, &yes).is_err(),
