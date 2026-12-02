@@ -38,38 +38,60 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
    `ConnectConfig`. Reading OpenSSH config semantics into the native path would make "where do the bytes go" depend on a
    file we do not control (VAULT_SESSION_EDITOR_R1 B2.4).
 
-5. **Flow control (R1 B1).** russh re-opens a channel's window when data *arrives* and then waits on a bounded
-   per-channel queue, so one unread channel used to freeze the whole transport (other channels, keepalives, disconnect,
-   every hop behind a jump). Interim design, in the engine: every channel (shell, exec, SFTP, forwarded connection, jump
-   hop) has a pump task that always drains russh's queue into an engine queue capped in **bytes**
-   (`ConnectConfig::channel_byte_cap`, default 16 MiB). A consumer that falls further behind gets **its channel** closed
-   with `ChannelCloseReason::Overflow`; the transport and the other channels keep running. Accepted for terminal + SFTP
-   (SFTP inbound is bounded by our outstanding requests). **Forwards must not be wired into the tunnel manager on the
-   interim**: their inbound volume is chosen by the far end, so a legitimate bulk transfer to a slow local reader can be
-   cut. The real fix is consumer-driven window adjustment in russh (send `WINDOW_ADJUST` when the consumer takes data);
-   to be proposed upstream and carried as a pinned patch if needed, before TUN-001 uses the engine.
-   **Status 2026-12-02 (F-COR-1): direction approved by the design review, not ready to code, not implemented.**
-   The interim also carries X11 forwarding (4 MiB cap), and the shell cap is reachable by an honest fast server with
-   a slow consumer. Planned fix: (a) russh carried as a vendored, verifiable patch now (pristine crates.io import + one
-   `.patch`, a CI check that the tarball plus the patch equals the vendored copy, licence text, per-file change
-   notices, THIRD_PARTY_LICENSES and About updated), proposed upstream; a public fork is the owner's decision and
-   not a precondition. A per-connection `Config` flag makes every channel's window consumer-driven (no automatic
-   `WINDOW_ADJUST` on receipt); a synchronous `window_consumed(bytes)` returns credit, clamped to the window (a
-   truncation is logged), and is a no-op for an unknown or closed channel. (b) The engine returns credit when the
-   consumer takes data, batched at a quarter window with no timer, never awaited by the pump, also for data it drops
-   or that is still queued when a reader is dropped; no credit after a violation. (c) The pump coalesces small data
-   events so the byte cap bounds memory, not packet count; `channel_byte_cap >= 2 x window` is validated; a peer that
-   sends more than the window it was given is detected in payload bytes and closed with its own reason, separate from
-   the memory cap and the X11 pre-authentication limit. Entry conditions before coding (FLOW_CONTROL_R1 M4-M7): the
-   verifiable vendoring above; confirm whether cargo-deny/cargo-audit match RustSec advisories for a path crate
-   (believed not, unverified; a git fork would have the same gap) and add a compensating check plus an exit plan;
-   before/after benchmarks (shell and SFTP throughput, echo during a flood, RSS during a paused flood). Release-gate
-   tests (FLOW_CONTROL_R1 Q6): a wire-level proof that the server never sends more than granted; a 128 MiB flood with
-   the consumer paused 5 s keeps the channel, stays within one window and arrives byte-exact (hash); every channel kind
-   moves more than three windows; an X11 channel to a stalled X server stalls the X client instead of closing; a
-   forward with a stalled local peer stalls; reader drop with a full queue, credit after close, rekey mid-flood, a
-   tiny-packet flood and credit starvation do not close or wedge anything; flag off behaves as upstream; no idle
-   wake-ups.
+5. **Flow control (R1 B1; F-COR-1, implemented 2026-12-02).** Upstream russh re-opens a channel's window when data
+   *arrives* and then waits on a bounded per-channel queue, so one unread channel used to freeze the whole transport;
+   the interim engine pump avoided that by draining into a byte-capped queue and closing a channel that fell 16 MiB
+   (X11: 4 MiB) behind, which also cut honest fast servers (BUG-010). Now:
+   - **russh is carried as a vendored, verifiable copy** (`third_party/russh`, selected with `[patch.crates-io]`): the
+     crates.io 0.65.4 tarball, unmodified, plus one patch file (`third_party/russh/myxterm.patch`, described in
+     `MYXTERM_PATCH.md`), upstream `LICENSE.txt`, a notice line in every modified file, attribution in `NOTICE`,
+     a row in THIRD_PARTY_LICENSES and the About line. `scripts/vendor/russh.sh check` (CI job `vendored-russh`)
+     rebuilds the copy from the checksummed tarball plus the patch and fails on any drift; the same job runs russh's
+     own test suite against the copy (the flag is off by default: "flag off behaves as upstream"). A public fork and
+     an upstream proposal are the owner's decision (related upstream: issue #829, PRs #831 open and #730 closed
+     unmerged); nothing has been filed.
+   - **Patch** (client only, opt-in per connection, fixed at session start): `client::Config::consumer_window_adjust`.
+     On data the window is only debited; `WindowCredit::consumed(bytes)` (per channel, from `Channel::window_credit()`)
+     adds to an atomic counter and wakes the session loop, whose extra `select!` arm writes one `WINDOW_ADJUST` per
+     channel with credit, clamped to the configured window (a cut is logged and counted; tests assert zero). The arm is
+     not gated on rekey or pending data (the message waits in `enc.write`, which is held back during a key exchange),
+     so credits cannot be starved. Credit for an unknown, unconfirmed or closing channel is a no-op, never an error;
+     per-channel counters make a stale handle unable to credit a reused channel id. russh's own readers do not credit
+     (documented on the flag); the engine never uses them.
+   - **Engine** (`crates/ssh/src/channel.rs`): every channel kind keeps its pump task (the transport never waits on a
+     consumer). Window `WINDOW` = 2 MiB. Credit is returned when the consumer *takes* data, when the pump drops data
+     (stderr types we don't deliver, a reader that is gone), for data dropped before the pump starts (`wait_reply`),
+     and for everything still queued when a reader is dropped; batched at a quarter window, synchronous, never awaited
+     by the pump, no timer, no allocation (counting-allocator test). Small data events (< 4 KiB) are coalesced into
+     chunks of up to 64 KiB (also across one chunk of the other stream: stdout/stderr order is only kept per stream).
+     Three close reasons: `WindowViolation` (payload received minus credited exceeds the window: the peer broke RFC
+     4254 section 5.2; no more credit after it), `Overflow` (memory backstop `channel_byte_cap`, payload + 64 B per
+     event, validated >= 2 windows, unreachable for an honest peer), `X11PreAuthLimit` (64 KiB before the X11 cookie
+     is checked). X11 after authentication: a stalled local X server stalls the X client (backstop 4 MiB; real bound
+     about 32 x 2 MiB per shell). Forwards and jump hops get the same window, so the "forwards must not use the
+     engine" restriction of the interim is lifted for flow control (TUN-001 still has its own open items).
+   - **Supply chain**: cargo-deny and cargo-audit match RustSec advisories only for registry packages, so the path
+     copy is invisible to them (verified 2026-12-02 with a fake advisory: reported for the registry lockfile, silent
+     for the patched one). Compensating control: `third_party/russh-advisory-pin`, a never-built crate whose lockfile
+     pins registry russh at the vendored version, checked by `cargo deny check advisories` on every push and weekly;
+     a CI step checks the base version is the same in `scripts/vendor/russh.env`, the pin, `Cargo.lock` and the copy,
+     and warns when crates.io has a newer russh. **Exit plan**: re-vendor (`russh.sh update`) within 14 days of any
+     upstream security release; drop the copy when upstream ships an equivalent client-side mechanism (a git fork would
+     have the same advisory gap, so it is not an exit).
+   - **Gate tests** (the binding list is FLOW_CONTROL_R1 "Gate tests"; status): wire-level proof (the test server's
+     window-aware writer stops at exactly one window while the consumer is paused) ✓; paused flood keeps the channel,
+     stays within one window, arrives byte-exact (16 MiB locally, 128 MiB with a 5 s pause in CI) ✓; every channel
+     kind (shell, exec, exec stream, SFTP, direct-tcpip, X11, jump hop) moves more than three windows ✓; X11 to a
+     stalled X server stalls the client ✓; forward with a stalled local peer stalls ✓; reader dropped with a full
+     queue, credit after close ✓; rekey every 1 MiB mid-flood ✓; 1- and 32-byte packet floods ✓; violation path via
+     a fixture-only assumed window, memory cap as a separate backstop ✓; russh unit tests for debit, clamp, no-op
+     credit, no zero adjust, random interleavings ✓; flag off = upstream (russh's suite in CI) ✓; no idle
+     `WINDOW_ADJUST` ✓; no allocation on the take-and-credit path ✓. Credit starvation by a blocked writer: not
+     reproducible with russh's client (its writers reserve window before sending, so no pending data forms) and
+     structurally excluded (the credit arm is ungated); no dedicated test. Benchmarks before/after:
+     `benchmarks/results/2026-12-02-ssh-flow-control` (throughput and echo unchanged; paused flood open at 2 MiB
+     instead of closed at 16 MiB). Not verified: Windows/Linux by hand (CI only); real OpenSSH at full volume (Docker
+     fixture test, manual); release build numbers; WAN latency.
 6. **Cleanup without an ambient runtime (R1 B4).** `connect` captures the tokio runtime handle; `Connection`, channel
    writers, streams and forwards use it in `Drop`, so a tab closed on the UI thread still sends DISCONNECT/CLOSE (with
    timeouts). Dropping the `connect()` future cancels a pending host-key prompt inside russh's session task.
@@ -105,7 +127,7 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
    certificates) are marked "OpenSSH transport" in the identity strip, and the user can switch a session either way.
 4. Before step 2 ships: the R1 "safe to wire" checklist (SSH_ENGINE_R1 §3; status in the response file), the in-pane
    broker cards (UI_SPEC §3/§11), a 3-hop fixture, IPv6 and dead-peer keepalive fixtures, and Windows verification of
-   agent pipe/Pageant. Tunnels additionally wait for the consumer-driven window fix (point 5).
+   agent pipe/Pageant. The consumer-driven window fix (point 5) is in since 2026-12-02.
 
 ## Consequences
 - The crate is runtime-neutral beyond tokio: callers own the runtime (the Files engine already runs its own); `connect`

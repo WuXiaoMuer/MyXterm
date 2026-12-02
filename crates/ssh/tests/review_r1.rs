@@ -4,9 +4,9 @@
 mod support;
 
 use myxterm_ssh::{
-    AgentSource, Answer, AuthOutcome, ChannelCloseReason, ChannelEvent, ConnectConfig, Error,
-    HopConfig, HostKeyStatus, KnownHosts, LegacyAlgorithms, LocalForward, Notice, PromptKind,
-    PromptKindTag, Pty, Secret, connect,
+    AgentSource, Answer, AuthOutcome, ChannelEvent, ConnectConfig, Error, HopConfig, HostKeyStatus,
+    KnownHosts, LegacyAlgorithms, LocalForward, Notice, PromptKind, PromptKindTag, Pty, Secret,
+    connect,
 };
 use russh::MethodKind;
 use std::path::{Path, PathBuf};
@@ -86,15 +86,15 @@ async fn echo_round_trip(shell: &mut myxterm_ssh::Shell, msg: &[u8]) -> Duration
     t.elapsed()
 }
 
-/// B1: a consumer that never reads closes only its own channel; the shell keeps echoing, disconnect is prompt.
+/// B1 + F-COR-1: a consumer that stops reading pauses only its own channel (the SSH window closes, nothing is cut);
+/// the shell keeps echoing, the paused channel holds at most one window, and all of it arrives once read again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn b1_stalled_consumer_does_not_stall_the_transport() {
-    let cap = 1024 * 1024;
-    let (_server, conn, _d) = key_conn(30, Some(cap)).await;
+    let (_server, conn, _d) = key_conn(30, None).await;
     let mut shell = conn.open_shell(Pty::new("xterm", 80, 24)).await.unwrap();
     echo_round_trip(&mut shell, b"warm-up\n").await;
 
-    // 128 MiB flood on another channel of the same transport, and nobody reads it.
+    // 128 MiB flood on another channel of the same transport, and nobody reads it for now.
     let mut flood = conn.exec(&["flood"]).await.unwrap();
     let mut worst = Duration::ZERO;
     for i in 0..20 {
@@ -106,22 +106,27 @@ async fn b1_stalled_consumer_does_not_stall_the_transport() {
         worst < Duration::from_millis(500),
         "shell echo p100 {worst:?} while another channel stalls"
     );
+    assert_eq!(flood.reader.close_reason(), None, "the flood was cut");
+    let buffered = flood.reader.buffered();
+    assert!(
+        buffered <= myxterm_ssh::CHANNEL_WINDOW as usize + 64 * 1024,
+        "{buffered} bytes buffered for a paused reader"
+    );
 
-    // The flood was cut at the cap, with a reason; what was queued is still delivered first.
+    // Read again: everything arrives (the server's flood task leaves the channel open afterwards).
     let mut received = 0usize;
-    while let Some(ev) = tokio::time::timeout(Duration::from_secs(5), flood.recv())
-        .await
-        .unwrap()
-    {
-        if let ChannelEvent::Data(d) = ev {
-            received += d.len();
+    while received < 128 * 1024 * 1024 {
+        match tokio::time::timeout(Duration::from_secs(10), flood.recv())
+            .await
+            .expect("flood stalled after resuming")
+        {
+            Some(ChannelEvent::Data(d)) => received += d.len(),
+            Some(_) => {}
+            None => panic!("closed: {:?}", flood.reader.close_reason()),
         }
     }
-    assert_eq!(
-        flood.reader.close_reason(),
-        Some(ChannelCloseReason::Overflow { cap })
-    );
-    assert!(received <= cap, "{received} > {cap}");
+    assert_eq!(received, 128 * 1024 * 1024);
+    assert_eq!(flood.reader.close_reason(), None);
 
     // The transport is still fine, and disconnect returns promptly.
     echo_round_trip(&mut shell, b"after\n").await;
