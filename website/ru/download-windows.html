@@ -111,11 +111,11 @@
           <thead><tr><th scope="col">Файл</th><th scope="col">Что это</th><th scope="col">Подходит, если</th></tr></thead>
           <tbody>
             <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.zip</code></td><td>Переносимый .zip: всё хранится в его собственной папке; подходит для флешки; сохранённые пароли остаются на этом ПК. <code>myxterm.exe</code>, файл-метка <code>MyXterm.portable</code>, файлы лицензий и заметка <code>UNSIGNED.txt</code>. Ничего не устанавливается.</td><td>Вы хотите попробовать приложение, у вас нет прав администратора или вы запускаете его с USB-накопителя или из папки с утилитами.</td></tr>
-            <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.msi</code></td><td>Пакет установщика Windows: устанавливается для всех пользователей в <code>C:\Program Files\MyXterm</code> с ярлыком в меню «Пуск» и обновляется поверх старой версии.</td><td>Вам нужно обычное установленное приложение. Предварительные сборки содержат его начиная с <code>preview-3c63417</code> (28&nbsp;ноября 2026&nbsp;г.): установка для всего компьютера, без подписи, как и .zip.</td></tr>
+            <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.msi</code></td><td>Пакет установщика Windows: устанавливается для всех пользователей в <code>C:\Program Files\MyXterm</code> с ярлыком в меню «Пуск» и обновляется поверх старой версии.</td><td>Вам нужно обычное установленное приложение. Оно есть в каждой предварительной сборке: установка для всего компьютера, без подписи, как и .zip.</td></tr>
           </tbody>
         </table>
       </div>
-      <p data-i18n="fact">Пакеты для Microsoft Store и <code>winget</code> запланированы, когда сборки будут подписаны.</p>
+      <p data-i18n="fact">Имя MyXterm зарезервировано в Microsoft Store, и workflow релиза собирает пакет для Store, но он не отправлялся, поэтому в Store MyXterm пока нет. Пакет <code>winget</code> запланирован на время, когда сборки будут подписаны.</p>
 
       <h2 id="install">Установка</h2>
       <h3>Переносимый .zip</h3>
@@ -147,6 +147,7 @@
       <h2 id="data">Где хранятся настройки и данные</h2>
       <ul data-i18n="fact">
         <li><strong>Сессии, настройки, туннели и журналы сессий:</strong> для переносимого .zip — папка <code>data</code> рядом с <code>myxterm.exe</code>; для .msi — <code>%APPDATA%\MyXterm</code> (например, <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> и папка <code>logs</code>).</li>
+        <li><strong>Доверенные SSH-хосты:</strong> <code>%USERPROFILE%\.ssh\known_hosts</code>, тот же файл, что использует клиент OpenSSH; портативный .zip хранит свой в <code>data\ssh\known_hosts</code>.</li>
         <li><strong>Пароли и другие секреты:</strong> Диспетчер учётных данных Windows, в виде общих учётных данных с именами <code>org.myxterm.MyXterm/&lt;id&gt;</code>, только для вашего пользователя на этом компьютере (они не переезжают вместе с доменным профилем). В именах никогда нет имён хостов. Запасного хранения в файле нет.</li>
         <li>Сама программа: распакованная вами папка или <code>C:\Program Files\MyXterm</code> для .msi.</li>
       </ul>
@@ -177,15 +178,16 @@ cargo run --release -p myxterm-desktop</code></pre>
         <li><strong>Сочетания клавиш:</strong> обычные <kbd>Ctrl</kbd>+буква принадлежат оболочке, поэтому сочетания приложения используют <kbd>Ctrl+Shift</kbd>, как в Windows Terminal: <kbd>Ctrl+Shift+T</kbd>&nbsp;— новая вкладка, <kbd>Ctrl+Shift+W</kbd>&nbsp;— закрыть вкладку, <kbd>Ctrl+Shift+K</kbd>&nbsp;— палитра команд, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd>&nbsp;— копировать и вставить (а также <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Alt+Shift+=</kbd>&nbsp;— разделить панель, <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd>&nbsp;— переключить вкладку.</li>
         <li><strong>Локальные оболочки:</strong> по умолчанию PowerShell; в списке оболочек также есть PowerShell 7 и 5, cmd, Git Bash, MSYS2, Cygwin и дистрибутивы WSL. Локальные вкладки работают через ConPTY.</li>
         <li><strong>SSH:</strong> новые SSH-сессии по умолчанию используют встроенный SSH-движок, потому что клиент OpenSSH, поставляемый с Windows, не умеет делить одно подключение между панелями. Системный OpenSSH (из <code>System32</code>) по-прежнему можно выбрать для отдельной сессии.</li>
-        <li><strong>RDP и VNC:</strong> встроенного просмотрщика удалённого рабочего стола в MyXterm пока нет. Сессии RDP открываются в «Подключении к удалённому рабочему столу» (<code>mstsc.exe</code>), а сессии VNC&nbsp;— в TigerVNC, RealVNC, TightVNC или UltraVNC, если один из них установлен. MyXterm никогда не передаёт им пароль: его спрашивает сам клиент.</li>
+        <li><strong>RDP и VNC:</strong> сессии RDP открываются в «Подключении к удалённому рабочему столу» (Remote Desktop Connection, <code>mstsc.exe</code>), а сессии VNC&nbsp;— в TigerVNC, RealVNC, TightVNC или UltraVNC, если один из них установлен. MyXterm никогда не передаёт им пароль; его спрашивает клиент. RDP во вкладке MyXterm&nbsp;— экспериментальная функция, по умолчанию выключена (Settings, Remote desktop).</li>
         <li><strong>Секреты:</strong> Диспетчер учётных данных Windows (см. <a href="#data">Данные и настройки</a>).</li>
       </ul>
 
       <h2 id="status">Честный статус на Windows</h2>
-      <p data-i18n="fact">MyXterm каждый день разрабатывается и используется на macOS (Apple silicon). На Windows по состоянию на 28&nbsp;ноября 2026&nbsp;г.:</p>
+      <p data-i18n="fact">MyXterm каждый день разрабатывается и используется на macOS (Apple silicon). На Windows по состоянию на 2&nbsp;декабря 2026&nbsp;г.:</p>
       <ul data-i18n="fact">
         <li>Изменения кода на Rust собираются и тестируются в CI на Windows (форматирование, линтеры, модульные тесты, проверка запуска).</li>
         <li>Неподписанную предварительную сборку вручную запускали на чистой виртуальной машине с Windows Server 2022. Первая не запустилась (ей нужна была <code>VCRUNTIME140.dll</code>); после исправления сборка открылась на странице Hosts, и локальная вкладка PowerShell работала. SmartScreen, как и ожидалось, предупредил.</li>
+        <li>30&nbsp;ноября <code>--self-check</code> портативной сборки прошёл 7 из 7 проверок на этой машине, в том числе запуск вспомогательного процесса RDP, а также запись, чтение и удаление тестовой записи в Диспетчере учётных данных (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md">журнал проверок в лаборатории</a>).</li>
         <li>Вручную ещё не проверялись: SSH и RDP в сборке для Windows, установщик .msi (CI устанавливает, запускает и удаляет его на сборочной машине) и настольные Windows 10 или 11.</li>
       </ul>
       <p data-i18n="fact">Запись об этом&nbsp;— APP-102 в <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a>. Если что-то сломалось, пожалуйста, <a href="https://github.com/adramelech/MyXterm/issues">откройте задачу</a>.</p>
@@ -264,7 +266,7 @@ cargo run --release -p myxterm-desktop</code></pre>
       <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
-      <p class="updated footer-updated">Обновлено <time datetime="2026-11-28">28.11.2026</time></p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-12-02">02.12.2026</time></p>
     </div>
   </footer>
 </body>

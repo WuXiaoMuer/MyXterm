@@ -583,17 +583,29 @@ fact = true
 src = "GPU-rendered terminal, local shells (zsh, bash, fish, PowerShell, WSL detection), tabs and split panes"
 tgt = "Термінал із рендерингом на GPU, локальні оболонки (zsh, bash, fish, PowerShell, виявлення WSL), вкладки та розділення на панелі"
 
+[segments.c12fedfd4b66]
+pages = ["index"]
+fact = true
+src = "Tab menu (rename, duplicate, disconnect, close others); drag tabs to reorder"
+tgt = "Меню вкладки (перейменувати, дублювати, від’єднатися, закрити інші); перетягуйте вкладки, щоб змінити їхній порядок"
+
 [segments.4b56de6068f4]
 pages = ["index"]
 fact = true
 src = "Scrollback search, paste guard (always on for PROD), working-directory tracking, per-pane font zoom"
 tgt = "Пошук у буфері прокручування, захист вставлення (завжди ввімкнений для PROD), відстеження робочого каталогу, масштаб шрифту окремо для кожної панелі"
 
-[segments.a1edaf13411c]
+[segments.47d21ed51665]
 pages = ["index"]
 fact = true
-src = "Session logging and output highlighting (both partial)"
-tgt = "Журналювання сесій і підсвічування виводу (обидва частково)"
+src = "Terminal links that show their real address; command marks to jump between prompts"
+tgt = "Посилання в терміналі, що показують свою справжню адресу; позначки команд для переходу між запрошеннями"
+
+[segments.e1c4fd027a80]
+pages = ["index"]
+fact = true
+src = "Session logging with per-session settings, Save output to file, output highlighting"
+tgt = "Журнал сесії з налаштуваннями для кожної сесії, Save output to file, підсвічування виводу"
 
 [segments.01c4d3c21642]
 pages = ["index", "tabby-alternative", "mremoteng-alternative", "docs/features", "articles/what-is-a-connection-manager"]
@@ -613,11 +625,29 @@ fact = true
 src = "Host-key card with fingerprint; a changed key is a hard stop"
 tgt = "Картка ключа хоста з відбитком; змінений ключ&nbsp;— жорстка зупинка"
 
-[segments.23e497777596]
+[segments.ef67237c687f]
 pages = ["index"]
 fact = true
-src = "ProxyJump chains, <code>~/.ssh/config</code> import"
-tgt = "Ланцюжки ProxyJump, імпорт <code>~/.ssh/config</code>"
+src = "ProxyJump chains, SOCKS5, HTTP and proxy-command proxies, <code>~/.ssh/config</code> import"
+tgt = "Ланцюжки ProxyJump, проксі SOCKS5, HTTP і proxy-command, імпорт <code>~/.ssh/config</code>"
+
+[segments.bdea14b8a3aa]
+pages = ["index"]
+fact = true
+src = "X11 forwarding, untrusted by default; finds XQuartz and other local X servers"
+tgt = "Переадресація X11, типово недовірена; знаходить XQuartz та інші локальні X-сервери"
+
+[segments.5e90a789d38a]
+pages = ["index"]
+fact = true
+src = "SSH keys tab: generate keys, the agent's keys, known hosts, deploy a public key to a host"
+tgt = "Вкладка SSH-ключів: генерування ключів, ключі агента, відомі хости, розгортання публічного ключа на хості"
+
+[segments.58d0467d6111]
+pages = ["index"]
+fact = true
+src = "Remember a password in the OS keychain, only after the server accepted it"
+tgt = "Збереження пароля у сховищі ключів ОС, лише після того, як сервер його прийняв"
 
 [segments.112fcd10ed15]
 pages = ["index"]
@@ -648,6 +678,12 @@ pages = ["index"]
 fact = true
 src = "Verified transfers: temporary file, atomic rename, SHA-256 check; conflict cards"
 tgt = "Передавання з перевіркою: тимчасовий файл, атомарне перейменування, перевірка SHA-256; картки конфліктів"
+
+[segments.a6e5aee6e668]
+pages = ["index"]
+fact = true
+src = "SCP for devices without SFTP; ZMODEM (<code>sz</code>, <code>rz</code>) in the terminal"
+tgt = "SCP для пристроїв без SFTP; ZMODEM (<code>sz</code>, <code>rz</code>) у терміналі"
 
 [segments.117f032856d9]
 pages = ["index"]
@@ -691,11 +727,17 @@ fact = true
 src = "Serial consoles, Telnet (marked unencrypted), mosh"
 tgt = "Serial-консолі, Telnet (позначений як незашифрований), mosh"
 
-[segments.616877d1caf4]
+[segments.46c71486abba]
 pages = ["index"]
 fact = true
-src = "RDP and VNC in the system client, no password on the command line"
-tgt = "RDP і VNC у системному клієнті, без пароля в командному рядку"
+src = "Run one command on many hosts: preview, canary host first, PROD last"
+tgt = "Запуск однієї команди на багатьох хостах: попередній перегляд, спершу контрольний (canary) хост, PROD останнім"
+
+[segments.1d1eeca113e2]
+pages = ["index"]
+fact = true
+src = "RDP and VNC in the system client, no password on the command line; RDP in a tab is experimental and off by default"
+tgt = "RDP і VNC у системному клієнті, без пароля в командному рядку; RDP у вкладці експериментальний і типово вимкнений"
 
 [segments.d2d3e7908677]
 pages = ["index"]
@@ -727,29 +769,35 @@ fact = true
 src = "Searchable settings, toasts, JetBrains Mono bundled"
 tgt = "Налаштування з пошуком, спливні сповіщення, вбудований шрифт JetBrains Mono"
 
+[segments.1db0e3cf96d0]
+pages = ["index"]
+fact = true
+src = "Update check that asks first; portable mode for the Windows .zip and Linux .tar.gz"
+tgt = "Перевірка оновлень, яка спершу питає дозволу; портативний режим для Windows .zip і Linux .tar.gz"
+
 [segments.92895584b069]
 pages = ["index"]
 fact = true
 src = "Planned, not there yet"
 tgt = "Заплановано, ще не готово"
 
-[segments.23eba956ddbf]
+[segments.ee4f55535df7]
 pages = ["index"]
 fact = true
-src = "Signed releases, installers and signed update checks"
-tgt = "Підписані релізи, інсталятори й підписані перевірки оновлень"
+src = "Signed releases and signed update metadata (today's installers and archives are unsigned)"
+tgt = "Підписані релізи й підписані метадані оновлень (нинішні інсталятори й архіви не підписані)"
 
-[segments.8e86c8b0d71f]
+[segments.4a1b314670c3]
 pages = ["index"]
 fact = true
-src = "Hands-on verification on Windows and Linux (today they compile and pass CI only)"
-tgt = "Ручна перевірка на Windows і Linux (поки що там застосунок лише компілюється й проходить CI)"
+src = "Hands-on checks of most features on Windows and Linux (so far a Windows preview started and passed its self-check on Windows Server 2022; Linux is checked in CI only)"
+tgt = "Ручна перевірка більшості функцій на Windows і Linux (поки що попередня збірка для Windows запустилася й пройшла самоперевірку на Windows Server 2022; Linux перевіряється лише в CI)"
 
-[segments.5e6882888abd]
+[segments.b55cac6978ef]
 pages = ["index"]
 fact = true
-src = "Workspaces, snippets, Run on N hosts"
-tgt = "Робочі простори, сніпети, Run on N hosts"
+src = "Workspaces, snippets and macros"
+tgt = "Робочі простори, сніпети й макроси"
 
 [segments.00929c5e3e49]
 pages = ["index"]
@@ -763,11 +811,11 @@ fact = true
 src = '''Everything else on the <a href="/docs/roadmap">roadmap</a>'''
 tgt = '''Усе інше&nbsp;— у <a href="/docs/roadmap">дорожній карті</a>'''
 
-[segments.c63d433508d1]
+[segments.e9755a63306f]
 pages = ["index"]
 fact = true
-src = '''Progress is tracked per feature with acceptance criteria. Of 200 tracked features, 53 are partial, 1 is in progress and 146 are planned; none is counted as implemented or verified yet, because <q>verified</q> means its tests pass on every applicable platform. <a href="/docs/features">Full feature status</a>'''
-tgt = '''Прогрес відстежується для кожної функції з критеріями приймання. Із 200 відстежуваних функцій 53 реалізовано частково, 1 у роботі, 146 заплановано; жодну ще не зараховано як реалізовану чи перевірену, бо <q>перевірена</q> означає, що її тести проходять на кожній платформі, де вона застосовна. <a href="/docs/features">Повний стан функцій</a>'''
+src = '''Progress is tracked per feature with acceptance criteria. Of 210 tracked features, 1 is implemented (portable mode), 73 are partial, 1 is in progress and 135 are planned; none is verified yet, because <q>verified</q> means its tests pass on every applicable platform. <a href="/docs/features">Full feature status</a>'''
+tgt = '''Прогрес відстежується для кожної функції з критеріями приймання. Із 210 відстежуваних функцій 1 реалізовано (портативний режим), 73 реалізовано частково, 1 у роботі, 135 заплановано; жодну ще не перевірено, бо <q>перевірена</q> означає, що її тести проходять на кожній платформі, де вона застосовна. <a href="/docs/features">Повний стан функцій</a>'''
 
 [segments.b1e751b1ee88]
 pages = ["index"]
@@ -1282,11 +1330,11 @@ pages = ["download"]
 src = "Unsigned CI preview builds"
 tgt = "Непідписані попередні збірки з CI"
 
-[segments.ccfa2f8da089]
+[segments.3c45cc15bf41]
 pages = ["download"]
 fact = true
-src = '''Pushes to <code>main</code> build the app in <a href="https://github.com/adramelech/MyXterm/actions">GitHub Actions</a> (Linux on every push; macOS and Windows when Rust code changes) and keep it as a workflow artifact for 7 days; some preview builds are also published as GitHub pre-releases and appear in the buttons above. These are <strong>unsigned test builds</strong> from the everyday <code>fast</code> profile, checked only by a launch smoke test. Downloading workflow artifacts needs a GitHub account. Do not use them against production hosts.'''
-tgt = '''Пуші в <code>main</code> збирають застосунок у <a href="https://github.com/adramelech/MyXterm/actions">GitHub Actions</a> (Linux на кожен пуш; macOS і Windows, коли змінюється код на Rust) і зберігають його як артефакт workflow протягом 7 днів; деякі попередні збірки також публікуються як пре-релізи на GitHub і з’являються в кнопках вище. Це <strong>непідписані тестові збірки</strong> зі щоденного профілю <code>fast</code>, перевірені лише smoke-тестом запуску. Для завантаження артефактів workflow потрібен обліковий запис GitHub. Не використовуйте їх із продакшн-хостами.'''
+src = '''Every change merged into <code>main</code> (website-only changes excepted) runs the <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">release workflow</a> in GitHub Actions. Only when every package on every system has built and passed its checks are all eight files and <code>SHA256SUMS</code> published together as a GitHub pre-release named <code>preview-</code> plus the commit, so the buttons above always offer the newest complete set: Windows <code>.msi</code> and <code>.zip</code>, macOS <code>.dmg</code> and <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage and <code>.tar.gz</code>. The newest five previews are kept. These are <strong>unsigned test builds</strong> with the release profile, checked by a launch test on each system; the macOS app is signed ad hoc, which proves the files are intact, not who made them. The in-app update check never offers them. Do not use them against production hosts.'''
+tgt = '''Кожна зміна, злита в <code>main</code> (крім змін лише вебсайту), запускає <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">робочий процес релізу</a> в GitHub Actions. Лише коли кожен пакет на кожній системі зібрано й він пройшов перевірки, усі вісім файлів і <code>SHA256SUMS</code> публікуються разом як пре-реліз GitHub з назвою <code>preview-</code> плюс коміт, тож кнопки вище завжди пропонують найновіший повний набір: Windows <code>.msi</code> і <code>.zip</code>, macOS <code>.dmg</code> і <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage і <code>.tar.gz</code>. Зберігаються п’ять найновіших попередніх збірок. Це <strong>непідписані тестові збірки</strong> з профілем релізу, перевірені тестом запуску на кожній системі; застосунок для macOS підписано ad hoc, що доводить цілісність файлів, але не те, хто їх створив. Вбудована перевірка оновлень ніколи їх не пропонує. Не використовуйте їх із продакшн-хостами.'''
 
 [segments.2f6a2e837148]
 pages = ["download"]
@@ -1612,17 +1660,17 @@ fact = true
 src = '''Windows Installer package: installs for all users into <code>C:\Program Files\MyXterm</code> with a Start menu shortcut, and upgrades in place.'''
 tgt = '''Пакет Windows Installer: встановлює для всіх користувачів у <code>C:\Program Files\MyXterm</code> з ярликом у меню «Пуск» і оновлюється на місці.'''
 
-[segments.d2252dfa8308]
+[segments.d99db40ef386]
 pages = ["download-windows"]
 fact = true
-src = "You want a normal installed app. Preview builds include it since <code>preview-3c63417</code> (28 November 2026): a per-machine install, unsigned like the .zip."
-tgt = "Вам потрібен звичайний встановлений застосунок. Попередні збірки містять його починаючи з <code>preview-3c63417</code> (28.11.2026): встановлення для всього комп’ютера, без підпису, як і .zip."
+src = "You want a normal installed app. Every preview build includes it: a per-machine install, unsigned like the .zip."
+tgt = "Вам потрібен звичайний встановлений застосунок. Він є в кожній попередній збірці: встановлення для всього комп’ютера, без підпису, як і .zip."
 
-[segments.522d6ff07bb0]
+[segments.f87f30fcf7f7]
 pages = ["download-windows"]
 fact = true
-src = "Microsoft Store and <code>winget</code> packages are planned once builds are signed."
-tgt = "Пакети для Microsoft Store і <code>winget</code> заплановано, щойно збірки будуть підписані."
+src = "The name MyXterm is reserved in the Microsoft Store and the release workflow builds a Store package, but it has not been submitted, so MyXterm is not in the Store yet. A <code>winget</code> package is planned once builds are signed."
+tgt = "Назву MyXterm зарезервовано в Microsoft Store, і робочий процес релізу збирає пакет для Store, але його ще не подано, тож у Store MyXterm поки немає. Пакет <code>winget</code> заплановано, щойно збірки будуть підписані."
 
 [segments.569ca49f4aaf]
 pages = ["download-windows", "download-macos", "download-linux"]
@@ -1726,6 +1774,12 @@ fact = true
 src = '''<strong>Sessions, settings, tunnels and session logs:</strong> the <code>data</code> folder next to <code>myxterm.exe</code> for the portable .zip; <code>%APPDATA%\MyXterm</code> for the .msi (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder).'''
 tgt = '''<strong>Сесії, налаштування, тунелі й журнали сесій:</strong> для портативного .zip — папка <code>data</code> поруч із <code>myxterm.exe</code>; для .msi — <code>%APPDATA%\MyXterm</code> (наприклад, <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> і папка <code>logs</code>).'''
 
+[segments.2eee8c81bb80]
+pages = ["download-windows"]
+fact = true
+src = '''<strong>Trusted SSH hosts:</strong> <code>%USERPROFILE%\.ssh\known_hosts</code>, the same file the OpenSSH client uses; the portable .zip keeps its own in <code>data\ssh\known_hosts</code>.'''
+tgt = '''<strong>Довірені SSH-хости:</strong> <code>%USERPROFILE%\.ssh\known_hosts</code>, той самий файл, що й у клієнта OpenSSH; портативний .zip зберігає власний у <code>data\ssh\known_hosts</code>.'''
+
 [segments.8ae3087dc451]
 pages = ["download-windows"]
 fact = true
@@ -1826,11 +1880,11 @@ fact = true
 src = "<strong>SSH:</strong> new SSH sessions use the built-in SSH engine by default, because the OpenSSH client that ships with Windows can't share one connection between panes. The system OpenSSH (from <code>System32</code>) can still be chosen per session."
 tgt = "<strong>SSH:</strong> нові SSH-сесії типово використовують вбудований SSH-рушій, бо клієнт OpenSSH, що постачається з Windows, не вміє ділити одне з’єднання між панелями. Системний OpenSSH (із <code>System32</code>) усе ще можна вибрати для окремої сесії."
 
-[segments.89b6cb9ade89]
+[segments.73ba31ce3827]
 pages = ["download-windows"]
 fact = true
-src = "<strong>RDP and VNC:</strong> MyXterm doesn't embed a remote-desktop viewer yet. RDP sessions open in Remote Desktop Connection (<code>mstsc.exe</code>) and VNC sessions in TigerVNC, RealVNC, TightVNC or UltraVNC if one is installed. MyXterm never passes a password to them; the client asks."
-tgt = "<strong>RDP і VNC:</strong> MyXterm поки не має вбудованого переглядача віддаленого робочого стола. RDP-сесії відкриваються в «Підключенні до віддаленого робочого стола» (<code>mstsc.exe</code>), а VNC-сесії — у TigerVNC, RealVNC, TightVNC або UltraVNC, якщо один із них встановлено. MyXterm ніколи не передає їм пароль; його запитує клієнт."
+src = "<strong>RDP and VNC:</strong> RDP sessions open in Remote Desktop Connection (<code>mstsc.exe</code>) and VNC sessions in TigerVNC, RealVNC, TightVNC or UltraVNC if one is installed. MyXterm never passes a password to them; the client asks. RDP inside a MyXterm tab is experimental and off by default (Settings, Remote desktop)."
+tgt = "<strong>RDP і VNC:</strong> RDP-сесії відкриваються в «Підключенні до віддаленого робочого стола» (Remote Desktop Connection, <code>mstsc.exe</code>), а VNC-сесії&nbsp;— у TigerVNC, RealVNC, TightVNC або UltraVNC, якщо один із них встановлено. MyXterm ніколи не передає їм пароль; його запитує клієнт. RDP усередині вкладки MyXterm експериментальний і типово вимкнений (Settings, Remote desktop)."
 
 [segments.0db3e2dac9e0]
 pages = ["download-windows"]
@@ -1843,11 +1897,11 @@ pages = ["download-windows"]
 src = "Honest status on Windows"
 tgt = "Чесно про стан на Windows"
 
-[segments.65769e706d87]
+[segments.112ed599580d]
 pages = ["download-windows"]
 fact = true
-src = "MyXterm is developed and run every day on macOS (Apple silicon). On Windows, as of 28 November 2026:"
-tgt = "MyXterm розробляють і щодня запускають на macOS (Apple silicon). На Windows станом на 28.11.2026:"
+src = "MyXterm is developed and run every day on macOS (Apple silicon). On Windows, as of 2 December 2026:"
+tgt = "MyXterm розробляють і щодня запускають на macOS (Apple silicon). На Windows станом на 02.12.2026:"
 
 [segments.2d47e58605b1]
 pages = ["download-windows"]
@@ -1860,6 +1914,12 @@ pages = ["download-windows"]
 fact = true
 src = "An unsigned preview build was run by hand on a clean Windows Server 2022 virtual machine. The first one didn't start (it needed <code>VCRUNTIME140.dll</code>); after the fix, the preview started on the Hosts page and a local PowerShell tab worked. SmartScreen warned, as expected."
 tgt = "Непідписану попередню збірку вручну запустили на чистій віртуальній машині з Windows Server 2022. Перша не запустилася (їй був потрібен <code>VCRUNTIME140.dll</code>); після виправлення попередня збірка запустилася на сторінці Hosts, і локальна вкладка PowerShell працювала. SmartScreen показав попередження, як і очікувалося."
+
+[segments.5ae8b6c5cdec]
+pages = ["download-windows"]
+fact = true
+src = '''On 30 November the portable build's <code>--self-check</code> passed 7 of 7 checks on that machine, among them starting the RDP helper and storing, reading back and deleting a test entry in Credential Manager (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md">lab log</a>).'''
+tgt = '''30 листопада <code>--self-check</code> портативної збірки пройшов 7 із 7 перевірок на цьому комп’ютері, зокрема запуск допоміжного процесу RDP і збереження, зчитування та видалення тестового запису в Диспетчері облікових даних (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md">журнал лабораторії</a>).'''
 
 [segments.69a25b700623]
 pages = ["download-windows"]
@@ -2187,6 +2247,12 @@ fact = true
 src = "<strong>Sessions, settings, tunnels and session logs:</strong> <code>~/Library/Application Support/MyXterm</code> (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder)."
 tgt = "<strong>Сесії, налаштування, тунелі й журнали сесій:</strong> <code>~/Library/Application Support/MyXterm</code> (наприклад, <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> і папка <code>logs</code>)."
 
+[segments.ef2e041cd804]
+pages = ["download-macos"]
+fact = true
+src = "<strong>Trusted SSH hosts:</strong> <code>~/.ssh/known_hosts</code>, the same file as OpenSSH."
+tgt = "<strong>Довірені SSH-хости:</strong> <code>~/.ssh/known_hosts</code>, той самий файл, що й в OpenSSH."
+
 [segments.11f9ace597db]
 pages = ["download-macos"]
 fact = true
@@ -2254,11 +2320,11 @@ fact = true
 src = "<strong>mosh</strong> from Homebrew or MacPorts is found even when the app starts from Finder with a minimal <code>PATH</code>."
 tgt = "<strong>mosh</strong> з Homebrew або MacPorts знаходиться, навіть коли застосунок запущено з Finder з мінімальним <code>PATH</code>."
 
-[segments.bf919480a002]
+[segments.c5be0eb7d3d3]
 pages = ["download-macos"]
 fact = true
-src = "<strong>RDP and VNC:</strong> MyXterm doesn't embed a remote-desktop viewer yet. RDP sessions open in Microsoft's Windows App (or the older Microsoft Remote Desktop), or in Homebrew's FreeRDP when neither is installed; VNC sessions open in Screen Sharing or your default VNC app. MyXterm never passes a password to them; the client asks."
-tgt = "<strong>RDP і VNC:</strong> MyXterm поки не має вбудованого переглядача віддаленого робочого стола. RDP-сесії відкриваються у Windows App від Microsoft (або в старішому Microsoft Remote Desktop), а якщо жодного з них не встановлено — у FreeRDP з Homebrew; VNC-сесії відкриваються в «Спільному екрані» (Screen Sharing) або у вашому типовому VNC-застосунку. MyXterm ніколи не передає їм пароль; його запитує клієнт."
+src = "<strong>RDP and VNC:</strong> RDP sessions open in Microsoft's Windows App (or the older Microsoft Remote Desktop), or in Homebrew's FreeRDP when neither is installed; VNC sessions open in Screen Sharing or your default VNC app. MyXterm never passes a password to them; the client asks. RDP inside a MyXterm tab is experimental and off by default (Settings, Remote desktop)."
+tgt = "<strong>RDP і VNC:</strong> RDP-сесії відкриваються в Windows App від Microsoft (або в старішому Microsoft Remote Desktop), а якщо жодного з них не встановлено,&nbsp;— у FreeRDP з Homebrew; VNC-сесії відкриваються в «Спільному доступі до екрана» (Screen Sharing) або у вашому типовому VNC-застосунку. MyXterm ніколи не передає їм пароль; його запитує клієнт. RDP усередині вкладки MyXterm експериментальний і типово вимкнений (Settings, Remote desktop)."
 
 [segments.9dc009fe5518]
 pages = ["download-macos"]
@@ -2271,11 +2337,11 @@ pages = ["download-macos"]
 src = "Honest status on macOS"
 tgt = "Чесно про стан на macOS"
 
-[segments.f11929815ef8]
+[segments.a1851cc441e8]
 pages = ["download-macos", "download-linux"]
 fact = true
-src = "As of 28 November 2026:"
-tgt = "Станом на 28.11.2026:"
+src = "As of 2 December 2026:"
+tgt = "Станом на 02.12.2026:"
 
 [segments.4cab6d059e60]
 pages = ["download-macos"]
@@ -2289,11 +2355,17 @@ fact = true
 src = "CI builds and tests it on macOS (Apple silicon). The release workflow builds the .dmg and .zip, mounts the .dmg and starts the app from it with <code>--version</code>."
 tgt = "CI збирає й тестує його на macOS (Apple silicon). Процес релізу збирає .dmg і .zip, монтує .dmg і запускає з нього застосунок із <code>--version</code>."
 
-[segments.b4583856c3fa]
+[segments.d2a7936a9d6e]
 pages = ["download-macos"]
 fact = true
-src = "Not checked: Intel Macs, macOS versions before 26, and installing a downloaded .dmg on a clean Mac by hand."
-tgt = "Не перевірено: Mac з Intel, версії macOS до 26 і ручне встановлення завантаженого .dmg на чистому Mac."
+src = '''On 30 November a preview downloaded onto a second Mac was refused as <q>damaged</q>. Since then the app is signed ad hoc and the build fails if the signature doesn't verify, so a download gets the usual Open Anyway step instead (<a href="/articles/macos-app-is-damaged">what happened</a>). That dialog has not been seen on screen with a new download yet.'''
+tgt = '''30 листопада попередню збірку, завантажену на другий Mac, було відхилено як <q>пошкоджену</q>. Відтоді застосунок підписується ad hoc, а збирання завершується помилкою, якщо підпис не проходить перевірку, тож завантажений файл натомість отримує звичайний крок «Усе одно відкрити» (Open Anyway) (<a href="/articles/macos-app-is-damaged">що сталося</a>). Цей діалог із новим завантаженням на екрані ще не бачили.'''
+
+[segments.1bd8540cbaa0]
+pages = ["download-macos"]
+fact = true
+src = "Not checked: Intel Macs and macOS versions before 26."
+tgt = "Не перевірено: Mac з Intel і версії macOS до 26."
 
 [segments.cae25db068e8]
 pages = ["download-macos"]
@@ -2644,6 +2716,12 @@ fact = true
 src = "<strong>Sessions, settings, tunnels and session logs:</strong> the <code>data</code> folder next to the program for the .tar.gz; otherwise <code>$XDG_CONFIG_HOME/myxterm</code>, which is <code>~/.config/myxterm</code> by default (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder)."
 tgt = "<strong>Сесії, налаштування, тунелі та журнали сесій:</strong> для .tar.gz — тека <code>data</code> поруч із програмою; інакше <code>$XDG_CONFIG_HOME/myxterm</code>, тобто типово <code>~/.config/myxterm</code> (наприклад, <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> і тека <code>logs</code>)."
 
+[segments.18a3eaf72eeb]
+pages = ["download-linux"]
+fact = true
+src = "<strong>Trusted SSH hosts:</strong> <code>~/.ssh/known_hosts</code>, the same file as OpenSSH; the .tar.gz keeps its own in <code>data/ssh/known_hosts</code>."
+tgt = "<strong>Довірені SSH-хости:</strong> <code>~/.ssh/known_hosts</code>, той самий файл, що й в OpenSSH; .tar.gz зберігає власний у <code>data/ssh/known_hosts</code>."
+
 [segments.629edaa2536a]
 pages = ["download-linux"]
 fact = true
@@ -2704,11 +2782,11 @@ fact = true
 src = "<strong>SSH:</strong> new SSH sessions use your system OpenSSH by default, so <code>~/.ssh/config</code>, your agent and keys work as they do in a terminal. The built-in SSH engine is available per session."
 tgt = "<strong>SSH:</strong> нові SSH-сесії типово використовують системний OpenSSH, тож <code>~/.ssh/config</code>, ваш агент і ключі працюють так само, як у терміналі. Вбудований SSH-рушій можна вибрати для кожної сесії окремо."
 
-[segments.252b4f177469]
+[segments.08a2b514928e]
 pages = ["download-linux"]
 fact = true
-src = "<strong>RDP and VNC:</strong> MyXterm doesn't embed a remote-desktop viewer yet. RDP sessions open in Remmina, or in FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) when Remmina isn't installed; VNC sessions open in <code>vncviewer</code> or Remmina. MyXterm never passes a password to them; the client asks."
-tgt = "<strong>RDP і VNC:</strong> MyXterm поки не має вбудованого переглядача віддаленого робочого стола. RDP-сесії відкриваються в Remmina, а якщо Remmina не встановлено,&nbsp;— у FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>); VNC-сесії відкриваються у <code>vncviewer</code> або Remmina. MyXterm ніколи не передає їм пароль; його запитує сам клієнт."
+src = "<strong>RDP and VNC:</strong> RDP sessions open in Remmina, or in FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) when Remmina isn't installed; VNC sessions open in <code>vncviewer</code> or Remmina. MyXterm never passes a password to them; the client asks. RDP inside a MyXterm tab is experimental and off by default, and only the .tar.gz carries the helper it needs so far."
+tgt = "<strong>RDP і VNC:</strong> RDP-сесії відкриваються в Remmina, а якщо Remmina не встановлено,&nbsp;— у FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>); VNC-сесії відкриваються у <code>vncviewer</code> або Remmina. MyXterm ніколи не передає їм пароль; його запитує клієнт. RDP усередині вкладки MyXterm експериментальний і типово вимкнений, а потрібний йому допоміжний процес поки що є лише в .tar.gz."
 
 [segments.788afbb5dc36]
 pages = ["download-linux"]
@@ -2739,11 +2817,11 @@ fact = true
 src = "Nobody has run MyXterm by hand on a Linux desktop yet. Wayland vs X11, GPU drivers and distributions other than the CI's Ubuntu are not checked."
 tgt = "Ніхто ще не запускав MyXterm вручну на робочому столі Linux. Відмінності між Wayland і X11, драйвери GPU та дистрибутиви, крім Ubuntu з CI, не перевірено."
 
-[segments.c29c333ca913]
+[segments.7c523fb33f32]
 pages = ["download-linux"]
 fact = true
-src = "Since <code>preview-3c63417</code> (28 November 2026) the preview builds on GitHub Releases include the .deb, .rpm, AppImage and .tar.gz, all unsigned; the card above shows the current state."
-tgt = "Починаючи з <code>preview-3c63417</code> (28 листопада 2026 р.), попередні збірки на GitHub Releases містять .deb, .rpm, AppImage і .tar.gz, усі непідписані; поточний стан показує картка вище."
+src = "Every preview build on GitHub Releases includes the .deb, .rpm, AppImage and .tar.gz, all unsigned; the card above always offers the newest."
+tgt = "Кожна попередня збірка на GitHub Releases містить .deb, .rpm, AppImage і .tar.gz, усі непідписані; картка вище завжди пропонує найновішу."
 
 [segments.aa90fd78962d]
 pages = ["download-linux"]
@@ -2908,11 +2986,11 @@ fact = true
 src = "MyXterm is not there yet if"
 tgt = "MyXterm поки що не для вас, якщо"
 
-[segments.a884f9837956]
+[segments.9c3c72b817cd]
 pages = ["mobaxterm-alternative"]
 fact = true
-src = "you need an X server, embedded RDP/VNC, macros, plugins or embedded network servers: in MyXterm those are planned, not built"
-tgt = "вам потрібні X-сервер, вбудовані RDP/VNC, макроси, плагіни чи вбудовані мережеві сервери: у MyXterm їх заплановано, але ще не реалізовано"
+src = "you need a built-in X server (MyXterm forwards X11 to the one on your system, such as XQuartz, Xorg or VcXsrv), or embedded RDP/VNC, macros, plugins or embedded network servers: in MyXterm those are planned, not built"
+tgt = "вам потрібен вбудований X-сервер (MyXterm переадресовує X11 на той, що є у вашій системі, наприклад XQuartz, Xorg чи VcXsrv), або вбудовані RDP/VNC, макроси, плагіни чи вбудовані мережеві сервери: у MyXterm їх заплановано, але ще не реалізовано"
 
 [segments.1bb3a83a94ba]
 pages = ["mobaxterm-alternative"]
@@ -3956,6 +4034,24 @@ fact = true
 src = "Jump hosts (ProxyJump chains), shown as a hop chain on host cards and in the status bar."
 tgt = "Jump-хости (ланцюжки ProxyJump), показані як ланцюжок переходів на картках хостів і в рядку стану."
 
+[segments.9d713b446195]
+pages = ["ssh-client-mac-linux"]
+fact = true
+src = "SOCKS5, HTTP CONNECT and proxy-command proxies in front of the first hop."
+tgt = "Проксі SOCKS5, HTTP CONNECT і proxy-command перед першим переходом."
+
+[segments.c02d41627f2e]
+pages = ["ssh-client-mac-linux"]
+fact = true
+src = "X11 forwarding, untrusted by default; MyXterm finds XQuartz on the Mac and Xorg or XWayland on Linux."
+tgt = "Переадресація X11, типово недовірена; MyXterm знаходить XQuartz на Mac і Xorg або XWayland у Linux."
+
+[segments.2004c8f502d7]
+pages = ["ssh-client-mac-linux"]
+fact = true
+src = "An SSH keys tab: generate Ed25519, ECDSA or RSA keys, see the agent's keys, clean up known hosts and deploy a public key to a host."
+tgt = "Вкладка SSH-ключів: генерування ключів Ed25519, ECDSA або RSA, перегляд ключів агента, очищення відомих хостів і розгортання публічного ключа на хості."
+
 [segments.b0a175f8e227]
 pages = ["ssh-client-mac-linux"]
 fact = true
@@ -3991,6 +4087,12 @@ fact = true
 src = "Verified transfers: a temporary file, an atomic rename and an optional SHA-256 check before a transfer counts as done; an existing file is never overwritten silently."
 tgt = "Передавання з перевіркою: тимчасовий файл, атомарне перейменування й необов’язкова перевірка SHA-256, перш ніж передавання вважається завершеним; наявний файл ніколи не перезаписується мовчки."
 
+[segments.bc185751a4a7]
+pages = ["ssh-client-mac-linux"]
+fact = true
+src = "SCP for routers and appliances without SFTP, and ZMODEM (<code>sz</code>, <code>rz</code>) inside SSH, Telnet and serial terminals."
+tgt = "SCP для маршрутизаторів і пристроїв без SFTP, а також ZMODEM (<code>sz</code>, <code>rz</code>) у терміналах SSH, Telnet і послідовного порту."
+
 [segments.c7795071cf29]
 pages = ["ssh-client-mac-linux"]
 src = "Terminal and tools"
@@ -4001,6 +4103,12 @@ pages = ["ssh-client-mac-linux"]
 fact = true
 src = "GPU-rendered terminal with tabs and split panes, your own shells (zsh, bash, fish, nushell, pwsh), scrollback search and a paste guard."
 tgt = "Термінал із рендерингом на GPU, вкладками й розділенням на панелі, ваші власні оболонки (zsh, bash, fish, nushell, pwsh), пошук у буфері прокручування та захист вставлення."
+
+[segments.13a9e8cbe825]
+pages = ["ssh-client-mac-linux"]
+fact = true
+src = "Session logging per session, Save output to a file, terminal links that show their real address, and command marks to jump between prompts."
+tgt = "Журнал для кожної сесії окремо, Save output у файл, посилання в терміналі, що показують справжню адресу, і позначки команд для переходу між запрошеннями."
 
 [segments.8b4d4491d8de]
 pages = ["ssh-client-mac-linux"]
@@ -4014,11 +4122,11 @@ fact = true
 src = "Serial consoles with vendor presets for network gear, Telnet (marked unencrypted) and mosh."
 tgt = "Serial-консолі з пресетами виробників мережевого обладнання, Telnet (позначений як незашифрований) і mosh."
 
-[segments.45c386becc4f]
+[segments.fcb0cee09196]
 pages = ["ssh-client-mac-linux"]
 fact = true
-src = "RDP and VNC sessions open in the system client (on Linux: Remmina, FreeRDP or <code>vncviewer</code>)."
-tgt = "RDP- і VNC-сесії відкриваються в системному клієнті (у Linux: Remmina, FreeRDP або <code>vncviewer</code>)."
+src = "RDP and VNC sessions open in the system client (on Linux: Remmina, FreeRDP or <code>vncviewer</code>); RDP in a MyXterm tab is experimental and off by default."
+tgt = "RDP- і VNC-сесії відкриваються в системному клієнті (у Linux: Remmina, FreeRDP або <code>vncviewer</code>); RDP у вкладці MyXterm експериментальний і типово вимкнений."
 
 [segments.7c77ce9a06bd]
 pages = ["ssh-client-mac-linux", "docs/features"]
@@ -4175,11 +4283,11 @@ fact = true
 src = "Which platforms does it run on?"
 tgt = "На яких платформах він працює?"
 
-[segments.33ec7605144a]
+[segments.92681757b579]
 pages = ["faq"]
 fact = true
-src = "macOS, Windows and Linux, as one native app. Today it is developed and run on macOS with Apple silicon. Windows and Linux builds compile and pass CI but have not been tested by hand yet, and Intel Macs have not been checked."
-tgt = "macOS, Windows і Linux, як один нативний застосунок. Наразі його розробляють і запускають на macOS з Apple silicon. Збірки для Windows і Linux компілюються й проходять CI, але вручну їх ще не тестували, а Mac з Intel не перевіряли."
+src = "macOS, Windows and Linux, as one native app. Today it is developed and run on macOS with Apple silicon. Windows and Linux builds compile and pass CI; a Windows preview has started and passed its self-check on a clean Windows Server 2022, Linux has not been tested by hand yet, and Intel Macs have not been checked."
+tgt = "macOS, Windows і Linux, як один нативний застосунок. Наразі його розробляють і запускають на macOS з Apple silicon. Збірки для Windows і Linux компілюються й проходять CI; попередню збірку для Windows запущено на чистому Windows Server 2022, і вона пройшла самоперевірку, Linux ще не тестували вручну, а Mac з Intel не перевіряли."
 
 [segments.c88dbdaf4a55]
 pages = ["faq"]
@@ -4199,11 +4307,11 @@ fact = true
 src = "Where can I download it?"
 tgt = "Де його завантажити?"
 
-[segments.2403c1fb8ca9]
+[segments.4c2489512ff9]
 pages = ["faq"]
 fact = true
-src = '''From the <a href="/download">download page</a>, which links to files on <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a>. Today those are unsigned preview builds for some platforms; you can also build from source with Rust 1.100 using <code>cargo run --release -p myxterm-desktop</code>.'''
-tgt = '''Зі <a href="/download">сторінки завантаження</a>, яка веде на файли в <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a>. Наразі це непідписані попередні збірки для деяких платформ; також можна зібрати застосунок із вихідного коду за допомогою Rust 1.100 командою <code>cargo run --release -p myxterm-desktop</code>.'''
+src = '''From the <a href="/download">download page</a>, which links to files on <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a>. Today those are unsigned preview builds for Windows (x64), macOS (Apple silicon) and Linux (x64), rebuilt after every merged change to the app; you can also build from source with Rust 1.100 using <code>cargo run --release -p myxterm-desktop</code>.'''
+tgt = '''Зі <a href="/download">сторінки завантаження</a>, яка веде на файли в <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a>. Наразі це непідписані попередні збірки для Windows (x64), macOS (Apple silicon) і Linux (x64), які перезбираються після кожної злитої зміни в застосунку; також можна зібрати застосунок із вихідного коду за допомогою Rust 1.100 командою <code>cargo run --release -p myxterm-desktop</code>.'''
 
 [segments.1418baab9c29]
 pages = ["faq"]
@@ -4228,11 +4336,11 @@ fact = true
 src = "Does MyXterm collect telemetry?"
 tgt = "Чи збирає MyXterm телеметрію?"
 
-[segments.5dd0e96c2a84]
+[segments.7011b79ce8f6]
 pages = ["faq"]
 fact = true
-src = "No. There is no telemetry, no account and no cloud service, and it works offline. A planned update check will ask for your consent first, then look for new versions on GitHub using signed metadata and no tracking."
-tgt = "Ні. Немає телеметрії, облікового запису й хмарного сервісу, і застосунок працює офлайн. Запланована перевірка оновлень спершу попросить вашої згоди, а потім шукатиме нові версії на GitHub за підписаними метаданими й без стеження."
+src = "No. There is no telemetry, no account and no cloud service, and it works offline. The update check is off until you agree to it; then it looks for signed release information on GitHub, with no tracking. Preview builds are never offered as updates."
+tgt = "Ні. Немає телеметрії, облікового запису й хмарного сервісу, і він працює офлайн. Перевірка оновлень вимкнена, доки ви на неї не погодитеся; тоді вона шукає підписану інформацію про релізи на GitHub, без жодного відстеження. Попередні збірки ніколи не пропонуються як оновлення."
 
 [segments.e81f36429ca4]
 pages = ["faq"]
@@ -4435,11 +4543,11 @@ fact = true
 src = '''<strong>Landed on 30 November:</strong> X11 forwarding in both SSH engines, untrusted by default <span class="st st-partial">partial</span> <span class="id">SSH-018</span>, and finding the local X server <span class="st st-partial">partial</span> <span class="id">PROTO-005</span>; an SSH keys tab with key generation, the agent's keys, known hosts and deploying a public key to a host <span class="st st-partial">partial</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>; SFTP transfers that no longer time out on slow links, cancel promptly and upload faster over high latency <span class="st st-partial">partial</span> <span class="id">SFTP-001</span>'''
 tgt = '''<strong>Вийшло 30&nbsp;листопада:</strong> переадресація X11 в обох SSH-рушіях, типово недовірена <span class="st st-partial">частково</span> <span class="id">SSH-018</span>, і пошук локального X-сервера <span class="st st-partial">частково</span> <span class="id">PROTO-005</span>; вкладка SSH-ключів: генерування ключів, ключі агента, відомі хости й встановлення відкритого ключа на хост <span class="st st-partial">частково</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>; передавання SFTP, що більше не обриваються за тайм-аутом на повільних каналах, швидко скасовуються й швидше вивантажують дані за великої затримки <span class="st st-partial">частково</span> <span class="id">SFTP-001</span>'''
 
-[segments.54df5591bee0]
+[segments.efc7e837a28c]
 pages = ["roadmap"]
 fact = true
-src = '''<strong>Landed on 1 December:</strong> a tab menu (duplicate, rename, disconnect but keep the tab, close other tabs) and tabs that reorder by drag or by keys <span class="st st-partial">partial</span> <span class="id">TERM-003</span>; per-session logging settings and saving output to a file or as HTML <span class="st st-partial">partial</span> <span class="id">TERM-014</span>; terminal links that show their real address, and command marks for jumping between prompts <span class="st st-partial">partial</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; ZMODEM transfers in the terminal <span class="st st-partial">partial</span> <span class="id">XFER-101</span>; remembered passwords for SSH, now also with the system ssh on macOS and Linux <span class="st st-partial">partial</span> <span class="id">VAULT-101</span>'''
-tgt = '''<strong>Вийшло 1&nbsp;грудня:</strong> меню вкладки (дублювати, перейменувати, від’єднатися зі збереженням вкладки, закрити інші вкладки) і переставляння вкладок перетягуванням або клавішами <span class="st st-partial">частково</span> <span class="id">TERM-003</span>; налаштування журналу для кожної сесії та збереження виводу у файл або як HTML <span class="st st-partial">частково</span> <span class="id">TERM-014</span>; посилання в терміналі, що показують справжню адресу, і позначки команд для переходів між запрошеннями <span class="st st-partial">частково</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; передавання файлів через ZMODEM у терміналі <span class="st st-partial">частково</span> <span class="id">XFER-101</span>; запам’ятовування паролів SSH, тепер і із системним ssh у macOS і Linux <span class="st st-partial">частково</span> <span class="id">VAULT-101</span>'''
+src = '''<strong>Landed on 1 December:</strong> a tab menu (duplicate, rename, disconnect but keep the tab, close other tabs) and tabs that reorder by drag or by keys <span class="st st-partial">partial</span> <span class="id">TERM-003</span>; per-session logging settings and saving output to a file or as HTML <span class="st st-partial">partial</span> <span class="id">TERM-014</span>; terminal links that show their real address, and command marks for jumping between prompts <span class="st st-partial">partial</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; ZMODEM transfers in the terminal <span class="st st-partial">partial</span> <span class="id">XFER-101</span>; remembered passwords for SSH, now also with the system ssh on macOS and Linux <span class="st st-partial">partial</span> <span class="id">VAULT-101</span>; X11 right after installing XQuartz, without logging out <span class="st st-partial">partial</span> <span class="id">PROTO-005</span>; saving a host key no longer breaks a connection that opens at the same moment'''
+tgt = '''<strong>Вийшло 1&nbsp;грудня:</strong> меню вкладки (дублювати, перейменувати, від’єднатися зі збереженням вкладки, закрити інші вкладки) і переставляння вкладок перетягуванням або клавішами <span class="st st-partial">частково</span> <span class="id">TERM-003</span>; налаштування журналу для кожної сесії та збереження виводу у файл або як HTML <span class="st st-partial">частково</span> <span class="id">TERM-014</span>; посилання в терміналі, що показують справжню адресу, і позначки команд для переходів між запрошеннями <span class="st st-partial">частково</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; передавання файлів через ZMODEM у терміналі <span class="st st-partial">частково</span> <span class="id">XFER-101</span>; запам’ятовування паролів SSH, тепер і із системним ssh у macOS і Linux <span class="st st-partial">частково</span> <span class="id">VAULT-101</span>; X11 одразу після встановлення XQuartz, без виходу із системи <span class="st st-partial">частково</span> <span class="id">PROTO-005</span>; збереження ключа хоста більше не ламає підключення, яке відкривається в ту саму мить'''
 
 [segments.8b9d41912c4e]
 pages = ["roadmap"]
@@ -6044,11 +6152,11 @@ fact = true
 src = '''<strong>Snippets:</strong> <span class="st st-planned">planned</span> <span class="id">AUTO-001</span>.'''
 tgt = '''<strong>Сніпети:</strong> <span class="st st-planned">заплановано</span> <span class="id">AUTO-001</span>.'''
 
-[segments.e4f191545f54]
+[segments.ba8b752470a6]
 pages = ["termius-alternative"]
 fact = true
-src = '''<strong>Port forwarding:</strong> the tunnel engine exists, its tool tab doesn't yet <span class="st st-partial">partial</span> <span class="id">TUN-001</span>.'''
-tgt = '''<strong>Переспрямування портів:</strong> рушій тунелів є, а його вкладки інструментів ще немає <span class="st st-partial">частково</span> <span class="id">TUN-001</span>.'''
+src = '''<strong>Port forwarding:</strong> a Tunnels tab runs saved local, remote and SOCKS forwards, but not yet everything in its specification <span class="st st-partial">partial</span> <span class="id">TUN-001</span>.'''
+tgt = '''<strong>Переадресація портів:</strong> вкладка Tunnels запускає збережені локальні, віддалені й SOCKS-переадресації, але ще не все, що є в її специфікації <span class="st st-partial">частково</span> <span class="id">TUN-001</span>.'''
 
 [segments.f27db7fbbe30]
 pages = ["termius-alternative", "tabby-alternative"]
@@ -6271,11 +6379,11 @@ fact = true
 src = '''VBScript, JScript, PerlScript or Python <a href="#s-crt" class="src">[1]</a>'''
 tgt = '''VBScript, JScript, PerlScript або Python <a href="#s-crt" class="src">[1]</a>'''
 
-[segments.5ee3f6a1a811]
+[segments.64c9e93f38c8]
 pages = ["securecrt-alternative"]
 fact = true
-src = '''None yet. Snippets and macros <span class="st st-planned">planned</span> <span class="id">AUTO-001</span>, login scripts <span class="st st-planned">planned</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-partial">partial</span> <span class="id">AUTO-002</span>'''
-tgt = '''Поки немає. Сніпети й макроси <span class="st st-planned">заплановано</span> <span class="id">AUTO-001</span>, скрипти входу <span class="st st-planned">заплановано</span> <span class="id">AUTO-107</span>, запуск на N хостах <span class="st st-partial">частково</span> <span class="id">AUTO-002</span>'''
+src = '''No scripting yet. Snippets and macros <span class="st st-planned">planned</span> <span class="id">AUTO-001</span>, login scripts <span class="st st-planned">planned</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-partial">partial</span> <span class="id">AUTO-002</span>'''
+tgt = '''Скриптів поки немає. Сніпети й макроси <span class="st st-planned">заплановано</span> <span class="id">AUTO-001</span>, скрипти входу <span class="st st-planned">заплановано</span> <span class="id">AUTO-107</span>, запуск на N хостах <span class="st st-partial">частково</span> <span class="id">AUTO-002</span>'''
 
 [segments.0906fc7b7604]
 pages = ["securecrt-alternative"]
@@ -6414,11 +6522,11 @@ fact = true
 src = "<strong>Workspaces:</strong> no snapshots or saved layouts; split panes don't resize yet."
 tgt = "<strong>Робочі простори:</strong> немає знімків і збережених компонувань; розмір панелей поки не змінюється."
 
-[segments.e7232b0fbc33]
+[segments.e415db72bba1]
 pages = ["securecrt-alternative"]
 fact = true
-src = '''<strong>Protocols:</strong> no Telnet/TLS, no SSH-1, no embedded RDP (RDP opens in the system client); ZMODEM transfers are <span class="st st-partial">partial</span> <span class="id">XFER-101</span>, XMODEM isn't there yet.'''
-tgt = '''<strong>Протоколи:</strong> немає Telnet/TLS, SSH-1 і вбудованого RDP (RDP відкривається в системному клієнті); передавання ZMODEM <span class="st st-partial">частково</span> <span class="id">XFER-101</span>, XMODEM поки немає.'''
+src = '''<strong>Protocols:</strong> no Telnet/TLS, no SSH-1, no embedded RDP (RDP opens in the system client; an RDP tab is an experiment behind a setting); ZMODEM transfers are <span class="st st-partial">partial</span> <span class="id">XFER-101</span>, XMODEM isn't there yet.'''
+tgt = '''<strong>Протоколи:</strong> немає Telnet/TLS, SSH-1 і вбудованого RDP (RDP відкривається в системному клієнті; вкладка RDP&nbsp;— експеримент, що вмикається в налаштуваннях); передавання ZMODEM <span class="st st-partial">частково</span> <span class="id">XFER-101</span>, XMODEM поки немає.'''
 
 [segments.82b83d0c104f]
 pages = ["securecrt-alternative"]
@@ -6497,11 +6605,11 @@ fact = true
 src = "Does MyXterm support scripting like SecureCRT?"
 tgt = "Чи підтримує MyXterm скрипти, як SecureCRT?"
 
-[segments.20cc92a0e809]
+[segments.d228883491c0]
 pages = ["securecrt-alternative"]
 fact = true
-src = "Not yet. Snippets and macros, login scripts and Run on N hosts are planned. Today MyXterm offers typing into all panes of a tab, with production panes excluded unless you confirm."
-tgt = "Поки ні. Сніпети й макроси, скрипти входу і запуск на N хостах заплановано. Сьогодні MyXterm пропонує введення в усі панелі вкладки, причому продакшн-панелі пропускаються, якщо ви не підтвердите."
+src = "Not yet. Snippets and macros and login scripts are planned. Today MyXterm offers typing into all panes of a tab, with production panes excluded unless you confirm, and running one command on many hosts with a preview and a canary host first."
+tgt = "Поки ні. Сніпети й макроси та скрипти входу заплановано. Сьогодні MyXterm пропонує введення в усі панелі вкладки, причому продакшн-панелі пропускаються, якщо ви не підтвердите, а також запуск однієї команди на багатьох хостах із попереднім переглядом і спершу на контрольному (canary) хості."
 
 [segments.24b1142a709b]
 pages = ["securecrt-alternative"]
@@ -6874,11 +6982,11 @@ fact = true
 src = "Does MyXterm have scripting like Xshell?"
 tgt = "Чи має MyXterm скрипти, як Xshell?"
 
-[segments.421a312b2aeb]
+[segments.86f7885dbe72]
 pages = ["xshell-alternative"]
 fact = true
-src = "Not yet. Macros, login scripts and Run on N hosts are planned. Today you can type into all panes of a tab at once, with production panes excluded unless you confirm."
-tgt = "Поки ні. Макроси, скрипти входу й запуск на N хостах заплановано. Сьогодні можна вводити одразу в усі панелі вкладки, причому продакшн-панелі пропускаються, якщо ви не підтвердите."
+src = "Not yet. Macros and login scripts are planned. Today you can type into all panes of a tab at once, with production panes excluded unless you confirm, and run one command on many hosts with a preview and a canary host first."
+tgt = "Поки ні. Макроси й скрипти входу заплановано. Сьогодні можна вводити текст одразу в усі панелі вкладки, причому продакшн-панелі пропускаються, якщо ви не підтвердите, і запускати одну команду на багатьох хостах із попереднім переглядом і спершу на контрольному (canary) хості."
 
 [segments.ce753ec50a1e]
 pages = ["xshell-alternative"]
@@ -7423,11 +7531,11 @@ fact = true
 src = "<strong>You need breadth</strong>: many protocols, ticketing or identity-provider integrations, privileged-access features."
 tgt = "<strong>Вам потрібна широта</strong>: багато протоколів, інтеграції із системами заявок чи постачальниками ідентифікації, функції привілейованого доступу."
 
-[segments.26f2c9a631e7]
+[segments.5685d3952b6c]
 pages = ["remote-desktop-manager-alternative"]
 fact = true
-src = "<strong>Remote desktop is central.</strong> MyXterm doesn't embed RDP or VNC."
-tgt = "<strong>Віддалений робочий стіл&nbsp;— головне.</strong> MyXterm не вбудовує RDP чи VNC."
+src = "<strong>Remote desktop is central.</strong> MyXterm doesn't embed RDP or VNC yet; an experimental RDP tab, off by default, is in the preview builds."
+tgt = "<strong>Віддалений робочий стіл&nbsp;— головне.</strong> MyXterm поки не вбудовує RDP чи VNC; експериментальна вкладка RDP, типово вимкнена, є в попередніх збірках."
 
 [segments.2324961d27c5]
 pages = ["remote-desktop-manager-alternative"]
@@ -9488,11 +9596,11 @@ fact = true
 src = "These pages are rendered from the Markdown files in the repository. Each one links to its source; when they differ, the repository is right."
 tgt = "Ці сторінки згенеровано з файлів Markdown у репозиторії. Кожна посилається на своє джерело; якщо вони розходяться, правильним є репозиторій."
 
-[segments.05bcb5463f3a]
+[segments.7e51883e4274]
 pages = ["docs/index"]
 fact = true
-src = '''<a href="/docs/getting-started">Getting started</a><br/><span class="muted small">Build and run from source on macOS, Linux and Windows; demo mode; data locations; where to find proxies, Run command on hosts, SCP and RDP tabs; the developer gate.</span>'''
-tgt = '''<a href="/docs/getting-started">Початок роботи</a><br/><span class="muted small">Збирання й запуск з вихідного коду на macOS, Linux і Windows; демо-режим; де лежать дані; де знайти проксі, Run command on hosts, SCP і RDP у вкладках; перевірки для розробників.</span>'''
+src = '''<a href="/docs/getting-started">Getting started</a><br/><span class="muted small">Build and run from source on macOS, Linux and Windows; demo mode; data locations; where to find proxies, Run command on hosts, SCP, X11, SSH keys, ZMODEM, session logs and RDP tabs; the developer gate.</span>'''
+tgt = '''<a href="/docs/getting-started">Початок роботи</a><br/><span class="muted small">Збирання й запуск з вихідного коду на macOS, Linux і Windows; демо-режим; де лежать дані; де знайти проксі, Run command on hosts, SCP, X11, SSH-ключі, ZMODEM, журнали сесій і RDP у вкладках; перевірки для розробників.</span>'''
 
 [segments.54e84f6e0ebd]
 pages = ["docs/index"]
@@ -9565,17 +9673,17 @@ fact = true
 src = "Getting started: build from source"
 tgt = "Початок роботи: збирання з вихідного коду"
 
-[segments.652e47f1715a]
+[segments.3ad8f5c3f345]
 pages = ["docs/getting-started"]
 fact = true
-src = '''Source: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a>, the README and <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, rendered at commit <code>cb364c8</code>.'''
-tgt = '''Джерело: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a>, README і <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, згенеровано на коміті <code>cb364c8</code>.'''
+src = '''Source: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a>, the README and <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, rendered at commit <code>d3c5c87</code>.'''
+tgt = '''Джерело: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a>, README і <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, згенеровано на коміті <code>d3c5c87</code>.'''
 
-[segments.204ee57ede6e]
+[segments.73ac13557938]
 pages = ["docs/getting-started"]
 fact = true
-src = "No signed release. Unsigned preview builds for some platforms, or build from source. Windows and Linux builds compile in CI; a Windows preview was started by hand on a clean Windows Server 2022, and Linux has not been tested by hand yet."
-tgt = "Підписаного релізу немає. Непідписані попередні збірки для частини платформ або збирання з вихідного коду. Збірки для Windows і Linux компілюються в CI; попередню збірку для Windows вручну запускали на чистому Windows Server 2022, а Linux вручну ще не перевірявся."
+src = "No signed release. Unsigned preview builds for some platforms, or build from source. Windows and Linux builds compile in CI; a Windows preview was started by hand on a clean Windows Server 2022 and passed its self-check, and Linux has not been tested by hand yet."
+tgt = "Підписаного релізу немає. Непідписані попередні збірки для частини платформ або збирання з вихідного коду. Збірки для Windows і Linux компілюються в CI; попередню збірку для Windows вручну запустили на чистому Windows Server 2022, і вона пройшла самоперевірку, а Linux вручну ще не перевірявся."
 
 [segments.6b499421dd2d]
 pages = ["docs/getting-started"]
@@ -9643,11 +9751,11 @@ fact = true
 src = "Newer features and where to find them"
 tgt = "Нові функції і де їх знайти"
 
-[segments.36b6d4e2a3b1]
+[segments.aa489967ac90]
 pages = ["docs/getting-started"]
 fact = true
-src = "As of 30 November 2026 these are on the main branch but in no preview build yet (the newest is from 28 November), so build from source to try them. They are tested in CI; on Windows and Linux they are not verified by hand."
-tgt = "Станом на 30 листопада 2026&nbsp;р. ці функції вже є в гілці main, але ще не ввійшли в жодну попередню збірку (найновіша&nbsp;— від 28 листопада), тож щоб спробувати їх, зберіть MyXterm з вихідного коду. Їх перевірено в CI; на Windows і Linux вручну не перевірено."
+src = '''As of 2 December 2026 every item below is in the preview builds on the <a href="/download">download page</a>. They are tested in CI; on Windows and Linux they are not verified by hand.'''
+tgt = '''Станом на 2 грудня 2026&nbsp;р. усе наведене нижче є в попередніх збірках на <a href="/download">сторінці завантаження</a>. Їх перевірено в CI; на Windows і Linux вручну не перевірено.'''
 
 [segments.f9d06303f8d1]
 pages = ["docs/getting-started"]
@@ -9733,17 +9841,95 @@ fact = true
 src = '''The Files dock opens by itself only where SFTP works. On a router, switch or appliance without SFTP, open Files by hand: it switches to SCP mode for that connection <span class="st st-partial">partial</span> <span class="id">SFTP-002</span>. Folders can't be listed. Type a path, then <strong>Download</strong> (that file into your Downloads folder) or <strong>Upload files…</strong> (into that folder on the device). One file at a time, no folders. A file that already exists on the device is replaced only after you press <strong>Replace in place</strong>, because SCP can't write to a temporary name first.'''
 tgt = '''Панель Files відкривається сама лише там, де працює SFTP. На маршрутизаторі, комутаторі чи іншому пристрої без SFTP відкрийте Files вручну: для цього підключення вона перейде в режим SCP <span class="st st-partial">частково</span> <span class="id">SFTP-002</span>. Переглядати вміст папок не можна. Введіть шлях, потім <strong>Download</strong> (цей файл у вашу папку завантажень) або <strong>Upload files…</strong> (у цю папку на пристрої). По одному файлу, без папок. Файл, що вже існує на пристрої, замінюється лише після натискання <strong>Replace in place</strong>, бо SCP не може спершу записати файл під тимчасовим іменем.'''
 
-[segments.174a7e6439d3]
+[segments.f1120c47674a]
 pages = ["docs/getting-started"]
 fact = true
-src = "Terminal: clipboard from servers, clickable links"
-tgt = "Термінал: буфер обміну із серверів, клікабельні посилання"
+src = "Tabs: menu, rename, reorder"
+tgt = "Вкладки: меню, перейменування, зміна порядку"
 
-[segments.5cc77abef411]
+[segments.896346f552a3]
 pages = ["docs/getting-started"]
 fact = true
-src = "When tmux, vim or neovim on a server copies to the system clipboard (OSC 52), the text reaches your clipboard only right after you typed in that pane, up to 1 MB; programs still can't read your clipboard. ⌘-click (Ctrl-click on Windows and Linux) on an http or https address opens it in your browser; other schemes never open."
-tgt = "Коли tmux, vim чи neovim на сервері копіює в системний буфер обміну (OSC 52), текст потрапляє у ваш буфер лише одразу після того, як ви вводили текст у цій панелі, і не більше 1 МБ; читати ваш буфер обміну програми, як і раніше, не можуть. ⌘-клік (Ctrl-клік у Windows і Linux) на адресі http або https відкриває її в браузері; інші схеми ніколи не відкриваються."
+src = '''Right-click a tab, or press <kbd>Shift+F10</kbd> on a focused tab, for what applies to it: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect and the close commands <span class="st st-partial">partial</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> ends the remote session but keeps the tab and its output; only <kbd>R</kbd> or the Reconnect button connects again. Drag a tab along the strip to reorder it, or use <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Shift+Alt+PgUp</kbd> / <kbd>PgDn</kbd> on Windows and Linux). A renamed tab keeps its PROD tag and real host name.'''
+tgt = '''Клацніть вкладку правою кнопкою миші або натисніть <kbd>Shift+F10</kbd> на вкладці у фокусі, щоб побачити дії, застосовні до неї: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect і команди закриття <span class="st st-partial">частково</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> завершує віддалену сесію, але зберігає вкладку та її вивід; знову підключитися можна лише клавішею <kbd>R</kbd> або кнопкою Reconnect. Перетягніть вкладку вздовж смуги, щоб змінити її місце, або скористайтеся <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Shift+Alt+PgUp</kbd> / <kbd>PgDn</kbd> у Windows і Linux). Перейменована вкладка зберігає мітку PROD і справжнє ім’я хоста.'''
+
+[segments.b2f932e1bc90]
+pages = ["docs/getting-started"]
+fact = true
+src = "Session logs and Save output"
+tgt = "Журнали сесій і Save output"
+
+[segments.dc87ff0dc41a]
+pages = ["docs/getting-started"]
+fact = true
+src = '''The session editor's <strong>Logging</strong> tab sets, per session, whether to log automatically, the folder, a file name template with a live preview (PuTTY-style <code>&amp;H &amp;Y &amp;M &amp;D</code> codes can be converted), new file or append, plain text or raw bytes, and timestamps <span class="st st-partial">partial</span> <span class="id">TERM-014</span>. <strong>Edit › Save output to file…</strong> and <strong>Save output as HTML…</strong> save the scrollback on demand. On PROD, turning automatic logging off or moving the log asks for a second Save.'''
+tgt = '''Вкладка <strong>Logging</strong> у редакторі сесії задає для кожної сесії окремо, чи вести журнал автоматично, папку, шаблон імені файлу з живим попереднім переглядом (коди <code>&amp;H &amp;Y &amp;M &amp;D</code> у стилі PuTTY можна перетворити), новий файл чи дописування, звичайний текст чи сирі байти, а також позначки часу <span class="st st-partial">частково</span> <span class="id">TERM-014</span>. <strong>Edit › Save output to file…</strong> і <strong>Save output as HTML…</strong> зберігають буфер прокручування на вимогу. На PROD вимкнення автоматичного журналу або перенесення журналу потребує другого натискання Save.'''
+
+[segments.abf688ed6265]
+pages = ["docs/getting-started"]
+fact = true
+src = "X11 forwarding"
+tgt = "Переадресація X11"
+
+[segments.e691f3abb44e]
+pages = ["docs/getting-started"]
+fact = true
+src = '''Turn on <strong>X11 forwarding</strong> in a session's Advanced settings to show graphical programs from the server as windows here; it works with both SSH engines and is untrusted by default <span class="st st-partial">partial</span> <span class="id">SSH-018</span> <span class="id">PROTO-005</span>. You need a local X server: XQuartz on macOS (right after installing it, the pane offers <strong>Start XQuartz</strong>), your desktop's Xorg or XWayland on Linux, VcXsrv or X410 on Windows. The server needs <code>X11Forwarding yes</code> and <code>xauth</code>. Checked by hand from macOS with XQuartz to an Ubuntu server with both engines; Windows and Linux as the client are not checked yet. Details: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/X11_FORWARDING.md">X11_FORWARDING.md</a>.'''
+tgt = '''Увімкніть <strong>X11 forwarding</strong> у розширених налаштуваннях (Advanced) сесії, щоб графічні програми із сервера показувалися тут як вікна; це працює з обома SSH-рушіями і типово недовірене <span class="st st-partial">частково</span> <span class="id">SSH-018</span> <span class="id">PROTO-005</span>. Потрібен локальний X-сервер: XQuartz на macOS (одразу після його встановлення панель пропонує <strong>Start XQuartz</strong>), Xorg або XWayland вашого робочого середовища в Linux, VcXsrv або X410 у Windows. На сервері потрібні <code>X11Forwarding yes</code> і <code>xauth</code>. Вручну перевірено з macOS з XQuartz до сервера Ubuntu з обома рушіями; Windows і Linux як клієнт ще не перевірено. Докладніше: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/X11_FORWARDING.md">X11_FORWARDING.md</a>.'''
+
+[segments.df17cdd9cf22]
+pages = ["docs/getting-started"]
+fact = true
+src = "SSH keys and known hosts"
+tgt = "SSH-ключі та відомі хости"
+
+[segments.1e2b636c3fd7]
+pages = ["docs/getting-started"]
+fact = true
+src = '''<strong>Tools › SSH keys and known hosts</strong> (also in the palette) lists the keys in <code>~/.ssh</code> with their fingerprints, generates Ed25519 (default), ECDSA or RSA keys, shows the keys your SSH agent holds and lets you remove known-host entries after typing the last six characters of the fingerprint <span class="st st-partial">partial</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>. <strong>Deploy…</strong> on a key adds its public line to <code>authorized_keys</code> over an open built-in-engine SSH tab, like <code>ssh-copy-id</code>, after showing the exact line and the account it goes to.'''
+tgt = '''<strong>Tools › SSH keys and known hosts</strong> (також у палітрі) показує ключі в <code>~/.ssh</code> з їхніми відбитками, генерує ключі Ed25519 (типово), ECDSA або RSA, показує ключі, які тримає ваш SSH-агент, і дає змогу видаляти записи відомих хостів після введення останніх шести символів відбитка <span class="st st-partial">частково</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>. <strong>Deploy…</strong> на ключі додає його публічний рядок до <code>authorized_keys</code> через відкриту SSH-вкладку вбудованого рушія, як <code>ssh-copy-id</code>, попередньо показавши точний рядок і обліковий запис, до якого він потрапить.'''
+
+[segments.ab57c228b69c]
+pages = ["docs/getting-started"]
+fact = true
+src = "Remember a password"
+tgt = "Запам’ятовування пароля"
+
+[segments.d548ebd2c1c6]
+pages = ["docs/getting-started"]
+fact = true
+src = '''The password card has <strong>Remember this password</strong>, never ticked by default <span class="st st-partial">partial</span> <span class="id">VAULT-101</span>. The password goes to the OS keychain only after the server accepted it, as a credential for exactly that host, and the next sign-in uses it. This works with the built-in engine and, on macOS and Linux, with the system ssh, which gets a stored password only when the host key is already in <code>known_hosts</code>. A password the server rejects is never sent again until you change it.'''
+tgt = '''Картка пароля має прапорець <strong>Remember this password</strong>, типово ніколи не позначений <span class="st st-partial">частково</span> <span class="id">VAULT-101</span>. Пароль потрапляє до сховища ключів ОС лише після того, як сервер його прийняв, як облікові дані саме для цього хоста, і наступний вхід використовує його. Це працює з вбудованим рушієм, а в macOS і Linux&nbsp;— із системним ssh, який отримує збережений пароль лише тоді, коли ключ хоста вже є в <code>known_hosts</code>. Пароль, який сервер відхилив, більше ніколи не надсилається, доки ви його не зміните.'''
+
+[segments.448202496ece]
+pages = ["docs/getting-started"]
+fact = true
+src = "ZMODEM (sz and rz)"
+tgt = "ZMODEM (sz і rz)"
+
+[segments.df252321ad29]
+pages = ["docs/getting-started"]
+fact = true
+src = '''Run <code>sz file</code> on a server, switch or serial console and MyXterm offers, in the pane, to receive it; run <code>rz</code> and it offers to send files you choose <span class="st st-partial">partial</span> <span class="id">XFER-101</span>. It works in SSH, Telnet and serial tabs and in local shells on macOS and Linux, so no SFTP is needed. Nothing is saved until you accept; received files go to Downloads, never replace an existing file and never become executable. Ctrl+C or Cancel stops a transfer. XMODEM and YMODEM are not there yet. Details: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/ZMODEM.md">ZMODEM.md</a>.'''
+tgt = '''Виконайте <code>sz file</code> на сервері, комутаторі чи serial-консолі, і MyXterm прямо в панелі запропонує прийняти файл; виконайте <code>rz</code>, і він запропонує надіслати вибрані вами файли <span class="st st-partial">частково</span> <span class="id">XFER-101</span>. Це працює у вкладках SSH, Telnet і послідовного порту та в локальних оболонках на macOS і Linux, тож SFTP не потрібен. Нічого не зберігається, доки ви не погодитеся; отримані файли потрапляють у папку Downloads, ніколи не замінюють наявний файл і ніколи не стають виконуваними. Ctrl+C або Cancel зупиняє передавання. XMODEM і YMODEM поки немає. Докладніше: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/ZMODEM.md">ZMODEM.md</a>.'''
+
+[segments.4c3e3ceace73]
+pages = ["docs/getting-started"]
+fact = true
+src = "Terminal: links, command marks, clipboard from servers"
+tgt = "Термінал: посилання, позначки команд, буфер обміну із серверів"
+
+[segments.fddef9a0ebae]
+pages = ["docs/getting-started"]
+fact = true
+src = "When tmux, vim or neovim on a server copies to the system clipboard (OSC 52), the text reaches your clipboard only right after you typed in that pane, up to 1 MB; programs still can't read your clipboard. ⌘-click (Ctrl-click on Windows and Linux) on an http or https address opens it in your browser."
+tgt = "Коли tmux, vim чи neovim на сервері копіює в системний буфер обміну (OSC 52), текст потрапляє у ваш буфер лише одразу після того, як ви вводили текст у цій панелі, і не більше 1 МБ; читати ваш буфер обміну програми, як і раніше, не можуть. ⌘-клік (Ctrl-клік у Windows і Linux) на адресі http або https відкриває її в браузері."
+
+[segments.e9828b0881f0]
+pages = ["docs/getting-started"]
+fact = true
+src = '''Links that programs print with OSC 8 (<code>ls --hyperlink</code>, <code>gcc</code>, <code>git</code>) are underlined when you point at them, and a plate shows the real address before anything opens <span class="st st-partial">partial</span> <span class="id">TERM-008</span>. Links to other kinds of address open after a card that shows the whole address; <code>javascript:</code>, <code>data:</code> and similar never open. With shell integration (OSC 133), <kbd>⌘↑</kbd> / <kbd>⌘↓</kbd> (<kbd>Ctrl+Shift+PgUp</kbd> / <kbd>PgDn</kbd>) jump between prompts and the palette has <strong>Copy last command output</strong> <span class="st st-partial">partial</span> <span class="id">TERM-010</span>. Not yet in Windows local shells.'''
+tgt = '''Посилання, які програми виводять через OSC 8 (<code>ls --hyperlink</code>, <code>gcc</code>, <code>git</code>), підкреслюються, коли ви наводите на них вказівник, а плашка показує справжню адресу, перш ніж щось відкриється <span class="st st-partial">частково</span> <span class="id">TERM-008</span>. Посилання на інші види адрес відкриваються після картки, що показує всю адресу; <code>javascript:</code>, <code>data:</code> і подібні ніколи не відкриваються. З інтеграцією оболонки (OSC 133) <kbd>⌘↑</kbd> / <kbd>⌘↓</kbd> (<kbd>Ctrl+Shift+PgUp</kbd> / <kbd>PgDn</kbd>) переходять між запрошеннями, а в палітрі є <strong>Copy last command output</strong> <span class="st st-partial">частково</span> <span class="id">TERM-010</span>. У локальних оболонках Windows цього поки немає.'''
 
 [segments.23557a27dcea]
 pages = ["docs/getting-started"]
@@ -9757,11 +9943,11 @@ fact = true
 src = "In the Connect box (⌘K or Ctrl+Shift+K), <code>rdp://user@host</code> or <code>vnc://host</code> opens an unsaved RDP or VNC session in the system client."
 tgt = "У полі Connect (⌘K або Ctrl+Shift+K) <code>rdp://user@host</code> чи <code>vnc://host</code> відкриває незбережену RDP- або VNC-сесію в системному клієнті."
 
-[segments.1431dd0cac2e]
+[segments.3bf9744f47f9]
 pages = ["docs/getting-started"]
 fact = true
-src = "RDP inside a MyXterm tab is experimental and off by default: Settings &gt; Remote desktop &gt; <strong>Open RDP sessions in a tab (experimental)</strong>, or per session in the editor under <strong>Open in</strong>. The tab signs in inside the pane, needs Network Level Authentication unless the session allows TLS only, and runs in its own helper process, so a crash ends only that tab. Not on the main branch yet: clipboard (copy and paste is in review), drives, sound, several monitors, RD Gateway. Dictation and other synthetic typing now reach Windows consoles; that fix is checked by unit tests only, not yet on a live Windows server."
-tgt = "RDP усередині вкладки MyXterm&nbsp;— експериментальна функція, типово вимкнена: Settings &gt; Remote desktop &gt; <strong>Open RDP sessions in a tab (experimental)</strong> або для окремої сесії в редакторі, пункт <strong>Open in</strong>. Вхід відбувається прямо в панелі; потрібна Network Level Authentication, якщо сесія не дозволяє лише TLS; вкладка працює в окремому допоміжному процесі, тож збій завершує тільки її. У гілці main поки немає: буфера обміну (копіювання і вставлення на рецензії), дисків, звуку, кількох моніторів, RD Gateway. Диктування та інше синтетичне введення тепер доходять до консолей Windows; це виправлення перевірено лише модульними тестами, на живому Windows-сервері ще ні."
+src = "RDP inside a MyXterm tab is experimental and off by default: Settings &gt; Remote desktop &gt; <strong>Open RDP sessions in a tab (experimental)</strong>, or per session in the editor under <strong>Open in</strong>. The tab signs in inside the pane, needs Network Level Authentication unless the session allows TLS only, and runs in its own helper process, so a crash ends only that tab. Not on the main branch yet: clipboard (copy and paste is in review), drives, sound, several monitors, RD Gateway. Dictation and other synthetic typing reach Windows consoles (checked on a Windows Server 2022 lab machine on 30 November). In the Linux packages only the .tar.gz carries the RDP helper so far."
+tgt = "RDP усередині вкладки MyXterm&nbsp;— експериментальна функція, типово вимкнена: Settings &gt; Remote desktop &gt; <strong>Open RDP sessions in a tab (experimental)</strong> або для окремої сесії в редакторі, пункт <strong>Open in</strong>. Вхід відбувається прямо в панелі; потрібна Network Level Authentication, якщо сесія не дозволяє лише TLS; вкладка працює в окремому допоміжному процесі, тож збій завершує тільки її. У гілці main поки немає: буфера обміну (копіювання і вставлення на рецензії), дисків, звуку, кількох моніторів, RD Gateway. Диктування та інше синтетичне введення доходять до консолей Windows (перевірено на лабораторній машині з Windows Server 2022 30 листопада). Серед пакетів для Linux допоміжний процес RDP поки що є лише в .tar.gz."
 
 [segments.a090f2a4bfd3]
 pages = ["docs/getting-started"]
@@ -9781,11 +9967,11 @@ fact = true
 src = "Microsoft Store package"
 tgt = "Пакет для Microsoft Store"
 
-[segments.5d7735dc32f9]
+[segments.988d4eb27fdb]
 pages = ["docs/getting-started"]
 fact = true
-src = "The release workflow also builds an MSIX package for the Microsoft Store. MyXterm is not in the Store yet: the package has not been submitted or certified. Inside that package the built-in updater is off and portable mode can't switch on."
-tgt = "Робочий процес релізу також збирає MSIX-пакет для Microsoft Store. У Store MyXterm поки немає: пакет ще не подано й не сертифіковано. У цьому пакеті вбудоване оновлення вимкнене, а портативний режим увімкнути не можна."
+src = "The release workflow also builds an MSIX package for the Microsoft Store, and the name MyXterm is reserved there. MyXterm is not in the Store yet: the package has not been submitted or certified. Inside that package the built-in updater is off and portable mode can't switch on."
+tgt = "Робочий процес релізу також збирає MSIX-пакет для Microsoft Store, і назву MyXterm там зарезервовано. У Store MyXterm поки немає: пакет ще не подано й не сертифіковано. У цьому пакеті вбудоване оновлення вимкнене, а портативний режим увімкнути не можна."
 
 [segments.535e52e4a261]
 pages = ["docs/getting-started"]
@@ -9876,17 +10062,17 @@ fact = true
 src = "Features and status"
 tgt = "Функції та стан"
 
-[segments.bea6fd8e9032]
+[segments.ccadd0b804ae]
 pages = ["docs/features"]
 fact = true
-src = '''Sources: <a href="https://github.com/adramelech/MyXterm/blob/main/README.md">README.md</a> (what works today), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/PROJECT_STATUS.md">docs/PROJECT_STATUS.md</a> (generated numbers) and <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a> (every feature, with acceptance criteria), rendered at commit <code>cb364c8</code>. The repository is always more current than this page.'''
-tgt = '''Джерела: <a href="https://github.com/adramelech/MyXterm/blob/main/README.md">README.md</a> (що працює сьогодні), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/PROJECT_STATUS.md">docs/PROJECT_STATUS.md</a> (згенеровані цифри) і <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a> (кожна функція з критеріями приймання), згенеровано на коміті <code>cb364c8</code>. Репозиторій завжди актуальніший за цю сторінку.'''
+src = '''Sources: <a href="https://github.com/adramelech/MyXterm/blob/main/README.md">README.md</a> (what works today), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/PROJECT_STATUS.md">docs/PROJECT_STATUS.md</a> (generated numbers) and <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a> (every feature, with acceptance criteria), rendered at commit <code>d3c5c87</code>. The repository is always more current than this page.'''
+tgt = '''Джерела: <a href="https://github.com/adramelech/MyXterm/blob/main/README.md">README.md</a> (що працює сьогодні), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/PROJECT_STATUS.md">docs/PROJECT_STATUS.md</a> (згенеровані цифри) і <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a> (кожна функція з критеріями приймання), згенеровано на коміті <code>d3c5c87</code>. Репозиторій завжди актуальніший за цю сторінку.'''
 
-[segments.3afb0e8e7a32]
+[segments.385c72bbaae0]
 pages = ["docs/features"]
 fact = true
-src = "MyXterm tracks 200 features with acceptance criteria. At the commit above, 1 is implemented (portable mode for the Windows and Linux archives), 66 are partial (working in the app on macOS, not yet meeting their full spec), 1 is in progress and 132 are planned; none is verified yet."
-tgt = "MyXterm відстежує 200 функцій із критеріями приймання. На коміті вище 1 реалізовано (портативний режим для архівів Windows і Linux), 66 реалізовано частково (працюють у застосунку на macOS, але ще не відповідають повній специфікації), 1 у роботі і 132 заплановано; жодну поки не перевірено."
+src = "MyXterm tracks 210 features with acceptance criteria. At the commit above, 1 is implemented (portable mode for the Windows and Linux archives), 73 are partial (working in the app on macOS, not yet meeting their full spec), 1 is in progress and 135 are planned; none is verified yet."
+tgt = "MyXterm відстежує 210 функцій із критеріями приймання. На коміті вище 1 реалізовано (портативний режим для архівів Windows і Linux), 73 реалізовано частково (працюють у застосунку на macOS, але ще не відповідають повній специфікації), 1 у роботі і 135 заплановано; жодну поки не перевірено."
 
 [segments.b0640f0fc460]
 pages = ["docs/features"]
@@ -9894,11 +10080,11 @@ fact = true
 src = "Numbers"
 tgt = "Цифри"
 
-[segments.5c9a8c82401f]
+[segments.0d3af830d780]
 pages = ["docs/features"]
 fact = true
-src = "Generated by <code>cargo xtask status</code> from <code>features.toml</code>; CI fails when they are stale. <q>Verified</q> means implemented and its tests pass on every applicable platform, so 0&nbsp;% verified is the honest state of a pre-alpha with nothing tested by hand on Windows or Linux yet."
-tgt = "Генерується командою <code>cargo xtask status</code> з <code>features.toml</code>; CI падає, якщо вони застаріли. <q>Перевірено</q> означає, що функцію реалізовано і її тести проходять на всіх платформах, яких вона стосується, тож 0&nbsp;% перевірених&nbsp;— чесний стан пре-альфи, у якій на Windows і Linux ще нічого не тестували вручну."
+src = "Generated by <code>cargo xtask status</code> from <code>features.toml</code>; CI fails when they are stale. <q>Verified</q> means implemented and its tests pass on every applicable platform, so 0&nbsp;% verified is the honest state of a pre-alpha with only first checks by hand on Windows and none on Linux yet."
+tgt = "Генерується командою <code>cargo xtask status</code> з <code>features.toml</code>; CI падає, якщо вони застаріли. <q>Перевірено</q> означає, що функцію реалізовано і її тести проходять на всіх платформах, яких вона стосується, тож 0&nbsp;% перевірених&nbsp;— чесний стан пре-альфи, у якій на Windows зроблено лише перші ручні перевірки, а на Linux ще жодної."
 
 [segments.f95a7037a9bd]
 pages = ["docs/features"]
@@ -9954,17 +10140,17 @@ fact = true
 src = "P0 (v1.0)"
 tgt = "P0 (v1.0)"
 
-[segments.e3d6c4d4599e]
+[segments.ad48ff99415b]
 pages = ["docs/features"]
 fact = true
-src = "94"
-tgt = "94"
+src = "95"
+tgt = "95"
 
-[segments.76a50887d8f1]
+[segments.86e501496586]
 pages = ["docs/features"]
 fact = true
-src = "36"
-tgt = "36"
+src = "34"
+tgt = "34"
 
 [segments.6b86b273ff34]
 pages = ["docs/features"]
@@ -9972,11 +10158,11 @@ fact = true
 src = "1"
 tgt = "1"
 
-[segments.c837649cce43]
+[segments.39fa9ec190ee]
 pages = ["docs/features"]
 fact = true
-src = "57"
-tgt = "57"
+src = "60"
+tgt = "60"
 
 [segments.5feceb66ffc8]
 pages = ["docs/features"]
@@ -9990,23 +10176,17 @@ fact = true
 src = "P1"
 tgt = "P1"
 
-[segments.49d180ecf561]
+[segments.872261620421]
 pages = ["docs/features"]
 fact = true
-src = "67"
-tgt = "67"
+src = "72"
+tgt = "72"
 
-[segments.6208ef0f7750]
+[segments.4fc82b26aecb]
 pages = ["docs/features"]
 fact = true
-src = "58"
-tgt = "58"
-
-[segments.2c624232cdd2]
-pages = ["docs/features"]
-fact = true
-src = "8"
-tgt = "8"
+src = "11"
+tgt = "11"
 
 [segments.acbbb742c752]
 pages = ["docs/features"]
@@ -10014,17 +10194,23 @@ fact = true
 src = "P2"
 tgt = "P2"
 
-[segments.0b918943df09]
+[segments.44cb730c4204]
 pages = ["docs/features"]
 fact = true
-src = "39"
-tgt = "39"
+src = "43"
+tgt = "43"
 
-[segments.aea92132c4cb]
+[segments.3d914f9348c9]
 pages = ["docs/features"]
 fact = true
-src = "38"
-tgt = "38"
+src = "41"
+tgt = "41"
+
+[segments.d4735e3a265e]
+pages = ["docs/features"]
+fact = true
+src = "2"
+tgt = "2"
 
 [segments.a52ace420f21]
 pages = ["docs/features"]
@@ -10032,29 +10218,29 @@ fact = true
 src = "All"
 tgt = "Усі"
 
-[segments.27badc983df1]
+[segments.d29d53701d3c]
 pages = ["docs/features"]
 fact = true
-src = "200"
-tgt = "200"
+src = "210"
+tgt = "210"
 
-[segments.dbb1ded63bc7]
+[segments.13671077b66a]
 pages = ["docs/features"]
 fact = true
-src = "132"
-tgt = "132"
+src = "135"
+tgt = "135"
 
-[segments.3ada92f28b4c]
+[segments.96061e92f58e]
 pages = ["docs/features"]
 fact = true
-src = "66"
-tgt = "66"
+src = "73"
+tgt = "73"
 
-[segments.a0e85470fbb8]
+[segments.cda5b73709b2]
 pages = ["docs/features"]
 fact = true
-src = "Regression requirements (<code>bugs.toml</code>): 60 tracked: 56 not implemented, 2 implemented, 2 passing. Defects: 0 MyXterm defects (BUG-*) recorded."
-tgt = "Вимоги щодо регресій (<code>bugs.toml</code>): відстежується 60, з них 56 не реалізовано, 2 реалізовано, 2 проходять. Дефекти: дефектів MyXterm (BUG-*) не зареєстровано."
+src = "Regression requirements (<code>bugs.toml</code>): 63 tracked: 57 not implemented, 2 implemented, 4 passing. Defects: 1 MyXterm defect (BUG-*) recorded, and it is fixed."
+tgt = "Вимоги щодо регресій (<code>bugs.toml</code>): відстежується 63, з них 57 не реалізовано, 2 реалізовано, 4 проходять. Дефекти: зареєстровано 1 дефект MyXterm (BUG-*), і його виправлено."
 
 [segments.34bcc5b47d8d]
 pages = ["docs/features"]
@@ -10068,17 +10254,41 @@ fact = true
 src = "GPU-rendered terminal, local shells (zsh, bash, fish, PowerShell, WSL detection), tabs and split panes."
 tgt = "Термінал з відмальовуванням на GPU, локальні оболонки (zsh, bash, fish, PowerShell, виявлення WSL), вкладки й розділення на панелі."
 
+[segments.094eb65cd5b9]
+pages = ["docs/features"]
+fact = true
+src = "A tab menu (rename, duplicate, disconnect but keep the tab, close other tabs, copy the SSH command); tabs reorder by drag or by keys."
+tgt = "Меню вкладки (перейменувати, дублювати, від’єднатися зі збереженням вкладки, закрити інші вкладки, скопіювати SSH-команду); вкладки переставляються перетягуванням або клавішами."
+
 [segments.7ed3b07cc944]
 pages = ["docs/features"]
 fact = true
 src = "Scrollback search, a paste guard (always on for PROD), working-directory tracking, per-pane font zoom."
 tgt = "Пошук у буфері прокручування, захист вставлення (для PROD увімкнений завжди), відстеження робочого каталогу, масштаб шрифту для кожної панелі."
 
+[segments.60fef63c1a6f]
+pages = ["docs/features"]
+fact = true
+src = "Links that programs print (OSC 8) show their real address before anything opens; command marks (OSC 133) jump between prompts and copy the last command's output."
+tgt = "Посилання, які виводять програми (OSC 8), показують справжню адресу, перш ніж щось відкриється; позначки команд (OSC 133) дають змогу переходити між запрошеннями й копіювати вивід останньої команди."
+
 [segments.a22654695122]
 pages = ["docs/features"]
 fact = true
 src = "Programs on a server can copy to your clipboard (OSC 52) only right after you typed in that pane; ⌘-click or Ctrl-click opens web addresses."
 tgt = "Програми на сервері можуть копіювати у ваш буфер обміну (OSC 52) лише одразу після того, як ви вводили текст у цій панелі; ⌘-клік або Ctrl-клік відкриває вебадреси."
+
+[segments.54099ce56a42]
+pages = ["docs/features"]
+fact = true
+src = "Session logging with per-session settings (folder, file name template, append or new file, timestamps), and Save output to a text or HTML file."
+tgt = "Журнал сесії з налаштуваннями для кожної сесії (папка, шаблон імені файлу, дописування чи новий файл, позначки часу) і Save output у текстовий або HTML-файл."
+
+[segments.dce328133b48]
+pages = ["docs/features"]
+fact = true
+src = "Output highlighting: errors, warnings, state changes and addresses."
+tgt = "Підсвічування виводу: помилки, попередження, зміни стану й адреси."
 
 [segments.245b859a632a]
 pages = ["docs/features"]
@@ -10104,6 +10314,24 @@ fact = true
 src = "SOCKS5, HTTP CONNECT and proxy-command proxies in front of the first hop; a failed proxy never falls back to a direct connection."
 tgt = "Проксі SOCKS5, HTTP CONNECT і проксі-команди перед першим переходом; якщо проксі не спрацював, пряме підключення ніколи не використовується."
 
+[segments.871c3c992dbb]
+pages = ["docs/features"]
+fact = true
+src = "X11 forwarding in both SSH engines, untrusted by default; MyXterm finds the local X server (XQuartz, Xorg or XWayland, WSLg, VcXsrv)."
+tgt = "Переадресація X11 в обох SSH-рушіях, типово недовірена; MyXterm знаходить локальний X-сервер (XQuartz, Xorg або XWayland, WSLg, VcXsrv)."
+
+[segments.0d43a5533c6a]
+pages = ["docs/features"]
+fact = true
+src = "An SSH keys tab: your keys with fingerprints, Ed25519, ECDSA and RSA key generation, the agent's keys, a known-hosts manager, and deploying a public key to a host (like <code>ssh-copy-id</code>)."
+tgt = "Вкладка SSH-ключів: ваші ключі з відбитками, генерування ключів Ed25519, ECDSA і RSA, ключі агента, менеджер відомих хостів і розгортання публічного ключа на хості (як <code>ssh-copy-id</code>)."
+
+[segments.6da6a5683fb1]
+pages = ["docs/features"]
+fact = true
+src = "Remember this password: stored in the OS keychain only after the server accepted it, with the built-in engine and, on macOS and Linux, with the system ssh."
+tgt = "Remember this password: пароль зберігається у сховищі ключів ОС лише після того, як сервер його прийняв, з вбудованим рушієм, а в macOS і Linux&nbsp;— і із системним ssh."
+
 [segments.416fbe4e0ae6]
 pages = ["docs/features"]
 fact = true
@@ -10122,17 +10350,23 @@ fact = true
 src = "A two-panel Commander (local and remote, Total Commander style)."
 tgt = "Двопанельний Commander (локальна і віддалена сторони, у стилі Total Commander)."
 
-[segments.7aeeef2de0a9]
+[segments.778e9968c504]
 pages = ["docs/features"]
 fact = true
-src = "Verified transfers: temporary file plus atomic rename, SHA-256 check, success only after verification. Conflict cards with apply-to-all."
-tgt = "Передавання з перевіркою: тимчасовий файл і атомарне перейменування, перевірка SHA-256, успіх лише після перевірки. Картки конфліктів із дією «застосувати до всіх»."
+src = '''Verified transfers: temporary file plus atomic rename, SHA-256 check, success only after verification. Conflict cards with apply-to-all. Uploads keep more data in flight on distant servers, and slow links no longer fail with a timeout (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/performance/SFTP_SCALE_2026-11-30.md">results next to OpenSSH</a>).'''
+tgt = '''Передавання з перевіркою: тимчасовий файл і атомарне перейменування, перевірка SHA-256, успіх лише після перевірки. Картки конфліктів із дією «застосувати до всіх». Вивантаження на віддалені сервери тримають у дорозі більше даних, а на повільних каналах передавання більше не обриваються через тайм-аут (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/performance/SFTP_SCALE_2026-11-30.md">результати поряд з OpenSSH</a>).'''
 
 [segments.4d958fb06ee6]
 pages = ["docs/features"]
 fact = true
 src = "SCP mode for devices without SFTP: one file at a time by typed path, no folder browsing."
 tgt = "Режим SCP для пристроїв без SFTP: по одному файлу за введеним шляхом, без перегляду папок."
+
+[segments.6b5cade6cc85]
+pages = ["docs/features"]
+fact = true
+src = "ZMODEM in the terminal: <code>sz</code> and <code>rz</code> in SSH, Telnet and serial tabs, no SFTP needed (XMODEM and YMODEM not yet)."
+tgt = "ZMODEM у терміналі: <code>sz</code> і <code>rz</code> у вкладках SSH, Telnet і послідовного порту, без потреби в SFTP (XMODEM і YMODEM поки немає)."
 
 [segments.537acb0c7c8b]
 pages = ["docs/features"]
@@ -10212,17 +10446,17 @@ fact = true
 src = "Searchable settings, toasts, JetBrains Mono bundled."
 tgt = "Налаштування з пошуком, спливні сповіщення, вбудований шрифт JetBrains Mono."
 
+[segments.2d038664eead]
+pages = ["docs/features"]
+fact = true
+src = "An update check that is off until you agree; preview builds are never offered as updates."
+tgt = "Перевірка оновлень, вимкнена, доки ви не погодитеся; попередні збірки ніколи не пропонуються як оновлення."
+
 [segments.8c3d6d42bdf6]
 pages = ["docs/features"]
 fact = true
 src = "Portable mode for the Windows <code>.zip</code> and the Linux <code>.tar.gz</code>: data in a folder next to the program (checked in CI, not by hand)."
 tgt = "Портативний режим для <code>.zip</code> під Windows і <code>.tar.gz</code> під Linux: дані в папці поруч із програмою (перевірено в CI, не вручну)."
-
-[segments.0cb17220ed7d]
-pages = ["docs/features"]
-fact = true
-src = '''Session logging and output highlighting (first slices, see the <a href="/docs/changelog">changelog</a>).'''
-tgt = '''Журналювання сесій і підсвічування виводу (перші частини, див. <a href="/docs/changelog">список змін</a>).'''
 
 [segments.4320e890e0a5]
 pages = ["docs/features"]
@@ -10584,11 +10818,11 @@ fact = true
 src = "Network-appliance profiles (pagers, prompts, SCP-only, highlighting)"
 tgt = "Профілі мережевого обладнання (пейджери, запрошення, лише SCP, підсвічування)"
 
-[segments.3220f84dc54e]
+[segments.f33e68d8607f]
 pages = ["docs/features"]
 fact = true
-src = '''automation <span class="muted small">(7: 2 partial, 5 planned)</span>'''
-tgt = '''automation <span class="muted small">(7: 2 частково, 5 заплановано)</span>'''
+src = '''automation <span class="muted small">(8: 2 partial, 6 planned)</span>'''
+tgt = '''automation <span class="muted small">(8: 2 частково, 6 заплановано)</span>'''
 
 [segments.43e4259cb542]
 pages = ["docs/features"]
@@ -10619,6 +10853,18 @@ pages = ["docs/features"]
 fact = true
 src = "Live broadcast input with safeguards (ships after AUTO-002)"
 tgt = "Трансляція введення в реальному часі із запобіжниками (після AUTO-002)"
+
+[segments.1872810e6ef2]
+pages = ["docs/features"]
+fact = true
+src = "AUTO-108"
+tgt = "AUTO-108"
+
+[segments.4c8829ca1dbf]
+pages = ["docs/features"]
+fact = true
+src = '''Broadcast membership: per-pane include/exclude toggle, broadcast across tabs or a selected set of sessions, "paste to focused only" override'''
+tgt = "Склад трансляції: перемикач включення/виключення для кожної панелі, трансляція між вкладками або на вибраний набір сесій, перевизначення «paste to focused only»"
 
 [segments.ecad64f563e9]
 pages = ["docs/features"]
@@ -10848,11 +11094,11 @@ fact = true
 src = "Plugin system (capability-based, isolated)"
 tgt = "Система плагінів (на основі можливостей, ізольована)"
 
-[segments.fb800e2c2685]
+[segments.72d9cf60de14]
 pages = ["docs/features"]
 fact = true
-src = '''files <span class="muted small">(15: 7 partial, 8 planned)</span>'''
-tgt = '''files <span class="muted small">(15: 7 частково, 8 заплановано)</span>'''
+src = '''files <span class="muted small">(15: 8 partial, 7 planned)</span>'''
+tgt = '''files <span class="muted small">(15: 8 частково, 7 заплановано)</span>'''
 
 [segments.cd5f4cb13875]
 pages = ["docs/features"]
@@ -11088,11 +11334,11 @@ fact = true
 src = "Remote monitoring (separate channel, capability discovery)"
 tgt = "Віддалений моніторинг (окремий канал, виявлення можливостей)"
 
-[segments.f17dea14d72b]
+[segments.0f3619701aa8]
 pages = ["docs/features"]
 fact = true
-src = '''protocols <span class="muted small">(12: 3 partial, 9 planned)</span>'''
-tgt = '''protocols <span class="muted small">(12: 3 частково, 9 заплановано)</span>'''
+src = '''protocols <span class="muted small">(16: 4 partial, 12 planned)</span>'''
+tgt = '''protocols <span class="muted small">(16: 4 частково, 12 заплановано)</span>'''
 
 [segments.2fe93435b93c]
 pages = ["docs/features"]
@@ -11147,6 +11393,30 @@ pages = ["docs/features"]
 fact = true
 src = "Container and Kubernetes exec sessions (docker/podman exec, kubectl exec; hop chain shows host › container/namespace)"
 tgt = "Сесії exec у контейнерах і Kubernetes (docker/podman exec, kubectl exec; ланцюжок переходів показує хост › контейнер/простір імен)"
+
+[segments.e0def05d8665]
+pages = ["docs/features"]
+fact = true
+src = "PROTO-105"
+tgt = "PROTO-105"
+
+[segments.4d270d93fe93]
+pages = ["docs/features"]
+fact = true
+src = '''RDP display handling: dynamic resolution on resize, DPI scaling, "use all monitors" / selected monitors, full-screen per monitor'''
+tgt = "Обробка дисплея RDP: динамічна роздільна здатність під час зміни розміру, масштабування DPI, «use all monitors» / вибрані монітори, повноекранний режим на кожному моніторі"
+
+[segments.8d4d349d74b1]
+pages = ["docs/features"]
+fact = true
+src = "PROTO-106"
+tgt = "PROTO-106"
+
+[segments.612c9e523283]
+pages = ["docs/features"]
+fact = true
+src = "RD Gateway (MS-TSGU) and RDP-over-SSH-jump in the tab"
+tgt = "RD Gateway (MS-TSGU) і RDP через SSH jump-хост у вкладці"
 
 [segments.77322dfd0b2d]
 pages = ["docs/features"]
@@ -11243,6 +11513,30 @@ pages = ["docs/features"]
 fact = true
 src = "Azure Virtual Desktop / Entra ID web-account authentication for RDP"
 tgt = "Автентифікація вебоблікового запису Azure Virtual Desktop / Entra ID для RDP"
+
+[segments.b31436839ab3]
+pages = ["docs/features"]
+fact = true
+src = "PROTO-107"
+tgt = "PROTO-107"
+
+[segments.8d8f0dd7691d]
+pages = ["docs/features"]
+fact = true
+src = "RDP device redirection: drive folders, audio playback/capture, clipboard files (USB later, if at all)"
+tgt = "Перенаправлення пристроїв RDP: папки дисків, відтворення/запис звуку, файли через буфер обміну (USB пізніше, якщо взагалі)"
+
+[segments.753e6e74eede]
+pages = ["docs/features"]
+fact = true
+src = "PROTO-108"
+tgt = "PROTO-108"
+
+[segments.03e69bcaf573]
+pages = ["docs/features"]
+fact = true
+src = "SPICE and X2Go sessions via external clients (structured args)"
+tgt = "Сесії SPICE і X2Go через зовнішні клієнти (структуровані аргументи)"
 
 [segments.4c1326985a7f]
 pages = ["docs/features"]
@@ -11364,11 +11658,11 @@ fact = true
 src = "Unified search (sessions, notes, tags, snippets, tunnels, workspaces, logs)"
 tgt = "Єдиний пошук (сесії, нотатки, мітки, сніпети, тунелі, робочі простори, журнали)"
 
-[segments.e4c1e22efa74]
+[segments.231713664b98]
 pages = ["docs/features"]
 fact = true
-src = '''serial <span class="muted small">(2: 1 partial, 1 planned)</span>'''
-tgt = '''serial <span class="muted small">(2: 1 частково, 1 заплановано)</span>'''
+src = '''serial <span class="muted small">(3: 1 partial, 2 planned)</span>'''
+tgt = '''serial <span class="muted small">(3: 1 частково, 2 заплановано)</span>'''
 
 [segments.b86a3436183f]
 pages = ["docs/features"]
@@ -11399,6 +11693,18 @@ pages = ["docs/features"]
 fact = true
 src = "Serial over named pipe / Unix socket / pty (VM consoles: Hyper-V, VMware, QEMU, virtual COM)"
 tgt = "Serial через іменований канал / Unix-сокет / pty (консолі віртуальних машин: Hyper-V, VMware, QEMU, віртуальний COM)"
+
+[segments.5d542ee52e89]
+pages = ["docs/features"]
+fact = true
+src = "SER-102"
+tgt = "SER-102"
+
+[segments.5e686df77e02]
+pages = ["docs/features"]
+fact = true
+src = "Serial line mode and modem lines: local line editing with history, custom (non-standard) baud rates, manual RTS/DTR toggles and live CTS/DSR/DCD indicators"
+tgt = "Порядковий режим послідовної лінії та модемні лінії: локальне редагування рядка з історією, власні (нестандартні) швидкості передавання, ручні перемикачі RTS/DTR і живі індикатори CTS/DSR/DCD"
 
 [segments.c4ccd92eaf80]
 pages = ["docs/features"]
@@ -11436,11 +11742,11 @@ fact = true
 src = "Embedded ephemeral SFTP server (key-only, loopback by default, LAN opt-in, auto-stop timer)"
 tgt = "Вбудований тимчасовий SFTP-сервер (лише ключі, за замовчуванням loopback, LAN за згодою, таймер автозупинки)"
 
-[segments.d03e9617b00a]
+[segments.9b98b9dd7a5c]
 pages = ["docs/features"]
 fact = true
-src = '''sessions <span class="muted small">(28: 8 partial, 20 planned)</span>'''
-tgt = '''sessions <span class="muted small">(28: 8 частково, 20 заплановано)</span>'''
+src = '''sessions <span class="muted small">(29: 8 partial, 21 planned)</span>'''
+tgt = '''sessions <span class="muted small">(29: 8 частково, 21 заплановано)</span>'''
 
 [segments.0561fe269694]
 pages = ["docs/features"]
@@ -11784,6 +12090,18 @@ fact = true
 src = "Import RDCMan (.rdg), iTerm2 profiles, and .rdp / .vnc / .vncloc files as sessions, keeping groups"
 tgt = "Імпорт RDCMan (.rdg), профілів iTerm2 і файлів .rdp / .vnc / .vncloc як сесій зі збереженням груп"
 
+[segments.427d52dd7fc3]
+pages = ["docs/features"]
+fact = true
+src = "SESS-121"
+tgt = "SESS-121"
+
+[segments.55d8524c4898]
+pages = ["docs/features"]
+fact = true
+src = "Import Windows Terminal profiles (settings.json) and Xshell (.xsh) sessions"
+tgt = "Імпорт профілів Windows Terminal (settings.json) і сесій Xshell (.xsh)"
+
 [segments.cee75b4daf23]
 pages = ["docs/features"]
 fact = true
@@ -11808,11 +12126,11 @@ fact = true
 src = "Open terminal here: from a Files folder, open a new pane on the bound host in that directory (or cd the bound pane via paste guard)"
 tgt = "Відкрити термінал тут: з теки в Files відкрити нову панель на прив’язаному хості в цьому каталозі (або перейти туди в прив’язаній панелі через захист вставлення)"
 
-[segments.b408633846ee]
+[segments.91ef10fdc855]
 pages = ["docs/features"]
 fact = true
-src = '''ssh <span class="muted small">(30: 14 partial, 16 planned)</span>'''
-tgt = '''ssh <span class="muted small">(30: 14 частково, 16 заплановано)</span>'''
+src = '''ssh <span class="muted small">(30: 17 partial, 13 planned)</span>'''
+tgt = '''ssh <span class="muted small">(30: 17 частково, 13 заплановано)</span>'''
 
 [segments.619bdde61848]
 pages = ["docs/features"]
@@ -12180,11 +12498,11 @@ fact = true
 src = "Jump-host failover: ordered alternative bastions per session/folder, tried in order, each hop verified; the identity strip shows the bastion actually used"
 tgt = "Резервні jump-хости: упорядковані альтернативні бастіони для сесії/теки пробуються по черзі, кожен перехід перевіряється; смуга ідентифікації показує бастіон, який фактично використано"
 
-[segments.26de36a25524]
+[segments.6a7223e4720f]
 pages = ["docs/features"]
 fact = true
-src = '''terminal <span class="muted small">(40: 14 partial, 26 planned)</span>'''
-tgt = '''terminal <span class="muted small">(40: 14 частково, 26 заплановано)</span>'''
+src = '''terminal <span class="muted small">(43: 16 partial, 27 planned)</span>'''
+tgt = '''terminal <span class="muted small">(43: 16 частково, 27 заплановано)</span>'''
 
 [segments.1b9db160d5c3]
 pages = ["docs/features"]
@@ -12600,6 +12918,18 @@ fact = true
 src = "Tab-title policy: session name vs remote OSC title, lock title, rate-limit title updates"
 tgt = "Політика заголовка вкладки: назва сесії чи віддалений заголовок OSC, фіксація заголовка, обмеження частоти оновлень"
 
+[segments.9c7d15342bfa]
+pages = ["docs/features"]
+fact = true
+src = "TERM-113"
+tgt = "TERM-113"
+
+[segments.34e8730489c1]
+pages = ["docs/features"]
+fact = true
+src = "tmux control-mode integration: tmux windows/panes as native tabs and splits with per-pane identity"
+tgt = "Інтеграція з режимом керування tmux: вікна/панелі tmux як нативні вкладки й розділення з ідентичністю для кожної панелі"
+
 [segments.72a01dca9b0b]
 pages = ["docs/features"]
 fact = true
@@ -12611,6 +12941,18 @@ pages = ["docs/features"]
 fact = true
 src = "kitty keyboard protocol (progressive enhancement); app bindings still follow the keyboard model"
 tgt = "Протокол клавіатури kitty (поступове розширення); прив’язки застосунку й далі дотримуються моделі клавіатури"
+
+[segments.c201eef2abe4]
+pages = ["docs/features"]
+fact = true
+src = "TERM-121"
+tgt = "TERM-121"
+
+[segments.ad67418ab258]
+pages = ["docs/features"]
+fact = true
+src = "Type clipboard as keystrokes into RDP/VNC/terminal (paced, with preview and character-set check)"
+tgt = "Введення вмісту буфера обміну як натискань клавіш у RDP/VNC/термінал (з регульованим темпом, попереднім переглядом і перевіркою набору символів)"
 
 [segments.155fdd999131]
 pages = ["docs/features"]
@@ -12636,18 +12978,6 @@ fact = true
 src = "Elevated local shell launcher (Windows UAC 'Run as administrator'; sudo-aware on macOS/Linux) with a distinct identity-strip state"
 tgt = "Запуск локальної оболонки з підвищеними правами (UAC «Run as administrator» у Windows; з урахуванням sudo на macOS/Linux) з окремим станом смуги ідентифікації"
 
-[segments.9c7d15342bfa]
-pages = ["docs/features"]
-fact = true
-src = "TERM-113"
-tgt = "TERM-113"
-
-[segments.34e8730489c1]
-pages = ["docs/features"]
-fact = true
-src = "tmux control-mode integration: tmux windows/panes as native tabs and splits with per-pane identity"
-tgt = "Інтеграція з режимом керування tmux: вікна/панелі tmux як нативні вкладки й розділення з ідентичністю для кожної панелі"
-
 [segments.503c57feb790]
 pages = ["docs/features"]
 fact = true
@@ -12671,6 +13001,30 @@ pages = ["docs/features"]
 fact = true
 src = "Paste history (bounded, in memory, entries flagged secret by the paste guard excluded, cleared on lock/quit)"
 tgt = "Історія вставлень (обмежена, у пам’яті, без записів, які захист вставлення позначив як секретні, очищується під час блокування/виходу)"
+
+[segments.6c63848d0709]
+pages = ["docs/features"]
+fact = true
+src = "TERM-122"
+tgt = "TERM-122"
+
+[segments.eeed54ddcd00]
+pages = ["docs/features"]
+fact = true
+src = "Opt-in restore of scrollback after app restart (encrypted at rest, per session, never default for PROD)"
+tgt = "Відновлення буфера прокручування після перезапуску застосунку за бажанням (зашифроване під час зберігання, для кожної сесії окремо, ніколи не типове для PROD)"
+
+[segments.1f693728d27f]
+pages = ["docs/features"]
+fact = true
+src = "TERM-123"
+tgt = "TERM-123"
+
+[segments.e435509e5c81]
+pages = ["docs/features"]
+fact = true
+src = "Optional timestamp gutter (receive time per line, local/UTC, ms precision) in the terminal view, copied with selection on request"
+tgt = "Необов’язкова колонка позначок часу (час отримання кожного рядка, локальний/UTC, точність до мс) у поданні термінала, що копіюється разом із виділенням на запит"
 
 [segments.9ec64aed9a75]
 pages = ["docs/features"]
@@ -13318,11 +13672,11 @@ fact = true
 src = "Security model"
 tgt = "Модель безпеки"
 
-[segments.a409f1a83349]
+[segments.c2950fdf37ab]
 pages = ["docs/security"]
 fact = true
-src = '''Sources: the project engineering guide (§2, §3, §5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §3 and §5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> and the <a href="/docs/changelog">changelog</a>, rendered at commit <code>6fb53aa</code>.'''
-tgt = '''Джерела: інженерний посібник проєкту (§2, §3, §5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §3 і §5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> і <a href="/docs/changelog">список змін</a>, згенеровано на коміті <code>6fb53aa</code>.'''
+src = '''Sources: the project engineering guide (§2, §3, §5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §3 and §5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> and the <a href="/docs/changelog">changelog</a>, rendered at commit <code>d3c5c87</code>.'''
+tgt = '''Джерела: інженерний посібник проєкту (§2, §3, §5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §3 і §5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> і <a href="/docs/changelog">список змін</a>, згенеровано на коміті <code>d3c5c87</code>.'''
 
 [segments.c9c4d06a0075]
 pages = ["docs/security"]
@@ -13539,6 +13893,42 @@ pages = ["docs/security"]
 fact = true
 src = "Session logs are private (0600), never written through a link, and only received output is logged."
 tgt = "Журнали сесій приватні (0600), ніколи не записуються через посилання, і журналюється лише отриманий вивід."
+
+[segments.8347917485b9]
+pages = ["docs/security"]
+fact = true
+src = "A password you ask MyXterm to remember is stored in the OS keychain only after the server accepted it, for exactly that host, and is never sent to a jump host; PROD sessions never get a credential that allows any host."
+tgt = "Пароль, який ви просите MyXterm запам’ятати, зберігається у сховищі ключів ОС лише після того, як сервер його прийняв, саме для цього хоста, і ніколи не надсилається на jump-хост; PROD-сесії ніколи не отримують облікових даних, дозволених для будь-якого хоста."
+
+[segments.46b0c1ee1f76]
+pages = ["docs/security"]
+fact = true
+src = "Writers of the known-hosts file take turns on a separate lock file and never lock the file itself, and removing a host swaps in a new file in one step, so a connection opening at the same moment never reads a half-written file."
+tgt = "Записи у файл відомих хостів ідуть по черзі через окремий файл блокування, а сам файл ніколи не блокується; під час видалення хоста новий файл підставляється за один крок, тож підключення, що відкривається в ту саму мить, ніколи не читає наполовину записаний файл."
+
+[segments.076a250bdc48]
+pages = ["docs/security"]
+fact = true
+src = "The built-in SSH engine refuses channels the server opens unless MyXterm asked for them. X11 forwarding is untrusted by default, and the built-in engine checks a random cookie on every X connection before it reaches your X server."
+tgt = "Вбудований SSH-рушій відхиляє канали, які відкриває сервер, якщо MyXterm їх не запитував. Переадресація X11 типово недовірена, а вбудований рушій перевіряє випадковий cookie на кожному X-підключенні, перш ніж воно дійде до вашого X-сервера."
+
+[segments.73e9f2b518e0]
+pages = ["docs/security"]
+fact = true
+src = "Terminal links show their real address before they open; links whose text names another host, or whose address hides its host, need a confirmation, and <code>javascript:</code>, <code>data:</code> and similar links never open."
+tgt = "Посилання в терміналі показують справжню адресу, перш ніж відкритися; посилання, текст яких називає інший хост або адреса яких приховує свій хост, потребують підтвердження, а <code>javascript:</code>, <code>data:</code> і подібні посилання ніколи не відкриваються."
+
+[segments.f940958e4003]
+pages = ["docs/security"]
+fact = true
+src = "ZMODEM transfers start only after you accept them (a second press on PROD); received files never replace an existing file, never get an executable bit and are marked as downloaded."
+tgt = "Передавання ZMODEM починаються лише після того, як ви їх приймете (на PROD&nbsp;— другим натисканням); отримані файли ніколи не замінюють наявний файл, ніколи не отримують біт виконання й позначаються як завантажені."
+
+[segments.15406c7c63a6]
+pages = ["docs/security"]
+fact = true
+src = "Deploying a public key shows the exact line and the account it goes to, and a PROD tab needs a separate second press."
+tgt = "Розгортання публічного ключа показує точний рядок і обліковий запис, до якого він потрапить, а для вкладки PROD потрібне окреме друге натискання."
 
 [segments.3a795cf15218]
 pages = ["docs/security"]
@@ -13781,11 +14171,11 @@ fact = true
 src = "Changelog"
 tgt = "Список змін"
 
-[segments.27d48f2c3733]
+[segments.0d60b6cb7da5]
 pages = ["docs/changelog"]
 fact = true
-src = '''Source: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, rendered at commit <code>cb364c8</code>. There is no versioned release yet, so every entry sits under <q>Unreleased</q>. For a day-by-day view with commit links, see the <a href="/news">development log</a>.'''
-tgt = '''Джерело: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, згенеровано на коміті <code>cb364c8</code>. Версійного релізу ще немає, тому всі записи стоять у розділі <q>Unreleased</q>. Подання за днями з посиланнями на коміти&nbsp;— у <a href="/news">журналі розробки</a>.'''
+src = '''Source: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, rendered at commit <code>d3c5c87</code>. There is no versioned release yet, so every entry sits under <q>Unreleased</q>. For a day-by-day view with commit links, see the <a href="/news">development log</a>.'''
+tgt = '''Джерело: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, згенеровано на коміті <code>d3c5c87</code>. Версійного релізу ще немає, тому всі записи стоять у розділі <q>Unreleased</q>. Подання за днями з посиланнями на коміти&nbsp;— у <a href="/news">журналі розробки</a>.'''
 
 [segments.b24ae7d9bb00]
 pages = ["docs/changelog"]
@@ -13804,6 +14194,60 @@ pages = ["docs/changelog"]
 fact = true
 src = "Added"
 tgt = "Додано"
+
+[segments.1c82aa18e7f8]
+pages = ["docs/changelog"]
+fact = true
+src = "<strong>ZMODEM file transfer in the terminal (XFER-101, partial)</strong>: run <code>sz file</code> on a server, switch or serial console and MyXterm offers, in the pane, to receive it; run <code>rz</code> and it offers to send files you choose. It works through the terminal's own byte stream (SSH on both engines, telnet, serial, local shells on macOS and Linux), so no SFTP is needed, including through jump hosts. Nothing is saved or read until you accept; on PROD sessions the button needs a second press. Received files go to Downloads (or a folder you pick) under safe names (no paths, control or bidi characters, device names), never replace an existing file (<code>name (1).ext</code>), are written to a temporary file first, are marked as downloaded (macOS quarantine, Windows Mark of the Web), never get an executable bit, and are listed with their SHA-256. A progress strip shows file, bytes and speed; Ctrl+C or Cancel stops the transfer, tells the remote program to stop, removes the partial file and gives the terminal back. The protocol bytes are never drawn, and typing is not sent while a transfer runs. A header that is merely printed (<code>cat</code> of a capture) is not offered. Uploads escape the characters <code>ssh</code> and <code>telnet</code> treat as commands in case a client in the chain would act on them. Not yet: XMODEM/YMODEM, local shells on Windows, a line per file in the session log; telnet and the card itself are not verified on screen. <code>docs/user/ZMODEM.md</code>."
+tgt = "<strong>Передавання файлів ZMODEM у терміналі (XFER-101, частково)</strong>: виконайте <code>sz file</code> на сервері, комутаторі чи serial-консолі, і MyXterm прямо в панелі запропонує прийняти файл; виконайте <code>rz</code>, і він запропонує надіслати вибрані вами файли. Це працює через власний потік байтів термінала (SSH на обох рушіях, telnet, послідовний порт, локальні оболонки на macOS і Linux), тож SFTP не потрібен, зокрема й через jump-хости. Нічого не зберігається й не читається, доки ви не погодитеся; у PROD-сесіях кнопку треба натиснути вдруге. Отримані файли потрапляють у Downloads (або вибрану вами папку) під безпечними іменами (без шляхів, керівних чи bidi-символів, імен пристроїв), ніколи не замінюють наявний файл (<code>name (1).ext</code>), спершу записуються в тимчасовий файл, позначаються як завантажені (карантин macOS, Mark of the Web у Windows), ніколи не отримують біт виконання й показуються в списку зі своїм SHA-256. Смуга прогресу показує файл, байти й швидкість; Ctrl+C або Cancel зупиняє передавання, повідомляє віддаленій програмі, що треба зупинитися, видаляє частковий файл і повертає термінал. Байти протоколу ніколи не відображаються, а введення не надсилається, поки триває передавання. Заголовок, який просто виведено на екран (<code>cat</code> захопленого потоку), не пропонується. Під час вивантаження екрануються символи, які <code>ssh</code> і <code>telnet</code> сприймають як команди, на випадок якщо клієнт у ланцюжку відреагує на них. Поки немає: XMODEM/YMODEM, локальних оболонок у Windows, рядка для кожного файлу в журналі сесії; telnet і саму картку на екрані не перевірено. <code>docs/user/ZMODEM.md</code>."
+
+[segments.9e2120b38bcc]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Per-session logging and Save output (TERM-014)</strong>: SSH, Telnet, Serial, Mosh and Local sessions have a <strong>Logging</strong> tab in the session editor: Log automatically (App setting / Always / Never; Never only stops the automatic start), a folder (inside the app log folder, or a full path; Choose…), a file name template with a live preview of the exact file the next connection writes and a <strong>Convert PuTTY codes</strong> action (<code>&amp;H &amp;Y &amp;M &amp;D &amp;T &amp;P</code>), If the file exists (New file with a number / Append), Format (Plain text / Raw bytes) and Timestamps; every field can stay "App setting". New placeholders <code>{port}</code> <code>{year}</code> <code>{month}</code> <code>{day}</code>; a log's name always ends in <code>.log</code> or <code>.txt</code>. Settings › Logging gains "If the log file exists" and "Header and footer lines" (plain logs: session, host, start/end time; on for appended logs). Appending only continues a regular file you own, with one link, that others can't write, never through a link, never two panes in one file, and a reconnect or Retry continues the same file. There is no Overwrite option. On PROD sessions, turning automatic logging off or moving or renaming the log asks for a second Save; imported sessions can't point a log outside the log folder or append. <strong>Edit › Save output to file…</strong> and <strong>Save output as HTML…</strong> (colours kept; no scripts, links or network loads; text forced left-to-right) and, in the palette, <strong>Save visible screen to file…</strong> save the scrollback or the screen on demand: the copy is taken when you choose the command, written to a private temp file and renamed into place, and the message names the lines, host and path. Run on hosts exports use the same safe save. <code>docs/user/SESSION_LOGS.md</code>. Not verified on screen; Windows append and save not verified at runtime.'''
+tgt = "<strong>Журнал для кожної сесії та Save output (TERM-014)</strong>: сесії SSH, Telnet, Serial, Mosh і Local мають вкладку <strong>Logging</strong> у редакторі сесії: Log automatically (App setting / Always / Never; Never лише вимикає автоматичний запуск), папка (усередині папки журналів застосунку або повний шлях; Choose…), шаблон імені файлу з живим попереднім переглядом точного файлу, який запише наступне підключення, і дією <strong>Convert PuTTY codes</strong> (<code>&amp;H &amp;Y &amp;M &amp;D &amp;T &amp;P</code>), If the file exists (New file with a number / Append), Format (Plain text / Raw bytes) і Timestamps; кожне поле може лишатися «App setting». Нові заповнювачі <code>{port}</code> <code>{year}</code> <code>{month}</code> <code>{day}</code>; ім’я журналу завжди закінчується на <code>.log</code> або <code>.txt</code>. У Settings › Logging з’являються «If the log file exists» і «Header and footer lines» (звичайні журнали: сесія, хост, час початку/завершення; увімкнено для журналів із дописуванням). Дописування продовжує лише звичайний файл, власником якого ви є, з одним посиланням і без права запису для інших, ніколи через посилання, ніколи дві панелі в один файл, а перепідключення або Retry продовжує той самий файл. Варіанта Overwrite немає. У PROD-сесіях вимкнення автоматичного журналу або перенесення чи перейменування журналу потребує другого натискання Save; імпортовані сесії не можуть спрямувати журнал за межі папки журналів або дописувати. <strong>Edit › Save output to file…</strong> і <strong>Save output as HTML…</strong> (кольори зберігаються; без скриптів, посилань і мережевих завантажень; текст примусово зліва направо), а в палітрі <strong>Save visible screen to file…</strong> зберігають буфер прокручування або екран на вимогу: копія знімається в момент вибору команди, записується в приватний тимчасовий файл і перейменовується на місце, а повідомлення називає рядки, хост і шлях. Експорт Run on hosts використовує те саме безпечне збереження. <code>docs/user/SESSION_LOGS.md</code>. На екрані не перевірено; дописування й збереження у Windows під час роботи не перевірено."
+
+[segments.8f4a3792c835]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Terminal hyperlinks (OSC 8) and command marks (OSC 133) (TERM-008, TERM-010, partial)</strong>: links that programs print with OSC 8 (<code>ls --hyperlink</code>, <code>gcc</code>, <code>systemd</code>, <code>git</code>) are underlined when you point at them, and a plate at the bottom of the pane shows the real address, host in bold, before anything opens (the visible text can say anything). ⌘-click (Ctrl-click on Windows and Linux) opens web links directly unless the text names a different host or the address hides its host (<code>good.com@evil.example</code>); mailto:, ssh:, sftp:, ftp:, tel:, telnet:, rdp: and vnc: links open after a card that shows the whole address (Enter); unknown kinds offer Copy first (O opens with the system handler, there is no Enter); file: links only reveal a file on this computer in Finder / the file manager, and only from a local shell; javascript:, data:, ms-*, smb: and similar never open. "Links on screen…" in the palette gives keyboard access (Tab, Enter, C to copy). With shell integration (OSC 133, e.g. from fish, or bash/zsh integration scripts), ⌘↑ / ⌘↓ (Ctrl+Shift+PgUp / PgDn) jump between prompts, a failed command's prompt gets a small red square in the margin, and "Copy last command output" is in the palette; the terminal stays in classic mode (no command blocks). Under the hood MyXterm now filters operating-system commands itself before the parser on local shells (macOS, Linux) and on SSH, telnet and serial sessions: link addresses are capped and kept in a bounded table, over-long OSCs are cut off, and marks travel with their lines through scrolling, resizing and the scrollback limit; copies and transcripts never contain them. <code>MYXTERM_PTY_PARSER=alacritty</code> switches local shells back to the previous parser for one release. Not yet: Windows local shells (no filter, no marks; links still go through the same click-time checks), not checked on screen.'''
+tgt = "<strong>Гіперпосилання в терміналі (OSC 8) і позначки команд (OSC 133) (TERM-008, TERM-010, частково)</strong>: посилання, які програми виводять через OSC 8 (<code>ls --hyperlink</code>, <code>gcc</code>, <code>systemd</code>, <code>git</code>), підкреслюються, коли ви наводите на них вказівник, а плашка внизу панелі показує справжню адресу з хостом жирним шрифтом, перш ніж щось відкриється (видимий текст може бути будь-яким). ⌘-клік (Ctrl-клік у Windows і Linux) відкриває вебпосилання одразу, якщо тільки текст не називає інший хост або адреса не приховує свій хост (<code>good.com@evil.example</code>); посилання mailto:, ssh:, sftp:, ftp:, tel:, telnet:, rdp: і vnc: відкриваються після картки, що показує всю адресу (Enter); для невідомих видів спершу пропонується Copy (O відкриває системним обробником, Enter немає); посилання file: лише показують файл на цьому комп’ютері у Finder / файловому менеджері, і лише з локальної оболонки; javascript:, data:, ms-*, smb: і подібні ніколи не відкриваються. «Links on screen…» у палітрі дає доступ із клавіатури (Tab, Enter, C для копіювання). З інтеграцією оболонки (OSC 133, наприклад із fish або скриптами інтеграції bash/zsh) ⌘↑ / ⌘↓ (Ctrl+Shift+PgUp / PgDn) переходять між запрошеннями, запрошення невдалої команди отримує маленький червоний квадрат на полі, а в палітрі є «Copy last command output»; термінал лишається в класичному режимі (без блоків команд). Під капотом MyXterm тепер сам фільтрує команди операційної системи (OSC) перед парсером у локальних оболонках (macOS, Linux) і в сесіях SSH, telnet і послідовного порту: адреси посилань обмежено за довжиною й зберігаються в таблиці обмеженого розміру, задовгі OSC обрізаються, а позначки рухаються разом зі своїми рядками під час прокручування, зміни розміру й на межі буфера прокручування; копії та стенограми ніколи їх не містять. <code>MYXTERM_PTY_PARSER=alacritty</code> повертає локальні оболонки до попереднього парсера на один реліз. Поки немає: локальних оболонок Windows (без фільтра, без позначок; посилання все одно проходять ті самі перевірки під час кліку), на екрані не перевірено."
+
+[segments.b7a568161089]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Tab menu (TERM-003, partial)</strong>: right-click a tab for its actions, or press Shift+F10 or the Menu key on a focused tab, or choose "Tab actions…" in the palette (the way in from a terminal, where Shift+F10 belongs to the shell). Each tab gets only what applies to it: Reconnect (only when a pane is dropped; PROD panes ask twice as on the reconnect bar) · Duplicate tab (a plain local shell opens in the folder it last reported) · Rename tab… (in the tab itself, also ⌘⇧R on macOS, Ctrl+Shift+F2 on Windows and Linux, and F2 on a focused tab: Enter keeps it, Esc cancels, an empty name restores the automatic one; it lasts as long as the tab) · Move tab › (left / right) · Edit session… · Open Files (SFTP) for SSH tabs · Split right · Copy host address · Copy SSH command · Disconnect · Close tab · Close other tabs › (all others, to the left, to the right). RDP tabs offer Rename, Edit session, Copy host address, Disconnect and the closes; Commander and tool tabs offer only the closes. <strong>Disconnect</strong> ends the tab's remote sessions but keeps the tab with its output and the Reconnect bar ("Disconnected by you. Press R or click Reconnect to connect again."); nothing reconnects by itself, and typing into the pane does nothing: only R or the button reconnects (PROD asks twice). When something else uses the connection (the Files panel, a Commander tab, transfers or file operations in flight), when the tab has more than one live session, or for PROD, one confirmation names the hosts and exactly what stops; otherwise it disconnects at once. Transfers in flight are cancelled and their partial files removed; Files says it was disconnected and starts again when the terminal reconnects. With system ssh the shared sign-in connection is also closed once no other open tab uses it. Rows that can't run right now are greyed and say why (also from the keyboard). Every close goes through the close confirmation, which now always names every PROD host (they are listed first and never folded into "and N more") and says when a running "Run on hosts" job will be cancelled. A renamed tab keeps its PROD tag, environment band and real host names in its tooltip, the close confirmation and search. "Copy SSH command" is built from the session's user, host, port and jump hosts only, checked and quoted for a shell, never with keys, proxies or passwords. The menu takes the keyboard while it is open (a typed letter never reaches a terminal) and gives it back on Esc; right-clicking a background tab does not switch to it unless the action needs it. Right-click the empty part of the tab strip (or the Hosts tab) for New local terminal, New session… and Connect…. Middle-click closes a tab. <strong>Reorder tabs</strong> by dragging them along the strip (an accent edge shows where the tab will land; dropping outside the strip does nothing; the Hosts tab stays first), or with ⌘⇧← / ⌘⇧→ on macOS and Ctrl+Shift+Alt+PgUp / PgDn on Windows and Linux (Ctrl+Shift+PgUp/PgDn are the terminal's prompt jumps), also in the tab menu and the palette. Moving a tab never touches its session, and the active tab stays active. Not in the menu: moving a tab to another window (single window) and reopening a closed tab (no history); Split down, multi-input and logging stay in the Pane menu and the strip. Not verified on screen.'''
+tgt = "<strong>Меню вкладки (TERM-003, частково)</strong>: клацніть вкладку правою кнопкою миші, щоб побачити її дії, або натисніть Shift+F10 чи клавішу Menu на вкладці у фокусі, або виберіть «Tab actions…» у палітрі (так туди можна потрапити з термінала, де Shift+F10 належить оболонці). Кожна вкладка отримує лише те, що до неї застосовне: Reconnect (лише коли панель від’єднано; панелі PROD питають двічі, як на смузі перепідключення) · Duplicate tab (звичайна локальна оболонка відкривається в папці, про яку вона повідомила востаннє) · Rename tab… (просто у вкладці, також ⌘⇧R на macOS, Ctrl+Shift+F2 у Windows і Linux та F2 на вкладці у фокусі: Enter зберігає назву, Esc скасовує, порожня назва повертає автоматичну; назва діє, доки існує вкладка) · Move tab › (left / right) · Edit session… · Open Files (SFTP) для SSH-вкладок · Split right · Copy host address · Copy SSH command · Disconnect · Close tab · Close other tabs › (усі інші, ліворуч, праворуч). Вкладки RDP пропонують Rename, Edit session, Copy host address, Disconnect і команди закриття; вкладки Commander та інструментів пропонують лише команди закриття. <strong>Disconnect</strong> завершує віддалені сесії вкладки, але зберігає вкладку з її виводом і смугою Reconnect («Disconnected by you. Press R or click Reconnect to connect again.»); нічого не перепідключається само, а введення в панель нічого не робить: перепідключає лише R або кнопка (PROD питає двічі). Коли підключенням користується щось інше (панель Files, вкладка Commander, передавання або файлові операції, що тривають), коли вкладка має більше ніж одну живу сесію, або для PROD одне підтвердження називає хости й те, що саме зупиниться; інакше від’єднання відбувається одразу. Передавання, що тривають, скасовуються, а їхні часткові файли видаляються; Files повідомляє, що підключення розірвано, і запускається знову, коли термінал перепідключиться. Із системним ssh спільне підключення для входу також закривається, щойно ним не користується жодна інша відкрита вкладка. Рядки, які зараз не можна виконати, затінені й пояснюють чому (також із клавіатури). Кожне закриття проходить через підтвердження закриття, яке тепер завжди називає кожен PROD-хост (вони йдуть першими й ніколи не згортаються в «and N more») і повідомляє, коли буде скасовано запущене завдання «Run on hosts». Перейменована вкладка зберігає мітку PROD, смугу середовища і справжні імена хостів у підказці, підтвердженні закриття та пошуку. «Copy SSH command» будується лише з користувача, хоста, порту і jump-хостів сесії, перевіряється й береться в лапки для оболонки, ніколи не містить ключів, проксі чи паролів. Поки меню відкрите, воно забирає клавіатуру (набрана літера ніколи не потрапляє в термінал) і повертає її після Esc; клацання правою кнопкою на фоновій вкладці не перемикає на неї, якщо цього не потребує дія. Клацніть правою кнопкою порожню частину смуги вкладок (або вкладку Hosts), щоб отримати New local terminal, New session… і Connect…. Клацання середньою кнопкою закриває вкладку. <strong>Змінюйте порядок вкладок</strong>, перетягуючи їх уздовж смуги (акцентний край показує, куди потрапить вкладка; відпускання за межами смуги нічого не робить; вкладка Hosts лишається першою), або за допомогою ⌘⇧← / ⌘⇧→ на macOS і Ctrl+Shift+Alt+PgUp / PgDn у Windows і Linux (Ctrl+Shift+PgUp/PgDn&nbsp;— це переходи між запрошеннями в терміналі), а також у меню вкладки й палітрі. Переміщення вкладки ніколи не зачіпає її сесію, а активна вкладка лишається активною. Немає в меню: перенесення вкладки в інше вікно (вікно одне) і повторного відкриття закритої вкладки (історії немає); Split down, multi-input і журнал лишаються в меню Pane і на смузі. На екрані не перевірено."
+
+[segments.cef9a6dc7099]
+pages = ["docs/changelog"]
+fact = true
+src = "<strong>Transfer tests and benchmark at scale (SFTP-001, XFER-001, XFER-002)</strong>: <code>crates/files/tests/scale.rs</code> transfers a large file both ways and many small files in nested folders (as folder copies and as single queued transfers), with SHA-256 checked by the engine and again by the test, peak memory sampled while it runs, cancel and a killed server mid-file (the old file stays byte-identical, no temp file left locally), the queue limit, a slow link, a link that stops dead, and OpenSSH <code>sftp</code>/<code>scp</code> on the same server and files as the baseline. It runs against the system <code>sftp-server</code> everywhere and, opt-in, against a real <code>sshd</code>; a new Linux CI job runs it against OpenSSH sshd on the runner, at loopback and at 50 ms round trip (netem). Results: <code>docs/performance/SFTP_SCALE_2026-11-30.md</code>."
+tgt = "<strong>Тести передавання й бенчмарк у масштабі (SFTP-001, XFER-001, XFER-002)</strong>: <code>crates/files/tests/scale.rs</code> передає великий файл в обидва боки і багато дрібних файлів у вкладених папках (як копіювання папок і як окремі передавання в черзі), з SHA-256, який перевіряє рушій і ще раз тест, з вибірковим вимірюванням пікового споживання пам’яті під час роботи, скасуванням і сервером, убитим посеред файлу (старий файл лишається побайтово ідентичним, локально не лишається тимчасового файлу), обмеженням черги, повільним каналом, каналом, що повністю зупиняється, і OpenSSH <code>sftp</code>/<code>scp</code> на тому самому сервері й тих самих файлах як базовим рівнем. Він працює проти системного <code>sftp-server</code> усюди і, за бажанням, проти справжнього <code>sshd</code>; нове завдання Linux CI запускає його проти OpenSSH sshd на раннері, через loopback і з часом обміну 50 мс (netem). Результати: <code>docs/performance/SFTP_SCALE_2026-11-30.md</code>."
+
+[segments.bc73c07b1b86]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Deploy a public key to a host (SSH-111, ssh-copy-id equivalent)</strong>: in Tools → SSH keys, "Deploy…" on a key opens a card with its fingerprint, the exact line that will be sent and the open SSH tabs (built-in engine) to send it over, with no second sign-in. The account the key goes to (user, host, port and host-key fingerprint) is read from that tab's connection, shown before sending and checked again when sending; a PROD tab needs a second, separate press; Enter never sends. On the host a fixed POSIX sh script reads the key from stdin (nothing you typed is put in a command line): it creates <code>~/.ssh</code> (700) and <code>authorized_keys</code> (600) only if missing, leaves existing modes alone, appends the line (with a newline first if the file lacks one) and never rewrites the file; a key already on an active line is reported and nothing is changed. Success needs the script's own exit code, so a forced command, restricted account or device CLI is reported as "not run" rather than "added". Only keys whose public half comes from the private key file itself are offered (a <code>.pub</code> next to a PEM key can't be checked). Tested through sh, bash, zsh, dash, tcsh and csh login shells on macOS and over a real SSH connection; not for network devices or Windows servers. Not yet: tabs that use the system ssh, a test sign-in with the key after deploying. Not checked on screen yet.'''
+tgt = "<strong>Розгортання публічного ключа на хості (SSH-111, аналог ssh-copy-id)</strong>: у Tools → SSH keys кнопка «Deploy…» на ключі відкриває картку з його відбитком, точним рядком, який буде надіслано, і відкритими SSH-вкладками (вбудований рушій), через які його можна надіслати, без повторного входу. Обліковий запис, до якого потрапить ключ (користувач, хост, порт і відбиток ключа хоста), береться з підключення цієї вкладки, показується перед надсиланням і перевіряється знову під час надсилання; для вкладки PROD потрібне друге, окреме натискання; Enter ніколи не надсилає. На хості фіксований POSIX sh-скрипт читає ключ зі stdin (нічого з набраного вами не потрапляє в командний рядок): він створює <code>~/.ssh</code> (700) і <code>authorized_keys</code> (600) лише якщо їх немає, не змінює права наявних, дописує рядок (спершу з переведенням рядка, якщо файл ним не закінчується) і ніколи не переписує файл; якщо ключ уже є в активному рядку, про це повідомляється й нічого не змінюється. Для успіху потрібен власний код завершення скрипту, тож forced command, обмежений обліковий запис або CLI пристрою дають результат «not run», а не «added». Пропонуються лише ключі, публічна половина яких береться із самого файлу приватного ключа (<code>.pub</code> поряд із PEM-ключем перевірити не можна). Протестовано через оболонки входу sh, bash, zsh, dash, tcsh і csh на macOS і через справжнє SSH-підключення; не для мережевих пристроїв чи Windows-серверів. Поки немає: вкладок із системним ssh, тестового входу з ключем після розгортання. На екрані ще не перевірено."
+
+[segments.0361991786cf]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>SSH keys and known hosts (SSH-014, SSH-111, partial)</strong>: Tools → "SSH keys and known hosts" (also in the palette) opens a tab with three parts. <strong>Keys</strong> lists the key files in <code>~/.ssh</code> with type, size, SHA256 and legacy MD5 fingerprints, comment, whether a passphrase protects them, OpenSSH/PEM/PuTTY format, certificates next to them (key id, principals, expiry, EXPIRED in amber) and problems such as a <code>.pub</code> that holds a different key than its private file (the private file's own key is then shown and its <code>.pub</code> is not offered for copying); "Copy public key" copies the public line. Private keys are never shown or copied, and every name and comment read from a file is shown with control and direction characters replaced. <strong>Agent</strong> lists the keys your SSH agent holds (SSH_AUTH_SOCK; on Windows the OpenSSH agent or Pageant) only when you click, and key files it holds are tagged IN AGENT. <strong>Generate key</strong> makes Ed25519 (default), ECDSA P-256/P-384 or RSA 3072/4096 keys with <code>ssh-key</code> (no own crypto), written in OpenSSH format, encrypted with aes256-ctr and bcrypt-pbkdf at 24 rounds like ssh-keygen 9.4+ (passphrase of at least 5 characters, or an explicit "No passphrase"); files are created only if the names are free (never overwritten, private 0600 and public 0644 on macOS/Linux, <code>~/.ssh</code> created 0700 if missing), names are checked (no paths, reserved or device names), and the written key is read back, decrypted and compared before success is shown. <strong>Known hosts</strong> lists every entry of the known_hosts file MyXterm checks (the portable copy in portable mode) in a virtualized list with a filter by host, <code>host:port</code> or fingerprint (hashed entries match the exact host). An entry, or every entry for a host typed in the filter, can be removed: the card names every affected host and fingerprint and what removal means, needs the last 6 fingerprint characters typed, can't be confirmed within 5 seconds and never by Enter alone; <code>@revoked</code> and <code>@cert-authority</code> lines are listed but not removable. Removal keeps the rest of the file byte for byte, saves the previous file as <code>known_hosts.old</code>, rewrites in place under the same lock as "Trust and save" (so a concurrent save is never lost and a symlinked file stays a symlink) and writes before it shortens, so a failed write never leaves an empty file. Not yet: remembering a passphrase in the keychain, PuTTY (.ppk) export, deploying a public key to a host, pin and import of known hosts. Not checked on screen yet.'''
+tgt = "<strong>SSH-ключі та відомі хости (SSH-014, SSH-111, частково)</strong>: Tools → «SSH keys and known hosts» (також у палітрі) відкриває вкладку з трьох частин. <strong>Keys</strong> показує файли ключів у <code>~/.ssh</code> з типом, розміром, відбитками SHA256 і застарілим MD5, коментарем, ознакою захисту парольною фразою, форматом OpenSSH/PEM/PuTTY, сертифікатами поряд (ідентифікатор ключа, principals, термін дії, EXPIRED бурштиновим кольором) і проблемами, як-от <code>.pub</code>, що містить інший ключ, ніж його приватний файл (тоді показується власний ключ приватного файлу, а його <code>.pub</code> не пропонується для копіювання); «Copy public key» копіює публічний рядок. Приватні ключі ніколи не показуються й не копіюються, а в кожному імені та коментарі, прочитаних із файлу, керівні символи й символи напрямку тексту замінюються. <strong>Agent</strong> показує ключі, які тримає ваш SSH-агент (SSH_AUTH_SOCK; у Windows агент OpenSSH або Pageant), лише після вашого клацання, а файли ключів, які він тримає, позначаються IN AGENT. <strong>Generate key</strong> створює ключі Ed25519 (типово), ECDSA P-256/P-384 або RSA 3072/4096 за допомогою <code>ssh-key</code> (без власної криптографії) у форматі OpenSSH, зашифровані aes256-ctr і bcrypt-pbkdf з 24 раундами, як у ssh-keygen 9.4+ (парольна фраза щонайменше з 5 символів або явне «No passphrase»); файли створюються лише якщо імена вільні (ніколи не перезаписуються, приватний 0600 і публічний 0644 на macOS/Linux, <code>~/.ssh</code> створюється з 0700, якщо його немає), імена перевіряються (без шляхів, зарезервованих імен чи імен пристроїв), а записаний ключ зчитується назад, розшифровується й порівнюється, перш ніж буде показано успіх. <strong>Known hosts</strong> показує кожен запис файлу known_hosts, який перевіряє MyXterm (у портативному режимі&nbsp;— портативну копію), у віртуалізованому списку з фільтром за хостом, <code>host:port</code> або відбитком (хешовані записи збігаються з точним хостом). Можна видалити запис або всі записи для хоста, введеного у фільтр: картка називає кожен зачеплений хост і відбиток та пояснює, що означає видалення, вимагає ввести останні 6 символів відбитка, не може бути підтверджена протягом 5 секунд і ніколи лише клавішею Enter; рядки <code>@revoked</code> і <code>@cert-authority</code> показуються, але не видаляються. Видалення зберігає решту файлу байт у байт, зберігає попередній файл як <code>known_hosts.old</code>, переписує файл на місці під тим самим блокуванням, що й «Trust and save» (тож одночасне збереження ніколи не губиться, а файл-символьне посилання лишається символьним посиланням), і спершу записує, а потім укорочує, тож невдалий запис ніколи не лишає порожнього файлу. Поки немає: запам’ятовування парольної фрази у сховищі ключів, експорту PuTTY (.ppk), розгортання публічного ключа на хості, закріплення та імпорту відомих хостів. На екрані ще не перевірено."
+
+[segments.3e4f41a6be94]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>X11 forwarding (SSH-018) and X server detection (PROTO-005, partial)</strong>: a session's Advanced settings have "X11 forwarding" and, under it, "Trusted X11". Untrusted is the default: remote X programs are limited by the X SECURITY extension, and new X windows can open for 20 minutes after connecting. Both SSH engines support it now (the built-in engine used to refuse X11 sessions). MyXterm finds the local X server (XQuartz on macOS, Xorg or XWayland on Linux, WSLg inside WSL, VcXsrv/X410 on <code>localhost:0</code> on Windows); without one the session still connects and the pane says why X11 isn't forwarded. The built-in engine gives the server a random cookie and checks it on every X connection before it reaches your X server, then sends your real cookie; untrusted forwarding needs the local <code>xauth</code> program and is never quietly made trusted. With system OpenSSH, MyXterm sets <code>ForwardX11Trusted</code> explicitly and gives each X11 mode its own shared connection. Turning a PROD session to trusted asks for a second Save. Tested end to end on Linux in CI with both engines against a real OpenSSH server and a real Xvfb (untrusted clients there can't see XTEST, trusted ones can); not yet tried with XQuartz, VcXsrv, X410, WSLg or desktop X servers, or with macOS/Windows as the client. See <code>docs/user/X11_FORWARDING.md</code>.'''
+tgt = "<strong>Переадресація X11 (SSH-018) і виявлення X-сервера (PROTO-005, частково)</strong>: розширені налаштування (Advanced) сесії містять «X11 forwarding», а під ним «Trusted X11». Типовий режим недовірений: віддалені X-програми обмежені розширенням X SECURITY, а нові X-вікна можуть відкриватися протягом 20 хвилин після підключення. Тепер це підтримують обидва SSH-рушії (вбудований рушій раніше відхиляв X11-сесії). MyXterm знаходить локальний X-сервер (XQuartz на macOS, Xorg або XWayland у Linux, WSLg усередині WSL, VcXsrv/X410 на <code>localhost:0</code> у Windows); без нього сесія все одно підключається, а панель пояснює, чому X11 не переадресовується. Вбудований рушій дає серверу випадковий cookie і перевіряє його на кожному X-підключенні, перш ніж воно дійде до вашого X-сервера, а потім надсилає ваш справжній cookie; недовірена переадресація потребує локальної програми <code>xauth</code> і ніколи непомітно не стає довіреною. Із системним OpenSSH MyXterm явно задає <code>ForwardX11Trusted</code> і дає кожному режиму X11 власне спільне підключення. Перемикання PROD-сесії на довірений режим потребує другого натискання Save. Наскрізно протестовано в Linux у CI з обома рушіями проти справжнього сервера OpenSSH і справжнього Xvfb (недовірені клієнти там не бачать XTEST, довірені бачать); ще не випробувано з XQuartz, VcXsrv, X410, WSLg чи X-серверами робочих середовищ, а також з macOS/Windows як клієнтом. Див. <code>docs/user/X11_FORWARDING.md</code>."
+
+[segments.763bb4fc6e77]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>A fresh preview build after every merge</strong>: every push to <code>main</code> now builds every package (Windows .zip and .msi, macOS .dmg and .zip, Linux .deb, .rpm, AppImage and .tar.gz) and, only if all of them and their checks pass, publishes them with <code>SHA256SUMS</code> as an unsigned GitHub pre-release <code>preview-&lt;short sha&gt;</code> ("Preview &lt;short sha&gt; (&lt;date&gt;, unsigned test build)") whose notes list the commits since the previous preview. The download buttons on myxterm.org offer the newest one automatically. A failing package publishes nothing (the previous preview stays). Only the newest 5 previews are kept; older ones and their tags are deleted, stable releases never. The in-app updater never offers these builds (they carry no signed update data). Changes that touch only the website don't build a preview.'''
+tgt = "<strong>Свіжа попередня збірка після кожного злиття</strong>: кожен push у <code>main</code> тепер збирає всі пакети (Windows .zip і .msi, macOS .dmg і .zip, Linux .deb, .rpm, AppImage і .tar.gz) і, лише якщо всі вони та їхні перевірки проходять, публікує їх разом із <code>SHA256SUMS</code> як непідписаний пре-реліз GitHub <code>preview-&lt;short sha&gt;</code> («Preview &lt;short sha&gt; (&lt;date&gt;, unsigned test build)»), примітки якого перелічують коміти з часу попередньої preview-збірки. Кнопки завантаження на myxterm.org автоматично пропонують найновішу. Якщо хоч один пакет не вдається, нічого не публікується (попередня preview-збірка лишається). Зберігаються лише 5 найновіших preview-збірок; старіші разом з їхніми тегами видаляються, стабільні релізи&nbsp;— ніколи. Вбудований механізм оновлення ніколи не пропонує ці збірки (вони не містять підписаних даних оновлення). Зміни, що стосуються лише вебсайту, preview-збірки не створюють."
 
 [segments.e7b1e947eb6d]
 pages = ["docs/changelog"]
@@ -13852,6 +14296,12 @@ pages = ["docs/changelog"]
 fact = true
 src = '''<strong>Windows installer, release quality (APP-102)</strong>: Installed apps shows the publisher, icon, website and support links; installing a newer <code>.msi</code> replaces the older one in place, an older one is refused with a clear message, and uninstalling removes the program and its Start-menu shortcut but never your sessions, settings or saved passwords. <code>myxterm.exe</code> has an icon (the interim "M" monogram, until there is a logo) and version details. Version numbers map to Windows Installer versions as documented in <code>docs/release/WINDOWS_INSTALLER.md</code>. CI validates the MSI (ICE) and tests install, upgrade, downgrade refusal, repair and uninstall with user data present.'''
 tgt = "<strong>Інсталятор для Windows релізної якості (APP-102)</strong>: у списку встановлених застосунків (Installed apps) видно видавця, значок, вебсайт і посилання на підтримку; встановлення новішого <code>.msi</code> замінює старіший на місці, старіший відхиляється зі зрозумілим повідомленням, а видалення прибирає програму та її ярлик у меню «Пуск», але ніколи не ваші сесії, налаштування чи збережені паролі. <code>myxterm.exe</code> має значок (тимчасова монограма «M», доки немає логотипа) і відомості про версію. Номери версій відображаються на версії Windows Installer, як описано в <code>docs/release/WINDOWS_INSTALLER.md</code>. CI перевіряє MSI (ICE) і тестує встановлення, оновлення, відмову в пониженні версії, відновлення й видалення за наявності даних користувача."
+
+[segments.730d89902980]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Remember this password for SSH, FTP and Telnet (VAULT-101)</strong>: SSH sessions on the default <strong>system OpenSSH</strong> engine (macOS and Linux) now get the same password card as the built-in engine: when ssh asks for the host's password, the pane shows the card with <strong>Remember this password</strong> (never ticked by default, PROD included), and a saved session's stored password is sent for you, once, only when the host key was already in known_hosts. Everything else ssh asks (new host keys, key passphrases, one-time codes, jump hosts) is still asked in the terminal, and Esc on the card types the password there instead. A remembered password is stored only after ssh reports the connection signed in; a password the server refuses is never sent again and shows as REJECTED in Credentials until you change it; if a sign-in with a stored password never finishes, the next one asks first. Proxy passwords (SOCKS5/HTTP) are sent in clear, so their credential must now be marked "May be sent unencrypted", list the proxy host exactly, and is never used for PROD; RDP tabs and Run command on hosts no longer give a PROD session a credential that allows any host. The built-in SSH engine's password card (and a keyboard-interactive card that asks one hidden question) has a "Remember this password" checkbox, never ticked by default, PROD included. The password is stored in the macOS Keychain, Windows Credential Manager or Linux Secret Service only after the server accepted it, as a new credential for exactly that host (named <code>user@host</code>), and the saved session is pointed at it; the pane says where it went, or why it couldn't be saved. A wrong password, a cancelled or failed sign-in, or a one-time code that follows the password is never stored. Next time the session signs in by itself; if the server rejects the stored password it is never sent again until you update it in Credentials. Through jump hosts each hop uses its own credential: a jump host's comes from that jump host's own saved session, and the target's password is never sent to a jump host. PROD sessions never receive a credential that allows any host. Credentials can be marked "May be sent unencrypted" (off by default, needs an explicit host list): only those are used over plain FTP, and Telnet and serial tabs get a <strong>Send saved password</strong> button (⌘⌥P / Ctrl+Shift+Alt+P) that types it once per press, never by itself on a "Password:" prompt and never on PROD. VNC sessions say why no password is remembered (the system viewer can only be given one on its command line). On Linux without a keyring service, Credentials says to install gnome-keyring or KeePassXC's Secret Service; nothing is ever written to a plain file. FTP sign-in follows the same rules in the engine; the FTP tab itself isn't in the app yet.'''
+tgt = "<strong>Remember this password для SSH, FTP і Telnet (VAULT-101)</strong>: SSH-сесії на типовому рушії <strong>system OpenSSH</strong> (macOS і Linux) тепер отримують ту саму картку пароля, що й вбудований рушій: коли ssh запитує пароль хоста, панель показує картку з <strong>Remember this password</strong> (типово ніколи не позначено, зокрема й для PROD), а збережений пароль збереженої сесії надсилається за вас, один раз, лише якщо ключ хоста вже був у known_hosts. Усе інше, що питає ssh (нові ключі хостів, парольні фрази ключів, одноразові коди, jump-хости), і далі запитується в терміналі, а Esc на картці натомість дає ввести пароль там. Запам’ятований пароль зберігається лише після того, як ssh повідомить про успішний вхід; пароль, який сервер відхилив, більше ніколи не надсилається й показується як REJECTED у Credentials, доки ви його не зміните; якщо вхід зі збереженим паролем так і не завершився, наступний спершу запитає. Паролі проксі (SOCKS5/HTTP) надсилаються відкритим текстом, тому їхні облікові дані тепер мають бути позначені «May be sent unencrypted» і точно містити хост проксі в списку, а для PROD вони ніколи не використовуються; вкладки RDP і Run command on hosts більше не дають PROD-сесії облікових даних, дозволених для будь-якого хоста. Картка пароля вбудованого SSH-рушія (і картка keyboard-interactive з одним прихованим запитанням) має прапорець «Remember this password», типово ніколи не позначений, зокрема й для PROD. Пароль зберігається у В’язці ключів macOS, Диспетчері облікових даних Windows або Linux Secret Service лише після того, як сервер його прийняв, як нові облікові дані саме для цього хоста (з назвою <code>user@host</code>), і збережена сесія вказує на них; панель повідомляє, куди їх збережено або чому їх не вдалося зберегти. Неправильний пароль, скасований або невдалий вхід чи одноразовий код, що йде після пароля, ніколи не зберігаються. Наступного разу сесія входить сама; якщо сервер відхиляє збережений пароль, він більше ніколи не надсилається, доки ви не оновите його в Credentials. Через jump-хости кожен перехід використовує власні облікові дані: облікові дані jump-хоста беруться з власної збереженої сесії цього jump-хоста, а пароль цільового хоста ніколи не надсилається на jump-хост. PROD-сесії ніколи не отримують облікових даних, дозволених для будь-якого хоста. Облікові дані можна позначити «May be sent unencrypted» (типово вимкнено, потрібен явний список хостів): лише такі використовуються через звичайний FTP, а вкладки Telnet і послідовного порту отримують кнопку <strong>Send saved password</strong> (⌘⌥P / Ctrl+Shift+Alt+P), яка вводить пароль один раз за натискання, ніколи сама по собі на запрошення «Password:» і ніколи на PROD. VNC-сесії пояснюють, чому пароль не запам’ятовується (системному переглядачу його можна передати лише в командному рядку). У Linux без служби в’язки ключів Credentials підказує встановити gnome-keyring або Secret Service від KeePassXC; нічого ніколи не записується у звичайний файл. Вхід FTP у рушії дотримується тих самих правил; самої вкладки FTP у застосунку ще немає."
 
 [segments.dadd1c43c68f]
 pages = ["docs/changelog"]
@@ -14014,6 +14464,66 @@ pages = ["docs/changelog"]
 fact = true
 src = "Fixed"
 tgt = "Виправлено"
+
+[segments.76d80ef0a3db]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Saving or forgetting a host key no longer breaks a connection being opened at the same moment (BUG-001, REG-063)</strong>: on Windows, while MyXterm wrote known_hosts ("Trust and save" in one window, removing a host in the key manager in another), a connection reading the file at that instant could fail, because MyXterm locked known_hosts itself and Windows enforces such locks; on every OS, removing a host rewrote the file in place, so a reader could briefly see half of it. MyXterm now never locks known_hosts: its writers take turns on a separate <code>.known_hosts.myxterm-lock</code> file next to it (and give up with a clear message after 10 s instead of hanging), and removing a host writes a new file and swaps it in in one step, keeping the permissions and owner, symlinks and the <code>.old</code> backup. If <code>ssh</code> adds a host to the file during a removal, the removal is cancelled and nothing changes. A known_hosts that can't be read (including a link to a file or folder that isn't there, such as an unmounted volume) now always stops the connection instead of counting as "no hosts known". On Windows a file the new one replaces gets the folder's inherited permissions, as <code>ssh-keygen -R</code> does. Tested on macOS; Windows and Linux are covered by CI only.'''
+tgt = "<strong>Збереження або забування ключа хоста більше не ламає підключення, яке відкривається в ту саму мить (BUG-001, REG-063)</strong>: у Windows, поки MyXterm записував known_hosts («Trust and save» в одному вікні, видалення хоста в менеджері ключів в іншому), підключення, що читало файл саме в цю мить, могло завершитися збоєм, бо MyXterm сам блокував known_hosts, а Windows примусово застосовує такі блокування; на кожній ОС видалення хоста переписувало файл на місці, тож читач міг на мить побачити половину файлу. Тепер MyXterm ніколи не блокує known_hosts: його записувачі по черзі використовують окремий файл <code>.known_hosts.myxterm-lock</code> поряд (і через 10 с здаються зі зрозумілим повідомленням замість зависання), а видалення хоста записує новий файл і підміняє його за один крок, зберігаючи права й власника, символьні посилання та резервну копію <code>.old</code>. Якщо <code>ssh</code> додає хост у файл під час видалення, видалення скасовується й нічого не змінюється. known_hosts, який не вдається прочитати (зокрема посилання на файл чи папку, яких немає, як-от на незмонтованому томі), тепер завжди зупиняє підключення, а не вважається відсутністю відомих хостів. У Windows файл, яким замінюється попередній, отримує успадковані права папки, як це робить <code>ssh-keygen -R</code>. Протестовано на macOS; Windows і Linux охоплено лише CI."
+
+[segments.e3865e554af6]
+pages = ["docs/changelog"]
+fact = true
+src = "<strong>X11 right after installing XQuartz (SSH-018, PROTO-005)</strong>: when <code>DISPLAY</code> isn't set yet (it is only set after the next login) but XQuartz is running and <code>/tmp/.X11-unix/X&lt;n&gt;</code> is a socket you own that answers, MyXterm now forwards to <code>:&lt;n&gt;</code> (the lowest) with both engines instead of asking you to log out. Sockets owned by another user, links and stale sockets are never used. If XQuartz is installed but not running, the pane offers <strong>Start XQuartz</strong> (also in the Tools menu and the palette; Multi-input moved to Tools too, so the Pane menu keeps to 12 rows); reconnect the tab afterwards. The system OpenSSH engine also gets <code>XAUTHORITY</code> (your <code>~/.Xauthority</code>) when MyXterm has none. Checked on macOS 26 with XQuartz 2.8.6 against a local OpenSSH server: both engines, untrusted and trusted, reached XQuartz with <code>DISPLAY</code> unset. The Start XQuartz button was not tried on screen."
+tgt = "<strong>X11 одразу після встановлення XQuartz (SSH-018, PROTO-005)</strong>: коли <code>DISPLAY</code> ще не задано (його задають лише після наступного входу в систему), але XQuartz запущено і <code>/tmp/.X11-unix/X&lt;n&gt;</code>&nbsp;— це сокет, власником якого ви є і який відповідає, MyXterm тепер переадресовує на <code>:&lt;n&gt;</code> (з найменшим номером) з обома рушіями замість того, щоб просити вас вийти із системи. Сокети іншого користувача, посилання й застарілі сокети ніколи не використовуються. Якщо XQuartz встановлено, але не запущено, панель пропонує <strong>Start XQuartz</strong> (також у меню Tools і палітрі; Multi-input теж переїхав у Tools, тож меню Pane лишається в межах 12 рядків); після цього перепідключіть вкладку. Рушій system OpenSSH також отримує <code>XAUTHORITY</code> (ваш <code>~/.Xauthority</code>), коли в MyXterm його немає. Перевірено на macOS 26 з XQuartz 2.8.6 проти локального сервера OpenSSH: обидва рушії, у недовіреному й довіреному режимах, дісталися XQuartz з незаданим <code>DISPLAY</code>. Кнопку Start XQuartz на екрані не випробовували."
+
+[segments.c5d7906ca456]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Built-in engine: pane notes no longer cover the terminal</strong> (SSH-018): notes such as "X11 forwarding on (untrusted) to :0…" were drawn over the first terminal lines and their close button didn't respond. They now sit in a one-line bar between the identity strip and the terminal (the full text is in its tooltip), with a real close button (Tab stop, Enter/Space) and "Dismiss pane notes" in the palette. Not checked on screen yet.'''
+tgt = "<strong>Вбудований рушій: примітки панелі більше не закривають термінал</strong> (SSH-018): примітки на кшталт «X11 forwarding on (untrusted) to :0…» малювалися поверх перших рядків термінала, а їхня кнопка закриття не реагувала. Тепер вони розташовані в однорядковій смузі між смугою ідентифікації і терміналом (повний текст&nbsp;— у підказці), зі справжньою кнопкою закриття (доступною через Tab, Enter/Space) і командою «Dismiss pane notes» у палітрі. На екрані ще не перевірено."
+
+[segments.b4c99612d033]
+pages = ["docs/changelog"]
+fact = true
+src = "<strong>X11 channel closed during a revoke (SSH-018)</strong>: an X connection accepted just as its shell ended is closed, never left open; a test pins the ordering this relies on."
+tgt = "<strong>Канал X11 закривається під час відкликання (SSH-018)</strong>: X-підключення, прийняте саме тоді, коли завершилася його оболонка, закривається, а не лишається відкритим; тест фіксує порядок, на який це спирається."
+
+[segments.3314fc7f1f39]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Owner review fixes (2026-11-30)</strong>: the palette's "Edit selected session…" now edits the session selected when the palette opened, the same one Session › Edit selected session… uses (it could do nothing after a sidebar selection). Text fields take a click anywhere in their box, and a field inside a clickable area (the RDP sign-in card) keeps the focus the click gave it. On the RDP sign-in card, ticking the saved credential now shows "Saved credential in use — click to type a password instead" where the password goes, and clicking it unticks the box and focuses the password field. The session editor's body scrolls with the mouse wheel and trackpad again (its settings page was squeezed to fit, so there was nothing to scroll and the last hints hid behind the footer), and Tab scrolls the focused field into view. Not verified on screen.'''
+tgt = "<strong>Виправлення за оглядом власника (2026-11-30)</strong>: «Edit selected session…» у палітрі тепер редагує сесію, вибрану на момент відкриття палітри, ту саму, яку використовує Session › Edit selected session… (після вибору в бічній панелі команда могла нічого не робити). Текстові поля приймають клацання будь-де у своїй рамці, а поле всередині клікабельної області (картка входу RDP) зберігає фокус, отриманий від клацання. На картці входу RDP позначення збережених облікових даних тепер показує «Saved credential in use — click to type a password instead» на місці пароля, а клацання по цьому знімає позначку й переводить фокус у поле пароля. Тіло редактора сесії знову прокручується коліщатком миші й трекпадом (його сторінку налаштувань було стиснуто, щоб вона вміщалася, тож прокручувати було нічого, а останні підказки ховалися за нижнім колонтитулом), а Tab прокручує поле у фокусі в зону видимості. На екрані не перевірено."
+
+[segments.d4393bf4c507]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Files: uploads were slow on distant servers, and slow links failed transfers with "Timeout" (SFTP-001, XFER-002)</strong>: an upload kept only 512 KiB in flight, so at 50 ms round trip it ran at about 6 MiB/s; it now keeps 2 MiB in flight (64 writes of 32 KiB, the window an OpenSSH session channel gives), measured 3.5 times faster (22 MiB/s at an emulated 50 ms). On a slow link (a congested VPN, a cellular console server) a download failed with a bare "Timeout" after 30 s although data was arriving the whole time, because every queued request was timed from the moment it was sent; while a transfer runs a reply may now wait up to 10 minutes behind the data ahead of it, and a transfer that really stops moving fails after 2 minutes with a message that says which side stopped ("no data moved for 120 s while receiving from the server"). Cancelling a transfer on a link that stopped responding now ends it in seconds instead of waiting for a timeout (it used to be reported as a "Timeout" failure), also while an upload waits for the server to confirm its last data; cleanup after a failure waits at most 10 s and names a temporary file it couldn't remove. With checksums on, a download's local and remote SHA-256 now run at the same time, and the local file isn't read again when the server can't compute one.'''
+tgt = "<strong>Files: вивантаження на віддалені сервери були повільними, а повільні канали обривали передавання з «Timeout» (SFTP-001, XFER-002)</strong>: вивантаження тримало в дорозі лише 512 KiB, тож за часу обміну 50 мс воно йшло зі швидкістю близько 6 MiB/s; тепер воно тримає в дорозі 2 MiB (64 записи по 32 KiB, вікно, яке дає канал сесії OpenSSH), що за вимірюваннями в 3,5 раза швидше (22 MiB/s за емульованих 50 мс). На повільному каналі (перевантажений VPN, консольний сервер через стільникову мережу) завантаження завершувалося голим «Timeout» через 30 с, хоча дані весь час надходили, бо час кожного запиту в черзі відлічувався від моменту його надсилання; поки триває передавання, відповідь тепер може чекати до 10 хвилин за даними, що йдуть попереду, а передавання, яке справді перестало рухатися, завершується збоєм через 2 хвилини з повідомленням, яке каже, який бік зупинився («no data moved for 120 s while receiving from the server»). Скасування передавання на каналі, що перестав відповідати, тепер завершує його за секунди замість очікування тайм-ауту (раніше про це повідомлялося як про збій «Timeout»), зокрема й тоді, коли вивантаження чекає, поки сервер підтвердить його останні дані; очищення після збою чекає щонайбільше 10 с і називає тимчасовий файл, який не вдалося видалити. З увімкненими контрольними сумами локальний і віддалений SHA-256 завантаження тепер обчислюються одночасно, а локальний файл не читається повторно, якщо сервер не може обчислити суму."
+
+[segments.904ca0a93012]
+pages = ["docs/changelog"]
+fact = true
+src = "<strong>Built-in SSH engine: channels opened by the server are refused</strong> unless MyXterm asked for them. The underlying library accepted every server-opened channel (session, TCP, agent, Unix socket, X11) and left it unattended, so a hostile server or jump host could pile up state. Only X11 channels on the target, while the shell that asked for X11 is open, are accepted now."
+tgt = "<strong>Вбудований SSH-рушій: канали, відкриті сервером, відхиляються</strong>, якщо MyXterm їх не запитував. Базова бібліотека приймала кожен канал, відкритий сервером (session, TCP, agent, Unix socket, X11), і лишала його без нагляду, тож ворожий сервер чи jump-хост міг накопичувати стан. Тепер приймаються лише канали X11 на цільовому хості, поки відкрита оболонка, яка запитала X11."
+
+[segments.bbb49e31adc5]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>X11 sessions saved by earlier versions are untrusted now.</strong> With system OpenSSH they could have been trusted before (Debian and Ubuntu default <code>ForwardX11Trusted</code> to <code>yes</code>); programs that need full access to the display need "Trusted X11" ticked. A sessions file with a trusted X11 session can't be read by earlier MyXterm versions.'''
+tgt = "<strong>X11-сесії, збережені попередніми версіями, тепер недовірені.</strong> Із системним OpenSSH вони раніше могли бути довіреними (Debian і Ubuntu типово задають <code>ForwardX11Trusted</code> як <code>yes</code>); для програм, яким потрібен повний доступ до дисплея, треба позначити «Trusted X11». Файл сесій із довіреною X11-сесією не можуть прочитати попередні версії MyXterm."
+
+[segments.d8cb5f3c64f6]
+pages = ["docs/changelog"]
+fact = true
+src = '''macOS downloads: a MyXterm.app downloaded from the site or GitHub was reported as "damaged and can't be opened", with no Open Anyway (seen on a second Mac on 2026-11-30). The bundle carried only the linker's signature on its executable, with no sealed resources. The app is now ad-hoc signed as a whole and the signature is verified during the build, so Gatekeeper shows its usual "can't be verified" prompt and Privacy &amp; Security offers Open Anyway until builds are signed with a Developer ID and notarized.'''
+tgt = "Завантаження для macOS: про MyXterm.app, завантажений із сайту або GitHub, повідомлялося, що він «damaged and can't be opened», без варіанта Open Anyway (помічено на другому Mac 2026-11-30). Пакет мав лише підпис компонувальника на виконуваному файлі, без запечатаних ресурсів. Тепер застосунок підписується ad hoc повністю, а підпис перевіряється під час збирання, тож Gatekeeper показує свій звичайний запит «can't be verified», а «Приватність і безпека» (Privacy &amp; Security) пропонує «Усе одно відкрити» (Open Anyway), доки збірки не будуть підписані Developer ID і нотаризовані."
+
+[segments.f19f9433b1b5]
+pages = ["docs/changelog"]
+fact = true
+src = '''Windows downloads (zip, MSI and the Store package) from the release build did not start on a clean Windows ("VCRUNTIME140.dll was not found", exit 0xC0000135, found on a Windows Server 2022 test machine). The release workflow's compiler flags overrode the static C runtime setting, and the build machines have the Visual C++ runtime installed, so nothing failed there. Windows release builds now link the C runtime statically again, and the release build checks both programs' imports.'''
+tgt = "Завантаження для Windows (zip, MSI і пакет для Store) з релізної збірки не запускалися на чистій Windows («VCRUNTIME140.dll was not found», код виходу 0xC0000135, виявлено на тестовій машині з Windows Server 2022). Прапорці компілятора в робочому процесі релізу перевизначали налаштування статичного C runtime, а на машинах збирання встановлено середовище виконання Visual C++, тож там нічого не падало. Релізні збірки для Windows знову статично компонують C runtime, а релізна збірка перевіряє імпорти обох програм."
 
 [segments.8b686c79c096]
 pages = ["docs/changelog"]

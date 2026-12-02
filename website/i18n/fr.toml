@@ -582,17 +582,29 @@ fact = true
 src = "GPU-rendered terminal, local shells (zsh, bash, fish, PowerShell, WSL detection), tabs and split panes"
 tgt = "Terminal rendu par le GPU, shells locaux (zsh, bash, fish, PowerShell, détection de WSL), onglets et volets divisés"
 
+[segments.c12fedfd4b66]
+pages = ["index"]
+fact = true
+src = "Tab menu (rename, duplicate, disconnect, close others); drag tabs to reorder"
+tgt = "Menu d’onglet (renommer, dupliquer, déconnecter, fermer les autres)&nbsp;; onglets réordonnables par glisser"
+
 [segments.4b56de6068f4]
 pages = ["index"]
 fact = true
 src = "Scrollback search, paste guard (always on for PROD), working-directory tracking, per-pane font zoom"
 tgt = "Recherche dans l’historique de défilement, protection du collage (toujours active pour PROD), suivi du répertoire de travail, zoom de police par volet"
 
-[segments.a1edaf13411c]
+[segments.47d21ed51665]
 pages = ["index"]
 fact = true
-src = "Session logging and output highlighting (both partial)"
-tgt = "Journalisation des sessions et mise en évidence de la sortie (toutes deux partielles)"
+src = "Terminal links that show their real address; command marks to jump between prompts"
+tgt = "Liens du terminal qui montrent leur vraie adresse&nbsp;; marques de commande pour sauter d’une invite à l’autre"
+
+[segments.e1c4fd027a80]
+pages = ["index"]
+fact = true
+src = "Session logging with per-session settings, Save output to file, output highlighting"
+tgt = "Journalisation des sessions avec réglages par session, Save output to file, mise en évidence de la sortie"
 
 [segments.01c4d3c21642]
 pages = ["index", "tabby-alternative", "mremoteng-alternative", "docs/features", "articles/what-is-a-connection-manager"]
@@ -612,11 +624,29 @@ fact = true
 src = "Host-key card with fingerprint; a changed key is a hard stop"
 tgt = "Fiche de clé d’hôte avec empreinte ; une clé modifiée bloque net la connexion"
 
-[segments.23e497777596]
+[segments.ef67237c687f]
 pages = ["index"]
 fact = true
-src = "ProxyJump chains, <code>~/.ssh/config</code> import"
-tgt = "Chaînes ProxyJump, import de <code>~/.ssh/config</code>"
+src = "ProxyJump chains, SOCKS5, HTTP and proxy-command proxies, <code>~/.ssh/config</code> import"
+tgt = "Chaînes ProxyJump, proxys SOCKS5, HTTP et proxy-command, import de <code>~/.ssh/config</code>"
+
+[segments.bdea14b8a3aa]
+pages = ["index"]
+fact = true
+src = "X11 forwarding, untrusted by default; finds XQuartz and other local X servers"
+tgt = "Redirection X11, non approuvée par défaut&nbsp;; détecte XQuartz et les autres serveurs X locaux"
+
+[segments.5e90a789d38a]
+pages = ["index"]
+fact = true
+src = "SSH keys tab: generate keys, the agent's keys, known hosts, deploy a public key to a host"
+tgt = "Onglet des clés SSH&nbsp;: générer des clés, clés de l’agent, hôtes connus, déployer une clé publique sur un hôte"
+
+[segments.58d0467d6111]
+pages = ["index"]
+fact = true
+src = "Remember a password in the OS keychain, only after the server accepted it"
+tgt = "Mémoriser un mot de passe dans le trousseau du système, seulement après son acceptation par le serveur"
 
 [segments.112fcd10ed15]
 pages = ["index"]
@@ -647,6 +677,12 @@ pages = ["index"]
 fact = true
 src = "Verified transfers: temporary file, atomic rename, SHA-256 check; conflict cards"
 tgt = "Transferts vérifiés : fichier temporaire, renommage atomique, contrôle SHA-256 ; fiches de conflit"
+
+[segments.a6e5aee6e668]
+pages = ["index"]
+fact = true
+src = "SCP for devices without SFTP; ZMODEM (<code>sz</code>, <code>rz</code>) in the terminal"
+tgt = "SCP pour les équipements sans SFTP&nbsp;; ZMODEM (<code>sz</code>, <code>rz</code>) dans le terminal"
 
 [segments.117f032856d9]
 pages = ["index"]
@@ -690,11 +726,17 @@ fact = true
 src = "Serial consoles, Telnet (marked unencrypted), mosh"
 tgt = "Consoles série, Telnet (signalé comme non chiffré), mosh"
 
-[segments.616877d1caf4]
+[segments.46c71486abba]
 pages = ["index"]
 fact = true
-src = "RDP and VNC in the system client, no password on the command line"
-tgt = "RDP et VNC dans le client du système, sans mot de passe sur la ligne de commande"
+src = "Run one command on many hosts: preview, canary host first, PROD last"
+tgt = "Exécuter une commande sur de nombreux hôtes&nbsp;: aperçu, hôte canari d’abord, PROD en dernier"
+
+[segments.1d1eeca113e2]
+pages = ["index"]
+fact = true
+src = "RDP and VNC in the system client, no password on the command line; RDP in a tab is experimental and off by default"
+tgt = "RDP et VNC dans le client du système, sans mot de passe sur la ligne de commande&nbsp;; RDP dans un onglet est expérimental et désactivé par défaut"
 
 [segments.d2d3e7908677]
 pages = ["index"]
@@ -726,29 +768,35 @@ fact = true
 src = "Searchable settings, toasts, JetBrains Mono bundled"
 tgt = "Réglages avec recherche, notifications, JetBrains Mono fourni"
 
+[segments.1db0e3cf96d0]
+pages = ["index"]
+fact = true
+src = "Update check that asks first; portable mode for the Windows .zip and Linux .tar.gz"
+tgt = "Vérification des mises à jour qui demande d’abord&nbsp;; mode portable pour le .zip Windows et le .tar.gz Linux"
+
 [segments.92895584b069]
 pages = ["index"]
 fact = true
 src = "Planned, not there yet"
 tgt = "Prévu, pas encore là"
 
-[segments.23eba956ddbf]
+[segments.ee4f55535df7]
 pages = ["index"]
 fact = true
-src = "Signed releases, installers and signed update checks"
-tgt = "Versions signées, installateurs et vérification signée des mises à jour"
+src = "Signed releases and signed update metadata (today's installers and archives are unsigned)"
+tgt = "Versions signées et métadonnées de mise à jour signées (les installateurs et archives actuels ne sont pas signés)"
 
-[segments.8e86c8b0d71f]
+[segments.4a1b314670c3]
 pages = ["index"]
 fact = true
-src = "Hands-on verification on Windows and Linux (today they compile and pass CI only)"
-tgt = "Vérification manuelle sur Windows et Linux (pour l’instant, ils compilent et passent la CI, rien de plus)"
+src = "Hands-on checks of most features on Windows and Linux (so far a Windows preview started and passed its self-check on Windows Server 2022; Linux is checked in CI only)"
+tgt = "Vérifications concrètes de la plupart des fonctions sous Windows et Linux (pour l’instant, une préversion Windows a démarré et réussi son autovérification sur Windows Server 2022&nbsp;; Linux n’est vérifié qu’en CI)"
 
-[segments.5e6882888abd]
+[segments.b55cac6978ef]
 pages = ["index"]
 fact = true
-src = "Workspaces, snippets, Run on N hosts"
-tgt = "Espaces de travail, snippets, Run on N hosts"
+src = "Workspaces, snippets and macros"
+tgt = "Espaces de travail, snippets et macros"
 
 [segments.00929c5e3e49]
 pages = ["index"]
@@ -762,11 +810,11 @@ fact = true
 src = '''Everything else on the <a href="/docs/roadmap">roadmap</a>'''
 tgt = '''Tout le reste figure dans la <a href="/docs/roadmap">feuille de route</a>'''
 
-[segments.c63d433508d1]
+[segments.e9755a63306f]
 pages = ["index"]
 fact = true
-src = '''Progress is tracked per feature with acceptance criteria. Of 200 tracked features, 53 are partial, 1 is in progress and 146 are planned; none is counted as implemented or verified yet, because <q>verified</q> means its tests pass on every applicable platform. <a href="/docs/features">Full feature status</a>'''
-tgt = '''L’avancement est suivi fonction par fonction, avec des critères d’acceptation. Sur 200 fonctions suivies, 53 sont partielles, 1 est en cours et 146 sont prévues ; aucune n’est encore comptée comme implémentée ou vérifiée, car <q>vérifiée</q> signifie que ses tests passent sur toutes les plateformes concernées. <a href="/docs/features">État complet des fonctions</a>'''
+src = '''Progress is tracked per feature with acceptance criteria. Of 210 tracked features, 1 is implemented (portable mode), 73 are partial, 1 is in progress and 135 are planned; none is verified yet, because <q>verified</q> means its tests pass on every applicable platform. <a href="/docs/features">Full feature status</a>'''
+tgt = '''L’avancement est suivi fonction par fonction, avec des critères d’acceptation. Sur 210 fonctions suivies, 1 est implémentée (le mode portable), 73 sont partielles, 1 est en cours et 135 sont prévues&nbsp;; aucune n’est encore vérifiée, car <q>vérifiée</q> signifie que ses tests passent sur toutes les plateformes concernées. <a href="/docs/features">État complet des fonctions</a>'''
 
 [segments.b1e751b1ee88]
 pages = ["index"]
@@ -1281,11 +1329,11 @@ pages = ["download"]
 src = "Unsigned CI preview builds"
 tgt = "Préversions CI non signées"
 
-[segments.ccfa2f8da089]
+[segments.3c45cc15bf41]
 pages = ["download"]
 fact = true
-src = '''Pushes to <code>main</code> build the app in <a href="https://github.com/adramelech/MyXterm/actions">GitHub Actions</a> (Linux on every push; macOS and Windows when Rust code changes) and keep it as a workflow artifact for 7 days; some preview builds are also published as GitHub pre-releases and appear in the buttons above. These are <strong>unsigned test builds</strong> from the everyday <code>fast</code> profile, checked only by a launch smoke test. Downloading workflow artifacts needs a GitHub account. Do not use them against production hosts.'''
-tgt = '''Chaque push sur <code>main</code> compile l’application dans <a href="https://github.com/adramelech/MyXterm/actions">GitHub Actions</a> (Linux à chaque push ; macOS et Windows quand le code Rust change) et la conserve 7 jours comme artefact de workflow ; certaines préversions sont aussi publiées en pré-releases GitHub et apparaissent dans les boutons ci-dessus. Ce sont des <strong>builds de test non signés</strong>, issus du profil courant <code>fast</code> et vérifiés seulement par un test de démarrage. Télécharger des artefacts de workflow nécessite un compte GitHub. Ne les utilisez pas sur des hôtes de production.'''
+src = '''Every change merged into <code>main</code> (website-only changes excepted) runs the <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">release workflow</a> in GitHub Actions. Only when every package on every system has built and passed its checks are all eight files and <code>SHA256SUMS</code> published together as a GitHub pre-release named <code>preview-</code> plus the commit, so the buttons above always offer the newest complete set: Windows <code>.msi</code> and <code>.zip</code>, macOS <code>.dmg</code> and <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage and <code>.tar.gz</code>. The newest five previews are kept. These are <strong>unsigned test builds</strong> with the release profile, checked by a launch test on each system; the macOS app is signed ad hoc, which proves the files are intact, not who made them. The in-app update check never offers them. Do not use them against production hosts.'''
+tgt = '''Chaque modification fusionnée dans <code>main</code> (hors modifications du seul site web) lance le <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">workflow de publication</a> dans GitHub Actions. Ce n’est que lorsque chaque paquet a été construit et a passé ses vérifications sur chaque système que les huit fichiers et <code>SHA256SUMS</code> sont publiés ensemble, sous la forme d’une pré-version GitHub nommée <code>preview-</code> suivi du commit&nbsp;; les boutons ci-dessus proposent donc toujours le jeu complet le plus récent&nbsp;: <code>.msi</code> et <code>.zip</code> pour Windows, <code>.dmg</code> et <code>.zip</code> pour macOS (Apple silicon), <code>.deb</code>, <code>.rpm</code>, AppImage et <code>.tar.gz</code> pour Linux. Les cinq préversions les plus récentes sont conservées. Ce sont des <strong>builds de test non signés</strong>, compilés avec le profil de publication et contrôlés par un test de lancement sur chaque système&nbsp;; l’application macOS est signée ad hoc, ce qui prouve que les fichiers sont intacts, pas qui les a produits. La vérification des mises à jour intégrée ne les propose jamais. Ne les utilisez pas sur des hôtes de production.'''
 
 [segments.2f6a2e837148]
 pages = ["download"]
@@ -1611,17 +1659,17 @@ fact = true
 src = '''Windows Installer package: installs for all users into <code>C:\Program Files\MyXterm</code> with a Start menu shortcut, and upgrades in place.'''
 tgt = '''Paquet Windows Installer : installation pour tous les utilisateurs dans <code>C:\Program Files\MyXterm</code> avec un raccourci dans le menu Démarrer, et mise à niveau sur place.'''
 
-[segments.d2252dfa8308]
+[segments.d99db40ef386]
 pages = ["download-windows"]
 fact = true
-src = "You want a normal installed app. Preview builds include it since <code>preview-3c63417</code> (28 November 2026): a per-machine install, unsigned like the .zip."
-tgt = "Vous voulez une application installée classique. Les préversions l’incluent depuis <code>preview-3c63417</code> (28 novembre 2026) : installation par machine, non signée comme le .zip."
+src = "You want a normal installed app. Every preview build includes it: a per-machine install, unsigned like the .zip."
+tgt = "Vous voulez une application installée classique. Chaque préversion l’inclut&nbsp;: installation par machine, non signée comme le .zip."
 
-[segments.522d6ff07bb0]
+[segments.f87f30fcf7f7]
 pages = ["download-windows"]
 fact = true
-src = "Microsoft Store and <code>winget</code> packages are planned once builds are signed."
-tgt = "Des paquets Microsoft Store et <code>winget</code> sont prévus dès que les builds seront signés."
+src = "The name MyXterm is reserved in the Microsoft Store and the release workflow builds a Store package, but it has not been submitted, so MyXterm is not in the Store yet. A <code>winget</code> package is planned once builds are signed."
+tgt = "Le nom MyXterm est réservé dans le Microsoft Store et le workflow de publication construit un paquet pour le Store, mais celui-ci n’a pas été soumis&nbsp;: MyXterm n’est donc pas encore dans le Store. Un paquet <code>winget</code> est prévu une fois les builds signés."
 
 [segments.569ca49f4aaf]
 pages = ["download-windows", "download-macos", "download-linux"]
@@ -1725,6 +1773,12 @@ fact = true
 src = '''<strong>Sessions, settings, tunnels and session logs:</strong> the <code>data</code> folder next to <code>myxterm.exe</code> for the portable .zip; <code>%APPDATA%\MyXterm</code> for the .msi (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder).'''
 tgt = '''<strong>Sessions, réglages, tunnels et journaux de session :</strong> le dossier <code>data</code> à côté de <code>myxterm.exe</code> pour le .zip portable ; <code>%APPDATA%\MyXterm</code> pour le .msi (par exemple <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> et le dossier <code>logs</code>).'''
 
+[segments.2eee8c81bb80]
+pages = ["download-windows"]
+fact = true
+src = '''<strong>Trusted SSH hosts:</strong> <code>%USERPROFILE%\.ssh\known_hosts</code>, the same file the OpenSSH client uses; the portable .zip keeps its own in <code>data\ssh\known_hosts</code>.'''
+tgt = '''<strong>Hôtes SSH approuvés&nbsp;:</strong> <code>%USERPROFILE%\.ssh\known_hosts</code>, le même fichier que celui du client OpenSSH&nbsp;; le .zip portable garde le sien dans <code>data\ssh\known_hosts</code>.'''
+
 [segments.8ae3087dc451]
 pages = ["download-windows"]
 fact = true
@@ -1825,11 +1879,11 @@ fact = true
 src = "<strong>SSH:</strong> new SSH sessions use the built-in SSH engine by default, because the OpenSSH client that ships with Windows can't share one connection between panes. The system OpenSSH (from <code>System32</code>) can still be chosen per session."
 tgt = "<strong>SSH :</strong> les nouvelles sessions SSH utilisent par défaut le moteur SSH intégré, car le client OpenSSH fourni avec Windows ne sait pas partager une connexion entre plusieurs volets. L’OpenSSH du système (dans <code>System32</code>) reste sélectionnable session par session."
 
-[segments.89b6cb9ade89]
+[segments.73ba31ce3827]
 pages = ["download-windows"]
 fact = true
-src = "<strong>RDP and VNC:</strong> MyXterm doesn't embed a remote-desktop viewer yet. RDP sessions open in Remote Desktop Connection (<code>mstsc.exe</code>) and VNC sessions in TigerVNC, RealVNC, TightVNC or UltraVNC if one is installed. MyXterm never passes a password to them; the client asks."
-tgt = "<strong>RDP et VNC :</strong> MyXterm n’intègre pas encore de visualiseur de bureau à distance. Les sessions RDP s’ouvrent dans Connexion Bureau à distance (<code>mstsc.exe</code>) et les sessions VNC dans TigerVNC, RealVNC, TightVNC ou UltraVNC si l’un d’eux est installé. MyXterm ne leur transmet jamais de mot de passe ; c’est le client qui le demande."
+src = "<strong>RDP and VNC:</strong> RDP sessions open in Remote Desktop Connection (<code>mstsc.exe</code>) and VNC sessions in TigerVNC, RealVNC, TightVNC or UltraVNC if one is installed. MyXterm never passes a password to them; the client asks. RDP inside a MyXterm tab is experimental and off by default (Settings, Remote desktop)."
+tgt = "<strong>RDP et VNC&nbsp;:</strong> les sessions RDP s’ouvrent dans Connexion Bureau à distance (<code>mstsc.exe</code>) et les sessions VNC dans TigerVNC, RealVNC, TightVNC ou UltraVNC si l’un d’eux est installé. MyXterm ne leur transmet jamais de mot de passe&nbsp;: c’est le client qui le demande. RDP dans un onglet MyXterm est expérimental et désactivé par défaut (Settings, Remote desktop)."
 
 [segments.0db3e2dac9e0]
 pages = ["download-windows"]
@@ -1842,11 +1896,11 @@ pages = ["download-windows"]
 src = "Honest status on Windows"
 tgt = "L’état réel sous Windows"
 
-[segments.65769e706d87]
+[segments.112ed599580d]
 pages = ["download-windows"]
 fact = true
-src = "MyXterm is developed and run every day on macOS (Apple silicon). On Windows, as of 28 November 2026:"
-tgt = "MyXterm est développé et utilisé chaque jour sur macOS (Apple silicon). Sous Windows, au 28 novembre 2026 :"
+src = "MyXterm is developed and run every day on macOS (Apple silicon). On Windows, as of 2 December 2026:"
+tgt = "MyXterm est développé et utilisé chaque jour sur macOS (Apple silicon). Sous Windows, au 2 décembre 2026&nbsp;:"
 
 [segments.2d47e58605b1]
 pages = ["download-windows"]
@@ -1859,6 +1913,12 @@ pages = ["download-windows"]
 fact = true
 src = "An unsigned preview build was run by hand on a clean Windows Server 2022 virtual machine. The first one didn't start (it needed <code>VCRUNTIME140.dll</code>); after the fix, the preview started on the Hosts page and a local PowerShell tab worked. SmartScreen warned, as expected."
 tgt = "Une préversion non signée a été lancée à la main sur une machine virtuelle Windows Server 2022 vierge. La première ne démarrait pas (elle avait besoin de <code>VCRUNTIME140.dll</code>) ; après la correction, la préversion a démarré sur la page Hosts et un onglet PowerShell local a fonctionné. SmartScreen a affiché un avertissement, comme prévu."
+
+[segments.5ae8b6c5cdec]
+pages = ["download-windows"]
+fact = true
+src = '''On 30 November the portable build's <code>--self-check</code> passed 7 of 7 checks on that machine, among them starting the RDP helper and storing, reading back and deleting a test entry in Credential Manager (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md">lab log</a>).'''
+tgt = '''Le 30 novembre, le <code>--self-check</code> du build portable a réussi 7 vérifications sur 7 sur cette machine, dont le démarrage de l’auxiliaire RDP et l’enregistrement, la relecture et la suppression d’une entrée de test dans le Gestionnaire d’identification (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md">journal du labo</a>).'''
 
 [segments.69a25b700623]
 pages = ["download-windows"]
@@ -2186,6 +2246,12 @@ fact = true
 src = "<strong>Sessions, settings, tunnels and session logs:</strong> <code>~/Library/Application Support/MyXterm</code> (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder)."
 tgt = "<strong>Sessions, réglages, tunnels et journaux de session :</strong> <code>~/Library/Application Support/MyXterm</code> (par exemple <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> et le dossier <code>logs</code>)."
 
+[segments.ef2e041cd804]
+pages = ["download-macos"]
+fact = true
+src = "<strong>Trusted SSH hosts:</strong> <code>~/.ssh/known_hosts</code>, the same file as OpenSSH."
+tgt = "<strong>Hôtes SSH approuvés&nbsp;:</strong> <code>~/.ssh/known_hosts</code>, le même fichier qu’OpenSSH."
+
 [segments.11f9ace597db]
 pages = ["download-macos"]
 fact = true
@@ -2253,11 +2319,11 @@ fact = true
 src = "<strong>mosh</strong> from Homebrew or MacPorts is found even when the app starts from Finder with a minimal <code>PATH</code>."
 tgt = "<strong>mosh</strong> installé par Homebrew ou MacPorts est trouvé même quand l’application démarre depuis le Finder avec un <code>PATH</code> minimal."
 
-[segments.bf919480a002]
+[segments.c5be0eb7d3d3]
 pages = ["download-macos"]
 fact = true
-src = "<strong>RDP and VNC:</strong> MyXterm doesn't embed a remote-desktop viewer yet. RDP sessions open in Microsoft's Windows App (or the older Microsoft Remote Desktop), or in Homebrew's FreeRDP when neither is installed; VNC sessions open in Screen Sharing or your default VNC app. MyXterm never passes a password to them; the client asks."
-tgt = "<strong>RDP et VNC :</strong> MyXterm n’intègre pas encore de visualiseur de bureau à distance. Les sessions RDP s’ouvrent dans Windows App de Microsoft (ou l’ancien Microsoft Remote Desktop), ou dans FreeRDP de Homebrew si aucun des deux n’est installé ; les sessions VNC s’ouvrent dans Partage d’écran ou votre application VNC par défaut. MyXterm ne leur transmet jamais de mot de passe ; c’est le client qui le demande."
+src = "<strong>RDP and VNC:</strong> RDP sessions open in Microsoft's Windows App (or the older Microsoft Remote Desktop), or in Homebrew's FreeRDP when neither is installed; VNC sessions open in Screen Sharing or your default VNC app. MyXterm never passes a password to them; the client asks. RDP inside a MyXterm tab is experimental and off by default (Settings, Remote desktop)."
+tgt = "<strong>RDP et VNC&nbsp;:</strong> les sessions RDP s’ouvrent dans Windows App de Microsoft (ou l’ancien Microsoft Remote Desktop), ou dans le FreeRDP de Homebrew quand aucun des deux n’est installé&nbsp;; les sessions VNC s’ouvrent dans Partage d’écran ou dans votre application VNC par défaut. MyXterm ne leur transmet jamais de mot de passe&nbsp;: c’est le client qui le demande. RDP dans un onglet MyXterm est expérimental et désactivé par défaut (Settings, Remote desktop)."
 
 [segments.9dc009fe5518]
 pages = ["download-macos"]
@@ -2270,11 +2336,11 @@ pages = ["download-macos"]
 src = "Honest status on macOS"
 tgt = "L’état réel sous macOS"
 
-[segments.f11929815ef8]
+[segments.a1851cc441e8]
 pages = ["download-macos", "download-linux"]
 fact = true
-src = "As of 28 November 2026:"
-tgt = "Au 28 novembre 2026 :"
+src = "As of 2 December 2026:"
+tgt = "Au 2 décembre 2026&nbsp;:"
 
 [segments.4cab6d059e60]
 pages = ["download-macos"]
@@ -2288,11 +2354,17 @@ fact = true
 src = "CI builds and tests it on macOS (Apple silicon). The release workflow builds the .dmg and .zip, mounts the .dmg and starts the app from it with <code>--version</code>."
 tgt = "La CI le compile et le teste sur macOS (Apple silicon). Le workflow de publication produit le .dmg et le .zip, monte le .dmg et y lance l’application avec <code>--version</code>."
 
-[segments.b4583856c3fa]
+[segments.d2a7936a9d6e]
 pages = ["download-macos"]
 fact = true
-src = "Not checked: Intel Macs, macOS versions before 26, and installing a downloaded .dmg on a clean Mac by hand."
-tgt = "Non vérifiés : les Mac Intel, les versions de macOS antérieures à 26, et l’installation à la main d’un .dmg téléchargé sur un Mac vierge."
+src = '''On 30 November a preview downloaded onto a second Mac was refused as <q>damaged</q>. Since then the app is signed ad hoc and the build fails if the signature doesn't verify, so a download gets the usual Open Anyway step instead (<a href="/articles/macos-app-is-damaged">what happened</a>). That dialog has not been seen on screen with a new download yet.'''
+tgt = '''Le 30 novembre, une préversion téléchargée sur un second Mac a été refusée comme <q>endommagée</q>. Depuis, l’application est signée ad hoc et le build échoue si la signature ne se vérifie pas&nbsp;: un téléchargement passe donc par l’étape habituelle «&nbsp;Ouvrir quand même&nbsp;» (Open Anyway) (<a href="/articles/macos-app-is-damaged">ce qui s’est passé</a>). Cette boîte de dialogue n’a pas encore été vue à l’écran avec un nouveau téléchargement.'''
+
+[segments.1bd8540cbaa0]
+pages = ["download-macos"]
+fact = true
+src = "Not checked: Intel Macs and macOS versions before 26."
+tgt = "Non vérifiés&nbsp;: les Mac Intel et les versions de macOS antérieures à 26."
 
 [segments.cae25db068e8]
 pages = ["download-macos"]
@@ -2643,6 +2715,12 @@ fact = true
 src = "<strong>Sessions, settings, tunnels and session logs:</strong> the <code>data</code> folder next to the program for the .tar.gz; otherwise <code>$XDG_CONFIG_HOME/myxterm</code>, which is <code>~/.config/myxterm</code> by default (for example <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> and the <code>logs</code> folder)."
 tgt = "<strong>Sessions, réglages, tunnels et journaux de session :</strong> le dossier <code>data</code> à côté du programme pour le .tar.gz ; sinon <code>$XDG_CONFIG_HOME/myxterm</code>, c’est-à-dire <code>~/.config/myxterm</code> par défaut (par exemple <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> et le dossier <code>logs</code>)."
 
+[segments.18a3eaf72eeb]
+pages = ["download-linux"]
+fact = true
+src = "<strong>Trusted SSH hosts:</strong> <code>~/.ssh/known_hosts</code>, the same file as OpenSSH; the .tar.gz keeps its own in <code>data/ssh/known_hosts</code>."
+tgt = "<strong>Hôtes SSH approuvés&nbsp;:</strong> <code>~/.ssh/known_hosts</code>, le même fichier qu’OpenSSH&nbsp;; le .tar.gz garde le sien dans <code>data/ssh/known_hosts</code>."
+
 [segments.629edaa2536a]
 pages = ["download-linux"]
 fact = true
@@ -2703,11 +2781,11 @@ fact = true
 src = "<strong>SSH:</strong> new SSH sessions use your system OpenSSH by default, so <code>~/.ssh/config</code>, your agent and keys work as they do in a terminal. The built-in SSH engine is available per session."
 tgt = "<strong>SSH :</strong> les nouvelles sessions SSH utilisent par défaut l’OpenSSH de votre système : <code>~/.ssh/config</code>, votre agent et vos clés fonctionnent comme dans un terminal. Le moteur SSH intégré est disponible session par session."
 
-[segments.252b4f177469]
+[segments.08a2b514928e]
 pages = ["download-linux"]
 fact = true
-src = "<strong>RDP and VNC:</strong> MyXterm doesn't embed a remote-desktop viewer yet. RDP sessions open in Remmina, or in FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) when Remmina isn't installed; VNC sessions open in <code>vncviewer</code> or Remmina. MyXterm never passes a password to them; the client asks."
-tgt = "<strong>RDP et VNC :</strong> MyXterm n’intègre pas encore de visualiseur de bureau à distance. Les sessions RDP s’ouvrent dans Remmina, ou dans FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) si Remmina n’est pas installé ; les sessions VNC s’ouvrent dans <code>vncviewer</code> ou Remmina. MyXterm ne leur transmet jamais de mot de passe ; c’est le client qui le demande."
+src = "<strong>RDP and VNC:</strong> RDP sessions open in Remmina, or in FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) when Remmina isn't installed; VNC sessions open in <code>vncviewer</code> or Remmina. MyXterm never passes a password to them; the client asks. RDP inside a MyXterm tab is experimental and off by default, and only the .tar.gz carries the helper it needs so far."
+tgt = "<strong>RDP et VNC&nbsp;:</strong> les sessions RDP s’ouvrent dans Remmina, ou dans FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) quand Remmina n’est pas installé&nbsp;; les sessions VNC s’ouvrent dans <code>vncviewer</code> ou Remmina. MyXterm ne leur transmet jamais de mot de passe&nbsp;: c’est le client qui le demande. RDP dans un onglet MyXterm est expérimental et désactivé par défaut, et pour l’instant seul le .tar.gz contient l’auxiliaire dont il a besoin."
 
 [segments.788afbb5dc36]
 pages = ["download-linux"]
@@ -2738,11 +2816,11 @@ fact = true
 src = "Nobody has run MyXterm by hand on a Linux desktop yet. Wayland vs X11, GPU drivers and distributions other than the CI's Ubuntu are not checked."
 tgt = "Personne n’a encore lancé MyXterm à la main sur un bureau Linux. Wayland ou X11, les pilotes GPU et les distributions autres que l’Ubuntu de la CI ne sont pas vérifiés."
 
-[segments.c29c333ca913]
+[segments.7c523fb33f32]
 pages = ["download-linux"]
 fact = true
-src = "Since <code>preview-3c63417</code> (28 November 2026) the preview builds on GitHub Releases include the .deb, .rpm, AppImage and .tar.gz, all unsigned; the card above shows the current state."
-tgt = "Depuis <code>preview-3c63417</code> (28 novembre 2026), les préversions sur GitHub Releases incluent le .deb, le .rpm, l’AppImage et le .tar.gz, tous non signés ; la carte ci-dessus montre l’état actuel."
+src = "Every preview build on GitHub Releases includes the .deb, .rpm, AppImage and .tar.gz, all unsigned; the card above always offers the newest."
+tgt = "Chaque préversion sur GitHub Releases inclut le .deb, le .rpm, l’AppImage et le .tar.gz, tous non signés&nbsp;; la carte ci-dessus propose toujours la plus récente."
 
 [segments.aa90fd78962d]
 pages = ["download-linux"]
@@ -2907,11 +2985,11 @@ fact = true
 src = "MyXterm is not there yet if"
 tgt = "MyXterm n’est pas encore prêt pour vous si"
 
-[segments.a884f9837956]
+[segments.9c3c72b817cd]
 pages = ["mobaxterm-alternative"]
 fact = true
-src = "you need an X server, embedded RDP/VNC, macros, plugins or embedded network servers: in MyXterm those are planned, not built"
-tgt = "vous avez besoin d’un serveur X, de RDP/VNC intégré, de macros, de plugins ou de serveurs réseau intégrés : dans MyXterm, ils sont prévus, pas encore réalisés"
+src = "you need a built-in X server (MyXterm forwards X11 to the one on your system, such as XQuartz, Xorg or VcXsrv), or embedded RDP/VNC, macros, plugins or embedded network servers: in MyXterm those are planned, not built"
+tgt = "vous avez besoin d’un serveur X intégré (MyXterm redirige X11 vers celui de votre système, comme XQuartz, Xorg ou VcXsrv), de RDP/VNC intégré, de macros, de plugins ou de serveurs réseau intégrés&nbsp;: dans MyXterm, ils sont prévus, pas encore réalisés"
 
 [segments.1bb3a83a94ba]
 pages = ["mobaxterm-alternative"]
@@ -3955,6 +4033,24 @@ fact = true
 src = "Jump hosts (ProxyJump chains), shown as a hop chain on host cards and in the status bar."
 tgt = "Hôtes de rebond (chaînes ProxyJump), affichés sous forme de chaîne de rebonds sur les fiches d’hôtes et dans la barre d’état."
 
+[segments.9d713b446195]
+pages = ["ssh-client-mac-linux"]
+fact = true
+src = "SOCKS5, HTTP CONNECT and proxy-command proxies in front of the first hop."
+tgt = "Proxys SOCKS5, HTTP CONNECT et proxy-command devant le premier rebond."
+
+[segments.c02d41627f2e]
+pages = ["ssh-client-mac-linux"]
+fact = true
+src = "X11 forwarding, untrusted by default; MyXterm finds XQuartz on the Mac and Xorg or XWayland on Linux."
+tgt = "Redirection X11, non approuvée par défaut&nbsp;; MyXterm trouve XQuartz sur Mac, et Xorg ou XWayland sous Linux."
+
+[segments.2004c8f502d7]
+pages = ["ssh-client-mac-linux"]
+fact = true
+src = "An SSH keys tab: generate Ed25519, ECDSA or RSA keys, see the agent's keys, clean up known hosts and deploy a public key to a host."
+tgt = "Un onglet des clés SSH&nbsp;: générer des clés Ed25519, ECDSA ou RSA, voir les clés de l’agent, faire le ménage dans les hôtes connus et déployer une clé publique sur un hôte."
+
 [segments.b0a175f8e227]
 pages = ["ssh-client-mac-linux"]
 fact = true
@@ -3990,6 +4086,12 @@ fact = true
 src = "Verified transfers: a temporary file, an atomic rename and an optional SHA-256 check before a transfer counts as done; an existing file is never overwritten silently."
 tgt = "Transferts vérifiés : un fichier temporaire, un renommage atomique et un contrôle SHA-256 facultatif avant qu’un transfert ne soit considéré comme terminé ; un fichier existant n’est jamais écrasé en silence."
 
+[segments.bc185751a4a7]
+pages = ["ssh-client-mac-linux"]
+fact = true
+src = "SCP for routers and appliances without SFTP, and ZMODEM (<code>sz</code>, <code>rz</code>) inside SSH, Telnet and serial terminals."
+tgt = "SCP pour les routeurs et appliances sans SFTP, et ZMODEM (<code>sz</code>, <code>rz</code>) dans les terminaux SSH, Telnet et série."
+
 [segments.c7795071cf29]
 pages = ["ssh-client-mac-linux"]
 src = "Terminal and tools"
@@ -4000,6 +4102,12 @@ pages = ["ssh-client-mac-linux"]
 fact = true
 src = "GPU-rendered terminal with tabs and split panes, your own shells (zsh, bash, fish, nushell, pwsh), scrollback search and a paste guard."
 tgt = "Terminal rendu par le GPU avec onglets et volets divisés, vos propres shells (zsh, bash, fish, nushell, pwsh), recherche dans l’historique de défilement et protection du collage."
+
+[segments.13a9e8cbe825]
+pages = ["ssh-client-mac-linux"]
+fact = true
+src = "Session logging per session, Save output to a file, terminal links that show their real address, and command marks to jump between prompts."
+tgt = "Journalisation par session, Save output vers un fichier, liens du terminal qui montrent leur vraie adresse, et marques de commande pour sauter d’une invite à l’autre."
 
 [segments.8b4d4491d8de]
 pages = ["ssh-client-mac-linux"]
@@ -4013,11 +4121,11 @@ fact = true
 src = "Serial consoles with vendor presets for network gear, Telnet (marked unencrypted) and mosh."
 tgt = "Consoles série avec des préréglages constructeurs pour les équipements réseau, Telnet (signalé comme non chiffré) et mosh."
 
-[segments.45c386becc4f]
+[segments.fcb0cee09196]
 pages = ["ssh-client-mac-linux"]
 fact = true
-src = "RDP and VNC sessions open in the system client (on Linux: Remmina, FreeRDP or <code>vncviewer</code>)."
-tgt = "Les sessions RDP et VNC s’ouvrent dans le client du système (sous Linux : Remmina, FreeRDP ou <code>vncviewer</code>)."
+src = "RDP and VNC sessions open in the system client (on Linux: Remmina, FreeRDP or <code>vncviewer</code>); RDP in a MyXterm tab is experimental and off by default."
+tgt = "Les sessions RDP et VNC s’ouvrent dans le client du système (sous Linux&nbsp;: Remmina, FreeRDP ou <code>vncviewer</code>)&nbsp;; RDP dans un onglet MyXterm est expérimental et désactivé par défaut."
 
 [segments.7c77ce9a06bd]
 pages = ["ssh-client-mac-linux", "docs/features"]
@@ -4174,11 +4282,11 @@ fact = true
 src = "Which platforms does it run on?"
 tgt = "Sur quelles plateformes fonctionne-t-il ?"
 
-[segments.33ec7605144a]
+[segments.92681757b579]
 pages = ["faq"]
 fact = true
-src = "macOS, Windows and Linux, as one native app. Today it is developed and run on macOS with Apple silicon. Windows and Linux builds compile and pass CI but have not been tested by hand yet, and Intel Macs have not been checked."
-tgt = "macOS, Windows et Linux, sous la forme d’une seule application native. Aujourd’hui, il est développé et utilisé sur macOS avec Apple silicon. Les builds Windows et Linux compilent et passent la CI, mais n’ont pas encore été testés à la main, et les Mac Intel n’ont pas été vérifiés."
+src = "macOS, Windows and Linux, as one native app. Today it is developed and run on macOS with Apple silicon. Windows and Linux builds compile and pass CI; a Windows preview has started and passed its self-check on a clean Windows Server 2022, Linux has not been tested by hand yet, and Intel Macs have not been checked."
+tgt = "macOS, Windows et Linux, sous la forme d’une seule application native. Aujourd’hui, il est développé et utilisé sur macOS avec Apple silicon. Les builds Windows et Linux compilent et passent la CI&nbsp;; une préversion Windows a démarré et réussi son autovérification sur un Windows Server 2022 vierge, Linux n’a pas encore été testé à la main, et les Mac Intel n’ont pas été vérifiés."
 
 [segments.c88dbdaf4a55]
 pages = ["faq"]
@@ -4198,11 +4306,11 @@ fact = true
 src = "Where can I download it?"
 tgt = "Où le télécharger ?"
 
-[segments.2403c1fb8ca9]
+[segments.4c2489512ff9]
 pages = ["faq"]
 fact = true
-src = '''From the <a href="/download">download page</a>, which links to files on <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a>. Today those are unsigned preview builds for some platforms; you can also build from source with Rust 1.100 using <code>cargo run --release -p myxterm-desktop</code>.'''
-tgt = '''Depuis la <a href="/download">page de téléchargement</a>, qui pointe vers les fichiers sur <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a>. Aujourd’hui, ce sont des préversions non signées pour certaines plateformes ; vous pouvez aussi compiler depuis les sources avec Rust 1.100 via <code>cargo run --release -p myxterm-desktop</code>.'''
+src = '''From the <a href="/download">download page</a>, which links to files on <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a>. Today those are unsigned preview builds for Windows (x64), macOS (Apple silicon) and Linux (x64), rebuilt after every merged change to the app; you can also build from source with Rust 1.100 using <code>cargo run --release -p myxterm-desktop</code>.'''
+tgt = '''Depuis la <a href="/download">page de téléchargement</a>, qui pointe vers les fichiers sur <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a>. Aujourd’hui, ce sont des préversions non signées pour Windows (x64), macOS (Apple silicon) et Linux (x64), reconstruites après chaque modification fusionnée dans l’application&nbsp;; vous pouvez aussi compiler depuis les sources avec Rust 1.100 via <code>cargo run --release -p myxterm-desktop</code>.'''
 
 [segments.1418baab9c29]
 pages = ["faq"]
@@ -4227,11 +4335,11 @@ fact = true
 src = "Does MyXterm collect telemetry?"
 tgt = "MyXterm collecte-t-il de la télémétrie ?"
 
-[segments.5dd0e96c2a84]
+[segments.7011b79ce8f6]
 pages = ["faq"]
 fact = true
-src = "No. There is no telemetry, no account and no cloud service, and it works offline. A planned update check will ask for your consent first, then look for new versions on GitHub using signed metadata and no tracking."
-tgt = "Non. Il n’y a ni télémétrie, ni compte, ni service cloud, et il fonctionne hors ligne. Une vérification des mises à jour prévue demandera d’abord votre consentement, puis cherchera les nouvelles versions sur GitHub à l’aide de métadonnées signées, sans aucun pistage."
+src = "No. There is no telemetry, no account and no cloud service, and it works offline. The update check is off until you agree to it; then it looks for signed release information on GitHub, with no tracking. Preview builds are never offered as updates."
+tgt = "Non. Il n’y a ni télémétrie, ni compte, ni service cloud, et il fonctionne hors ligne. La vérification des mises à jour reste désactivée tant que vous ne l’avez pas acceptée&nbsp;; elle cherche ensuite des informations de version signées sur GitHub, sans aucun pistage. Les préversions ne sont jamais proposées comme mises à jour."
 
 [segments.e81f36429ca4]
 pages = ["faq"]
@@ -4434,11 +4542,11 @@ fact = true
 src = '''<strong>Landed on 30 November:</strong> X11 forwarding in both SSH engines, untrusted by default <span class="st st-partial">partial</span> <span class="id">SSH-018</span>, and finding the local X server <span class="st st-partial">partial</span> <span class="id">PROTO-005</span>; an SSH keys tab with key generation, the agent's keys, known hosts and deploying a public key to a host <span class="st st-partial">partial</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>; SFTP transfers that no longer time out on slow links, cancel promptly and upload faster over high latency <span class="st st-partial">partial</span> <span class="id">SFTP-001</span>'''
 tgt = '''<strong>Arrivé le 30&nbsp;novembre&nbsp;:</strong> redirection X11 dans les deux moteurs SSH, non fiable par défaut <span class="st st-partial">partiel</span> <span class="id">SSH-018</span>, et la détection du serveur X local <span class="st st-partial">partiel</span> <span class="id">PROTO-005</span>&nbsp;; un onglet de clés SSH avec génération de clés, clés de l’agent, hôtes connus et déploiement d’une clé publique sur un hôte <span class="st st-partial">partiel</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>&nbsp;; des transferts SFTP qui n’expirent plus sur les liens lents, s’annulent rapidement et envoient plus vite en forte latence <span class="st st-partial">partiel</span> <span class="id">SFTP-001</span>'''
 
-[segments.54df5591bee0]
+[segments.efc7e837a28c]
 pages = ["roadmap"]
 fact = true
-src = '''<strong>Landed on 1 December:</strong> a tab menu (duplicate, rename, disconnect but keep the tab, close other tabs) and tabs that reorder by drag or by keys <span class="st st-partial">partial</span> <span class="id">TERM-003</span>; per-session logging settings and saving output to a file or as HTML <span class="st st-partial">partial</span> <span class="id">TERM-014</span>; terminal links that show their real address, and command marks for jumping between prompts <span class="st st-partial">partial</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; ZMODEM transfers in the terminal <span class="st st-partial">partial</span> <span class="id">XFER-101</span>; remembered passwords for SSH, now also with the system ssh on macOS and Linux <span class="st st-partial">partial</span> <span class="id">VAULT-101</span>'''
-tgt = '''<strong>Arrivé le 1er&nbsp;décembre&nbsp;:</strong> un menu d’onglet (dupliquer, renommer, déconnecter en gardant l’onglet, fermer les autres onglets) et des onglets qui se réordonnent par glisser ou au clavier <span class="st st-partial">partiel</span> <span class="id">TERM-003</span>&nbsp;; des réglages de journalisation par session et l’enregistrement de la sortie dans un fichier ou en HTML <span class="st st-partial">partiel</span> <span class="id">TERM-014</span>&nbsp;; des liens dans le terminal qui montrent leur vraie adresse, et des marques de commande pour sauter d’une invite à l’autre <span class="st st-partial">partiel</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>&nbsp;; des transferts ZMODEM dans le terminal <span class="st st-partial">partiel</span> <span class="id">XFER-101</span>&nbsp;; des mots de passe mémorisés pour SSH, désormais aussi avec le ssh système sous macOS et Linux <span class="st st-partial">partiel</span> <span class="id">VAULT-101</span>'''
+src = '''<strong>Landed on 1 December:</strong> a tab menu (duplicate, rename, disconnect but keep the tab, close other tabs) and tabs that reorder by drag or by keys <span class="st st-partial">partial</span> <span class="id">TERM-003</span>; per-session logging settings and saving output to a file or as HTML <span class="st st-partial">partial</span> <span class="id">TERM-014</span>; terminal links that show their real address, and command marks for jumping between prompts <span class="st st-partial">partial</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; ZMODEM transfers in the terminal <span class="st st-partial">partial</span> <span class="id">XFER-101</span>; remembered passwords for SSH, now also with the system ssh on macOS and Linux <span class="st st-partial">partial</span> <span class="id">VAULT-101</span>; X11 right after installing XQuartz, without logging out <span class="st st-partial">partial</span> <span class="id">PROTO-005</span>; saving a host key no longer breaks a connection that opens at the same moment'''
+tgt = '''<strong>Arrivé le 1er&nbsp;décembre&nbsp;:</strong> un menu d’onglet (dupliquer, renommer, déconnecter en gardant l’onglet, fermer les autres onglets) et des onglets qui se réordonnent par glisser ou au clavier <span class="st st-partial">partiel</span> <span class="id">TERM-003</span>&nbsp;; des réglages de journalisation par session et l’enregistrement de la sortie dans un fichier ou en HTML <span class="st st-partial">partiel</span> <span class="id">TERM-014</span>&nbsp;; des liens dans le terminal qui montrent leur vraie adresse, et des marques de commande pour sauter d’une invite à l’autre <span class="st st-partial">partiel</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>&nbsp;; des transferts ZMODEM dans le terminal <span class="st st-partial">partiel</span> <span class="id">XFER-101</span>&nbsp;; des mots de passe mémorisés pour SSH, désormais aussi avec le ssh système sous macOS et Linux <span class="st st-partial">partiel</span> <span class="id">VAULT-101</span>&nbsp;; X11 juste après l’installation de XQuartz, sans fermer la session <span class="st st-partial">partiel</span> <span class="id">PROTO-005</span>&nbsp;; l’enregistrement d’une clé d’hôte ne fait plus échouer une connexion qui s’ouvre au même moment'''
 
 [segments.8b9d41912c4e]
 pages = ["roadmap"]
@@ -6043,11 +6151,11 @@ fact = true
 src = '''<strong>Snippets:</strong> <span class="st st-planned">planned</span> <span class="id">AUTO-001</span>.'''
 tgt = '''<strong>Extraits de commandes (snippets)&nbsp;:</strong> <span class="st st-planned">prévu</span> <span class="id">AUTO-001</span>.'''
 
-[segments.e4f191545f54]
+[segments.ba8b752470a6]
 pages = ["termius-alternative"]
 fact = true
-src = '''<strong>Port forwarding:</strong> the tunnel engine exists, its tool tab doesn't yet <span class="st st-partial">partial</span> <span class="id">TUN-001</span>.'''
-tgt = '''<strong>Redirection de ports&nbsp;:</strong> le moteur de tunnels existe, pas encore son onglet d’outil <span class="st st-partial">partiel</span> <span class="id">TUN-001</span>.'''
+src = '''<strong>Port forwarding:</strong> a Tunnels tab runs saved local, remote and SOCKS forwards, but not yet everything in its specification <span class="st st-partial">partial</span> <span class="id">TUN-001</span>.'''
+tgt = '''<strong>Redirection de ports&nbsp;:</strong> un onglet Tunnels exécute les redirections locales, distantes et SOCKS enregistrées, mais pas encore tout ce que prévoit sa spécification <span class="st st-partial">partiel</span> <span class="id">TUN-001</span>.'''
 
 [segments.f27db7fbbe30]
 pages = ["termius-alternative", "tabby-alternative"]
@@ -6270,11 +6378,11 @@ fact = true
 src = '''VBScript, JScript, PerlScript or Python <a href="#s-crt" class="src">[1]</a>'''
 tgt = '''VBScript, JScript, PerlScript ou Python <a href="#s-crt" class="src">[1]</a>'''
 
-[segments.5ee3f6a1a811]
+[segments.64c9e93f38c8]
 pages = ["securecrt-alternative"]
 fact = true
-src = '''None yet. Snippets and macros <span class="st st-planned">planned</span> <span class="id">AUTO-001</span>, login scripts <span class="st st-planned">planned</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-partial">partial</span> <span class="id">AUTO-002</span>'''
-tgt = '''Rien pour l’instant. Extraits et macros <span class="st st-planned">prévu</span> <span class="id">AUTO-001</span>, scripts de connexion <span class="st st-planned">prévu</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-partial">partiel</span> <span class="id">AUTO-002</span>'''
+src = '''No scripting yet. Snippets and macros <span class="st st-planned">planned</span> <span class="id">AUTO-001</span>, login scripts <span class="st st-planned">planned</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-partial">partial</span> <span class="id">AUTO-002</span>'''
+tgt = '''Pas encore de scripts. Extraits et macros <span class="st st-planned">prévu</span> <span class="id">AUTO-001</span>, scripts de connexion <span class="st st-planned">prévu</span> <span class="id">AUTO-107</span>, Run on N hosts <span class="st st-partial">partiel</span> <span class="id">AUTO-002</span>'''
 
 [segments.0906fc7b7604]
 pages = ["securecrt-alternative"]
@@ -6413,11 +6521,11 @@ fact = true
 src = "<strong>Workspaces:</strong> no snapshots or saved layouts; split panes don't resize yet."
 tgt = "<strong>Espaces de travail&nbsp;:</strong> ni instantanés ni dispositions enregistrées&nbsp;; les volets divisés ne se redimensionnent pas encore."
 
-[segments.e7232b0fbc33]
+[segments.e415db72bba1]
 pages = ["securecrt-alternative"]
 fact = true
-src = '''<strong>Protocols:</strong> no Telnet/TLS, no SSH-1, no embedded RDP (RDP opens in the system client); ZMODEM transfers are <span class="st st-partial">partial</span> <span class="id">XFER-101</span>, XMODEM isn't there yet.'''
-tgt = '''<strong>Protocoles :</strong> ni Telnet/TLS, ni SSH-1, ni RDP intégré (RDP s’ouvre dans le client du système) ; les transferts ZMODEM sont à l’état <span class="st st-partial">partiel</span> <span class="id">XFER-101</span>, et XMODEM n’existe pas encore.'''
+src = '''<strong>Protocols:</strong> no Telnet/TLS, no SSH-1, no embedded RDP (RDP opens in the system client; an RDP tab is an experiment behind a setting); ZMODEM transfers are <span class="st st-partial">partial</span> <span class="id">XFER-101</span>, XMODEM isn't there yet.'''
+tgt = '''<strong>Protocoles&nbsp;:</strong> ni Telnet/TLS, ni SSH-1, ni RDP intégré (RDP s’ouvre dans le client du système&nbsp;; un onglet RDP est une expérimentation activable dans les réglages)&nbsp;; les transferts ZMODEM sont à l’état <span class="st st-partial">partiel</span> <span class="id">XFER-101</span>, et XMODEM n’existe pas encore.'''
 
 [segments.82b83d0c104f]
 pages = ["securecrt-alternative"]
@@ -6496,11 +6604,11 @@ fact = true
 src = "Does MyXterm support scripting like SecureCRT?"
 tgt = "MyXterm gère-t-il les scripts comme SecureCRT&nbsp;?"
 
-[segments.20cc92a0e809]
+[segments.d228883491c0]
 pages = ["securecrt-alternative"]
 fact = true
-src = "Not yet. Snippets and macros, login scripts and Run on N hosts are planned. Today MyXterm offers typing into all panes of a tab, with production panes excluded unless you confirm."
-tgt = "Pas encore. Extraits et macros, scripts de connexion et Run on N hosts sont prévus. Aujourd’hui, MyXterm permet de saisir dans tous les volets d’un onglet, les volets de production étant exclus sauf confirmation."
+src = "Not yet. Snippets and macros and login scripts are planned. Today MyXterm offers typing into all panes of a tab, with production panes excluded unless you confirm, and running one command on many hosts with a preview and a canary host first."
+tgt = "Pas encore. Extraits, macros et scripts de connexion sont prévus. Aujourd’hui, MyXterm permet de saisir dans tous les volets d’un onglet, les volets de production étant exclus sauf confirmation, et d’exécuter une commande sur de nombreux hôtes avec un aperçu et un hôte canari d’abord."
 
 [segments.24b1142a709b]
 pages = ["securecrt-alternative"]
@@ -6873,11 +6981,11 @@ fact = true
 src = "Does MyXterm have scripting like Xshell?"
 tgt = "MyXterm a-t-il des scripts comme Xshell&nbsp;?"
 
-[segments.421a312b2aeb]
+[segments.86f7885dbe72]
 pages = ["xshell-alternative"]
 fact = true
-src = "Not yet. Macros, login scripts and Run on N hosts are planned. Today you can type into all panes of a tab at once, with production panes excluded unless you confirm."
-tgt = "Pas encore. Macros, scripts de connexion et Run on N hosts sont prévus. Aujourd’hui, vous pouvez saisir dans tous les volets d’un onglet à la fois, les volets de production étant exclus sauf confirmation."
+src = "Not yet. Macros and login scripts are planned. Today you can type into all panes of a tab at once, with production panes excluded unless you confirm, and run one command on many hosts with a preview and a canary host first."
+tgt = "Pas encore. Les macros et les scripts de connexion sont prévus. Aujourd’hui, vous pouvez saisir dans tous les volets d’un onglet à la fois, les volets de production étant exclus sauf confirmation, et exécuter une commande sur de nombreux hôtes avec un aperçu et un hôte canari d’abord."
 
 [segments.ce753ec50a1e]
 pages = ["xshell-alternative"]
@@ -7422,11 +7530,11 @@ fact = true
 src = "<strong>You need breadth</strong>: many protocols, ticketing or identity-provider integrations, privileged-access features."
 tgt = "<strong>Il vous faut de l’étendue</strong>&nbsp;: de nombreux protocoles, des intégrations avec les outils de tickets ou les fournisseurs d’identité, des fonctions d’accès à privilèges."
 
-[segments.26f2c9a631e7]
+[segments.5685d3952b6c]
 pages = ["remote-desktop-manager-alternative"]
 fact = true
-src = "<strong>Remote desktop is central.</strong> MyXterm doesn't embed RDP or VNC."
-tgt = "<strong>Le bureau à distance est central.</strong> MyXterm n’intègre ni RDP ni VNC."
+src = "<strong>Remote desktop is central.</strong> MyXterm doesn't embed RDP or VNC yet; an experimental RDP tab, off by default, is in the preview builds."
+tgt = "<strong>Le bureau à distance est central.</strong> MyXterm n’intègre pas encore RDP ni VNC&nbsp;; un onglet RDP expérimental, désactivé par défaut, figure dans les préversions."
 
 [segments.2324961d27c5]
 pages = ["remote-desktop-manager-alternative"]
@@ -9487,11 +9595,11 @@ fact = true
 src = "These pages are rendered from the Markdown files in the repository. Each one links to its source; when they differ, the repository is right."
 tgt = "Ces pages sont générées à partir des fichiers Markdown du dépôt. Chacune renvoie à sa source&nbsp;; en cas de différence, c’est le dépôt qui fait foi."
 
-[segments.05bcb5463f3a]
+[segments.7e51883e4274]
 pages = ["docs/index"]
 fact = true
-src = '''<a href="/docs/getting-started">Getting started</a><br/><span class="muted small">Build and run from source on macOS, Linux and Windows; demo mode; data locations; where to find proxies, Run command on hosts, SCP and RDP tabs; the developer gate.</span>'''
-tgt = '''<a href="/docs/getting-started">Prise en main</a><br/><span class="muted small">Compiler et lancer depuis les sources sur macOS, Linux et Windows&nbsp;; mode démo&nbsp;; emplacement des données&nbsp;; où trouver les proxys, Run command on hosts, SCP et les onglets RDP&nbsp;; les vérifications avant commit.</span>'''
+src = '''<a href="/docs/getting-started">Getting started</a><br/><span class="muted small">Build and run from source on macOS, Linux and Windows; demo mode; data locations; where to find proxies, Run command on hosts, SCP, X11, SSH keys, ZMODEM, session logs and RDP tabs; the developer gate.</span>'''
+tgt = '''<a href="/docs/getting-started">Prise en main</a><br/><span class="muted small">Compiler et lancer depuis les sources sur macOS, Linux et Windows&nbsp;; mode démo&nbsp;; emplacement des données&nbsp;; où trouver les proxys, Run command on hosts, SCP, X11, les clés SSH, ZMODEM, les journaux de session et les onglets RDP&nbsp;; les vérifications avant commit.</span>'''
 
 [segments.54e84f6e0ebd]
 pages = ["docs/index"]
@@ -9564,17 +9672,17 @@ fact = true
 src = "Getting started: build from source"
 tgt = "Prise en main&nbsp;: compiler depuis les sources"
 
-[segments.652e47f1715a]
+[segments.3ad8f5c3f345]
 pages = ["docs/getting-started"]
 fact = true
-src = '''Source: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a>, the README and <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, rendered at commit <code>cb364c8</code>.'''
-tgt = '''Source&nbsp;: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a>, le README et <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, générés au commit <code>cb364c8</code>.'''
+src = '''Source: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a>, the README and <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, rendered at commit <code>d3c5c87</code>.'''
+tgt = '''Source&nbsp;: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a>, le README et <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, générés au commit <code>d3c5c87</code>.'''
 
-[segments.204ee57ede6e]
+[segments.73ac13557938]
 pages = ["docs/getting-started"]
 fact = true
-src = "No signed release. Unsigned preview builds for some platforms, or build from source. Windows and Linux builds compile in CI; a Windows preview was started by hand on a clean Windows Server 2022, and Linux has not been tested by hand yet."
-tgt = "Aucune version signée. Des préversions non signées pour certaines plateformes, ou la compilation depuis les sources. Les builds Windows et Linux compilent en CI&nbsp;; une préversion Windows a été lancée à la main sur un Windows Server 2022 vierge, et Linux n’a pas encore été testé à la main."
+src = "No signed release. Unsigned preview builds for some platforms, or build from source. Windows and Linux builds compile in CI; a Windows preview was started by hand on a clean Windows Server 2022 and passed its self-check, and Linux has not been tested by hand yet."
+tgt = "Aucune version signée. Des préversions non signées pour certaines plateformes, ou la compilation depuis les sources. Les builds Windows et Linux compilent en CI&nbsp;; une préversion Windows a été lancée à la main sur un Windows Server 2022 vierge et a réussi son autovérification, et Linux n’a pas encore été testé à la main."
 
 [segments.6b499421dd2d]
 pages = ["docs/getting-started"]
@@ -9642,11 +9750,11 @@ fact = true
 src = "Newer features and where to find them"
 tgt = "Fonctions récentes et où les trouver"
 
-[segments.36b6d4e2a3b1]
+[segments.aa489967ac90]
 pages = ["docs/getting-started"]
 fact = true
-src = "As of 30 November 2026 these are on the main branch but in no preview build yet (the newest is from 28 November), so build from source to try them. They are tested in CI; on Windows and Linux they are not verified by hand."
-tgt = "Au 30 novembre 2026, elles sont sur la branche main mais dans aucune préversion pour l’instant (la plus récente date du 28 novembre)&nbsp;: compilez depuis les sources pour les essayer. Elles sont testées en CI&nbsp;; sous Windows et Linux, elles ne sont pas vérifiées à la main."
+src = '''As of 2 December 2026 every item below is in the preview builds on the <a href="/download">download page</a>. They are tested in CI; on Windows and Linux they are not verified by hand.'''
+tgt = '''Au 2 décembre 2026, tous les éléments ci-dessous figurent dans les préversions de la <a href="/download">page de téléchargement</a>. Ils sont testés en CI&nbsp;; sous Windows et Linux, ils ne sont pas vérifiés à la main.'''
 
 [segments.f9d06303f8d1]
 pages = ["docs/getting-started"]
@@ -9732,17 +9840,95 @@ fact = true
 src = '''The Files dock opens by itself only where SFTP works. On a router, switch or appliance without SFTP, open Files by hand: it switches to SCP mode for that connection <span class="st st-partial">partial</span> <span class="id">SFTP-002</span>. Folders can't be listed. Type a path, then <strong>Download</strong> (that file into your Downloads folder) or <strong>Upload files…</strong> (into that folder on the device). One file at a time, no folders. A file that already exists on the device is replaced only after you press <strong>Replace in place</strong>, because SCP can't write to a temporary name first.'''
 tgt = '''Le dock Files ne s’ouvre de lui-même que là où SFTP fonctionne. Sur un routeur, un commutateur ou une appliance sans SFTP, ouvrez Files à la main&nbsp;: il passe en mode SCP pour cette connexion <span class="st st-partial">partiel</span> <span class="id">SFTP-002</span>. Les dossiers ne peuvent pas être listés. Saisissez un chemin, puis <strong>Download</strong> (ce fichier dans votre dossier Téléchargements) ou <strong>Upload files…</strong> (dans ce dossier sur l’équipement). Un fichier à la fois, pas de dossiers. Un fichier qui existe déjà sur l’équipement n’est remplacé qu’après un appui sur <strong>Replace in place</strong>, car SCP ne peut pas d’abord écrire sous un nom temporaire.'''
 
-[segments.174a7e6439d3]
+[segments.f1120c47674a]
 pages = ["docs/getting-started"]
 fact = true
-src = "Terminal: clipboard from servers, clickable links"
-tgt = "Terminal&nbsp;: presse-papiers depuis les serveurs, liens cliquables"
+src = "Tabs: menu, rename, reorder"
+tgt = "Onglets&nbsp;: menu, renommage, réordonnancement"
 
-[segments.5cc77abef411]
+[segments.896346f552a3]
 pages = ["docs/getting-started"]
 fact = true
-src = "When tmux, vim or neovim on a server copies to the system clipboard (OSC 52), the text reaches your clipboard only right after you typed in that pane, up to 1 MB; programs still can't read your clipboard. ⌘-click (Ctrl-click on Windows and Linux) on an http or https address opens it in your browser; other schemes never open."
-tgt = "Quand tmux, vim ou neovim sur un serveur copie vers le presse-papiers système (OSC 52), le texte n’atteint votre presse-papiers que juste après une saisie dans ce volet, jusqu’à 1 Mo&nbsp;; les programmes ne peuvent toujours pas lire votre presse-papiers. ⌘-clic (Ctrl-clic sous Windows et Linux) sur une adresse http ou https l’ouvre dans votre navigateur&nbsp;; les autres schémas ne s’ouvrent jamais."
+src = '''Right-click a tab, or press <kbd>Shift+F10</kbd> on a focused tab, for what applies to it: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect and the close commands <span class="st st-partial">partial</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> ends the remote session but keeps the tab and its output; only <kbd>R</kbd> or the Reconnect button connects again. Drag a tab along the strip to reorder it, or use <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Shift+Alt+PgUp</kbd> / <kbd>PgDn</kbd> on Windows and Linux). A renamed tab keeps its PROD tag and real host name.'''
+tgt = '''Faites un clic droit sur un onglet, ou appuyez sur <kbd>Shift+F10</kbd> sur un onglet qui a le focus, pour ce qui le concerne&nbsp;: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect et les commandes de fermeture <span class="st st-partial">partiel</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> met fin à la session distante mais garde l’onglet et sa sortie&nbsp;; seuls <kbd>R</kbd> ou le bouton Reconnect rétablissent la connexion. Faites glisser un onglet le long de la barre pour le déplacer, ou utilisez <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Shift+Alt+PgUp</kbd> / <kbd>PgDn</kbd> sous Windows et Linux). Un onglet renommé garde son étiquette PROD et le vrai nom de l’hôte.'''
+
+[segments.b2f932e1bc90]
+pages = ["docs/getting-started"]
+fact = true
+src = "Session logs and Save output"
+tgt = "Journaux de session et Save output"
+
+[segments.dc87ff0dc41a]
+pages = ["docs/getting-started"]
+fact = true
+src = '''The session editor's <strong>Logging</strong> tab sets, per session, whether to log automatically, the folder, a file name template with a live preview (PuTTY-style <code>&amp;H &amp;Y &amp;M &amp;D</code> codes can be converted), new file or append, plain text or raw bytes, and timestamps <span class="st st-partial">partial</span> <span class="id">TERM-014</span>. <strong>Edit › Save output to file…</strong> and <strong>Save output as HTML…</strong> save the scrollback on demand. On PROD, turning automatic logging off or moving the log asks for a second Save.'''
+tgt = '''L’onglet <strong>Logging</strong> de l’éditeur de session règle, pour chaque session, la journalisation automatique ou non, le dossier, un modèle de nom de fichier avec aperçu en direct (les codes de style PuTTY <code>&amp;H &amp;Y &amp;M &amp;D</code> peuvent être convertis), nouveau fichier ou ajout, texte brut ou octets bruts, et les horodatages <span class="st st-partial">partiel</span> <span class="id">TERM-014</span>. <strong>Edit › Save output to file…</strong> et <strong>Save output as HTML…</strong> enregistrent l’historique de défilement à la demande. Sur PROD, désactiver la journalisation automatique ou déplacer le journal demande un second Save.'''
+
+[segments.abf688ed6265]
+pages = ["docs/getting-started"]
+fact = true
+src = "X11 forwarding"
+tgt = "Redirection X11"
+
+[segments.e691f3abb44e]
+pages = ["docs/getting-started"]
+fact = true
+src = '''Turn on <strong>X11 forwarding</strong> in a session's Advanced settings to show graphical programs from the server as windows here; it works with both SSH engines and is untrusted by default <span class="st st-partial">partial</span> <span class="id">SSH-018</span> <span class="id">PROTO-005</span>. You need a local X server: XQuartz on macOS (right after installing it, the pane offers <strong>Start XQuartz</strong>), your desktop's Xorg or XWayland on Linux, VcXsrv or X410 on Windows. The server needs <code>X11Forwarding yes</code> and <code>xauth</code>. Checked by hand from macOS with XQuartz to an Ubuntu server with both engines; Windows and Linux as the client are not checked yet. Details: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/X11_FORWARDING.md">X11_FORWARDING.md</a>.'''
+tgt = '''Activez <strong>X11 forwarding</strong> dans les réglages avancés (Advanced) d’une session pour afficher ici, sous forme de fenêtres, les programmes graphiques du serveur&nbsp;; cela fonctionne avec les deux moteurs SSH et c’est non approuvé (untrusted) par défaut <span class="st st-partial">partiel</span> <span class="id">SSH-018</span> <span class="id">PROTO-005</span>. Il vous faut un serveur X local&nbsp;: XQuartz sur macOS (juste après son installation, le volet propose <strong>Start XQuartz</strong>), le Xorg ou XWayland de votre bureau sous Linux, VcXsrv ou X410 sous Windows. Le serveur doit avoir <code>X11Forwarding yes</code> et <code>xauth</code>. Vérifié à la main depuis macOS avec XQuartz vers un serveur Ubuntu avec les deux moteurs&nbsp;; Windows et Linux comme client ne sont pas encore vérifiés. Détails&nbsp;: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/X11_FORWARDING.md">X11_FORWARDING.md</a>.'''
+
+[segments.df17cdd9cf22]
+pages = ["docs/getting-started"]
+fact = true
+src = "SSH keys and known hosts"
+tgt = "Clés SSH et hôtes connus"
+
+[segments.1e2b636c3fd7]
+pages = ["docs/getting-started"]
+fact = true
+src = '''<strong>Tools › SSH keys and known hosts</strong> (also in the palette) lists the keys in <code>~/.ssh</code> with their fingerprints, generates Ed25519 (default), ECDSA or RSA keys, shows the keys your SSH agent holds and lets you remove known-host entries after typing the last six characters of the fingerprint <span class="st st-partial">partial</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>. <strong>Deploy…</strong> on a key adds its public line to <code>authorized_keys</code> over an open built-in-engine SSH tab, like <code>ssh-copy-id</code>, after showing the exact line and the account it goes to.'''
+tgt = '''<strong>Tools › SSH keys and known hosts</strong> (aussi dans la palette) liste les clés de <code>~/.ssh</code> avec leurs empreintes, génère des clés Ed25519 (par défaut), ECDSA ou RSA, montre les clés que détient votre agent SSH et permet de supprimer des entrées d’hôtes connus après avoir saisi les six derniers caractères de l’empreinte <span class="st st-partial">partiel</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>. <strong>Deploy…</strong> sur une clé ajoute sa ligne publique à <code>authorized_keys</code> par un onglet SSH ouvert avec le moteur intégré, comme <code>ssh-copy-id</code>, après avoir montré la ligne exacte et le compte auquel elle est destinée.'''
+
+[segments.ab57c228b69c]
+pages = ["docs/getting-started"]
+fact = true
+src = "Remember a password"
+tgt = "Mémoriser un mot de passe"
+
+[segments.d548ebd2c1c6]
+pages = ["docs/getting-started"]
+fact = true
+src = '''The password card has <strong>Remember this password</strong>, never ticked by default <span class="st st-partial">partial</span> <span class="id">VAULT-101</span>. The password goes to the OS keychain only after the server accepted it, as a credential for exactly that host, and the next sign-in uses it. This works with the built-in engine and, on macOS and Linux, with the system ssh, which gets a stored password only when the host key is already in <code>known_hosts</code>. A password the server rejects is never sent again until you change it.'''
+tgt = '''La fiche de mot de passe propose <strong>Remember this password</strong>, jamais cochée par défaut <span class="st st-partial">partiel</span> <span class="id">VAULT-101</span>. Le mot de passe n’est placé dans le trousseau du système qu’après son acceptation par le serveur, comme identifiant pour cet hôte précis, et la connexion suivante l’utilise. Cela fonctionne avec le moteur intégré et, sous macOS et Linux, avec le ssh système, qui ne reçoit un mot de passe enregistré que si la clé d’hôte figure déjà dans <code>known_hosts</code>. Un mot de passe refusé par le serveur n’est plus jamais envoyé tant que vous ne l’avez pas modifié.'''
+
+[segments.448202496ece]
+pages = ["docs/getting-started"]
+fact = true
+src = "ZMODEM (sz and rz)"
+tgt = "ZMODEM (sz et rz)"
+
+[segments.df252321ad29]
+pages = ["docs/getting-started"]
+fact = true
+src = '''Run <code>sz file</code> on a server, switch or serial console and MyXterm offers, in the pane, to receive it; run <code>rz</code> and it offers to send files you choose <span class="st st-partial">partial</span> <span class="id">XFER-101</span>. It works in SSH, Telnet and serial tabs and in local shells on macOS and Linux, so no SFTP is needed. Nothing is saved until you accept; received files go to Downloads, never replace an existing file and never become executable. Ctrl+C or Cancel stops a transfer. XMODEM and YMODEM are not there yet. Details: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/ZMODEM.md">ZMODEM.md</a>.'''
+tgt = '''Lancez <code>sz file</code> sur un serveur, un switch ou une console série et MyXterm propose, dans le volet, de le recevoir&nbsp;; lancez <code>rz</code> et il propose d’envoyer les fichiers que vous choisissez <span class="st st-partial">partiel</span> <span class="id">XFER-101</span>. Cela fonctionne dans les onglets SSH, Telnet et série et dans les shells locaux sous macOS et Linux, sans besoin de SFTP. Rien n’est enregistré avant votre accord&nbsp;; les fichiers reçus vont dans Téléchargements, ne remplacent jamais un fichier existant et ne deviennent jamais exécutables. Ctrl+C ou Cancel arrête un transfert. XMODEM et YMODEM ne sont pas encore là. Détails&nbsp;: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/ZMODEM.md">ZMODEM.md</a>.'''
+
+[segments.4c3e3ceace73]
+pages = ["docs/getting-started"]
+fact = true
+src = "Terminal: links, command marks, clipboard from servers"
+tgt = "Terminal&nbsp;: liens, marques de commande, presse-papiers depuis les serveurs"
+
+[segments.fddef9a0ebae]
+pages = ["docs/getting-started"]
+fact = true
+src = "When tmux, vim or neovim on a server copies to the system clipboard (OSC 52), the text reaches your clipboard only right after you typed in that pane, up to 1 MB; programs still can't read your clipboard. ⌘-click (Ctrl-click on Windows and Linux) on an http or https address opens it in your browser."
+tgt = "Quand tmux, vim ou neovim sur un serveur copie vers le presse-papiers système (OSC 52), le texte n’atteint votre presse-papiers que juste après une saisie dans ce volet, jusqu’à 1&nbsp;Mo&nbsp;; les programmes ne peuvent toujours pas lire votre presse-papiers. ⌘-clic (Ctrl-clic sous Windows et Linux) sur une adresse http ou https l’ouvre dans votre navigateur."
+
+[segments.e9828b0881f0]
+pages = ["docs/getting-started"]
+fact = true
+src = '''Links that programs print with OSC 8 (<code>ls --hyperlink</code>, <code>gcc</code>, <code>git</code>) are underlined when you point at them, and a plate shows the real address before anything opens <span class="st st-partial">partial</span> <span class="id">TERM-008</span>. Links to other kinds of address open after a card that shows the whole address; <code>javascript:</code>, <code>data:</code> and similar never open. With shell integration (OSC 133), <kbd>⌘↑</kbd> / <kbd>⌘↓</kbd> (<kbd>Ctrl+Shift+PgUp</kbd> / <kbd>PgDn</kbd>) jump between prompts and the palette has <strong>Copy last command output</strong> <span class="st st-partial">partial</span> <span class="id">TERM-010</span>. Not yet in Windows local shells.'''
+tgt = '''Les liens que les programmes affichent avec OSC 8 (<code>ls --hyperlink</code>, <code>gcc</code>, <code>git</code>) sont soulignés au survol, et une plaque montre la vraie adresse avant toute ouverture <span class="st st-partial">partiel</span> <span class="id">TERM-008</span>. Les liens vers d’autres types d’adresse s’ouvrent après une fiche qui montre l’adresse complète&nbsp;; <code>javascript:</code>, <code>data:</code> et les liens similaires ne s’ouvrent jamais. Avec l’intégration du shell (OSC 133), <kbd>⌘↑</kbd> / <kbd>⌘↓</kbd> (<kbd>Ctrl+Shift+PgUp</kbd> / <kbd>PgDn</kbd>) sautent d’une invite à l’autre et la palette propose <strong>Copy last command output</strong> <span class="st st-partial">partiel</span> <span class="id">TERM-010</span>. Pas encore dans les shells locaux Windows.'''
 
 [segments.23557a27dcea]
 pages = ["docs/getting-started"]
@@ -9756,11 +9942,11 @@ fact = true
 src = "In the Connect box (⌘K or Ctrl+Shift+K), <code>rdp://user@host</code> or <code>vnc://host</code> opens an unsaved RDP or VNC session in the system client."
 tgt = "Dans la zone Connect (⌘K ou Ctrl+Shift+K), <code>rdp://user@host</code> ou <code>vnc://host</code> ouvre une session RDP ou VNC non enregistrée dans le client du système."
 
-[segments.1431dd0cac2e]
+[segments.3bf9744f47f9]
 pages = ["docs/getting-started"]
 fact = true
-src = "RDP inside a MyXterm tab is experimental and off by default: Settings &gt; Remote desktop &gt; <strong>Open RDP sessions in a tab (experimental)</strong>, or per session in the editor under <strong>Open in</strong>. The tab signs in inside the pane, needs Network Level Authentication unless the session allows TLS only, and runs in its own helper process, so a crash ends only that tab. Not on the main branch yet: clipboard (copy and paste is in review), drives, sound, several monitors, RD Gateway. Dictation and other synthetic typing now reach Windows consoles; that fix is checked by unit tests only, not yet on a live Windows server."
-tgt = "RDP dans un onglet MyXterm est expérimental et désactivé par défaut&nbsp;: Settings &gt; Remote desktop &gt; <strong>Open RDP sessions in a tab (experimental)</strong>, ou par session dans l’éditeur sous <strong>Open in</strong>. L’onglet gère la connexion dans le volet, exige Network Level Authentication sauf si la session autorise TLS seul, et tourne dans son propre processus auxiliaire, si bien qu’un plantage ne ferme que cet onglet. Pas encore sur la branche main&nbsp;: presse-papiers (le copier-coller est en relecture), lecteurs, son, plusieurs écrans, RD Gateway. La dictée et les autres saisies synthétiques atteignent désormais les consoles Windows&nbsp;; ce correctif n’est vérifié que par des tests unitaires, pas encore sur un vrai serveur Windows."
+src = "RDP inside a MyXterm tab is experimental and off by default: Settings &gt; Remote desktop &gt; <strong>Open RDP sessions in a tab (experimental)</strong>, or per session in the editor under <strong>Open in</strong>. The tab signs in inside the pane, needs Network Level Authentication unless the session allows TLS only, and runs in its own helper process, so a crash ends only that tab. Not on the main branch yet: clipboard (copy and paste is in review), drives, sound, several monitors, RD Gateway. Dictation and other synthetic typing reach Windows consoles (checked on a Windows Server 2022 lab machine on 30 November). In the Linux packages only the .tar.gz carries the RDP helper so far."
+tgt = "RDP dans un onglet MyXterm est expérimental et désactivé par défaut&nbsp;: Settings &gt; Remote desktop &gt; <strong>Open RDP sessions in a tab (experimental)</strong>, ou par session dans l’éditeur sous <strong>Open in</strong>. L’onglet gère la connexion dans le volet, exige Network Level Authentication sauf si la session autorise TLS seul, et tourne dans son propre processus auxiliaire, si bien qu’un plantage ne ferme que cet onglet. Pas encore sur la branche main&nbsp;: presse-papiers (le copier-coller est en relecture), lecteurs, son, plusieurs écrans, RD Gateway. La dictée et les autres saisies synthétiques atteignent les consoles Windows (vérifié sur une machine de labo Windows Server 2022 le 30 novembre). Parmi les paquets Linux, seul le .tar.gz contient pour l’instant l’auxiliaire RDP."
 
 [segments.a090f2a4bfd3]
 pages = ["docs/getting-started"]
@@ -9780,11 +9966,11 @@ fact = true
 src = "Microsoft Store package"
 tgt = "Paquet Microsoft Store"
 
-[segments.5d7735dc32f9]
+[segments.988d4eb27fdb]
 pages = ["docs/getting-started"]
 fact = true
-src = "The release workflow also builds an MSIX package for the Microsoft Store. MyXterm is not in the Store yet: the package has not been submitted or certified. Inside that package the built-in updater is off and portable mode can't switch on."
-tgt = "Le workflow de publication construit aussi un paquet MSIX pour le Microsoft Store. MyXterm n’est pas encore dans le Store&nbsp;: le paquet n’a été ni soumis ni certifié. Dans ce paquet, le système de mise à jour intégré est désactivé et le mode portable ne peut pas s’activer."
+src = "The release workflow also builds an MSIX package for the Microsoft Store, and the name MyXterm is reserved there. MyXterm is not in the Store yet: the package has not been submitted or certified. Inside that package the built-in updater is off and portable mode can't switch on."
+tgt = "Le workflow de publication construit aussi un paquet MSIX pour le Microsoft Store, où le nom MyXterm est réservé. MyXterm n’est pas encore dans le Store&nbsp;: le paquet n’a été ni soumis ni certifié. Dans ce paquet, le système de mise à jour intégré est désactivé et le mode portable ne peut pas s’activer."
 
 [segments.535e52e4a261]
 pages = ["docs/getting-started"]
@@ -9875,17 +10061,17 @@ fact = true
 src = "Features and status"
 tgt = "Fonctions et état"
 
-[segments.bea6fd8e9032]
+[segments.ccadd0b804ae]
 pages = ["docs/features"]
 fact = true
-src = '''Sources: <a href="https://github.com/adramelech/MyXterm/blob/main/README.md">README.md</a> (what works today), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/PROJECT_STATUS.md">docs/PROJECT_STATUS.md</a> (generated numbers) and <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a> (every feature, with acceptance criteria), rendered at commit <code>cb364c8</code>. The repository is always more current than this page.'''
-tgt = '''Sources&nbsp;: <a href="https://github.com/adramelech/MyXterm/blob/main/README.md">README.md</a> (ce qui fonctionne aujourd’hui), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/PROJECT_STATUS.md">docs/PROJECT_STATUS.md</a> (chiffres générés) et <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a> (chaque fonction, avec ses critères d’acceptation), générés au commit <code>cb364c8</code>. Le dépôt est toujours plus à jour que cette page.'''
+src = '''Sources: <a href="https://github.com/adramelech/MyXterm/blob/main/README.md">README.md</a> (what works today), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/PROJECT_STATUS.md">docs/PROJECT_STATUS.md</a> (generated numbers) and <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a> (every feature, with acceptance criteria), rendered at commit <code>d3c5c87</code>. The repository is always more current than this page.'''
+tgt = '''Sources&nbsp;: <a href="https://github.com/adramelech/MyXterm/blob/main/README.md">README.md</a> (ce qui fonctionne aujourd’hui), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/PROJECT_STATUS.md">docs/PROJECT_STATUS.md</a> (chiffres générés) et <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a> (chaque fonction, avec ses critères d’acceptation), générés au commit <code>d3c5c87</code>. Le dépôt est toujours plus à jour que cette page.'''
 
-[segments.3afb0e8e7a32]
+[segments.385c72bbaae0]
 pages = ["docs/features"]
 fact = true
-src = "MyXterm tracks 200 features with acceptance criteria. At the commit above, 1 is implemented (portable mode for the Windows and Linux archives), 66 are partial (working in the app on macOS, not yet meeting their full spec), 1 is in progress and 132 are planned; none is verified yet."
-tgt = "MyXterm suit 200&nbsp;fonctions avec des critères d’acceptation. Au commit ci-dessus, 1 est implémentée (le mode portable des archives Windows et Linux), 66 sont partielles (elles fonctionnent dans l’application sur macOS sans encore remplir toute leur spécification), 1 est en cours et 132 sont prévues&nbsp;; aucune n’est encore vérifiée."
+src = "MyXterm tracks 210 features with acceptance criteria. At the commit above, 1 is implemented (portable mode for the Windows and Linux archives), 73 are partial (working in the app on macOS, not yet meeting their full spec), 1 is in progress and 135 are planned; none is verified yet."
+tgt = "MyXterm suit 210&nbsp;fonctions avec des critères d’acceptation. Au commit ci-dessus, 1 est implémentée (le mode portable des archives Windows et Linux), 73 sont partielles (elles fonctionnent dans l’application sur macOS sans encore remplir toute leur spécification), 1 est en cours et 135 sont prévues&nbsp;; aucune n’est encore vérifiée."
 
 [segments.b0640f0fc460]
 pages = ["docs/features"]
@@ -9893,11 +10079,11 @@ fact = true
 src = "Numbers"
 tgt = "Chiffres"
 
-[segments.5c9a8c82401f]
+[segments.0d3af830d780]
 pages = ["docs/features"]
 fact = true
-src = "Generated by <code>cargo xtask status</code> from <code>features.toml</code>; CI fails when they are stale. <q>Verified</q> means implemented and its tests pass on every applicable platform, so 0&nbsp;% verified is the honest state of a pre-alpha with nothing tested by hand on Windows or Linux yet."
-tgt = "Générés par <code>cargo xtask status</code> à partir de <code>features.toml</code>&nbsp;; la CI échoue quand ils ne sont plus à jour. <q>Vérifiée</q> signifie implémentée et dont les tests passent sur toutes les plateformes concernées&nbsp;: 0&nbsp;% de fonctions vérifiées est donc l’état honnête d’une pré-alpha que personne n’a encore testée à la main sur Windows ni sur Linux."
+src = "Generated by <code>cargo xtask status</code> from <code>features.toml</code>; CI fails when they are stale. <q>Verified</q> means implemented and its tests pass on every applicable platform, so 0&nbsp;% verified is the honest state of a pre-alpha with only first checks by hand on Windows and none on Linux yet."
+tgt = "Générés par <code>cargo xtask status</code> à partir de <code>features.toml</code>&nbsp;; la CI échoue quand ils ne sont plus à jour. <q>Vérifiée</q> signifie implémentée et dont les tests passent sur toutes les plateformes concernées&nbsp;: 0&nbsp;% de fonctions vérifiées est donc l’état honnête d’une pré-alpha qui n’a encore eu que de premières vérifications à la main sous Windows, et aucune sous Linux."
 
 [segments.f95a7037a9bd]
 pages = ["docs/features"]
@@ -9953,17 +10139,17 @@ fact = true
 src = "P0 (v1.0)"
 tgt = "P0 (v1.0)"
 
-[segments.e3d6c4d4599e]
+[segments.ad48ff99415b]
 pages = ["docs/features"]
 fact = true
-src = "94"
-tgt = "94"
+src = "95"
+tgt = "95"
 
-[segments.76a50887d8f1]
+[segments.86e501496586]
 pages = ["docs/features"]
 fact = true
-src = "36"
-tgt = "36"
+src = "34"
+tgt = "34"
 
 [segments.6b86b273ff34]
 pages = ["docs/features"]
@@ -9971,11 +10157,11 @@ fact = true
 src = "1"
 tgt = "1"
 
-[segments.c837649cce43]
+[segments.39fa9ec190ee]
 pages = ["docs/features"]
 fact = true
-src = "57"
-tgt = "57"
+src = "60"
+tgt = "60"
 
 [segments.5feceb66ffc8]
 pages = ["docs/features"]
@@ -9989,23 +10175,17 @@ fact = true
 src = "P1"
 tgt = "P1"
 
-[segments.49d180ecf561]
+[segments.872261620421]
 pages = ["docs/features"]
 fact = true
-src = "67"
-tgt = "67"
+src = "72"
+tgt = "72"
 
-[segments.6208ef0f7750]
+[segments.4fc82b26aecb]
 pages = ["docs/features"]
 fact = true
-src = "58"
-tgt = "58"
-
-[segments.2c624232cdd2]
-pages = ["docs/features"]
-fact = true
-src = "8"
-tgt = "8"
+src = "11"
+tgt = "11"
 
 [segments.acbbb742c752]
 pages = ["docs/features"]
@@ -10013,17 +10193,23 @@ fact = true
 src = "P2"
 tgt = "P2"
 
-[segments.0b918943df09]
+[segments.44cb730c4204]
 pages = ["docs/features"]
 fact = true
-src = "39"
-tgt = "39"
+src = "43"
+tgt = "43"
 
-[segments.aea92132c4cb]
+[segments.3d914f9348c9]
 pages = ["docs/features"]
 fact = true
-src = "38"
-tgt = "38"
+src = "41"
+tgt = "41"
+
+[segments.d4735e3a265e]
+pages = ["docs/features"]
+fact = true
+src = "2"
+tgt = "2"
 
 [segments.a52ace420f21]
 pages = ["docs/features"]
@@ -10031,29 +10217,29 @@ fact = true
 src = "All"
 tgt = "Toutes"
 
-[segments.27badc983df1]
+[segments.d29d53701d3c]
 pages = ["docs/features"]
 fact = true
-src = "200"
-tgt = "200"
+src = "210"
+tgt = "210"
 
-[segments.dbb1ded63bc7]
+[segments.13671077b66a]
 pages = ["docs/features"]
 fact = true
-src = "132"
-tgt = "132"
+src = "135"
+tgt = "135"
 
-[segments.3ada92f28b4c]
+[segments.96061e92f58e]
 pages = ["docs/features"]
 fact = true
-src = "66"
-tgt = "66"
+src = "73"
+tgt = "73"
 
-[segments.a0e85470fbb8]
+[segments.cda5b73709b2]
 pages = ["docs/features"]
 fact = true
-src = "Regression requirements (<code>bugs.toml</code>): 60 tracked: 56 not implemented, 2 implemented, 2 passing. Defects: 0 MyXterm defects (BUG-*) recorded."
-tgt = "Exigences de non-régression (<code>bugs.toml</code>)&nbsp;: 60 suivies&nbsp;: 56 non implémentées, 2 implémentées, 2 réussies. Défauts&nbsp;: 0 défaut MyXterm (BUG-*) enregistré."
+src = "Regression requirements (<code>bugs.toml</code>): 63 tracked: 57 not implemented, 2 implemented, 4 passing. Defects: 1 MyXterm defect (BUG-*) recorded, and it is fixed."
+tgt = "Exigences de non-régression (<code>bugs.toml</code>)&nbsp;: 63 suivies&nbsp;: 57 non implémentées, 2 implémentées, 4 réussies. Défauts&nbsp;: 1 défaut MyXterm (BUG-*) enregistré, et il est corrigé."
 
 [segments.34bcc5b47d8d]
 pages = ["docs/features"]
@@ -10067,17 +10253,41 @@ fact = true
 src = "GPU-rendered terminal, local shells (zsh, bash, fish, PowerShell, WSL detection), tabs and split panes."
 tgt = "Terminal rendu par le GPU, shells locaux (zsh, bash, fish, PowerShell, détection de WSL), onglets et volets divisés."
 
+[segments.094eb65cd5b9]
+pages = ["docs/features"]
+fact = true
+src = "A tab menu (rename, duplicate, disconnect but keep the tab, close other tabs, copy the SSH command); tabs reorder by drag or by keys."
+tgt = "Un menu d’onglet (renommer, dupliquer, déconnecter en gardant l’onglet, fermer les autres onglets, copier la commande SSH)&nbsp;; les onglets se réordonnent par glisser ou au clavier."
+
 [segments.7ed3b07cc944]
 pages = ["docs/features"]
 fact = true
 src = "Scrollback search, a paste guard (always on for PROD), working-directory tracking, per-pane font zoom."
 tgt = "Recherche dans l’historique de défilement, protection du collage (toujours active pour PROD), suivi du répertoire de travail, zoom de police par volet."
 
+[segments.60fef63c1a6f]
+pages = ["docs/features"]
+fact = true
+src = "Links that programs print (OSC 8) show their real address before anything opens; command marks (OSC 133) jump between prompts and copy the last command's output."
+tgt = "Les liens que les programmes affichent (OSC 8) montrent leur vraie adresse avant toute ouverture&nbsp;; les marques de commande (OSC 133) permettent de sauter d’une invite à l’autre et de copier la sortie de la dernière commande."
+
 [segments.a22654695122]
 pages = ["docs/features"]
 fact = true
 src = "Programs on a server can copy to your clipboard (OSC 52) only right after you typed in that pane; ⌘-click or Ctrl-click opens web addresses."
 tgt = "Les programmes d’un serveur ne peuvent copier vers votre presse-papiers (OSC 52) que juste après une saisie dans ce volet&nbsp;; ⌘-clic ou Ctrl-clic ouvre les adresses web."
+
+[segments.54099ce56a42]
+pages = ["docs/features"]
+fact = true
+src = "Session logging with per-session settings (folder, file name template, append or new file, timestamps), and Save output to a text or HTML file."
+tgt = "Journalisation des sessions avec réglages par session (dossier, modèle de nom de fichier, ajout ou nouveau fichier, horodatages), et Save output vers un fichier texte ou HTML."
+
+[segments.dce328133b48]
+pages = ["docs/features"]
+fact = true
+src = "Output highlighting: errors, warnings, state changes and addresses."
+tgt = "Mise en évidence de la sortie&nbsp;: erreurs, avertissements, changements d’état et adresses."
 
 [segments.245b859a632a]
 pages = ["docs/features"]
@@ -10103,6 +10313,24 @@ fact = true
 src = "SOCKS5, HTTP CONNECT and proxy-command proxies in front of the first hop; a failed proxy never falls back to a direct connection."
 tgt = "Proxys SOCKS5, HTTP CONNECT et commandes proxy devant le premier saut&nbsp;; un proxy en échec ne se rabat jamais sur une connexion directe."
 
+[segments.871c3c992dbb]
+pages = ["docs/features"]
+fact = true
+src = "X11 forwarding in both SSH engines, untrusted by default; MyXterm finds the local X server (XQuartz, Xorg or XWayland, WSLg, VcXsrv)."
+tgt = "Redirection X11 dans les deux moteurs SSH, non approuvée par défaut&nbsp;; MyXterm trouve le serveur X local (XQuartz, Xorg ou XWayland, WSLg, VcXsrv)."
+
+[segments.0d43a5533c6a]
+pages = ["docs/features"]
+fact = true
+src = "An SSH keys tab: your keys with fingerprints, Ed25519, ECDSA and RSA key generation, the agent's keys, a known-hosts manager, and deploying a public key to a host (like <code>ssh-copy-id</code>)."
+tgt = "Un onglet des clés SSH&nbsp;: vos clés avec leurs empreintes, génération de clés Ed25519, ECDSA et RSA, les clés de l’agent, un gestionnaire d’hôtes connus, et le déploiement d’une clé publique sur un hôte (comme <code>ssh-copy-id</code>)."
+
+[segments.6da6a5683fb1]
+pages = ["docs/features"]
+fact = true
+src = "Remember this password: stored in the OS keychain only after the server accepted it, with the built-in engine and, on macOS and Linux, with the system ssh."
+tgt = "Remember this password&nbsp;: stocké dans le trousseau du système seulement après son acceptation par le serveur, avec le moteur intégré et, sous macOS et Linux, avec le ssh système."
+
 [segments.416fbe4e0ae6]
 pages = ["docs/features"]
 fact = true
@@ -10121,17 +10349,23 @@ fact = true
 src = "A two-panel Commander (local and remote, Total Commander style)."
 tgt = "Un Commander à deux panneaux (local et distant, à la manière de Total Commander)."
 
-[segments.7aeeef2de0a9]
+[segments.778e9968c504]
 pages = ["docs/features"]
 fact = true
-src = "Verified transfers: temporary file plus atomic rename, SHA-256 check, success only after verification. Conflict cards with apply-to-all."
-tgt = "Transferts vérifiés&nbsp;: fichier temporaire puis renommage atomique, contrôle SHA-256, succès annoncé seulement après vérification. Fiches de conflit avec «&nbsp;appliquer à tous&nbsp;»."
+src = '''Verified transfers: temporary file plus atomic rename, SHA-256 check, success only after verification. Conflict cards with apply-to-all. Uploads keep more data in flight on distant servers, and slow links no longer fail with a timeout (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/performance/SFTP_SCALE_2026-11-30.md">results next to OpenSSH</a>).'''
+tgt = '''Transferts vérifiés&nbsp;: fichier temporaire puis renommage atomique, contrôle SHA-256, succès annoncé seulement après vérification. Fiches de conflit avec «&nbsp;appliquer à tous&nbsp;». Les envois gardent davantage de données en vol vers les serveurs lointains, et les liaisons lentes n’échouent plus sur un délai dépassé (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/performance/SFTP_SCALE_2026-11-30.md">résultats comparés à OpenSSH</a>).'''
 
 [segments.4d958fb06ee6]
 pages = ["docs/features"]
 fact = true
 src = "SCP mode for devices without SFTP: one file at a time by typed path, no folder browsing."
 tgt = "Mode SCP pour les équipements sans SFTP&nbsp;: un fichier à la fois par chemin saisi, sans navigation dans les dossiers."
+
+[segments.6b5cade6cc85]
+pages = ["docs/features"]
+fact = true
+src = "ZMODEM in the terminal: <code>sz</code> and <code>rz</code> in SSH, Telnet and serial tabs, no SFTP needed (XMODEM and YMODEM not yet)."
+tgt = "ZMODEM dans le terminal&nbsp;: <code>sz</code> et <code>rz</code> dans les onglets SSH, Telnet et série, sans besoin de SFTP (XMODEM et YMODEM pas encore)."
 
 [segments.537acb0c7c8b]
 pages = ["docs/features"]
@@ -10211,17 +10445,17 @@ fact = true
 src = "Searchable settings, toasts, JetBrains Mono bundled."
 tgt = "Réglages avec recherche, notifications (toasts), police JetBrains Mono incluse."
 
+[segments.2d038664eead]
+pages = ["docs/features"]
+fact = true
+src = "An update check that is off until you agree; preview builds are never offered as updates."
+tgt = "Une vérification des mises à jour désactivée tant que vous ne l’avez pas acceptée&nbsp;; les préversions ne sont jamais proposées comme mises à jour."
+
 [segments.8c3d6d42bdf6]
 pages = ["docs/features"]
 fact = true
 src = "Portable mode for the Windows <code>.zip</code> and the Linux <code>.tar.gz</code>: data in a folder next to the program (checked in CI, not by hand)."
 tgt = "Mode portable pour le <code>.zip</code> Windows et le <code>.tar.gz</code> Linux&nbsp;: données dans un dossier à côté du programme (vérifié en CI, pas à la main)."
-
-[segments.0cb17220ed7d]
-pages = ["docs/features"]
-fact = true
-src = '''Session logging and output highlighting (first slices, see the <a href="/docs/changelog">changelog</a>).'''
-tgt = '''Journalisation des sessions et surlignage de la sortie (premières étapes, voir le <a href="/docs/changelog">journal des modifications</a>).'''
 
 [segments.4320e890e0a5]
 pages = ["docs/features"]
@@ -10583,11 +10817,11 @@ fact = true
 src = "Network-appliance profiles (pagers, prompts, SCP-only, highlighting)"
 tgt = "Profils d’équipements réseau (pagers, invites, SCP seul, surlignage)"
 
-[segments.3220f84dc54e]
+[segments.f33e68d8607f]
 pages = ["docs/features"]
 fact = true
-src = '''automation <span class="muted small">(7: 2 partial, 5 planned)</span>'''
-tgt = '''automation <span class="muted small">(7&nbsp;: 2 partielles, 5 prévues)</span>'''
+src = '''automation <span class="muted small">(8: 2 partial, 6 planned)</span>'''
+tgt = '''automation <span class="muted small">(8&nbsp;: 2 partielles, 6 prévues)</span>'''
 
 [segments.43e4259cb542]
 pages = ["docs/features"]
@@ -10618,6 +10852,18 @@ pages = ["docs/features"]
 fact = true
 src = "Live broadcast input with safeguards (ships after AUTO-002)"
 tgt = "Saisie diffusée en direct avec garde-fous (livrée après AUTO-002)"
+
+[segments.1872810e6ef2]
+pages = ["docs/features"]
+fact = true
+src = "AUTO-108"
+tgt = "AUTO-108"
+
+[segments.4c8829ca1dbf]
+pages = ["docs/features"]
+fact = true
+src = '''Broadcast membership: per-pane include/exclude toggle, broadcast across tabs or a selected set of sessions, "paste to focused only" override'''
+tgt = "Appartenance à la diffusion&nbsp;: bascule inclure/exclure par volet, diffusion à travers les onglets ou vers un ensemble choisi de sessions, option «&nbsp;coller dans le volet actif seulement&nbsp;»"
 
 [segments.ecad64f563e9]
 pages = ["docs/features"]
@@ -10847,11 +11093,11 @@ fact = true
 src = "Plugin system (capability-based, isolated)"
 tgt = "Système de plugins (fondé sur des capacités, isolé)"
 
-[segments.fb800e2c2685]
+[segments.72d9cf60de14]
 pages = ["docs/features"]
 fact = true
-src = '''files <span class="muted small">(15: 7 partial, 8 planned)</span>'''
-tgt = '''files <span class="muted small">(15&nbsp;: 7 partielles, 8 prévues)</span>'''
+src = '''files <span class="muted small">(15: 8 partial, 7 planned)</span>'''
+tgt = '''files <span class="muted small">(15&nbsp;: 8 partielles, 7 prévues)</span>'''
 
 [segments.cd5f4cb13875]
 pages = ["docs/features"]
@@ -11087,11 +11333,11 @@ fact = true
 src = "Remote monitoring (separate channel, capability discovery)"
 tgt = "Supervision à distance (canal séparé, découverte des capacités)"
 
-[segments.f17dea14d72b]
+[segments.0f3619701aa8]
 pages = ["docs/features"]
 fact = true
-src = '''protocols <span class="muted small">(12: 3 partial, 9 planned)</span>'''
-tgt = '''protocols <span class="muted small">(12&nbsp;: 3 partielles, 9 prévues)</span>'''
+src = '''protocols <span class="muted small">(16: 4 partial, 12 planned)</span>'''
+tgt = '''protocols <span class="muted small">(16&nbsp;: 4 partielles, 12 prévues)</span>'''
 
 [segments.2fe93435b93c]
 pages = ["docs/features"]
@@ -11146,6 +11392,30 @@ pages = ["docs/features"]
 fact = true
 src = "Container and Kubernetes exec sessions (docker/podman exec, kubectl exec; hop chain shows host › container/namespace)"
 tgt = "Sessions exec dans des conteneurs et Kubernetes (docker/podman exec, kubectl exec&nbsp;; la chaîne de rebonds affiche hôte › conteneur/namespace)"
+
+[segments.e0def05d8665]
+pages = ["docs/features"]
+fact = true
+src = "PROTO-105"
+tgt = "PROTO-105"
+
+[segments.4d270d93fe93]
+pages = ["docs/features"]
+fact = true
+src = '''RDP display handling: dynamic resolution on resize, DPI scaling, "use all monitors" / selected monitors, full-screen per monitor'''
+tgt = "Gestion de l’affichage RDP&nbsp;: résolution dynamique au redimensionnement, mise à l’échelle DPI, «&nbsp;utiliser tous les écrans&nbsp;» / écrans choisis, plein écran par écran"
+
+[segments.8d4d349d74b1]
+pages = ["docs/features"]
+fact = true
+src = "PROTO-106"
+tgt = "PROTO-106"
+
+[segments.612c9e523283]
+pages = ["docs/features"]
+fact = true
+src = "RD Gateway (MS-TSGU) and RDP-over-SSH-jump in the tab"
+tgt = "RD Gateway (MS-TSGU) et RDP via rebond SSH dans l’onglet"
 
 [segments.77322dfd0b2d]
 pages = ["docs/features"]
@@ -11242,6 +11512,30 @@ pages = ["docs/features"]
 fact = true
 src = "Azure Virtual Desktop / Entra ID web-account authentication for RDP"
 tgt = "Authentification par compte web Azure Virtual Desktop / Entra ID pour RDP"
+
+[segments.b31436839ab3]
+pages = ["docs/features"]
+fact = true
+src = "PROTO-107"
+tgt = "PROTO-107"
+
+[segments.8d8f0dd7691d]
+pages = ["docs/features"]
+fact = true
+src = "RDP device redirection: drive folders, audio playback/capture, clipboard files (USB later, if at all)"
+tgt = "Redirection de périphériques RDP&nbsp;: dossiers de lecteurs, lecture/capture audio, fichiers du presse-papiers (USB plus tard, si jamais)"
+
+[segments.753e6e74eede]
+pages = ["docs/features"]
+fact = true
+src = "PROTO-108"
+tgt = "PROTO-108"
+
+[segments.03e69bcaf573]
+pages = ["docs/features"]
+fact = true
+src = "SPICE and X2Go sessions via external clients (structured args)"
+tgt = "Sessions SPICE et X2Go via des clients externes (arguments structurés)"
 
 [segments.4c1326985a7f]
 pages = ["docs/features"]
@@ -11363,11 +11657,11 @@ fact = true
 src = "Unified search (sessions, notes, tags, snippets, tunnels, workspaces, logs)"
 tgt = "Recherche unifiée (sessions, notes, étiquettes, extraits, tunnels, espaces de travail, journaux)"
 
-[segments.e4c1e22efa74]
+[segments.231713664b98]
 pages = ["docs/features"]
 fact = true
-src = '''serial <span class="muted small">(2: 1 partial, 1 planned)</span>'''
-tgt = '''serial <span class="muted small">(2&nbsp;: 1 partielle, 1 prévue)</span>'''
+src = '''serial <span class="muted small">(3: 1 partial, 2 planned)</span>'''
+tgt = '''serial <span class="muted small">(3&nbsp;: 1 partielle, 2 prévues)</span>'''
 
 [segments.b86a3436183f]
 pages = ["docs/features"]
@@ -11398,6 +11692,18 @@ pages = ["docs/features"]
 fact = true
 src = "Serial over named pipe / Unix socket / pty (VM consoles: Hyper-V, VMware, QEMU, virtual COM)"
 tgt = "Série par tube nommé / socket Unix / pty (consoles de VM&nbsp;: Hyper-V, VMware, QEMU, COM virtuel)"
+
+[segments.5d542ee52e89]
+pages = ["docs/features"]
+fact = true
+src = "SER-102"
+tgt = "SER-102"
+
+[segments.5e686df77e02]
+pages = ["docs/features"]
+fact = true
+src = "Serial line mode and modem lines: local line editing with history, custom (non-standard) baud rates, manual RTS/DTR toggles and live CTS/DSR/DCD indicators"
+tgt = "Mode ligne série et lignes modem&nbsp;: édition de ligne locale avec historique, débits personnalisés (non standard), bascules RTS/DTR manuelles et indicateurs CTS/DSR/DCD en direct"
 
 [segments.c4ccd92eaf80]
 pages = ["docs/features"]
@@ -11435,11 +11741,11 @@ fact = true
 src = "Embedded ephemeral SFTP server (key-only, loopback by default, LAN opt-in, auto-stop timer)"
 tgt = "Serveur SFTP éphémère intégré (clés uniquement, boucle locale par défaut, réseau local sur demande, arrêt automatique minuté)"
 
-[segments.d03e9617b00a]
+[segments.9b98b9dd7a5c]
 pages = ["docs/features"]
 fact = true
-src = '''sessions <span class="muted small">(28: 8 partial, 20 planned)</span>'''
-tgt = '''sessions <span class="muted small">(28&nbsp;: 8 partielles, 20 prévues)</span>'''
+src = '''sessions <span class="muted small">(29: 8 partial, 21 planned)</span>'''
+tgt = '''sessions <span class="muted small">(29&nbsp;: 8 partielles, 21 prévues)</span>'''
 
 [segments.0561fe269694]
 pages = ["docs/features"]
@@ -11783,6 +12089,18 @@ fact = true
 src = "Import RDCMan (.rdg), iTerm2 profiles, and .rdp / .vnc / .vncloc files as sessions, keeping groups"
 tgt = "Import de RDCMan (.rdg), des profils iTerm2 et des fichiers .rdp / .vnc / .vncloc comme sessions, en conservant les groupes"
 
+[segments.427d52dd7fc3]
+pages = ["docs/features"]
+fact = true
+src = "SESS-121"
+tgt = "SESS-121"
+
+[segments.55d8524c4898]
+pages = ["docs/features"]
+fact = true
+src = "Import Windows Terminal profiles (settings.json) and Xshell (.xsh) sessions"
+tgt = "Import des profils Windows Terminal (settings.json) et des sessions Xshell (.xsh)"
+
 [segments.cee75b4daf23]
 pages = ["docs/features"]
 fact = true
@@ -11807,11 +12125,11 @@ fact = true
 src = "Open terminal here: from a Files folder, open a new pane on the bound host in that directory (or cd the bound pane via paste guard)"
 tgt = "Ouvrir un terminal ici&nbsp;: depuis un dossier de Files, ouvrir un nouveau volet sur l’hôte lié dans ce répertoire (ou faire un cd dans le volet lié par la protection du collage)"
 
-[segments.b408633846ee]
+[segments.91ef10fdc855]
 pages = ["docs/features"]
 fact = true
-src = '''ssh <span class="muted small">(30: 14 partial, 16 planned)</span>'''
-tgt = '''ssh <span class="muted small">(30&nbsp;: 14 partielles, 16 prévues)</span>'''
+src = '''ssh <span class="muted small">(30: 17 partial, 13 planned)</span>'''
+tgt = '''ssh <span class="muted small">(30&nbsp;: 17 partielles, 13 prévues)</span>'''
 
 [segments.619bdde61848]
 pages = ["docs/features"]
@@ -12179,11 +12497,11 @@ fact = true
 src = "Jump-host failover: ordered alternative bastions per session/folder, tried in order, each hop verified; the identity strip shows the bastion actually used"
 tgt = "Bascule entre hôtes de rebond&nbsp;: bastions de remplacement ordonnés par session ou dossier, essayés dans l’ordre, chaque rebond vérifié&nbsp;; le bandeau d’identité montre le bastion réellement utilisé"
 
-[segments.26de36a25524]
+[segments.6a7223e4720f]
 pages = ["docs/features"]
 fact = true
-src = '''terminal <span class="muted small">(40: 14 partial, 26 planned)</span>'''
-tgt = '''terminal <span class="muted small">(40&nbsp;: 14 partielles, 26 prévues)</span>'''
+src = '''terminal <span class="muted small">(43: 16 partial, 27 planned)</span>'''
+tgt = '''terminal <span class="muted small">(43&nbsp;: 16 partielles, 27 prévues)</span>'''
 
 [segments.1b9db160d5c3]
 pages = ["docs/features"]
@@ -12599,6 +12917,18 @@ fact = true
 src = "Tab-title policy: session name vs remote OSC title, lock title, rate-limit title updates"
 tgt = "Politique du titre d’onglet&nbsp;: nom de session ou titre OSC distant, verrouillage du titre, mises à jour du titre à débit limité"
 
+[segments.9c7d15342bfa]
+pages = ["docs/features"]
+fact = true
+src = "TERM-113"
+tgt = "TERM-113"
+
+[segments.34e8730489c1]
+pages = ["docs/features"]
+fact = true
+src = "tmux control-mode integration: tmux windows/panes as native tabs and splits with per-pane identity"
+tgt = "Intégration du mode contrôle de tmux&nbsp;: fenêtres et volets tmux comme onglets et divisions natifs, avec une identité par volet"
+
 [segments.72a01dca9b0b]
 pages = ["docs/features"]
 fact = true
@@ -12610,6 +12940,18 @@ pages = ["docs/features"]
 fact = true
 src = "kitty keyboard protocol (progressive enhancement); app bindings still follow the keyboard model"
 tgt = "Protocole clavier de kitty (amélioration progressive)&nbsp;; les raccourcis de l’application suivent toujours le modèle clavier"
+
+[segments.c201eef2abe4]
+pages = ["docs/features"]
+fact = true
+src = "TERM-121"
+tgt = "TERM-121"
+
+[segments.ad67418ab258]
+pages = ["docs/features"]
+fact = true
+src = "Type clipboard as keystrokes into RDP/VNC/terminal (paced, with preview and character-set check)"
+tgt = "Saisir le presse-papiers sous forme de frappes dans RDP/VNC/terminal (cadencé, avec aperçu et contrôle du jeu de caractères)"
 
 [segments.155fdd999131]
 pages = ["docs/features"]
@@ -12635,18 +12977,6 @@ fact = true
 src = "Elevated local shell launcher (Windows UAC 'Run as administrator'; sudo-aware on macOS/Linux) with a distinct identity-strip state"
 tgt = "Lanceur de shell local élevé (UAC de Windows «&nbsp;Exécuter en tant qu’administrateur&nbsp;»&nbsp;; prise en compte de sudo sur macOS/Linux) avec un état distinct du bandeau d’identité"
 
-[segments.9c7d15342bfa]
-pages = ["docs/features"]
-fact = true
-src = "TERM-113"
-tgt = "TERM-113"
-
-[segments.34e8730489c1]
-pages = ["docs/features"]
-fact = true
-src = "tmux control-mode integration: tmux windows/panes as native tabs and splits with per-pane identity"
-tgt = "Intégration du mode contrôle de tmux&nbsp;: fenêtres et volets tmux comme onglets et divisions natifs, avec une identité par volet"
-
 [segments.503c57feb790]
 pages = ["docs/features"]
 fact = true
@@ -12670,6 +13000,30 @@ pages = ["docs/features"]
 fact = true
 src = "Paste history (bounded, in memory, entries flagged secret by the paste guard excluded, cleared on lock/quit)"
 tgt = "Historique des collages (borné, en mémoire, sans les entrées marquées secrètes par la protection du collage, effacé au verrouillage ou à la fermeture)"
+
+[segments.6c63848d0709]
+pages = ["docs/features"]
+fact = true
+src = "TERM-122"
+tgt = "TERM-122"
+
+[segments.eeed54ddcd00]
+pages = ["docs/features"]
+fact = true
+src = "Opt-in restore of scrollback after app restart (encrypted at rest, per session, never default for PROD)"
+tgt = "Restauration facultative de l’historique de défilement après redémarrage de l’application (chiffré au repos, par session, jamais par défaut pour PROD)"
+
+[segments.1f693728d27f]
+pages = ["docs/features"]
+fact = true
+src = "TERM-123"
+tgt = "TERM-123"
+
+[segments.e435509e5c81]
+pages = ["docs/features"]
+fact = true
+src = "Optional timestamp gutter (receive time per line, local/UTC, ms precision) in the terminal view, copied with selection on request"
+tgt = "Gouttière d’horodatage facultative (heure de réception par ligne, locale/UTC, précision à la ms) dans la vue terminal, copiée avec la sélection sur demande"
 
 [segments.9ec64aed9a75]
 pages = ["docs/features"]
@@ -13317,11 +13671,11 @@ fact = true
 src = "Security model"
 tgt = "Modèle de sécurité"
 
-[segments.a409f1a83349]
+[segments.c2950fdf37ab]
 pages = ["docs/security"]
 fact = true
-src = '''Sources: the project engineering guide (§2, §3, §5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §3 and §5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> and the <a href="/docs/changelog">changelog</a>, rendered at commit <code>6fb53aa</code>.'''
-tgt = '''Sources&nbsp;: le guide d’ingénierie du projet (§&nbsp;2, §&nbsp;3, §&nbsp;5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §&nbsp;3 et §&nbsp;5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> et le <a href="/docs/changelog">journal des modifications</a>, générés au commit <code>6fb53aa</code>.'''
+src = '''Sources: the project engineering guide (§2, §3, §5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §3 and §5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> and the <a href="/docs/changelog">changelog</a>, rendered at commit <code>d3c5c87</code>.'''
+tgt = '''Sources&nbsp;: le guide d’ingénierie du projet (§&nbsp;2, §&nbsp;3, §&nbsp;5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §&nbsp;3 et §&nbsp;5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> et le <a href="/docs/changelog">journal des modifications</a>, générés au commit <code>d3c5c87</code>.'''
 
 [segments.c9c4d06a0075]
 pages = ["docs/security"]
@@ -13538,6 +13892,42 @@ pages = ["docs/security"]
 fact = true
 src = "Session logs are private (0600), never written through a link, and only received output is logged."
 tgt = "Les journaux de session sont privés (0600), jamais écrits à travers un lien, et seule la sortie reçue est journalisée."
+
+[segments.8347917485b9]
+pages = ["docs/security"]
+fact = true
+src = "A password you ask MyXterm to remember is stored in the OS keychain only after the server accepted it, for exactly that host, and is never sent to a jump host; PROD sessions never get a credential that allows any host."
+tgt = "Un mot de passe que vous demandez à MyXterm de mémoriser n’est stocké dans le trousseau du système qu’après son acceptation par le serveur, pour cet hôte précis, et n’est jamais envoyé à un hôte de rebond&nbsp;; les sessions PROD ne reçoivent jamais un identifiant qui autorise n’importe quel hôte."
+
+[segments.46b0c1ee1f76]
+pages = ["docs/security"]
+fact = true
+src = "Writers of the known-hosts file take turns on a separate lock file and never lock the file itself, and removing a host swaps in a new file in one step, so a connection opening at the same moment never reads a half-written file."
+tgt = "Les écritures dans le fichier des hôtes connus passent tour à tour par un fichier de verrou séparé et ne verrouillent jamais le fichier lui-même, et la suppression d’un hôte met en place un nouveau fichier en une seule étape, de sorte qu’une connexion ouverte au même moment ne lit jamais un fichier à moitié écrit."
+
+[segments.076a250bdc48]
+pages = ["docs/security"]
+fact = true
+src = "The built-in SSH engine refuses channels the server opens unless MyXterm asked for them. X11 forwarding is untrusted by default, and the built-in engine checks a random cookie on every X connection before it reaches your X server."
+tgt = "Le moteur SSH intégré refuse les canaux que le serveur ouvre, sauf si MyXterm les a demandés. La redirection X11 est non approuvée par défaut, et le moteur intégré vérifie un cookie aléatoire sur chaque connexion X avant qu’elle n’atteigne votre serveur X."
+
+[segments.73e9f2b518e0]
+pages = ["docs/security"]
+fact = true
+src = "Terminal links show their real address before they open; links whose text names another host, or whose address hides its host, need a confirmation, and <code>javascript:</code>, <code>data:</code> and similar links never open."
+tgt = "Les liens du terminal montrent leur vraie adresse avant de s’ouvrir&nbsp;; les liens dont le texte nomme un autre hôte, ou dont l’adresse cache son hôte, demandent une confirmation, et <code>javascript:</code>, <code>data:</code> et les liens similaires ne s’ouvrent jamais."
+
+[segments.f940958e4003]
+pages = ["docs/security"]
+fact = true
+src = "ZMODEM transfers start only after you accept them (a second press on PROD); received files never replace an existing file, never get an executable bit and are marked as downloaded."
+tgt = "Les transferts ZMODEM ne démarrent qu’après votre accord (un second appui sur PROD)&nbsp;; les fichiers reçus ne remplacent jamais un fichier existant, ne reçoivent jamais de bit d’exécution et sont marqués comme téléchargés."
+
+[segments.15406c7c63a6]
+pages = ["docs/security"]
+fact = true
+src = "Deploying a public key shows the exact line and the account it goes to, and a PROD tab needs a separate second press."
+tgt = "Le déploiement d’une clé publique montre la ligne exacte et le compte auquel elle est destinée, et un onglet PROD exige un second appui distinct."
 
 [segments.3a795cf15218]
 pages = ["docs/security"]
@@ -13780,11 +14170,11 @@ fact = true
 src = "Changelog"
 tgt = "Journal des modifications"
 
-[segments.27d48f2c3733]
+[segments.0d60b6cb7da5]
 pages = ["docs/changelog"]
 fact = true
-src = '''Source: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, rendered at commit <code>cb364c8</code>. There is no versioned release yet, so every entry sits under <q>Unreleased</q>. For a day-by-day view with commit links, see the <a href="/news">development log</a>.'''
-tgt = '''Source&nbsp;: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, généré au commit <code>cb364c8</code>. Il n’existe encore aucune version numérotée, toutes les entrées sont donc rangées sous <q>Unreleased</q>. Pour une vue jour par jour avec les liens vers les commits, voir le <a href="/news">journal de développement</a>.'''
+src = '''Source: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, rendered at commit <code>d3c5c87</code>. There is no versioned release yet, so every entry sits under <q>Unreleased</q>. For a day-by-day view with commit links, see the <a href="/news">development log</a>.'''
+tgt = '''Source&nbsp;: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, généré au commit <code>d3c5c87</code>. Il n’existe encore aucune version numérotée, toutes les entrées sont donc rangées sous <q>Unreleased</q>. Pour une vue jour par jour avec les liens vers les commits, voir le <a href="/news">journal de développement</a>.'''
 
 [segments.b24ae7d9bb00]
 pages = ["docs/changelog"]
@@ -13803,6 +14193,60 @@ pages = ["docs/changelog"]
 fact = true
 src = "Added"
 tgt = "Ajouts"
+
+[segments.1c82aa18e7f8]
+pages = ["docs/changelog"]
+fact = true
+src = "<strong>ZMODEM file transfer in the terminal (XFER-101, partial)</strong>: run <code>sz file</code> on a server, switch or serial console and MyXterm offers, in the pane, to receive it; run <code>rz</code> and it offers to send files you choose. It works through the terminal's own byte stream (SSH on both engines, telnet, serial, local shells on macOS and Linux), so no SFTP is needed, including through jump hosts. Nothing is saved or read until you accept; on PROD sessions the button needs a second press. Received files go to Downloads (or a folder you pick) under safe names (no paths, control or bidi characters, device names), never replace an existing file (<code>name (1).ext</code>), are written to a temporary file first, are marked as downloaded (macOS quarantine, Windows Mark of the Web), never get an executable bit, and are listed with their SHA-256. A progress strip shows file, bytes and speed; Ctrl+C or Cancel stops the transfer, tells the remote program to stop, removes the partial file and gives the terminal back. The protocol bytes are never drawn, and typing is not sent while a transfer runs. A header that is merely printed (<code>cat</code> of a capture) is not offered. Uploads escape the characters <code>ssh</code> and <code>telnet</code> treat as commands in case a client in the chain would act on them. Not yet: XMODEM/YMODEM, local shells on Windows, a line per file in the session log; telnet and the card itself are not verified on screen. <code>docs/user/ZMODEM.md</code>."
+tgt = "<strong>Transfert de fichiers ZMODEM dans le terminal (XFER-101, partiel)</strong>&nbsp;: lancez <code>sz file</code> sur un serveur, un switch ou une console série et MyXterm propose, dans le volet, de le recevoir&nbsp;; lancez <code>rz</code> et il propose d’envoyer les fichiers que vous choisissez. Cela passe par le flux d’octets du terminal lui-même (SSH avec les deux moteurs, telnet, série, shells locaux sous macOS et Linux), sans besoin de SFTP, y compris à travers des hôtes de rebond. Rien n’est enregistré ni lu avant votre accord&nbsp;; sur les sessions PROD, le bouton exige un second appui. Les fichiers reçus vont dans Téléchargements (ou un dossier que vous choisissez) sous des noms sûrs (sans chemins, caractères de contrôle ou bidi, noms de périphériques), ne remplacent jamais un fichier existant (<code>name (1).ext</code>), sont d’abord écrits dans un fichier temporaire, sont marqués comme téléchargés (quarantaine macOS, Mark of the Web sous Windows), ne reçoivent jamais de bit d’exécution, et sont listés avec leur SHA-256. Une bande de progression montre le fichier, les octets et le débit&nbsp;; Ctrl+C ou Cancel arrête le transfert, demande au programme distant de s’arrêter, supprime le fichier partiel et rend le terminal. Les octets du protocole ne sont jamais affichés, et la saisie n’est pas envoyée pendant un transfert. Un en-tête simplement affiché (<code>cat</code> d’une capture) ne déclenche aucune proposition. Les envois échappent les caractères que <code>ssh</code> et <code>telnet</code> traitent comme des commandes, au cas où un client de la chaîne agirait sur eux. Pas encore&nbsp;: XMODEM/YMODEM, les shells locaux sous Windows, une ligne par fichier dans le journal de session&nbsp;; telnet et la fiche elle-même ne sont pas vérifiés à l’écran. <code>docs/user/ZMODEM.md</code>."
+
+[segments.9e2120b38bcc]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Per-session logging and Save output (TERM-014)</strong>: SSH, Telnet, Serial, Mosh and Local sessions have a <strong>Logging</strong> tab in the session editor: Log automatically (App setting / Always / Never; Never only stops the automatic start), a folder (inside the app log folder, or a full path; Choose…), a file name template with a live preview of the exact file the next connection writes and a <strong>Convert PuTTY codes</strong> action (<code>&amp;H &amp;Y &amp;M &amp;D &amp;T &amp;P</code>), If the file exists (New file with a number / Append), Format (Plain text / Raw bytes) and Timestamps; every field can stay "App setting". New placeholders <code>{port}</code> <code>{year}</code> <code>{month}</code> <code>{day}</code>; a log's name always ends in <code>.log</code> or <code>.txt</code>. Settings › Logging gains "If the log file exists" and "Header and footer lines" (plain logs: session, host, start/end time; on for appended logs). Appending only continues a regular file you own, with one link, that others can't write, never through a link, never two panes in one file, and a reconnect or Retry continues the same file. There is no Overwrite option. On PROD sessions, turning automatic logging off or moving or renaming the log asks for a second Save; imported sessions can't point a log outside the log folder or append. <strong>Edit › Save output to file…</strong> and <strong>Save output as HTML…</strong> (colours kept; no scripts, links or network loads; text forced left-to-right) and, in the palette, <strong>Save visible screen to file…</strong> save the scrollback or the screen on demand: the copy is taken when you choose the command, written to a private temp file and renamed into place, and the message names the lines, host and path. Run on hosts exports use the same safe save. <code>docs/user/SESSION_LOGS.md</code>. Not verified on screen; Windows append and save not verified at runtime.'''
+tgt = '''<strong>Journalisation par session et Save output (TERM-014)</strong>&nbsp;: les sessions SSH, Telnet, Serial, Mosh et Local ont un onglet <strong>Logging</strong> dans l’éditeur de session&nbsp;: Log automatically (App setting / Always / Never&nbsp;; Never empêche seulement le démarrage automatique), un dossier (dans le dossier des journaux de l’application, ou un chemin complet&nbsp;; Choose…), un modèle de nom de fichier avec un aperçu en direct du fichier exact qu’écrira la prochaine connexion et une action <strong>Convert PuTTY codes</strong> (<code>&amp;H &amp;Y &amp;M &amp;D &amp;T &amp;P</code>), If the file exists (New file with a number / Append), Format (Plain text / Raw bytes) et Timestamps&nbsp;; chaque champ peut rester sur "App setting". Nouveaux paramètres <code>{port}</code> <code>{year}</code> <code>{month}</code> <code>{day}</code>&nbsp;; le nom d’un journal se termine toujours par <code>.log</code> ou <code>.txt</code>. Settings › Logging gagne "If the log file exists" et "Header and footer lines" (journaux en texte brut&nbsp;: session, hôte, heure de début/fin&nbsp;; actif pour les journaux en ajout). L’ajout ne prolonge qu’un fichier ordinaire qui vous appartient, avec un seul lien, que les autres ne peuvent pas modifier, jamais à travers un lien, jamais deux volets dans un même fichier, et une reconnexion ou un Retry prolonge le même fichier. Il n’y a pas d’option Overwrite. Sur les sessions PROD, désactiver la journalisation automatique ou déplacer ou renommer le journal demande un second Save&nbsp;; les sessions importées ne peuvent ni placer un journal hors du dossier des journaux, ni utiliser l’ajout. <strong>Edit › Save output to file…</strong> et <strong>Save output as HTML…</strong> (couleurs conservées&nbsp;; ni scripts, ni liens, ni chargements réseau&nbsp;; texte forcé de gauche à droite) et, dans la palette, <strong>Save visible screen to file…</strong> enregistrent l’historique de défilement ou l’écran à la demande&nbsp;: la copie est prise au moment où vous choisissez la commande, écrite dans un fichier temporaire privé puis renommée à sa place, et le message indique les lignes, l’hôte et le chemin. Les exports de Run on hosts utilisent le même enregistrement sûr. <code>docs/user/SESSION_LOGS.md</code>. Non vérifié à l’écran&nbsp;; l’ajout et l’enregistrement sous Windows ne sont pas vérifiés à l’exécution.'''
+
+[segments.8f4a3792c835]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Terminal hyperlinks (OSC 8) and command marks (OSC 133) (TERM-008, TERM-010, partial)</strong>: links that programs print with OSC 8 (<code>ls --hyperlink</code>, <code>gcc</code>, <code>systemd</code>, <code>git</code>) are underlined when you point at them, and a plate at the bottom of the pane shows the real address, host in bold, before anything opens (the visible text can say anything). ⌘-click (Ctrl-click on Windows and Linux) opens web links directly unless the text names a different host or the address hides its host (<code>good.com@evil.example</code>); mailto:, ssh:, sftp:, ftp:, tel:, telnet:, rdp: and vnc: links open after a card that shows the whole address (Enter); unknown kinds offer Copy first (O opens with the system handler, there is no Enter); file: links only reveal a file on this computer in Finder / the file manager, and only from a local shell; javascript:, data:, ms-*, smb: and similar never open. "Links on screen…" in the palette gives keyboard access (Tab, Enter, C to copy). With shell integration (OSC 133, e.g. from fish, or bash/zsh integration scripts), ⌘↑ / ⌘↓ (Ctrl+Shift+PgUp / PgDn) jump between prompts, a failed command's prompt gets a small red square in the margin, and "Copy last command output" is in the palette; the terminal stays in classic mode (no command blocks). Under the hood MyXterm now filters operating-system commands itself before the parser on local shells (macOS, Linux) and on SSH, telnet and serial sessions: link addresses are capped and kept in a bounded table, over-long OSCs are cut off, and marks travel with their lines through scrolling, resizing and the scrollback limit; copies and transcripts never contain them. <code>MYXTERM_PTY_PARSER=alacritty</code> switches local shells back to the previous parser for one release. Not yet: Windows local shells (no filter, no marks; links still go through the same click-time checks), not checked on screen.'''
+tgt = '''<strong>Hyperliens du terminal (OSC 8) et marques de commande (OSC 133) (TERM-008, TERM-010, partiel)</strong>&nbsp;: les liens que les programmes affichent avec OSC 8 (<code>ls --hyperlink</code>, <code>gcc</code>, <code>systemd</code>, <code>git</code>) sont soulignés au survol, et une plaque en bas du volet montre la vraie adresse, l’hôte en gras, avant toute ouverture (le texte visible peut dire n’importe quoi). ⌘-clic (Ctrl-clic sous Windows et Linux) ouvre directement les liens web, sauf si le texte nomme un autre hôte ou si l’adresse cache son hôte (<code>good.com@evil.example</code>)&nbsp;; les liens mailto:, ssh:, sftp:, ftp:, tel:, telnet:, rdp: et vnc: s’ouvrent après une fiche qui montre l’adresse complète (Entrée)&nbsp;; les types inconnus proposent d’abord Copy (O ouvre avec le gestionnaire du système, Entrée ne fait rien)&nbsp;; les liens file: ne font que révéler un fichier de cet ordinateur dans le Finder / le gestionnaire de fichiers, et seulement depuis un shell local&nbsp;; javascript:, data:, ms-*, smb: et les liens similaires ne s’ouvrent jamais. "Links on screen…" dans la palette donne un accès au clavier (Tab, Entrée, C pour copier). Avec l’intégration du shell (OSC 133, par exemple avec fish, ou les scripts d’intégration bash/zsh), ⌘↑ / ⌘↓ (Ctrl+Shift+PgUp / PgDn) sautent d’une invite à l’autre, l’invite d’une commande en échec reçoit un petit carré rouge dans la marge, et "Copy last command output" est dans la palette&nbsp;; le terminal reste en mode classique (pas de blocs de commande). En interne, MyXterm filtre désormais lui-même les commandes du système d’exploitation avant l’analyseur, sur les shells locaux (macOS, Linux) et sur les sessions SSH, telnet et série&nbsp;: les adresses des liens sont plafonnées et gardées dans une table bornée, les OSC trop longs sont coupés, et les marques suivent leurs lignes lors du défilement, du redimensionnement et de la limite de l’historique de défilement&nbsp;; les copies et les transcriptions ne les contiennent jamais. <code>MYXTERM_PTY_PARSER=alacritty</code> ramène les shells locaux à l’analyseur précédent pendant une version. Pas encore&nbsp;: les shells locaux Windows (pas de filtre, pas de marques&nbsp;; les liens passent toujours par les mêmes contrôles au moment du clic), non vérifié à l’écran.'''
+
+[segments.b7a568161089]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Tab menu (TERM-003, partial)</strong>: right-click a tab for its actions, or press Shift+F10 or the Menu key on a focused tab, or choose "Tab actions…" in the palette (the way in from a terminal, where Shift+F10 belongs to the shell). Each tab gets only what applies to it: Reconnect (only when a pane is dropped; PROD panes ask twice as on the reconnect bar) · Duplicate tab (a plain local shell opens in the folder it last reported) · Rename tab… (in the tab itself, also ⌘⇧R on macOS, Ctrl+Shift+F2 on Windows and Linux, and F2 on a focused tab: Enter keeps it, Esc cancels, an empty name restores the automatic one; it lasts as long as the tab) · Move tab › (left / right) · Edit session… · Open Files (SFTP) for SSH tabs · Split right · Copy host address · Copy SSH command · Disconnect · Close tab · Close other tabs › (all others, to the left, to the right). RDP tabs offer Rename, Edit session, Copy host address, Disconnect and the closes; Commander and tool tabs offer only the closes. <strong>Disconnect</strong> ends the tab's remote sessions but keeps the tab with its output and the Reconnect bar ("Disconnected by you. Press R or click Reconnect to connect again."); nothing reconnects by itself, and typing into the pane does nothing: only R or the button reconnects (PROD asks twice). When something else uses the connection (the Files panel, a Commander tab, transfers or file operations in flight), when the tab has more than one live session, or for PROD, one confirmation names the hosts and exactly what stops; otherwise it disconnects at once. Transfers in flight are cancelled and their partial files removed; Files says it was disconnected and starts again when the terminal reconnects. With system ssh the shared sign-in connection is also closed once no other open tab uses it. Rows that can't run right now are greyed and say why (also from the keyboard). Every close goes through the close confirmation, which now always names every PROD host (they are listed first and never folded into "and N more") and says when a running "Run on hosts" job will be cancelled. A renamed tab keeps its PROD tag, environment band and real host names in its tooltip, the close confirmation and search. "Copy SSH command" is built from the session's user, host, port and jump hosts only, checked and quoted for a shell, never with keys, proxies or passwords. The menu takes the keyboard while it is open (a typed letter never reaches a terminal) and gives it back on Esc; right-clicking a background tab does not switch to it unless the action needs it. Right-click the empty part of the tab strip (or the Hosts tab) for New local terminal, New session… and Connect…. Middle-click closes a tab. <strong>Reorder tabs</strong> by dragging them along the strip (an accent edge shows where the tab will land; dropping outside the strip does nothing; the Hosts tab stays first), or with ⌘⇧← / ⌘⇧→ on macOS and Ctrl+Shift+Alt+PgUp / PgDn on Windows and Linux (Ctrl+Shift+PgUp/PgDn are the terminal's prompt jumps), also in the tab menu and the palette. Moving a tab never touches its session, and the active tab stays active. Not in the menu: moving a tab to another window (single window) and reopening a closed tab (no history); Split down, multi-input and logging stay in the Pane menu and the strip. Not verified on screen.'''
+tgt = '''<strong>Menu d’onglet (TERM-003, partiel)</strong>&nbsp;: faites un clic droit sur un onglet pour ses actions, ou appuyez sur Shift+F10 ou la touche Menu sur un onglet qui a le focus, ou choisissez "Tab actions…" dans la palette (le chemin depuis un terminal, où Shift+F10 appartient au shell). Chaque onglet n’a que ce qui le concerne&nbsp;: Reconnect (seulement quand un volet est déconnecté&nbsp;; les volets PROD demandent deux fois, comme sur la barre de reconnexion) · Duplicate tab (un shell local simple s’ouvre dans le dossier qu’il a signalé en dernier) · Rename tab… (dans l’onglet lui-même, aussi ⌘⇧R sur macOS, Ctrl+Shift+F2 sous Windows et Linux, et F2 sur un onglet qui a le focus&nbsp;: Entrée valide, Échap annule, un nom vide rétablit le nom automatique&nbsp;; il dure aussi longtemps que l’onglet) · Move tab › (gauche / droite) · Edit session… · Open Files (SFTP) pour les onglets SSH · Split right · Copy host address · Copy SSH command · Disconnect · Close tab · Close other tabs › (tous les autres, à gauche, à droite). Les onglets RDP proposent Rename, Edit session, Copy host address, Disconnect et les fermetures&nbsp;; les onglets Commander et d’outils ne proposent que les fermetures. <strong>Disconnect</strong> met fin aux sessions distantes de l’onglet mais garde l’onglet avec sa sortie et la barre Reconnect ("Disconnected by you. Press R or click Reconnect to connect again.")&nbsp;; rien ne se reconnecte tout seul, et la saisie dans le volet ne fait rien&nbsp;: seuls R ou le bouton reconnectent (PROD demande deux fois). Quand autre chose utilise la connexion (le panneau Files, un onglet Commander, des transferts ou des opérations sur fichiers en cours), quand l’onglet a plus d’une session active, ou pour PROD, une confirmation unique nomme les hôtes et précise exactement ce qui s’arrête&nbsp;; sinon, la déconnexion est immédiate. Les transferts en cours sont annulés et leurs fichiers partiels supprimés&nbsp;; Files indique qu’il a été déconnecté et redémarre quand le terminal se reconnecte. Avec le ssh système, la connexion d’authentification partagée est aussi fermée dès qu’aucun autre onglet ouvert ne l’utilise. Les lignes qui ne peuvent pas s’exécuter pour le moment sont grisées et disent pourquoi (aussi au clavier). Chaque fermeture passe par la confirmation de fermeture, qui nomme désormais toujours chaque hôte PROD (ils sont listés en premier et jamais regroupés dans "and N more") et signale quand une tâche "Run on hosts" en cours sera annulée. Un onglet renommé garde son étiquette PROD, son bandeau d’environnement et les vrais noms d’hôtes dans son infobulle, la confirmation de fermeture et la recherche. "Copy SSH command" est construit uniquement à partir de l’utilisateur, de l’hôte, du port et des hôtes de rebond de la session, vérifiés et protégés pour un shell, jamais avec des clés, des proxys ou des mots de passe. Le menu prend le clavier tant qu’il est ouvert (une lettre tapée n’atteint jamais un terminal) et le rend sur Échap&nbsp;; un clic droit sur un onglet en arrière-plan ne bascule pas vers lui, sauf si l’action l’exige. Un clic droit sur la partie vide de la barre d’onglets (ou sur l’onglet Hosts) donne New local terminal, New session… et Connect…. Un clic du milieu ferme un onglet. <strong>Réordonnez les onglets</strong> en les faisant glisser le long de la barre (un bord d’accent montre où l’onglet atterrira&nbsp;; le déposer hors de la barre ne fait rien&nbsp;; l’onglet Hosts reste le premier), ou avec ⌘⇧← / ⌘⇧→ sur macOS et Ctrl+Shift+Alt+PgUp / PgDn sous Windows et Linux (Ctrl+Shift+PgUp/PgDn sont les sauts d’invite du terminal), aussi depuis le menu d’onglet et la palette. Déplacer un onglet ne touche jamais à sa session, et l’onglet actif reste actif. Absent du menu&nbsp;: déplacer un onglet vers une autre fenêtre (fenêtre unique) et rouvrir un onglet fermé (pas d’historique)&nbsp;; Split down, la saisie multiple et la journalisation restent dans le menu Pane et la barre. Non vérifié à l’écran.'''
+
+[segments.cef9a6dc7099]
+pages = ["docs/changelog"]
+fact = true
+src = "<strong>Transfer tests and benchmark at scale (SFTP-001, XFER-001, XFER-002)</strong>: <code>crates/files/tests/scale.rs</code> transfers a large file both ways and many small files in nested folders (as folder copies and as single queued transfers), with SHA-256 checked by the engine and again by the test, peak memory sampled while it runs, cancel and a killed server mid-file (the old file stays byte-identical, no temp file left locally), the queue limit, a slow link, a link that stops dead, and OpenSSH <code>sftp</code>/<code>scp</code> on the same server and files as the baseline. It runs against the system <code>sftp-server</code> everywhere and, opt-in, against a real <code>sshd</code>; a new Linux CI job runs it against OpenSSH sshd on the runner, at loopback and at 50 ms round trip (netem). Results: <code>docs/performance/SFTP_SCALE_2026-11-30.md</code>."
+tgt = "<strong>Tests et benchmark de transfert à grande échelle (SFTP-001, XFER-001, XFER-002)</strong>&nbsp;: <code>crates/files/tests/scale.rs</code> transfère un gros fichier dans les deux sens et de nombreux petits fichiers dans des dossiers imbriqués (en copie de dossier et en transferts individuels mis en file), avec le SHA-256 contrôlé par le moteur puis à nouveau par le test, la mémoire de pointe échantillonnée pendant l’exécution, l’annulation et un serveur tué en plein fichier (l’ancien fichier reste identique octet pour octet, aucun fichier temporaire ne reste en local), la limite de la file, une liaison lente, une liaison qui s’arrête net, et <code>sftp</code>/<code>scp</code> d’OpenSSH sur le même serveur et les mêmes fichiers comme référence. Il s’exécute partout contre le <code>sftp-server</code> du système et, sur option, contre un vrai <code>sshd</code>&nbsp;; une nouvelle tâche CI Linux l’exécute contre le sshd d’OpenSSH sur la machine de CI, en boucle locale et à 50&nbsp;ms d’aller-retour (netem). Résultats&nbsp;: <code>docs/performance/SFTP_SCALE_2026-11-30.md</code>."
+
+[segments.bc73c07b1b86]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Deploy a public key to a host (SSH-111, ssh-copy-id equivalent)</strong>: in Tools → SSH keys, "Deploy…" on a key opens a card with its fingerprint, the exact line that will be sent and the open SSH tabs (built-in engine) to send it over, with no second sign-in. The account the key goes to (user, host, port and host-key fingerprint) is read from that tab's connection, shown before sending and checked again when sending; a PROD tab needs a second, separate press; Enter never sends. On the host a fixed POSIX sh script reads the key from stdin (nothing you typed is put in a command line): it creates <code>~/.ssh</code> (700) and <code>authorized_keys</code> (600) only if missing, leaves existing modes alone, appends the line (with a newline first if the file lacks one) and never rewrites the file; a key already on an active line is reported and nothing is changed. Success needs the script's own exit code, so a forced command, restricted account or device CLI is reported as "not run" rather than "added". Only keys whose public half comes from the private key file itself are offered (a <code>.pub</code> next to a PEM key can't be checked). Tested through sh, bash, zsh, dash, tcsh and csh login shells on macOS and over a real SSH connection; not for network devices or Windows servers. Not yet: tabs that use the system ssh, a test sign-in with the key after deploying. Not checked on screen yet.'''
+tgt = '''<strong>Déployer une clé publique sur un hôte (SSH-111, équivalent de ssh-copy-id)</strong>&nbsp;: dans Tools → SSH keys, "Deploy…" sur une clé ouvre une fiche avec son empreinte, la ligne exacte qui sera envoyée et les onglets SSH ouverts (moteur intégré) par lesquels l’envoyer, sans seconde authentification. Le compte destinataire de la clé (utilisateur, hôte, port et empreinte de la clé d’hôte) est lu depuis la connexion de cet onglet, montré avant l’envoi et revérifié au moment de l’envoi&nbsp;; un onglet PROD exige un second appui distinct&nbsp;; Entrée n’envoie jamais. Sur l’hôte, un script POSIX sh fixe lit la clé sur stdin (rien de ce que vous avez saisi n’est placé dans une ligne de commande)&nbsp;: il crée <code>~/.ssh</code> (700) et <code>authorized_keys</code> (600) seulement s’ils manquent, laisse les modes existants tels quels, ajoute la ligne (précédée d’un saut de ligne si le fichier n’en a pas à la fin) et ne réécrit jamais le fichier&nbsp;; une clé déjà présente sur une ligne active est signalée et rien n’est modifié. Le succès exige le code de sortie du script lui-même&nbsp;: une commande forcée, un compte restreint ou la CLI d’un équipement sont donc signalés comme "not run" plutôt que "added". Seules les clés dont la moitié publique provient du fichier de clé privée lui-même sont proposées (un <code>.pub</code> à côté d’une clé PEM ne peut pas être vérifié). Testé avec les shells de connexion sh, bash, zsh, dash, tcsh et csh sur macOS et sur une vraie connexion SSH&nbsp;; pas destiné aux équipements réseau ni aux serveurs Windows. Pas encore&nbsp;: les onglets qui utilisent le ssh système, une connexion de test avec la clé après le déploiement. Pas encore vérifié à l’écran.'''
+
+[segments.0361991786cf]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>SSH keys and known hosts (SSH-014, SSH-111, partial)</strong>: Tools → "SSH keys and known hosts" (also in the palette) opens a tab with three parts. <strong>Keys</strong> lists the key files in <code>~/.ssh</code> with type, size, SHA256 and legacy MD5 fingerprints, comment, whether a passphrase protects them, OpenSSH/PEM/PuTTY format, certificates next to them (key id, principals, expiry, EXPIRED in amber) and problems such as a <code>.pub</code> that holds a different key than its private file (the private file's own key is then shown and its <code>.pub</code> is not offered for copying); "Copy public key" copies the public line. Private keys are never shown or copied, and every name and comment read from a file is shown with control and direction characters replaced. <strong>Agent</strong> lists the keys your SSH agent holds (SSH_AUTH_SOCK; on Windows the OpenSSH agent or Pageant) only when you click, and key files it holds are tagged IN AGENT. <strong>Generate key</strong> makes Ed25519 (default), ECDSA P-256/P-384 or RSA 3072/4096 keys with <code>ssh-key</code> (no own crypto), written in OpenSSH format, encrypted with aes256-ctr and bcrypt-pbkdf at 24 rounds like ssh-keygen 9.4+ (passphrase of at least 5 characters, or an explicit "No passphrase"); files are created only if the names are free (never overwritten, private 0600 and public 0644 on macOS/Linux, <code>~/.ssh</code> created 0700 if missing), names are checked (no paths, reserved or device names), and the written key is read back, decrypted and compared before success is shown. <strong>Known hosts</strong> lists every entry of the known_hosts file MyXterm checks (the portable copy in portable mode) in a virtualized list with a filter by host, <code>host:port</code> or fingerprint (hashed entries match the exact host). An entry, or every entry for a host typed in the filter, can be removed: the card names every affected host and fingerprint and what removal means, needs the last 6 fingerprint characters typed, can't be confirmed within 5 seconds and never by Enter alone; <code>@revoked</code> and <code>@cert-authority</code> lines are listed but not removable. Removal keeps the rest of the file byte for byte, saves the previous file as <code>known_hosts.old</code>, rewrites in place under the same lock as "Trust and save" (so a concurrent save is never lost and a symlinked file stays a symlink) and writes before it shortens, so a failed write never leaves an empty file. Not yet: remembering a passphrase in the keychain, PuTTY (.ppk) export, deploying a public key to a host, pin and import of known hosts. Not checked on screen yet.'''
+tgt = '''<strong>Clés SSH et hôtes connus (SSH-014, SSH-111, partiel)</strong>&nbsp;: Tools → "SSH keys and known hosts" (aussi dans la palette) ouvre un onglet en trois parties. <strong>Keys</strong> liste les fichiers de clés de <code>~/.ssh</code> avec type, taille, empreintes SHA256 et MD5 historique, commentaire, protection ou non par une phrase de passe, format OpenSSH/PEM/PuTTY, certificats associés (id de clé, principals, expiration, EXPIRED en ambre) et les problèmes, comme un <code>.pub</code> qui contient une autre clé que son fichier privé (la clé du fichier privé est alors affichée et son <code>.pub</code> n’est pas proposé à la copie)&nbsp;; "Copy public key" copie la ligne publique. Les clés privées ne sont jamais affichées ni copiées, et chaque nom et commentaire lu dans un fichier est affiché avec les caractères de contrôle et de direction remplacés. <strong>Agent</strong> liste les clés que détient votre agent SSH (SSH_AUTH_SOCK&nbsp;; sous Windows, l’agent OpenSSH ou Pageant), uniquement quand vous cliquez, et les fichiers de clés qu’il détient sont marqués IN AGENT. <strong>Generate key</strong> crée des clés Ed25519 (par défaut), ECDSA P-256/P-384 ou RSA 3072/4096 avec <code>ssh-key</code> (pas de crypto maison), écrites au format OpenSSH, chiffrées avec aes256-ctr et bcrypt-pbkdf à 24 tours comme ssh-keygen 9.4+ (phrase de passe d’au moins 5 caractères, ou un "No passphrase" explicite)&nbsp;; les fichiers ne sont créés que si les noms sont libres (jamais écrasés, privé en 0600 et public en 0644 sous macOS/Linux, <code>~/.ssh</code> créé en 0700 s’il manque), les noms sont vérifiés (pas de chemins, de noms réservés ou de périphériques), et la clé écrite est relue, déchiffrée et comparée avant que le succès ne s’affiche. <strong>Known hosts</strong> liste toutes les entrées du fichier known_hosts que MyXterm vérifie (la copie portable en mode portable) dans une liste virtualisée avec un filtre par hôte, <code>host:port</code> ou empreinte (les entrées hachées correspondent à l’hôte exact). Une entrée, ou toutes les entrées d’un hôte tapé dans le filtre, peuvent être supprimées&nbsp;: la fiche nomme chaque hôte et chaque empreinte concernés et ce que signifie la suppression, exige la saisie des 6 derniers caractères de l’empreinte, ne peut pas être confirmée dans les 5 secondes et jamais par Entrée seule&nbsp;; les lignes <code>@revoked</code> et <code>@cert-authority</code> sont listées mais ne peuvent pas être supprimées. La suppression conserve le reste du fichier octet pour octet, enregistre le fichier précédent sous <code>known_hosts.old</code>, réécrit sur place sous le même verrou que "Trust and save" (un enregistrement concurrent n’est donc jamais perdu et un fichier en lien symbolique reste un lien symbolique) et écrit avant de raccourcir, si bien qu’une écriture ratée ne laisse jamais un fichier vide. Pas encore&nbsp;: mémoriser une phrase de passe dans le trousseau, export PuTTY (.ppk), déploiement d’une clé publique sur un hôte, épinglage et import d’hôtes connus. Pas encore vérifié à l’écran.'''
+
+[segments.3e4f41a6be94]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>X11 forwarding (SSH-018) and X server detection (PROTO-005, partial)</strong>: a session's Advanced settings have "X11 forwarding" and, under it, "Trusted X11". Untrusted is the default: remote X programs are limited by the X SECURITY extension, and new X windows can open for 20 minutes after connecting. Both SSH engines support it now (the built-in engine used to refuse X11 sessions). MyXterm finds the local X server (XQuartz on macOS, Xorg or XWayland on Linux, WSLg inside WSL, VcXsrv/X410 on <code>localhost:0</code> on Windows); without one the session still connects and the pane says why X11 isn't forwarded. The built-in engine gives the server a random cookie and checks it on every X connection before it reaches your X server, then sends your real cookie; untrusted forwarding needs the local <code>xauth</code> program and is never quietly made trusted. With system OpenSSH, MyXterm sets <code>ForwardX11Trusted</code> explicitly and gives each X11 mode its own shared connection. Turning a PROD session to trusted asks for a second Save. Tested end to end on Linux in CI with both engines against a real OpenSSH server and a real Xvfb (untrusted clients there can't see XTEST, trusted ones can); not yet tried with XQuartz, VcXsrv, X410, WSLg or desktop X servers, or with macOS/Windows as the client. See <code>docs/user/X11_FORWARDING.md</code>.'''
+tgt = '''<strong>Redirection X11 (SSH-018) et détection du serveur X (PROTO-005, partiel)</strong>&nbsp;: les réglages avancés (Advanced) d’une session ont "X11 forwarding" et, en dessous, "Trusted X11". Le mode non approuvé (untrusted) est le défaut&nbsp;: les programmes X distants sont limités par l’extension X SECURITY, et de nouvelles fenêtres X peuvent s’ouvrir pendant 20 minutes après la connexion. Les deux moteurs SSH le prennent désormais en charge (le moteur intégré refusait auparavant les sessions X11). MyXterm trouve le serveur X local (XQuartz sur macOS, Xorg ou XWayland sous Linux, WSLg dans WSL, VcXsrv/X410 sur <code>localhost:0</code> sous Windows)&nbsp;; sans serveur X, la session se connecte quand même et le volet explique pourquoi X11 n’est pas redirigé. Le moteur intégré donne au serveur un cookie aléatoire et le vérifie sur chaque connexion X avant qu’elle n’atteigne votre serveur X, puis envoie votre vrai cookie&nbsp;; la redirection non approuvée exige le programme <code>xauth</code> local et n’est jamais rendue approuvée en silence. Avec OpenSSH système, MyXterm règle <code>ForwardX11Trusted</code> explicitement et donne à chaque mode X11 sa propre connexion partagée. Passer une session PROD en mode approuvé demande un second Save. Testé de bout en bout sous Linux en CI avec les deux moteurs contre un vrai serveur OpenSSH et un vrai Xvfb (les clients non approuvés n’y voient pas XTEST, les clients approuvés si)&nbsp;; pas encore essayé avec XQuartz, VcXsrv, X410, WSLg ou des serveurs X de bureau, ni avec macOS/Windows comme client. Voir <code>docs/user/X11_FORWARDING.md</code>.'''
+
+[segments.763bb4fc6e77]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>A fresh preview build after every merge</strong>: every push to <code>main</code> now builds every package (Windows .zip and .msi, macOS .dmg and .zip, Linux .deb, .rpm, AppImage and .tar.gz) and, only if all of them and their checks pass, publishes them with <code>SHA256SUMS</code> as an unsigned GitHub pre-release <code>preview-&lt;short sha&gt;</code> ("Preview &lt;short sha&gt; (&lt;date&gt;, unsigned test build)") whose notes list the commits since the previous preview. The download buttons on myxterm.org offer the newest one automatically. A failing package publishes nothing (the previous preview stays). Only the newest 5 previews are kept; older ones and their tags are deleted, stable releases never. The in-app updater never offers these builds (they carry no signed update data). Changes that touch only the website don't build a preview.'''
+tgt = '''<strong>Une préversion fraîche après chaque fusion</strong>&nbsp;: chaque push sur <code>main</code> construit désormais tous les paquets (.zip et .msi Windows, .dmg et .zip macOS, .deb, .rpm, AppImage et .tar.gz Linux) et, seulement si tous ainsi que leurs vérifications réussissent, les publie avec <code>SHA256SUMS</code> sous forme de pré-version GitHub non signée <code>preview-&lt;short sha&gt;</code> ("Preview &lt;short sha&gt; (&lt;date&gt;, unsigned test build)"), dont les notes listent les commits depuis la préversion précédente. Les boutons de téléchargement de myxterm.org proposent automatiquement la plus récente. Un paquet en échec ne publie rien (la préversion précédente reste). Seules les 5 préversions les plus récentes sont conservées&nbsp;; les plus anciennes et leurs tags sont supprimés, jamais les versions stables. Le système de mise à jour intégré ne propose jamais ces builds (ils ne portent aucune donnée de mise à jour signée). Les modifications qui ne touchent que le site web ne construisent pas de préversion.'''
 
 [segments.e7b1e947eb6d]
 pages = ["docs/changelog"]
@@ -13851,6 +14295,12 @@ pages = ["docs/changelog"]
 fact = true
 src = '''<strong>Windows installer, release quality (APP-102)</strong>: Installed apps shows the publisher, icon, website and support links; installing a newer <code>.msi</code> replaces the older one in place, an older one is refused with a clear message, and uninstalling removes the program and its Start-menu shortcut but never your sessions, settings or saved passwords. <code>myxterm.exe</code> has an icon (the interim "M" monogram, until there is a logo) and version details. Version numbers map to Windows Installer versions as documented in <code>docs/release/WINDOWS_INSTALLER.md</code>. CI validates the MSI (ICE) and tests install, upgrade, downgrade refusal, repair and uninstall with user data present.'''
 tgt = "<strong>Installeur Windows, qualité de version (APP-102)</strong>&nbsp;: Applications installées affiche l’éditeur, l’icône, le site web et les liens d’assistance&nbsp;; installer un <code>.msi</code> plus récent remplace l’ancien sur place, un plus ancien est refusé avec un message clair, et la désinstallation supprime le programme et son raccourci du menu Démarrer, mais jamais vos sessions, réglages ou mots de passe enregistrés. <code>myxterm.exe</code> a une icône (le monogramme provisoire «&nbsp;M&nbsp;», en attendant un logo) et des informations de version. Les numéros de version correspondent aux versions Windows Installer comme documenté dans <code>docs/release/WINDOWS_INSTALLER.md</code>. La CI valide le MSI (ICE) et teste installation, mise à niveau, refus de rétrogradation, réparation et désinstallation avec des données utilisateur présentes."
+
+[segments.730d89902980]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Remember this password for SSH, FTP and Telnet (VAULT-101)</strong>: SSH sessions on the default <strong>system OpenSSH</strong> engine (macOS and Linux) now get the same password card as the built-in engine: when ssh asks for the host's password, the pane shows the card with <strong>Remember this password</strong> (never ticked by default, PROD included), and a saved session's stored password is sent for you, once, only when the host key was already in known_hosts. Everything else ssh asks (new host keys, key passphrases, one-time codes, jump hosts) is still asked in the terminal, and Esc on the card types the password there instead. A remembered password is stored only after ssh reports the connection signed in; a password the server refuses is never sent again and shows as REJECTED in Credentials until you change it; if a sign-in with a stored password never finishes, the next one asks first. Proxy passwords (SOCKS5/HTTP) are sent in clear, so their credential must now be marked "May be sent unencrypted", list the proxy host exactly, and is never used for PROD; RDP tabs and Run command on hosts no longer give a PROD session a credential that allows any host. The built-in SSH engine's password card (and a keyboard-interactive card that asks one hidden question) has a "Remember this password" checkbox, never ticked by default, PROD included. The password is stored in the macOS Keychain, Windows Credential Manager or Linux Secret Service only after the server accepted it, as a new credential for exactly that host (named <code>user@host</code>), and the saved session is pointed at it; the pane says where it went, or why it couldn't be saved. A wrong password, a cancelled or failed sign-in, or a one-time code that follows the password is never stored. Next time the session signs in by itself; if the server rejects the stored password it is never sent again until you update it in Credentials. Through jump hosts each hop uses its own credential: a jump host's comes from that jump host's own saved session, and the target's password is never sent to a jump host. PROD sessions never receive a credential that allows any host. Credentials can be marked "May be sent unencrypted" (off by default, needs an explicit host list): only those are used over plain FTP, and Telnet and serial tabs get a <strong>Send saved password</strong> button (⌘⌥P / Ctrl+Shift+Alt+P) that types it once per press, never by itself on a "Password:" prompt and never on PROD. VNC sessions say why no password is remembered (the system viewer can only be given one on its command line). On Linux without a keyring service, Credentials says to install gnome-keyring or KeePassXC's Secret Service; nothing is ever written to a plain file. FTP sign-in follows the same rules in the engine; the FTP tab itself isn't in the app yet.'''
+tgt = '''<strong>Remember this password pour SSH, FTP et Telnet (VAULT-101)</strong>&nbsp;: les sessions SSH sur le moteur par défaut <strong>OpenSSH système</strong> (macOS et Linux) reçoivent désormais la même fiche de mot de passe que le moteur intégré&nbsp;: quand ssh demande le mot de passe de l’hôte, le volet affiche la fiche avec <strong>Remember this password</strong> (jamais cochée par défaut, PROD compris), et le mot de passe stocké d’une session enregistrée est envoyé pour vous, une seule fois, uniquement si la clé d’hôte figurait déjà dans known_hosts. Tout ce que ssh demande d’autre (nouvelles clés d’hôte, phrases de passe de clés, codes à usage unique, hôtes de rebond) est toujours demandé dans le terminal, et Échap sur la fiche y saisit le mot de passe à la place. Un mot de passe mémorisé n’est stocké qu’après que ssh a signalé la connexion comme authentifiée&nbsp;; un mot de passe refusé par le serveur n’est plus jamais envoyé et apparaît comme REJECTED dans Credentials jusqu’à ce que vous le modifiiez&nbsp;; si une connexion avec un mot de passe stocké n’aboutit jamais, la suivante demande d’abord. Les mots de passe de proxy (SOCKS5/HTTP) sont envoyés en clair&nbsp;: leur identifiant doit donc désormais être marqué "May be sent unencrypted", lister exactement l’hôte du proxy, et il n’est jamais utilisé pour PROD&nbsp;; les onglets RDP et Run command on hosts ne donnent plus à une session PROD un identifiant qui autorise n’importe quel hôte. La fiche de mot de passe du moteur SSH intégré (et une fiche keyboard-interactive qui pose une seule question masquée) a une case "Remember this password", jamais cochée par défaut, PROD compris. Le mot de passe est stocké dans le Trousseau macOS, le Gestionnaire d’identification Windows ou Secret Service sous Linux seulement après son acceptation par le serveur, comme nouvel identifiant pour cet hôte précis (nommé <code>user@host</code>), et la session enregistrée y est associée&nbsp;; le volet indique où il est allé, ou pourquoi il n’a pas pu être enregistré. Un mot de passe erroné, une connexion annulée ou échouée, ou un code à usage unique qui suit le mot de passe ne sont jamais stockés. La fois suivante, la session s’authentifie seule&nbsp;; si le serveur rejette le mot de passe stocké, il n’est plus jamais envoyé tant que vous ne l’avez pas mis à jour dans Credentials. À travers des hôtes de rebond, chaque saut utilise son propre identifiant&nbsp;: celui d’un hôte de rebond vient de la session enregistrée de cet hôte de rebond, et le mot de passe de la cible n’est jamais envoyé à un hôte de rebond. Les sessions PROD ne reçoivent jamais un identifiant qui autorise n’importe quel hôte. Les identifiants peuvent être marqués "May be sent unencrypted" (désactivé par défaut, exige une liste d’hôtes explicite)&nbsp;: seuls ceux-là sont utilisés en FTP non chiffré, et les onglets Telnet et série reçoivent un bouton <strong>Send saved password</strong> (⌘⌥P / Ctrl+Shift+Alt+P) qui le saisit une fois par appui, jamais de lui-même sur une invite "Password:" et jamais sur PROD. Les sessions VNC expliquent pourquoi aucun mot de passe n’est mémorisé (le visualiseur du système ne peut en recevoir un que sur sa ligne de commande). Sous Linux sans service de trousseau, Credentials indique d’installer gnome-keyring ou le Secret Service de KeePassXC&nbsp;; rien n’est jamais écrit dans un fichier en clair. La connexion FTP suit les mêmes règles dans le moteur&nbsp;; l’onglet FTP lui-même n’est pas encore dans l’application.'''
 
 [segments.dadd1c43c68f]
 pages = ["docs/changelog"]
@@ -14013,6 +14463,66 @@ pages = ["docs/changelog"]
 fact = true
 src = "Fixed"
 tgt = "Corrections"
+
+[segments.76d80ef0a3db]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Saving or forgetting a host key no longer breaks a connection being opened at the same moment (BUG-001, REG-063)</strong>: on Windows, while MyXterm wrote known_hosts ("Trust and save" in one window, removing a host in the key manager in another), a connection reading the file at that instant could fail, because MyXterm locked known_hosts itself and Windows enforces such locks; on every OS, removing a host rewrote the file in place, so a reader could briefly see half of it. MyXterm now never locks known_hosts: its writers take turns on a separate <code>.known_hosts.myxterm-lock</code> file next to it (and give up with a clear message after 10 s instead of hanging), and removing a host writes a new file and swaps it in in one step, keeping the permissions and owner, symlinks and the <code>.old</code> backup. If <code>ssh</code> adds a host to the file during a removal, the removal is cancelled and nothing changes. A known_hosts that can't be read (including a link to a file or folder that isn't there, such as an unmounted volume) now always stops the connection instead of counting as "no hosts known". On Windows a file the new one replaces gets the folder's inherited permissions, as <code>ssh-keygen -R</code> does. Tested on macOS; Windows and Linux are covered by CI only.'''
+tgt = '''<strong>Enregistrer ou oublier une clé d’hôte ne fait plus échouer une connexion qui s’ouvre au même moment (BUG-001, REG-063)</strong>&nbsp;: sous Windows, pendant que MyXterm écrivait known_hosts ("Trust and save" dans une fenêtre, suppression d’un hôte dans le gestionnaire de clés dans une autre), une connexion qui lisait le fichier à cet instant pouvait échouer, parce que MyXterm verrouillait lui-même known_hosts et que Windows applique ces verrous&nbsp;; sur tous les systèmes, la suppression d’un hôte réécrivait le fichier sur place, si bien qu’un lecteur pouvait brièvement n’en voir que la moitié. MyXterm ne verrouille plus jamais known_hosts&nbsp;: ses rédacteurs passent à tour de rôle par un fichier séparé <code>.known_hosts.myxterm-lock</code> placé à côté (et abandonnent avec un message clair au bout de 10&nbsp;s au lieu de rester bloqués), et la suppression d’un hôte écrit un nouveau fichier et le met en place en une seule étape, en conservant les permissions et le propriétaire, les liens symboliques et la sauvegarde <code>.old</code>. Si <code>ssh</code> ajoute un hôte au fichier pendant une suppression, la suppression est annulée et rien ne change. Un known_hosts illisible (y compris un lien vers un fichier ou un dossier absent, comme un volume non monté) arrête désormais toujours la connexion au lieu de compter comme «&nbsp;aucun hôte connu&nbsp;». Sous Windows, un fichier remplacé par le nouveau reçoit les permissions héritées du dossier, comme le fait <code>ssh-keygen -R</code>. Testé sur macOS&nbsp;; Windows et Linux ne sont couverts que par la CI.'''
+
+[segments.e3865e554af6]
+pages = ["docs/changelog"]
+fact = true
+src = "<strong>X11 right after installing XQuartz (SSH-018, PROTO-005)</strong>: when <code>DISPLAY</code> isn't set yet (it is only set after the next login) but XQuartz is running and <code>/tmp/.X11-unix/X&lt;n&gt;</code> is a socket you own that answers, MyXterm now forwards to <code>:&lt;n&gt;</code> (the lowest) with both engines instead of asking you to log out. Sockets owned by another user, links and stale sockets are never used. If XQuartz is installed but not running, the pane offers <strong>Start XQuartz</strong> (also in the Tools menu and the palette; Multi-input moved to Tools too, so the Pane menu keeps to 12 rows); reconnect the tab afterwards. The system OpenSSH engine also gets <code>XAUTHORITY</code> (your <code>~/.Xauthority</code>) when MyXterm has none. Checked on macOS 26 with XQuartz 2.8.6 against a local OpenSSH server: both engines, untrusted and trusted, reached XQuartz with <code>DISPLAY</code> unset. The Start XQuartz button was not tried on screen."
+tgt = "<strong>X11 juste après l’installation de XQuartz (SSH-018, PROTO-005)</strong>&nbsp;: quand <code>DISPLAY</code> n’est pas encore défini (il ne l’est qu’après la prochaine ouverture de session) mais que XQuartz tourne et que <code>/tmp/.X11-unix/X&lt;n&gt;</code> est un socket qui vous appartient et qui répond, MyXterm redirige désormais vers <code>:&lt;n&gt;</code> (le plus bas) avec les deux moteurs au lieu de vous demander de fermer la session. Les sockets appartenant à un autre utilisateur, les liens et les sockets périmés ne sont jamais utilisés. Si XQuartz est installé mais ne tourne pas, le volet propose <strong>Start XQuartz</strong> (aussi dans le menu Tools et la palette&nbsp;; Multi-input est aussi passé dans Tools, pour que le menu Pane reste à 12 lignes)&nbsp;; reconnectez ensuite l’onglet. Le moteur OpenSSH système reçoit aussi <code>XAUTHORITY</code> (votre <code>~/.Xauthority</code>) quand MyXterm n’en a pas. Vérifié sur macOS 26 avec XQuartz 2.8.6 contre un serveur OpenSSH local&nbsp;: les deux moteurs, en mode non approuvé et approuvé, ont atteint XQuartz avec <code>DISPLAY</code> non défini. Le bouton Start XQuartz n’a pas été essayé à l’écran."
+
+[segments.c5d7906ca456]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Built-in engine: pane notes no longer cover the terminal</strong> (SSH-018): notes such as "X11 forwarding on (untrusted) to :0…" were drawn over the first terminal lines and their close button didn't respond. They now sit in a one-line bar between the identity strip and the terminal (the full text is in its tooltip), with a real close button (Tab stop, Enter/Space) and "Dismiss pane notes" in the palette. Not checked on screen yet.'''
+tgt = '''<strong>Moteur intégré&nbsp;: les notes du volet ne recouvrent plus le terminal</strong> (SSH-018)&nbsp;: des notes comme "X11 forwarding on (untrusted) to :0…" étaient dessinées par-dessus les premières lignes du terminal et leur bouton de fermeture ne répondait pas. Elles se trouvent désormais dans une barre d’une ligne entre le bandeau d’identité et le terminal (le texte complet est dans son infobulle), avec un vrai bouton de fermeture (arrêt de tabulation, Entrée/Espace) et "Dismiss pane notes" dans la palette. Pas encore vérifié à l’écran.'''
+
+[segments.b4c99612d033]
+pages = ["docs/changelog"]
+fact = true
+src = "<strong>X11 channel closed during a revoke (SSH-018)</strong>: an X connection accepted just as its shell ended is closed, never left open; a test pins the ordering this relies on."
+tgt = "<strong>Canal X11 fermé pendant une révocation (SSH-018)</strong>&nbsp;: une connexion X acceptée juste au moment où son shell se termine est fermée, jamais laissée ouverte&nbsp;; un test fige l’ordre des opérations dont cela dépend."
+
+[segments.3314fc7f1f39]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Owner review fixes (2026-11-30)</strong>: the palette's "Edit selected session…" now edits the session selected when the palette opened, the same one Session › Edit selected session… uses (it could do nothing after a sidebar selection). Text fields take a click anywhere in their box, and a field inside a clickable area (the RDP sign-in card) keeps the focus the click gave it. On the RDP sign-in card, ticking the saved credential now shows "Saved credential in use — click to type a password instead" where the password goes, and clicking it unticks the box and focuses the password field. The session editor's body scrolls with the mouse wheel and trackpad again (its settings page was squeezed to fit, so there was nothing to scroll and the last hints hid behind the footer), and Tab scrolls the focused field into view. Not verified on screen.'''
+tgt = '''<strong>Corrections issues de la revue du propriétaire (2026-11-30)</strong>&nbsp;: "Edit selected session…" dans la palette modifie désormais la session sélectionnée à l’ouverture de la palette, la même que celle qu’utilise Session › Edit selected session… (il pouvait ne rien faire après une sélection dans la barre latérale). Les champs de texte acceptent un clic n’importe où dans leur cadre, et un champ placé dans une zone cliquable (la fiche de connexion RDP) garde le focus que le clic lui a donné. Sur la fiche de connexion RDP, cocher l’identifiant enregistré affiche maintenant "Saved credential in use — click to type a password instead" à la place du mot de passe, et un clic dessus décoche la case et place le focus dans le champ du mot de passe. Le corps de l’éditeur de session défile de nouveau à la molette et au trackpad (sa page de réglages était comprimée pour tenir, si bien qu’il n’y avait rien à faire défiler et que les dernières indications se cachaient derrière le pied de page), et Tab fait défiler le champ qui a le focus jusqu’à le rendre visible. Non vérifié à l’écran.'''
+
+[segments.d4393bf4c507]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>Files: uploads were slow on distant servers, and slow links failed transfers with "Timeout" (SFTP-001, XFER-002)</strong>: an upload kept only 512 KiB in flight, so at 50 ms round trip it ran at about 6 MiB/s; it now keeps 2 MiB in flight (64 writes of 32 KiB, the window an OpenSSH session channel gives), measured 3.5 times faster (22 MiB/s at an emulated 50 ms). On a slow link (a congested VPN, a cellular console server) a download failed with a bare "Timeout" after 30 s although data was arriving the whole time, because every queued request was timed from the moment it was sent; while a transfer runs a reply may now wait up to 10 minutes behind the data ahead of it, and a transfer that really stops moving fails after 2 minutes with a message that says which side stopped ("no data moved for 120 s while receiving from the server"). Cancelling a transfer on a link that stopped responding now ends it in seconds instead of waiting for a timeout (it used to be reported as a "Timeout" failure), also while an upload waits for the server to confirm its last data; cleanup after a failure waits at most 10 s and names a temporary file it couldn't remove. With checksums on, a download's local and remote SHA-256 now run at the same time, and the local file isn't read again when the server can't compute one.'''
+tgt = '''<strong>Files&nbsp;: les envois étaient lents vers les serveurs lointains, et les liaisons lentes faisaient échouer les transferts avec "Timeout" (SFTP-001, XFER-002)</strong>&nbsp;: un envoi ne gardait que 512&nbsp;Kio en vol, si bien qu’à 50&nbsp;ms d’aller-retour il plafonnait à environ 6&nbsp;Mio/s&nbsp;; il garde désormais 2&nbsp;Mio en vol (64 écritures de 32&nbsp;Kio, la fenêtre qu’accorde un canal de session OpenSSH), mesuré 3,5 fois plus rapide (22&nbsp;Mio/s à 50&nbsp;ms émulées). Sur une liaison lente (un VPN encombré, un serveur de consoles en cellulaire), un téléchargement échouait avec un simple "Timeout" au bout de 30&nbsp;s alors que des données arrivaient tout du long, parce que chaque requête en file était chronométrée à partir de son envoi&nbsp;; pendant un transfert, une réponse peut désormais attendre jusqu’à 10&nbsp;minutes derrière les données qui la précèdent, et un transfert qui ne progresse vraiment plus échoue au bout de 2&nbsp;minutes avec un message qui dit quel côté s’est arrêté ("no data moved for 120 s while receiving from the server"). Annuler un transfert sur une liaison qui ne répond plus le termine désormais en quelques secondes au lieu d’attendre un délai dépassé (c’était auparavant signalé comme un échec "Timeout"), y compris pendant qu’un envoi attend que le serveur confirme ses dernières données&nbsp;; le nettoyage après un échec attend au plus 10&nbsp;s et nomme un fichier temporaire qu’il n’a pas pu supprimer. Avec les sommes de contrôle activées, les SHA-256 local et distant d’un téléchargement sont désormais calculés en même temps, et le fichier local n’est pas relu quand le serveur ne peut pas en calculer un.'''
+
+[segments.904ca0a93012]
+pages = ["docs/changelog"]
+fact = true
+src = "<strong>Built-in SSH engine: channels opened by the server are refused</strong> unless MyXterm asked for them. The underlying library accepted every server-opened channel (session, TCP, agent, Unix socket, X11) and left it unattended, so a hostile server or jump host could pile up state. Only X11 channels on the target, while the shell that asked for X11 is open, are accepted now."
+tgt = "<strong>Moteur SSH intégré&nbsp;: les canaux ouverts par le serveur sont refusés</strong> sauf si MyXterm les a demandés. La bibliothèque sous-jacente acceptait tout canal ouvert par le serveur (session, TCP, agent, socket Unix, X11) et le laissait sans surveillance, si bien qu’un serveur ou un hôte de rebond hostile pouvait accumuler de l’état. Seuls les canaux X11 sur la cible, tant que le shell qui a demandé X11 est ouvert, sont désormais acceptés."
+
+[segments.bbb49e31adc5]
+pages = ["docs/changelog"]
+fact = true
+src = '''<strong>X11 sessions saved by earlier versions are untrusted now.</strong> With system OpenSSH they could have been trusted before (Debian and Ubuntu default <code>ForwardX11Trusted</code> to <code>yes</code>); programs that need full access to the display need "Trusted X11" ticked. A sessions file with a trusted X11 session can't be read by earlier MyXterm versions.'''
+tgt = '''<strong>Les sessions X11 enregistrées par des versions antérieures sont désormais non approuvées.</strong> Avec OpenSSH système, elles pouvaient être approuvées auparavant (Debian et Ubuntu règlent <code>ForwardX11Trusted</code> sur <code>yes</code> par défaut)&nbsp;; les programmes qui ont besoin d’un accès complet à l’affichage exigent de cocher "Trusted X11". Un fichier de sessions contenant une session X11 approuvée ne peut pas être lu par les versions antérieures de MyXterm.'''
+
+[segments.d8cb5f3c64f6]
+pages = ["docs/changelog"]
+fact = true
+src = '''macOS downloads: a MyXterm.app downloaded from the site or GitHub was reported as "damaged and can't be opened", with no Open Anyway (seen on a second Mac on 2026-11-30). The bundle carried only the linker's signature on its executable, with no sealed resources. The app is now ad-hoc signed as a whole and the signature is verified during the build, so Gatekeeper shows its usual "can't be verified" prompt and Privacy &amp; Security offers Open Anyway until builds are signed with a Developer ID and notarized.'''
+tgt = '''Téléchargements macOS&nbsp;: un MyXterm.app téléchargé depuis le site ou GitHub était signalé comme "damaged and can't be opened", sans «&nbsp;Ouvrir quand même&nbsp;» (Open Anyway) (constaté sur un second Mac le 2026-11-30). Le bundle ne portait que la signature de l’éditeur de liens sur son exécutable, sans ressources scellées. L’application est désormais signée ad hoc dans son ensemble et la signature est vérifiée pendant le build&nbsp;: Gatekeeper affiche donc son message habituel «&nbsp;impossible de vérifier&nbsp;» et Confidentialité et sécurité propose «&nbsp;Ouvrir quand même&nbsp;», jusqu’à ce que les builds soient signés avec un Developer ID et notariés.'''
+
+[segments.f19f9433b1b5]
+pages = ["docs/changelog"]
+fact = true
+src = '''Windows downloads (zip, MSI and the Store package) from the release build did not start on a clean Windows ("VCRUNTIME140.dll was not found", exit 0xC0000135, found on a Windows Server 2022 test machine). The release workflow's compiler flags overrode the static C runtime setting, and the build machines have the Visual C++ runtime installed, so nothing failed there. Windows release builds now link the C runtime statically again, and the release build checks both programs' imports.'''
+tgt = '''Les téléchargements Windows (zip, MSI et paquet du Store) issus du build de publication ne démarraient pas sur un Windows vierge ("VCRUNTIME140.dll was not found", code de sortie 0xC0000135, constaté sur une machine de test Windows Server 2022). Les options de compilation du workflow de publication écrasaient le réglage de runtime C statique, et les machines de build ont le runtime Visual C++ installé, donc rien n’y échouait. Les builds de publication Windows lient de nouveau le runtime C de façon statique, et le build de publication vérifie les imports des deux programmes.'''
 
 [segments.8b686c79c096]
 pages = ["docs/changelog"]

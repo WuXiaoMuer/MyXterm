@@ -67,7 +67,7 @@ pub fn haystack(e: &Entry) -> String {
 fn is_prod(e: &Entry) -> bool {
     e.environment
         .as_deref()
-        .is_some_and(|v| v.eq_ignore_ascii_case("prod") || v.eq_ignore_ascii_case("production"))
+        .is_some_and(myxterm_sessions::is_prod_env)
 }
 
 /// One folder of the saved sessions.

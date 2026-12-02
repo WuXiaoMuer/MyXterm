@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 24] = [
+pub(crate) const SETTINGS: [SettingDef; 27] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -240,6 +240,31 @@ pub(crate) const SETTINGS: [SettingDef; 24] = [
         synonyms: &["clipboard", "copy", "paste", "rdp", "remote desktop"],
         needs: Needs::Reconnect,
     },
+    // WS-001 / SESS-102 (WORKSPACES_R1): PROD never connects by itself; that is not a setting.
+    SettingDef {
+        id: "restore_last_session",
+        section: "Workspaces",
+        label: "Restore last session on start",
+        help: "Reopens the tabs you had open, without connecting: each waits for Connect. Remembers open tabs, including unsaved hosts and folders, in last-session.toml; turning this off deletes it.",
+        synonyms: &["reopen", "startup", "tabs", "resume", "session restore"],
+        needs: Needs::Now,
+    },
+    SettingDef {
+        id: "connect_restored",
+        section: "Workspaces",
+        label: "Connect restored tabs automatically",
+        help: "Restored and opened-in-bulk tabs connect by themselves, four at a time. Never PROD, sessions with a startup command or unsaved hosts: those wait for Connect.",
+        synonyms: &["auto connect", "reconnect", "cold tabs", "startup"],
+        needs: Needs::Now,
+    },
+    SettingDef {
+        id: "open_many_cold",
+        section: "Workspaces",
+        label: "Open folders and selections without connecting",
+        help: "\u{201c}Open all\u{201d} and \u{201c}Open selected\u{201d} add the tabs and wait for Connect in each. Off: they connect four at a time (PROD always waits).",
+        synonyms: &["open all", "folder", "bulk", "cold tabs", "many"],
+        needs: Needs::Now,
+    },
     // APP-101: where everything is kept, and what portable mode means for passwords. Information rows, no control.
     SettingDef {
         id: "data_location",
@@ -292,12 +317,13 @@ pub(crate) const SETTINGS: [SettingDef; 24] = [
 ];
 
 /// Sections in page order.
-const SECTIONS: [&str; 8] = [
+const SECTIONS: [&str; 9] = [
     "Appearance",
     "Terminal",
     "Logging",
     "Files",
     "Hosts",
+    "Workspaces",
     "Remote desktop",
     "Security",
     "Updates",
@@ -422,6 +448,9 @@ impl Workspace {
             "lock_arrangement" => self.tree.locked != d.lock_arrangement,
             "rdp_in_tab" => self.rdp_in_tab != d.rdp_in_tab,
             "rdp_clipboard" => self.rdp_clipboard != d.rdp_clipboard,
+            "restore_last_session" => self.restore_last != d.restore_last_session,
+            "connect_restored" => self.connect_restored != d.connect_restored,
+            "open_many_cold" => self.open_many_cold != d.open_many_cold,
             _ => false,
         }
     }
@@ -438,6 +467,9 @@ impl Workspace {
                 self.rdp_clipboard = d.rdp_clipboard;
                 crate::rdp_view::set_clipboard_allowed(self.rdp_clipboard);
             }
+            "restore_last_session" => self.set_restore_last(d.restore_last_session),
+            "connect_restored" => self.connect_restored = d.connect_restored,
+            "open_many_cold" => self.open_many_cold = d.open_many_cold,
             "highlight_output" => {
                 self.highlight = d.highlight_output;
                 crate::terminal_view::set_highlight(self.highlight);
@@ -682,6 +714,46 @@ impl Workspace {
                     |ws, _, cx| {
                         ws.rdp_clipboard = !ws.rdp_clipboard;
                         crate::rdp_view::set_clipboard_allowed(ws.rdp_clipboard);
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
+            "restore_last_session" => self
+                .switch(
+                    "set-restore-last",
+                    self.restore_last,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        let on = !ws.restore_last;
+                        ws.set_restore_last(on);
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
+            "connect_restored" => self
+                .switch(
+                    "set-connect-restored",
+                    self.connect_restored,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.connect_restored = !ws.connect_restored;
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
+            "open_many_cold" => self
+                .switch(
+                    "set-open-cold",
+                    self.open_many_cold,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.open_many_cold = !ws.open_many_cold;
                         ws.save_settings();
                         cx.notify();
                     },
@@ -1139,7 +1211,7 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 24] = [
+const SETTING_RESET_IDS: [&str; 27] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
@@ -1161,6 +1233,9 @@ const SETTING_RESET_IDS: [&str; 24] = [
     "reset-tree-lock",
     "reset-rdp-tab",
     "reset-rdp-clipboard",
+    "reset-restore-last",
+    "reset-connect-restored",
+    "reset-open-cold",
     "reset-data-location",
     "reset-saved-passwords",
     "reset-updates",

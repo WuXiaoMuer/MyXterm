@@ -11,6 +11,7 @@ pub mod mobaxterm;
 pub mod putty;
 pub mod securecrt;
 pub mod ssh_config;
+pub mod workspaces;
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -644,7 +645,25 @@ pub struct Entry {
     pub origin: Origin,
 }
 
+/// Whether an environment tag means production: `prod` or `production`, any case, surrounding spaces ignored. The one
+/// PROD test for every gate (open-all, reconnect, restore, close sheets) and every plate, so what the user sees and
+/// what the app enforces can never disagree (WORKSPACES_R1 M1).
+pub fn is_prod_env(env: &str) -> bool {
+    let e = env.trim();
+    e.eq_ignore_ascii_case("prod") || e.eq_ignore_ascii_case("production")
+}
+
+/// [`is_prod_env`] for an optional tag (`None` = unclassified, never PROD).
+pub fn is_prod_tag(env: Option<&str>) -> bool {
+    env.is_some_and(is_prod_env)
+}
+
 impl Entry {
+    /// The session is production (see [`is_prod_env`]).
+    pub fn is_prod(&self) -> bool {
+        is_prod_tag(self.environment.as_deref())
+    }
+
     /// `user@host:port` for display; "COM3 · 9600 8N1" for serial, "telnet host:23" for telnet.
     pub fn label(&self) -> String {
         match self.kind {
