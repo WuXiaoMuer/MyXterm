@@ -1,0 +1,37 @@
+# cargo-fuzz targets for what a remote end controls before a ZMODEM transfer is accepted: the header detector and the
+# filter in front of the parser, and the file name it proposes. Its own workspace (the `[workspace]` table below), so
+# normal builds, tests and `cargo deny` never see libfuzzer-sys. Seeds (committed): `seeds/`. Working corpora go to
+# `corpus/<target>` (git-ignored).
+#
+# Short run of every target on the stable toolchain, no sanitizer (from the repository root):
+#   scripts/ci/fuzz-smoke.sh crates/zmodem/fuzz 30
+[package]
+name = "myxterm-zmodem-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+myxterm-zmodem = { path = ".." }
+myxterm-terminal = { path = "../../terminal" }
+
+[[bin]]
+name = "header"
+path = "fuzz_targets/header.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "name"
+path = "fuzz_targets/name.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

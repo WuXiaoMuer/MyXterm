@@ -37,8 +37,26 @@ pub fn sanitize(raw: &[u8]) -> String {
             c => c,
         })
         .collect();
-    let trimmed = name.trim_end_matches(['.', ' ']).trim_start_matches(' ');
-    name = trimmed.to_string();
+    // Each rule can undo another one (cutting a long name can leave a trailing dot or space, or uncover a device
+    // name; marking a device name adds a byte): repeat until nothing changes (BUG-013). Every pass shortens the name
+    // or makes a one-time replacement, so this ends after a few passes; the bound is a backstop.
+    for _ in 0..8 {
+        let next = tidy(&name);
+        if next == name {
+            return name;
+        }
+        name = next;
+    }
+    "download".into()
+}
+
+/// One pass of the rules of [`sanitize`] over a name that is already a single component without hidden or invalid
+/// characters.
+fn tidy(name: &str) -> String {
+    let mut name = name
+        .trim_end_matches(['.', ' '])
+        .trim_start_matches(' ')
+        .to_string();
     if name.starts_with('.') {
         name.replace_range(..1, "_");
     }
@@ -114,6 +132,39 @@ mod tests {
         assert_eq!(sanitize(b"LPT9"), "_LPT9");
         assert_eq!(sanitize(b"console.txt"), "console.txt");
         assert_eq!(sanitize(b"com10"), "com10");
+    }
+
+    /// BUG-013 (found by the `name` fuzz target): cutting a long name could leave a trailing dot or space, or a
+    /// device name, which Windows then changes or refuses.
+    #[test]
+    fn a_cut_long_name_still_follows_every_rule() {
+        let ends_at_the_cut =
+            |tail: &str| format!("{}{tail}{}", "a".repeat(MAX_NAME - 1), "b".repeat(40));
+        for raw in [
+            ends_at_the_cut("."),
+            ends_at_the_cut(" "),
+            format!("{}. . . {}", "a".repeat(MAX_NAME - 6), "b".repeat(40)),
+            format!("COM1{}x", " ".repeat(MAX_NAME + 50)),
+            format!("nul{}x", ".".repeat(MAX_NAME + 50)),
+            format!("CON.{}", "x".repeat(MAX_NAME + 50)),
+            format!(".{}", ".".repeat(MAX_NAME + 50)),
+        ] {
+            let s = sanitize(raw.as_bytes());
+            assert!(!s.is_empty() && s.len() <= MAX_NAME, "{s:?}");
+            assert!(!s.ends_with('.') && !s.ends_with(' '), "{s:?}");
+            assert!(!s.starts_with('.') && !s.starts_with(' '), "{s:?}");
+            let stem = s.split('.').next().unwrap_or("");
+            assert!(!reserved(stem.trim_end()), "{s:?}");
+            assert_eq!(
+                sanitize(s.as_bytes()),
+                s,
+                "sanitizing again changes nothing"
+            );
+        }
+        assert_eq!(
+            sanitize(format!("COM1{}x", " ".repeat(300)).as_bytes()),
+            "_COM1"
+        );
     }
 
     #[test]
