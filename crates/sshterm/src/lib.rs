@@ -43,6 +43,12 @@ pub use target::{Hop, Target};
 use std::sync::OnceLock;
 use tokio::runtime::Runtime;
 
+/// Threads in the SSH runtime's blocking pool (tokio's default is 512). Not 8 as PERFORMANCE_BUDGET §7 first said:
+/// this pool also carries waits with no bound of their own (DNS lookups of unreachable names, keychain reads that may
+/// wait for a system dialog), and a few of those must not make a healthy tab wait at its known_hosts load or charge
+/// the queue time to its connect timeout (FLOW_CONTROL_R2 M1). The KDF has its own limit of 4 (myxterm-ssh).
+pub const BLOCKING_THREADS: usize = 32;
+
 /// The process-wide runtime that carries every built-in-engine connection: two worker threads that park when idle, so
 /// 100 idle tabs cost no CPU and no thread per tab. A panicking task costs only its own connection.
 pub fn runtime() -> std::io::Result<&'static Runtime> {
@@ -50,6 +56,9 @@ pub fn runtime() -> std::io::Result<&'static Runtime> {
     RT.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
+            // Bounded blocking pool: key-file reads, the key-passphrase KDF (F-PERF-4), known_hosts loads, DNS,
+            // keychain reads. More work queues.
+            .max_blocking_threads(BLOCKING_THREADS)
             .thread_name("myxterm-ssh")
             .enable_all()
             .build()
@@ -57,4 +66,33 @@ pub fn runtime() -> std::io::Result<&'static Runtime> {
     })
     .as_ref()
     .map_err(|e| std::io::Error::other(format!("couldn't start the SSH runtime: {e}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    /// FLOW_CONTROL_R2 M1: blocking jobs that wait a long time (unreachable DNS, a keychain dialog) in more tabs than
+    /// the old cap of 8 don't hold up another tab's quick blocking work.
+    #[test]
+    fn parked_blocking_jobs_leave_room_for_a_healthy_tab() {
+        let rt = runtime().unwrap();
+        let (release, parked) = std::sync::mpsc::channel::<()>();
+        let parked = std::sync::Arc::new(std::sync::Mutex::new(parked));
+        for _ in 0..16 {
+            let p = parked.clone();
+            drop(rt.spawn_blocking(move || {
+                let _ = p.lock().map(|r| r.recv_timeout(Duration::from_secs(10)));
+            }));
+        }
+        let t = Instant::now();
+        rt.block_on(rt.spawn_blocking(|| ())).unwrap();
+        let waited = t.elapsed();
+        drop(release);
+        assert!(
+            waited < Duration::from_secs(1),
+            "a quick job waited {waited:?}"
+        );
+    }
 }

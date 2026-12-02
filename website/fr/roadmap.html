@@ -89,6 +89,7 @@
           <li><strong>Builds&nbsp;:</strong> une préversion non signée toute neuve après chaque fusion, publiée seulement si les huit paquets passent leurs vérifications&nbsp;; des téléchargements qui démarrent sur un Windows neuf et s’ouvrent sous macOS sans le message «&nbsp;endommagé&nbsp;»&nbsp;; un paquet pour le Microsoft Store, pas encore soumis <span class="st st-partial">partiel</span> <span class="id">APP-102</span></li>
           <li><strong>Arrivé le 30&nbsp;novembre&nbsp;:</strong> redirection X11 dans les deux moteurs SSH, non fiable par défaut <span class="st st-partial">partiel</span> <span class="id">SSH-018</span>, et la détection du serveur X local <span class="st st-partial">partiel</span> <span class="id">PROTO-005</span>&nbsp;; un onglet de clés SSH avec génération de clés, clés de l’agent, hôtes connus et déploiement d’une clé publique sur un hôte <span class="st st-partial">partiel</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>&nbsp;; des transferts SFTP qui n’expirent plus sur les liens lents, s’annulent rapidement et envoient plus vite en forte latence <span class="st st-partial">partiel</span> <span class="id">SFTP-001</span></li>
           <li><strong>Arrivé le 1er&nbsp;décembre&nbsp;:</strong> un menu d’onglet (dupliquer, renommer, déconnecter en gardant l’onglet, fermer les autres onglets) et des onglets qui se réordonnent par glisser ou au clavier <span class="st st-partial">partiel</span> <span class="id">TERM-003</span>&nbsp;; des réglages de journalisation par session et l’enregistrement de la sortie dans un fichier ou en HTML <span class="st st-partial">partiel</span> <span class="id">TERM-014</span>&nbsp;; des liens dans le terminal qui montrent leur vraie adresse, et des marques de commande pour sauter d’une invite à l’autre <span class="st st-partial">partiel</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>&nbsp;; des transferts ZMODEM dans le terminal <span class="st st-partial">partiel</span> <span class="id">XFER-101</span>&nbsp;; des mots de passe mémorisés pour SSH, désormais aussi avec le ssh système sous macOS et Linux <span class="st st-partial">partiel</span> <span class="id">VAULT-101</span>&nbsp;; X11 juste après l’installation de XQuartz, sans fermer la session <span class="st st-partial">partiel</span> <span class="id">PROTO-005</span>&nbsp;; l’enregistrement d’une clé d’hôte ne fait plus échouer une connexion qui s’ouvre au même moment</li>
+          <li><strong>Arrivé le 2 décembre&nbsp;:</strong> le RDP dans un onglet, expérimental et désactivé par défaut, désormais avec TLS sans NLA, le pipeline graphique et les serveurs GNOME <span class="st st-partial">partiel</span> <span class="id">PROTO-003</span>&nbsp;; des espaces de travail nommés qui enregistrent onglets et volets divisés et les restaurent en onglets inactifs, qui ne se connectent que lorsque vous le demandez <span class="st st-partial">partiel</span> <span class="id">WS-001</span></li>
         </ul>
       </section>
 
@@ -96,7 +97,6 @@
         <h2 id="review">En revue en ce moment</h2>
         <p>Écrit et en test&nbsp;; chaque point arrive dans les préversions une fois sa revue terminée.</p>
         <ul>
-          <li data-status-of="PROTO-003=planned">RDP dans un onglet&nbsp;: TLS sans NLA, le pipeline graphique, les serveurs GNOME, et des paquets Linux qui embarquent l’assistant RDP et s’installent sur des systèmes plus anciens (<a href="https://github.com/adramelech/MyXterm/pull/28">#28</a>)</li>
           <li>Copier-coller de texte et de fichiers dans les onglets RDP (décrit dans les <a href="/fr/news">actualités</a>)</li>
           <li>Divisions redimensionnables (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)</li>
         </ul>
@@ -106,7 +106,6 @@
         <h2 id="next">À venir</h2>
         <p>Ce qui empêche la plupart des gens de passer à MyXterm. Rien de tout cela n’a commencé.</p>
         <ul>
-          <li>Espaces de travail&nbsp;: enregistrer une disposition d’onglets et la restaurer au démarrage <span class="st st-planned">prévu</span> <span class="id">WS-001</span></li>
           <li>Clés matérielles FIDO2, certificats SSH et cartes à puce <span class="st st-planned">prévu</span> <span class="id">SSH-007</span> <span class="id">SSH-006</span> <span class="id">SSH-105</span></li>
           <li>Modification en masse, import et export CSV, sauvegardes automatiques <span class="st st-planned">prévu</span> <span class="id">SESS-007</span> <span class="id">APP-104</span></li>
           <li>Import MobaXterm complet&nbsp;: tous les types de session, et les mots de passe enregistrés seulement avec votre accord <span class="st st-planned">prévu</span> <span class="id">VAULT-103</span></li>

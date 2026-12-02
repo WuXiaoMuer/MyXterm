@@ -31,14 +31,14 @@ Everything below is the owner's (an account in your name, a submission under you
    `PublisherDisplayName` must equal the developer in `docs/PROJECT_INFO.md` (the build checks it; change both
    together). These values are public (every Store package shows them); committing them is fine. Open a PR with that one change,
    or ask the agent to do it. The workflow stops warning about `PLACEHOLDER` once they are in.
-4. **Build the package**: push a version tag `vX.Y.Z` (or run *release-build* by hand on `main`). When the run is green,
-   download the artifact **`myxterm-windows-x86_64-vX.Y.Z-store.msix`** from the run's page (Actions › the run ›
-   Artifacts; kept 30 days). It is unsigned on purpose: the Store signs it.
+4. **Build the package**: push a version tag `vX.Y.Z` or `vX.Y.Z-rc.N` on `main`. The release workflow builds every
+   package and creates a **private draft release** that carries `myxterm-windows-x86_64-vX.Y.Z-store.msix` (its SHA-256
+   is in the release notes). Download that file from the draft (or from the run's artifacts, kept 30 days). It is
+   unsigned on purpose: the Store signs it, so it can't be installed directly.
    Package version from the tag (`scripts/release/msix_version.py`): `vX.Y.Z` → `X.Y.(Z×100+99).0`,
    `vX.Y.Z-rc.N` → `X.Y.(Z×100+N).0`, so every tag has its own, increasing version (Windows shows e.g. 1.2.99.0 for
-   1.2.0; the app's About shows 1.2.0). Other pre-release words (`-beta.1`) have no MSIX version and fail the job.
-   Every submission needs a higher version than the last one. Pull-request runs make a `pr-…` package from
-   unreviewed code: never submit one.
+   1.2.0; the app's About shows 1.2.0). Every submission needs a higher version than the last one. The automatic
+   `preview-<sha>` builds after each merge are not for the Store (no version number).
 5. **Create the submission** (Partner Center › MyXterm › Start your submission):
    - **Pricing and availability**: Free. Markets: all. Visibility: public (or private while testing).
    - **Properties**: category *Developer tools* (subcategory none), or *Utilities & tools*. Privacy policy URL:

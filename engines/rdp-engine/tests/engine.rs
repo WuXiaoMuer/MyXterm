@@ -1,12 +1,17 @@
 //! The real helper binary, driven through `myxterm_rdp::Client`, against small fake servers on loopback.
 //! No RDP server and no password needed: these run everywhere.
 //!
-//! - P-4: a server that doesn't select NLA, or only offers Standard RDP Security, ends in a typed error.
+//! - P-4: a session that requires NLA refuses a server that selects TLS without it (no TLS handshake, no password
+//!   request); Standard RDP Security is refused under every policy.
+//! - A session that prefers NLA offers SSL too, and on an SSL selection goes TLS-only: the password is asked for
+//!   only after the pinned certificate is verified, and nothing follows the handshake before the answer.
 //! - P-2: with the certificate refused (unknown, or pinned and changed), the server receives **zero bytes** after
 //!   the TLS handshake attempt: no CredSSP message leaves the client.
 //! - A pinned certificate is accepted and the client proceeds to CredSSP.
 
-use myxterm_rdp::proto::{Command, ConnectRequest, Event, FailKind, SecretText, Security};
+use myxterm_rdp::proto::{
+    Command, ConnectRequest, Event, FailKind, FailPhase, NlaPolicy, SecretText,
+};
 use myxterm_rdp::{Client, Update};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use std::io::{Read, Write};
@@ -19,7 +24,7 @@ use zeroize::Zeroizing;
 
 const ENGINE: &str = env!("CARGO_BIN_EXE_myxterm-rdp-engine");
 
-fn request(port: u16, security: Security, pin: Option<[u8; 32]>) -> ConnectRequest {
+fn request(port: u16, policy: NlaPolicy, pin: Option<[u8; 32]>) -> ConnectRequest {
     ConnectRequest {
         address_host: "127.0.0.1".into(),
         address_port: port,
@@ -27,11 +32,12 @@ fn request(port: u16, security: Security, pin: Option<[u8; 32]>) -> ConnectReque
         width: 1024,
         height: 768,
         scale: 100,
-        security,
+        policy,
         pin,
         username: "tester".into(),
         domain: String::new(),
-        send_password_without_nla: false,
+        legacy_graphics: false,
+        clipboard: myxterm_rdp::proto::ClipboardMode::Text,
     }
 }
 
@@ -129,7 +135,21 @@ fn asked_password(updates: &[Update]) -> bool {
 
 fn nonce_of(updates: &[Update]) -> Option<u64> {
     updates.iter().find_map(|u| match u {
-        Update::Event(Event::NeedPassword { nonce }) => Some(*nonce),
+        Update::Event(Event::NeedPassword { nonce, .. }) => Some(*nonce),
+        _ => None,
+    })
+}
+
+fn asked_nla(updates: &[Update]) -> Option<bool> {
+    updates.iter().find_map(|u| match u {
+        Update::Event(Event::NeedPassword { nla, .. }) => Some(*nla),
+        _ => None,
+    })
+}
+
+fn failure_phase(updates: &[Update]) -> Option<(FailKind, FailPhase)> {
+    updates.iter().find_map(|u| match u {
+        Update::Event(Event::Failed { kind, phase, .. }) => Some((*kind, *phase)),
         _ => None,
     })
 }
@@ -149,52 +169,85 @@ fn failure(updates: &[Update]) -> Option<FailKind> {
 }
 
 #[test]
-fn nla_session_offers_only_nla_and_refuses_a_tls_only_server() {
+fn a_session_requiring_nla_offers_only_nla_and_refuses_a_tls_only_server() {
     let (port, server) = fake_x224(confirm(2, PROTOCOL_SSL));
-    let (client, rx) = start(request(port, Security::Nla, None));
+    let (client, rx) = start(request(port, NlaPolicy::Require, None));
     let seen = collect(&client, &rx, is_final);
     let asked = server.join().unwrap();
     assert_eq!(
-        asked & PROTOCOL_SSL,
-        0,
-        "an NLA session must not offer TLS-only ({asked:#x})"
+        asked,
+        PROTOCOL_HYBRID | PROTOCOL_HYBRID_EX,
+        "a session requiring NLA must not offer TLS ({asked:#x})"
     );
-    assert_ne!(asked & (PROTOCOL_HYBRID | PROTOCOL_HYBRID_EX), 0);
-    assert_eq!(failure(&seen), Some(FailKind::NlaNotOffered), "{seen:?}");
+    assert_eq!(
+        failure_phase(&seen),
+        Some((FailKind::NlaNotOffered, FailPhase::X224)),
+        "{seen:?}"
+    );
     assert!(!asked_password(&seen), "{seen:?}");
 }
 
 #[test]
-fn standard_rdp_security_only_server_is_refused() {
-    // RDP_NEG_FAILURE SSL_NOT_ALLOWED_BY_SERVER: "the server only uses Standard RDP Security".
-    let (port, server) = fake_x224(confirm(3, 2));
-    let (client, rx) = start(request(port, Security::TlsOnly, None));
+fn a_session_preferring_nla_offers_tls_too_and_never_standard_security() {
+    // The xrdp case: a server without CredSSP. Asked for TLS as well, it can select it (FreeRDP gets SSL).
+    let (port, server) = fake_x224(confirm(2, 0));
+    let (client, rx) = start(request(port, NlaPolicy::Prefer, None));
     let seen = collect(&client, &rx, is_final);
     let asked = server.join().unwrap();
+    assert_eq!(asked, PROTOCOL_SSL | PROTOCOL_HYBRID | PROTOCOL_HYBRID_EX);
+    // It selected PROTOCOL_RDP (Standard RDP Security) anyway: refused, named, before TLS.
     assert_eq!(
-        asked, PROTOCOL_SSL,
-        "TLS-only asks for SSL only, never standard security"
-    );
-    assert_eq!(
-        failure(&seen),
-        Some(FailKind::StandardSecurityOnly),
+        failure_phase(&seen),
+        Some((FailKind::StandardSecurityOnly, FailPhase::X224)),
         "{seen:?}"
     );
+    let message = seen
+        .iter()
+        .find_map(|u| match u {
+            Update::Event(Event::Failed { message, .. }) => Some(message.clone()),
+            _ => None,
+        })
+        .unwrap();
+    assert!(message.contains("PROTOCOL_RDP"), "{message}");
 }
 
 #[test]
-fn server_requiring_nla_on_a_tls_only_session_is_a_clear_error() {
-    // RDP_NEG_FAILURE HYBRID_REQUIRED_BY_SERVER.
-    let (port, server) = fake_x224(confirm(3, 5));
-    let (client, rx) = start(request(port, Security::TlsOnly, None));
-    let seen = collect(&client, &rx, is_final);
-    server.join().unwrap();
-    match seen.iter().find_map(|u| match u {
-        Update::Event(Event::Failed { message, .. }) => Some(message.clone()),
-        _ => None,
-    }) {
-        Some(m) => assert!(m.contains("requires Network Level Authentication"), "{m}"),
-        None => panic!("no failure: {seen:?}"),
+fn standard_rdp_security_is_refused_under_every_policy() {
+    for policy in [NlaPolicy::Require, NlaPolicy::Prefer] {
+        // Selected outright (what xrdp does for an NLA-only request), and RDP_NEG_FAILURE SSL_NOT_ALLOWED_BY_SERVER.
+        for answer in [confirm(2, 0), confirm(3, 2)] {
+            let (port, server) = fake_x224(answer);
+            let (client, rx) = start(request(port, policy, None));
+            let seen = collect(&client, &rx, is_final);
+            let asked = server.join().unwrap();
+            assert_ne!(asked, 0, "never only standard security");
+            assert_eq!(
+                failure_phase(&seen),
+                Some((FailKind::StandardSecurityOnly, FailPhase::X224)),
+                "{policy:?}: {seen:?}"
+            );
+            assert!(!asked_password(&seen));
+        }
+    }
+}
+
+#[test]
+fn a_selection_nobody_asked_for_is_refused() {
+    // HYBRID_REQUIRED_BY_SERVER although HYBRID was offered, two protocols at once, RDSTLS.
+    for answer in [
+        confirm(3, 5),
+        confirm(2, PROTOCOL_SSL | PROTOCOL_HYBRID),
+        confirm(2, 4),
+    ] {
+        let (port, server) = fake_x224(answer);
+        let (client, rx) = start(request(port, NlaPolicy::Prefer, None));
+        let seen = collect(&client, &rx, is_final);
+        server.join().unwrap();
+        assert_eq!(
+            failure_phase(&seen),
+            Some((FailKind::UnsupportedSecurity, FailPhase::X224)),
+            "{seen:?}"
+        );
     }
 }
 
@@ -258,7 +311,7 @@ fn unknown_certificate_stops_before_credssp_and_shows_its_fingerprint() {
     let cert = self_signed();
     let fp = myxterm_tlstrust::sha256_fingerprint(&cert.der);
     let (port, server) = fake_tls(cert);
-    let (client, rx) = start(request(port, Security::Nla, None));
+    let (client, rx) = start(request(port, NlaPolicy::Require, None));
     let seen = collect(&client, &rx, is_final);
     let app_bytes = server.join().unwrap();
     assert_eq!(app_bytes, None, "the handshake must fail: no CredSSP bytes");
@@ -283,7 +336,7 @@ fn changed_certificate_on_a_pinned_host_is_a_hard_stop() {
     let cert = self_signed();
     let presented = myxterm_tlstrust::sha256_fingerprint(&cert.der);
     let (port, server) = fake_tls(cert);
-    let (client, rx) = start(request(port, Security::Nla, Some([0x11; 32])));
+    let (client, rx) = start(request(port, NlaPolicy::Require, Some([0x11; 32])));
     let seen = collect(&client, &rx, is_final);
     assert_eq!(
         server.join().unwrap(),
@@ -307,11 +360,12 @@ fn pinned_certificate_is_accepted_and_credssp_starts() {
     let cert = self_signed();
     let pin = myxterm_tlstrust::sha256_fingerprint(&cert.der);
     let (port, server) = fake_tls(cert);
-    let (client, rx) = start(request(port, Security::Nla, Some(pin)));
+    let (client, rx) = start(request(port, NlaPolicy::Prefer, Some(pin)));
     // The certificate is verified, so the helper asks; the answer goes out only now.
     let mut seen = collect(&client, &rx, |u| {
         is_final(u) || matches!(u, Update::Event(Event::NeedPassword { .. }))
     });
+    assert_eq!(asked_nla(&seen), Some(true), "{seen:?}");
     let nonce = nonce_of(&seen).unwrap_or_else(|| panic!("{seen:?}"));
     client.send(&password(nonce));
     seen.extend(collect(&client, &rx, is_final));
@@ -330,13 +384,58 @@ fn pinned_certificate_is_accepted_and_credssp_starts() {
     );
 }
 
+/// TLS without NLA (the server selected SSL, the session allows it): asked only after the pinned certificate,
+/// with `nla: false`; until the answer the server gets nothing after the handshake; then the connection goes on
+/// (MCS Connect Initial over TLS) with or without a password.
 #[test]
-fn plaintext_before_tls_is_refused_for_both_securities() {
+fn tls_without_nla_asks_after_the_certificate_and_waits_for_the_answer() {
+    for typed in ["not-a-real-password", ""] {
+        let cert = self_signed();
+        let pin = myxterm_tlstrust::sha256_fingerprint(&cert.der);
+        let (port, server) = fake_tls_with(cert, PROTOCOL_SSL, &[]);
+        let (client, rx) = start(request(port, NlaPolicy::Prefer, Some(pin)));
+        let seen = collect(&client, &rx, |u| {
+            is_final(u) || matches!(u, Update::Event(Event::NeedPassword { .. }))
+        });
+        assert_eq!(asked_nla(&seen), Some(false), "{seen:?}");
+        let nonce = nonce_of(&seen).unwrap();
+        // Nothing goes to the server while the app decides (the fake server reads with a 5 s timeout).
+        std::thread::sleep(Duration::from_millis(500));
+        client.send(&Command::Password {
+            nonce,
+            secret: SecretText(Zeroizing::new(typed.into())),
+        });
+        let _ = collect(&client, &rx, is_final);
+        let app = server.join().unwrap();
+        assert!(
+            app.is_some_and(|n| n > 0),
+            "after the answer the connection continues over TLS ({typed:?}: {app:?})"
+        );
+    }
+}
+
+#[test]
+fn require_nla_and_a_forged_ssl_selection_make_no_tls_handshake() {
+    // An attacker rewrites the cleartext selection to SSL: refused before TLS, no password request.
+    let cert = self_signed();
+    let (port, server) = fake_tls_with(cert, PROTOCOL_SSL, &[]);
+    let (client, rx) = start(request(port, NlaPolicy::Require, None));
+    let seen = collect(&client, &rx, is_final);
+    assert_eq!(server.join().unwrap(), None, "no TLS handshake");
+    assert!(!asked_password(&seen));
+    assert_eq!(
+        failure_phase(&seen),
+        Some((FailKind::NlaNotOffered, FailPhase::X224))
+    );
+}
+
+#[test]
+fn plaintext_before_tls_is_refused_on_both_paths() {
     // Bytes in clear between the Connection Confirm and the TLS handshake (STARTTLS injection): never parsed as if
     // they had come through the verified TLS connection, even with the pinned certificate.
     for (security, protocol) in [
-        (Security::Nla, PROTOCOL_HYBRID),
-        (Security::TlsOnly, PROTOCOL_SSL),
+        (NlaPolicy::Require, PROTOCOL_HYBRID),
+        (NlaPolicy::Prefer, PROTOCOL_SSL),
     ] {
         let cert = self_signed();
         let pin = myxterm_tlstrust::sha256_fingerprint(&cert.der);
@@ -348,7 +447,11 @@ fn plaintext_before_tls_is_refused_for_both_securities() {
         let _ = server.join();
         assert!(!asked_password(&seen), "{security:?}: {seen:?}");
         match seen.iter().find_map(|u| match u {
-            Update::Event(Event::Failed { kind, message }) => Some((*kind, message.clone())),
+            Update::Event(Event::Failed {
+                kind,
+                phase: FailPhase::X224,
+                message,
+            }) => Some((*kind, message.clone())),
             _ => None,
         }) {
             Some((FailKind::Protocol, m)) => assert!(m.contains("before the TLS handshake"), "{m}"),
@@ -364,7 +467,7 @@ fn a_password_sent_before_the_helper_asked_is_discarded() {
     let cert = self_signed();
     let pin = myxterm_tlstrust::sha256_fingerprint(&cert.der);
     let (port, server) = fake_tls(cert);
-    let (client, rx) = start(request(port, Security::Nla, Some(pin)));
+    let (client, rx) = start(request(port, NlaPolicy::Require, Some(pin)));
     // A stale answer (an earlier connection's keychain read) arrives before the certificate check.
     client.send(&password(0));
     let seen = collect(&client, &rx, |u| {
@@ -387,7 +490,7 @@ fn a_password_for_another_request_is_refused() {
     let cert = self_signed();
     let pin = myxterm_tlstrust::sha256_fingerprint(&cert.der);
     let (port, server) = fake_tls(cert);
-    let (client, rx) = start(request(port, Security::Nla, Some(pin)));
+    let (client, rx) = start(request(port, NlaPolicy::Require, Some(pin)));
     let seen = collect(&client, &rx, |u| {
         is_final(u) || matches!(u, Update::Event(Event::NeedPassword { .. }))
     });
@@ -437,7 +540,7 @@ fn engine_exits_when_the_app_goes_away_at_every_connect_stage() {
     // 1. Waiting for the X.224 Connection Confirm (the server never answers).
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = l.local_addr().unwrap().port();
-    let (mut child, stdin) = spawn_raw(request(port, Security::Nla, None));
+    let (mut child, stdin) = spawn_raw(request(port, NlaPolicy::Require, None));
     let _held = l.accept().unwrap();
     std::thread::sleep(Duration::from_millis(300));
     drop(stdin);
@@ -449,7 +552,7 @@ fn engine_exits_when_the_app_goes_away_at_every_connect_stage() {
     // 2. In the TLS handshake (the server confirms, then never speaks TLS).
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = l.local_addr().unwrap().port();
-    let (mut child, stdin) = spawn_raw(request(port, Security::Nla, None));
+    let (mut child, stdin) = spawn_raw(request(port, NlaPolicy::Require, None));
     let (mut s, _) = l.accept().unwrap();
     let _ = read_tpkt(&mut s);
     s.write_all(&confirm(2, PROTOCOL_HYBRID)).unwrap();
@@ -465,7 +568,7 @@ fn engine_exits_when_the_app_goes_away_at_every_connect_stage() {
     //     stuck behind the full queue.
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = l.local_addr().unwrap().port();
-    let (mut child, mut stdin) = spawn_raw(request(port, Security::Nla, None));
+    let (mut child, mut stdin) = spawn_raw(request(port, NlaPolicy::Require, None));
     let _held = l.accept().unwrap();
     let flood: Vec<u8> = (0..1500u16)
         .flat_map(|i| Command::MouseMove { x: i, y: i }.encode().to_vec())
@@ -482,7 +585,7 @@ fn engine_exits_when_the_app_goes_away_at_every_connect_stage() {
     let cert = self_signed();
     let pin = myxterm_tlstrust::sha256_fingerprint(&cert.der);
     let (port, server) = fake_tls(cert);
-    let (mut child, stdin) = spawn_raw(request(port, Security::Nla, Some(pin)));
+    let (mut child, stdin) = spawn_raw(request(port, NlaPolicy::Require, Some(pin)));
     std::thread::sleep(Duration::from_millis(1000));
     drop(stdin);
     assert!(

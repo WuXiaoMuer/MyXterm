@@ -28,9 +28,14 @@ ironrdp-input = "=0.9.0"
 ironrdp-async = "=0.12.0"
 ironrdp-tokio = { version = "=0.12.0", default-features = false }
 ironrdp-dvc = "=0.10.0"
+# Graphics pipeline (MS-RDPEGFX): GNOME Remote Desktop has no other graphics path. No `openh264` feature: H.264 is
+# an owner licensing decision (see `h264` below).
+ironrdp-egfx = { version = "=0.5.0", default-features = false }
 ironrdp-displaycontrol = "=0.10.0"
 ironrdp-core = "=0.3.1"
 ironrdp-svc = "=0.10.0"
+# Clipboard channel (docs/design/RDP_CLIPBOARD.md). Pinned exactly: the file-transfer code is new (RDP_CLIPBOARD_R1).
+ironrdp-cliprdr = "=0.9.0"
 # 0.23.0, not 0.23.1: ironrdp-connector 0.12.0 pins picky =7.0.0-rc.26, sspi 0.23.1 pins rc.27.
 # Default features off: no reqwest network client, no DNS resolver (RDP_EMBED_R1 Q3.4). `scard` is switched on
 # by ironrdp-connector itself.
@@ -44,6 +49,11 @@ zeroize = "1.7"
 # Linux: PR_SET_PDEATHSIG through nix's safe wrapper (no `unsafe` here), so the helper dies with the app (Q2).
 [target.'cfg(target_os = "linux")'.dependencies]
 nix = { version = "0.31", default-features = false, features = ["process", "signal"] }
+
+[features]
+# AVC420/AVC444 (H.264). A stub: enabling it fails the build with the reason (OpenH264 licensing is the owner's
+# decision). The decoder hook is `AvcRefused` in src/gfx.rs.
+h264 = []
 
 [dev-dependencies]
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "crypto"] }

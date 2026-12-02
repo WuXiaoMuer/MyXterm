@@ -471,7 +471,7 @@ fn route_tag(route: &str) -> String {
 /// Unix-socket limit. `None` (multiplexing off) if any check fails; never an unsafe shared location.
 #[cfg(unix)]
 pub fn control_dir() -> Option<std::path::PathBuf> {
-    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    use std::os::unix::fs::MetadataExt;
     use std::sync::OnceLock;
     static DIR: OnceLock<Option<std::path::PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
@@ -490,12 +490,51 @@ pub fn control_dir() -> Option<std::path::PathBuf> {
             std::env::temp_dir().join(format!("myxterm-cm-{uid}")),
             std::path::PathBuf::from(format!("/tmp/myxterm-cm-{uid}")),
         ]))?;
-        std::fs::create_dir_all(&dir).ok()?;
-        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).ok()?;
-        let m = std::fs::symlink_metadata(&dir).ok()?;
-        (m.is_dir() && m.uid() == uid && m.mode() & 0o077 == 0).then_some(dir)
+        private_dir(&dir, uid).then_some(dir)
     })
     .clone()
+}
+
+/// Makes `dir` a private (0700) directory of `uid`, or says no. Checked before anything is changed (F-SEC-5): a name
+/// another local user planted in shared /tmp (a symlink to one of the victim's own directories, or their own
+/// directory) is refused without a `chmod`, which would follow the link and lock the victim out of the target. A new
+/// directory is created 0700 from the start; only a real directory we own is ever tightened. Between the check and
+/// the `chmod` nobody else can swap our directory: /tmp is sticky, the other candidates are inside the user's own
+/// directories.
+#[cfg(unix)]
+fn private_dir(dir: &std::path::Path, uid: u32) -> bool {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+    let ours = |m: &std::fs::Metadata| m.is_dir() && m.uid() == uid;
+    match std::fs::symlink_metadata(dir) {
+        Ok(m) if !ours(&m) => return false,
+        Ok(_) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            if let Some(parent) = dir.parent()
+                && std::fs::create_dir_all(parent).is_err()
+            {
+                return false;
+            }
+            match std::fs::DirBuilder::new().mode(0o700).create(dir) {
+                // Lost a race with someone creating the name: checked again below like any existing one.
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(_) => return false,
+            }
+        }
+        Err(_) => return false,
+    }
+    let Ok(m) = std::fs::symlink_metadata(dir) else {
+        return false;
+    };
+    if !ours(&m) {
+        return false;
+    }
+    if m.mode() & 0o077 != 0
+        && std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).is_err()
+    {
+        return false;
+    }
+    std::fs::symlink_metadata(dir).is_ok_and(|m| ours(&m) && m.mode() & 0o077 == 0)
 }
 
 /// The first directory whose control sockets fit the 104-byte `sun_path` limit: 41 = "/" + the 40-character `%C`
@@ -1057,6 +1096,50 @@ mod tests {
         assert!(args[n - 1].ends_with("db1"));
     }
 
+    /// F-SEC-5: a planted symlink is refused without changing the mode of what it points to; a new directory is 0700;
+    /// our own loose directory is tightened.
+    #[cfg(unix)]
+    #[test]
+    fn control_dir_never_chmods_through_a_planted_link() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let root = std::env::temp_dir().join(format!("myxterm-fsec5-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        struct Clean(std::path::PathBuf);
+        impl Drop for Clean {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let t = Clean(root);
+        let t = &t.0;
+        let uid = std::fs::metadata(t).unwrap().uid();
+        let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().mode() & 0o777;
+
+        let victim = t.join("shared-project");
+        std::fs::create_dir(&victim).unwrap();
+        std::fs::set_permissions(&victim, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let planted = t.join("myxterm-cm-planted");
+        std::os::unix::fs::symlink(&victim, &planted).unwrap();
+        assert!(!private_dir(&planted, uid));
+        assert_eq!(mode(&victim), 0o755, "the link's target keeps its mode");
+
+        let file = t.join("myxterm-cm-file");
+        std::fs::write(&file, b"").unwrap();
+        assert!(!private_dir(&file, uid));
+        assert!(!private_dir(&t.join("other-user"), uid + 1));
+
+        let fresh = t.join("a").join("cm");
+        assert!(private_dir(&fresh, uid));
+        assert_eq!(mode(&fresh), 0o700);
+
+        let loose = t.join("loose");
+        std::fs::create_dir(&loose).unwrap();
+        std::fs::set_permissions(&loose, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(private_dir(&loose, uid));
+        assert_eq!(mode(&loose), 0o700);
+    }
+
     #[cfg(unix)]
     #[test]
     fn control_dir_falls_back_until_the_socket_path_fits() {
@@ -1333,6 +1416,13 @@ mod tests {
             .chain(hostile)
             .map(String::from)
             .collect();
+        // Windows: a proxy command with the system engine is refused before anything runs (the built-in engine
+        // takes it there); the argv checks below are the Unix path.
+        if cfg!(windows) {
+            let why = from_entry(&e).expect_err("refused on Windows");
+            assert!(why.contains("isn't supported on Windows yet"), "{why}");
+            return;
+        }
         let t = from_entry(&e).expect("valid");
         let v = t.proxy_option().unwrap().unwrap();
         let exe = quote_program(&std::env::current_exe().unwrap()).unwrap();

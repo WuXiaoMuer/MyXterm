@@ -22,6 +22,7 @@
 //! - **Resize**: a settled pane size (debounced) asks the server over Display Control; servers without it are scaled
 //!   to fit, aspect kept.
 
+use crate::rdp_files::{Download, Next, Offer, OfferedFile};
 use crate::secure_input::SecureInput;
 use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
@@ -33,15 +34,21 @@ use gpui::{
     UTF16Selection, Window, canvas, div, point, prelude::*, px, size as gsize,
 };
 use myxterm_rdp::client::{Flush, Outbox};
+use myxterm_rdp::host_security::{HostSecurity, TlsGate};
 use myxterm_rdp::input::{Fit, Keyboard, Mods, Wheel, is_text_key};
-use myxterm_rdp::proto::{Command, ConnectRequest, Event, SecretText, Security, Stage};
+use myxterm_rdp::proto::{
+    ClipboardMode, Command, ConnectRequest, Event, NlaPolicy, RemoteFile, SecretText, Stage,
+    clipboard_text_fits,
+};
 use myxterm_rdp::{Client, Rect, Update};
 use myxterm_sessions::{Entry, RDP_PORT};
 use myxterm_tlstrust::{CertInfo, CertPin, fingerprint_hex};
 use std::cell::Cell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
 /// Releases a captured keyboard (shown in the strip). Not Ctrl+Alt+key (AltGr, UI_SPEC §6).
@@ -51,6 +58,141 @@ const TILE: u16 = 256;
 const RESIZE_DEBOUNCE: Duration = Duration::from_millis(300);
 /// Desktop size before the pane has been measured.
 const DEFAULT_SIZE: (u16, u16) = (1280, 800);
+
+/// Settings > Remote desktop > "Clipboard in RDP tabs" (RDP_CLIPBOARD.md §6). Off: the channel isn't even registered.
+static CLIPBOARD_ALLOWED: AtomicBool = AtomicBool::new(true);
+
+/// Applies the clipboard setting to RDP tabs connected from now on.
+pub fn set_clipboard_allowed(on: bool) {
+    CLIPBOARD_ALLOWED.store(on, Ordering::Relaxed);
+}
+
+/// Remote text reaches the local clipboard only this soon after the user's last input in that pane
+/// (RDP_CLIPBOARD_R1 Q1): a remote that copies on its own can't swap the clipboard behind the user's back.
+const REMOTE_COPY_WINDOW: Duration = Duration::from_secs(3);
+
+/// A second paste press confirming a multi-line paste into a PROD host must come this soon (RDP_CLIPBOARD_R1 B7).
+const PROD_CONFIRM_WINDOW: Duration = Duration::from_secs(5);
+
+/// What remote text may do on arrival.
+#[derive(Debug, PartialEq, Eq)]
+enum RemoteCopy {
+    /// Straight to the OS clipboard.
+    Write,
+    /// Kept in the pane; "Copy remote text" in the strip puts it on the clipboard.
+    Hold,
+}
+
+fn remote_copy(captured: bool, since_input: Option<Duration>) -> RemoteCopy {
+    match since_input {
+        Some(d) if captured && d <= REMOTE_COPY_WINDOW => RemoteCopy::Write,
+        _ => RemoteCopy::Hold,
+    }
+}
+
+/// File paths on the OS clipboard (files copied in Finder or Explorer), if any. Copies that came from a remote
+/// (the staging folder) don't count: they are never offered back (RDP_CLIPBOARD_R1 B6, for files).
+fn clipboard_paths(cx: &mut gpui::App) -> Option<Vec<PathBuf>> {
+    cx.read_from_clipboard()?
+        .entries()
+        .iter()
+        .find_map(|e| match e {
+            gpui::ClipboardEntry::ExternalPaths(p) => {
+                let own: Vec<PathBuf> = p
+                    .paths()
+                    .iter()
+                    .filter(|p| !crate::rdp_files::is_staged(p))
+                    .cloned()
+                    .collect();
+                (!own.is_empty()).then_some(own)
+            }
+            _ => None,
+        })
+}
+
+/// How soon after a copy gesture the remote's file list must arrive to come to the clipboard by itself.
+const COPY_GESTURE_WINDOW: Duration = Duration::from_secs(2);
+
+/// Copy or cut in the remote (after [`clipboard_chord`]): Ctrl+C, Ctrl+X, Ctrl+Insert.
+fn is_copy(key: &str, m: Mods) -> bool {
+    m.control && !m.alt && !m.platform && matches!(key, "c" | "x" | "insert")
+}
+
+/// A fingerprint of the OS clipboard (text and file paths), to tell whether it changed.
+fn clip_fingerprint(cx: &mut gpui::App) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    if let Some(item) = cx.read_from_clipboard() {
+        for e in item.entries() {
+            match e {
+                gpui::ClipboardEntry::String(t) => t.text().hash(&mut h),
+                gpui::ClipboardEntry::ExternalPaths(p) => p.paths().hash(&mut h),
+                gpui::ClipboardEntry::Image(i) => i.bytes().hash(&mut h),
+            }
+        }
+    }
+    h.finish()
+}
+
+/// "3.2 GB", "740 MB" for notices.
+fn human_size(bytes: u64) -> String {
+    const GB: u64 = 1 << 30;
+    const MB: u64 = 1 << 20;
+    if bytes >= GB {
+        format!("{:.1} GB", bytes as f64 / GB as f64)
+    } else {
+        format!("{} MB", bytes.div_ceil(MB))
+    }
+}
+
+/// "Skipped: a (why), b (why)…" for the strip notice.
+fn skipped_text(skipped: &[(String, &'static str)]) -> String {
+    if skipped.is_empty() {
+        return String::new();
+    }
+    let shown: Vec<String> = skipped
+        .iter()
+        .take(3)
+        .map(|(n, why)| format!("{n} ({why})"))
+        .collect();
+    let more = skipped.len().saturating_sub(3);
+    format!(
+        "Skipped: {}{}.",
+        shown.join(", "),
+        if more > 0 {
+            format!(" and {more} more")
+        } else {
+            String::new()
+        }
+    )
+}
+
+fn text_hash(s: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    s.hash(&mut h);
+    h.finish()
+}
+
+/// macOS: ⌘C, ⌘X and ⌘V mean copy, cut and paste in the remote session too, so they go as Ctrl+key (as Microsoft's
+/// Mac client does), not as Win+key (Win+V is Windows' clipboard history). Other ⌘ chords are unchanged.
+fn clipboard_chord(key: &str, m: Mods, mac: bool) -> Mods {
+    if mac && m.platform && !m.control && !m.alt && matches!(key, "c" | "x" | "v") {
+        Mods {
+            control: true,
+            platform: false,
+            ..m
+        }
+    } else {
+        m
+    }
+}
+
+/// Paste in the remote: Ctrl+V (after [`clipboard_chord`]) or Shift+Insert.
+fn is_paste(key: &str, m: Mods) -> bool {
+    (key == "v" && m.control && !m.alt && !m.platform)
+        || (key == "insert" && m.shift && !m.control && !m.alt && !m.platform)
+}
 
 fn is_release_chord(k: &Keystroke) -> bool {
     let m = &k.modifiers;
@@ -122,6 +264,26 @@ fn pins_path() -> Option<std::path::PathBuf> {
         return None;
     }
     myxterm_sessions::data_dir().map(|d| d.join("cert_pins.txt"))
+}
+
+/// The per-host record of NLA / accepted TLS, next to the pins (RDP_TLS_GFX_R1 A-1). None in demo mode.
+fn host_security_path() -> Option<std::path::PathBuf> {
+    if std::env::var_os("MYXTERM_DEMO").is_some() {
+        return None;
+    }
+    myxterm_sessions::data_dir().map(|d| d.join("rdp_security.txt"))
+}
+
+fn host_security() -> Option<HostSecurity> {
+    HostSecurity::open(&host_security_path()?).ok()
+}
+
+/// The session's "Require NLA" setting as the engine's policy.
+pub(crate) fn nla_policy(e: &Entry) -> NlaPolicy {
+    match e.desktop.nla {
+        myxterm_sessions::RdpNla::Require => NlaPolicy::Require,
+        myxterm_sessions::RdpNla::Prefer => NlaPolicy::Prefer,
+    }
 }
 
 fn stored_pin(host: &str, port: u16) -> Option<[u8; 32]> {
@@ -348,13 +510,16 @@ impl PasswordGate {
         self.generation == generation && self.nonce == Some(nonce) && !self.rejected
     }
 
-    /// One helper update: `Some((source, nonce))` exactly when the password must be read and sent now.
-    pub(crate) fn on(&mut self, u: &Update) -> Option<(Source, u64)> {
+    /// One helper update: `Some((source, nonce, nla))` exactly when the password may be read now (for NLA, or, after
+    /// the TLS consent, for the Client Info PDU).
+    pub(crate) fn on(&mut self, u: &Update) -> Option<(Source, u64, bool)> {
         match u {
-            Update::Event(Event::NeedPassword { nonce }) if !self.supplied && !self.rejected => {
+            Update::Event(Event::NeedPassword { nonce, nla })
+                if !self.supplied && !self.rejected =>
+            {
                 self.supplied = true;
                 self.nonce = Some(*nonce);
-                Some((self.source, *nonce))
+                Some((self.source, *nonce, *nla))
             }
             Update::Event(Event::Failed {
                 kind: myxterm_rdp::FailKind::Authentication,
@@ -399,6 +564,14 @@ pub(crate) fn settle<R>(
 enum Phase {
     /// Before connecting: credentials, Connect, Open in system client.
     Card,
+    /// The server selected TLS without NLA and this host isn't accepted for that yet (RDP_TLS_GFX_R1 A-1/A-2): the
+    /// helper waits with the verified certificate; nothing secret has been read.
+    TlsConsent {
+        source: Source,
+        nonce: u64,
+        /// This host signed in with NLA before (or has a remembered credential): stronger words.
+        downgrade: bool,
+    },
     Connecting(Stage),
     /// First use: the certificate isn't trusted by the OS. No default button.
     Trust(Box<CertInfo>),
@@ -428,7 +601,13 @@ pub struct RdpView {
     prod: bool,
     /// PROD: when the first Connect press armed; a second within [`PROD_ARM`] connects (UI_SPEC §5).
     armed: Option<std::time::Instant>,
-    tls_only: bool,
+    /// The session's "Require NLA" setting.
+    policy: NlaPolicy,
+    /// The session's "legacy bitmap graphics" setting, and a one-time "Reconnect with legacy graphics".
+    legacy_graphics: bool,
+    legacy_once: bool,
+    /// The ended card offers "Reconnect with legacy graphics".
+    ended_legacy_offer: bool,
     user: gpui::Entity<TextInput>,
     password: gpui::Entity<SecureInput>,
     /// The session's saved credential (label, its user name), used instead of the typed password when ticked.
@@ -453,9 +632,52 @@ pub struct RdpView {
     card_error: Option<String>,
     client: Option<Client>,
     nla: bool,
+    /// Server handovers followed on this connection (GNOME remote login).
+    handovers: u8,
     focus: FocusHandle,
     captured: bool,
     keyboard: Keyboard,
+    /// The helper's clipboard channel is up.
+    clip_ready: bool,
+    /// The local text last advertised (hash): not re-advertised on every focus.
+    clip_offered: Option<u64>,
+    /// The text this pane last put on the OS clipboard from the remote (hash): never offered back (R1 B6).
+    remote_echo: Option<u64>,
+    /// When input last went to the remote from this pane.
+    last_input: Option<Instant>,
+    /// Remote text held because it arrived without recent input (see [`RemoteCopy::Hold`]).
+    remote_held: Option<Zeroizing<String>>,
+    /// A multi-line paste into a PROD host waiting for its confirming second press: (text hash, asked at).
+    prod_paste: Option<(u64, Instant)>,
+    /// The session may move files (Text and files): never for PROD hosts (RDP_CLIPBOARD_R1 B7).
+    clip_files: bool,
+    /// Files the remote copied, not saved: (list id, entries). Nothing downloads until "Save".
+    remote_files: Option<(u32, Vec<RemoteFile>)>,
+    /// The save in progress, between pieces (it is with a background task while a piece is written).
+    download: Option<Download>,
+    /// A save is running: (bytes done, bytes total) for the strip.
+    saving: Option<(u64, u64)>,
+    /// Length of the piece asked for.
+    dl_asked: u32,
+    /// Cancel asked while a piece was being written.
+    dl_cancel: bool,
+    /// The save in progress is a copy for the local clipboard (into the staging folder), not a Save into a folder.
+    dl_clipboard: bool,
+    /// The clipboard as it was when that copy started (fingerprint): the staged files go on it only if it is
+    /// unchanged by then (RDP_CLIPBOARD_R2 B3).
+    dl_clip_snapshot: Option<u64>,
+    /// Files staged for the clipboard but held because the clipboard changed meanwhile.
+    staged_ready: Option<Vec<PathBuf>>,
+    /// When a copy gesture (Ctrl/⌘+C or X, Ctrl+Insert, a click) last went to the remote: files the remote copies
+    /// reach the clipboard only right after one (RDP_CLIPBOARD_R2 B1).
+    copy_gesture: Option<Instant>,
+    /// Local files on the remote clipboard.
+    offer: Option<Offer>,
+    offers: u32,
+    /// The strip notice is the "files on the remote clipboard" note (cleared when the offer ends).
+    offer_notice: Option<String>,
+    /// Server file requests being read now.
+    serving: usize,
     /// An input-method composition in progress (pre-edit text; nothing of it is sent until committed).
     marked: Option<String>,
     /// A message for this pane outside the remote's pixels ("Remember" saved / failed), until dismissed or the
@@ -559,7 +781,10 @@ impl RdpView {
             port,
             prod,
             armed: None,
-            tls_only: entry.desktop.tls_without_nla,
+            policy: nla_policy(entry),
+            legacy_graphics: entry.desktop.legacy_graphics,
+            legacy_once: false,
+            ended_legacy_offer: false,
             user,
             password,
             use_credential: credential.is_some(),
@@ -576,9 +801,30 @@ impl RdpView {
             card_error: None,
             client: None,
             nla: false,
+            handovers: 0,
             focus,
             captured: false,
             keyboard: Keyboard::new(),
+            clip_ready: false,
+            clip_offered: None,
+            remote_echo: None,
+            last_input: None,
+            remote_held: None,
+            prod_paste: None,
+            clip_files: false,
+            remote_files: None,
+            download: None,
+            saving: None,
+            dl_asked: 0,
+            dl_cancel: false,
+            dl_clipboard: false,
+            dl_clip_snapshot: None,
+            staged_ready: None,
+            copy_gesture: None,
+            offer: None,
+            offers: 0,
+            offer_notice: None,
+            serving: 0,
             marked: None,
             notice: None,
             outbox: Outbox::default(),
@@ -701,6 +947,10 @@ impl RdpView {
     fn release_keyboard(&mut self, cx: &mut Context<Self>) {
         // Focus left the pane: a PROD first press doesn't stay armed (UI_SPEC §5).
         self.armed = None;
+        // Files offered to the remote don't stay there once you leave the tab, unless it is reading them (R1 B5).
+        if self.serving == 0 {
+            self.withdraw_offer();
+        }
         // A composition in progress is abandoned with the keyboard.
         self.marked = None;
         let out = self.keyboard.release_all();
@@ -741,11 +991,564 @@ impl RdpView {
         if is_text_key(&k.key, k.key_char.as_deref(), mods(&k.modifiers)) {
             return false;
         }
-        let out = self
-            .keyboard
-            .key_down(&k.key, k.key_char.as_deref(), mods(&k.modifiers));
+        let m = clipboard_chord(&k.key, mods(&k.modifiers), cfg!(target_os = "macos"));
+        if is_paste(&k.key, m) && !self.before_paste(cx) {
+            return true; // a PROD multi-line paste waits for its confirming second press
+        }
+        if is_copy(&k.key, m) {
+            self.copy_gesture = Some(Instant::now());
+        }
+        let out = self.keyboard.key_down(&k.key, k.key_char.as_deref(), m);
+        self.last_input = Some(Instant::now());
         self.send(&out);
         true
+    }
+
+    /// Advertises the local text clipboard to the remote (content only on request: [`Event::NeedText`]).
+    /// `explicit`: the user pressed paste in this pane. Never for text this pane copied from the remote (R1 B6), never
+    /// implicitly for a PROD host (R1 B7).
+    fn offer_clipboard(&mut self, explicit: bool, cx: &mut Context<Self>) {
+        if !self.clip_ready || (self.prod && !explicit) {
+            return;
+        }
+        let Some(text) = cx.read_from_clipboard().and_then(|i| i.text()) else {
+            return;
+        };
+        let h = text_hash(&text);
+        if Some(h) == self.remote_echo || (!explicit && Some(h) == self.clip_offered) {
+            return;
+        }
+        if !clipboard_text_fits(&text) {
+            if explicit {
+                self.notice = Some((
+                    "The clipboard holds more than 1 MB of text: it wasn't offered to the remote."
+                        .into(),
+                    true,
+                ));
+            }
+            return;
+        }
+        self.clip_offered = Some(h);
+        self.send(&[Command::ClipboardAvailable]);
+    }
+
+    /// Runs before a paste chord goes to the remote. False: hold it back (PROD multi-line paste, first press).
+    fn before_paste(&mut self, cx: &mut Context<Self>) -> bool {
+        // Files copied in Finder / Explorer: pasting them is the explicit act that offers them (R1 B5).
+        if self.clip_files
+            && self.clip_ready
+            && let Some(paths) = clipboard_paths(cx)
+        {
+            self.offer_paths(paths, cx);
+            return true;
+        }
+        if self.prod && self.clip_ready {
+            let text = cx.read_from_clipboard().and_then(|i| i.text());
+            if let Some(t) = text.filter(|t| t.trim_end().contains('\n')) {
+                let h = text_hash(&t);
+                let confirmed = self
+                    .prod_paste
+                    .is_some_and(|(ph, at)| ph == h && at.elapsed() <= PROD_CONFIRM_WINDOW);
+                if !confirmed {
+                    let lines = t.trim_end().lines().count();
+                    self.prod_paste = Some((h, Instant::now()));
+                    self.notice = Some((
+                        format!(
+                            "PROD host: press paste again within 5 s to paste {lines} lines into {}.",
+                            self.host
+                        ),
+                        true,
+                    ));
+                    cx.notify();
+                    return false;
+                }
+                self.prod_paste = None;
+                self.notice = None;
+            }
+        }
+        self.offer_clipboard(true, cx);
+        true
+    }
+
+    /// The server asks for the advertised text: sent only while this pane still has the keyboard.
+    fn answer_need_text(&mut self, id: u32, cx: &mut Context<Self>) {
+        let text = if self.captured {
+            cx.read_from_clipboard()
+                .and_then(|i| i.text())
+                .filter(|t| clipboard_text_fits(t) && Some(text_hash(t)) != self.remote_echo)
+        } else {
+            None
+        };
+        self.send(&[Command::ClipboardText { id, text }]);
+    }
+
+    fn remote_text(&mut self, text: String, cx: &mut Context<Self>) {
+        let since = self.last_input.map(|t| t.elapsed());
+        match remote_copy(self.captured, since) {
+            RemoteCopy::Write => self.copy_remote(text, cx),
+            RemoteCopy::Hold => {
+                self.remote_held = Some(Zeroizing::new(text));
+            }
+        }
+    }
+
+    /// Asks for a folder, then saves the remote's copied files there.
+    fn save_remote_files(&mut self, cx: &mut Context<Self>) {
+        let Some((list, files)) = self.remote_files.clone() else {
+            return;
+        };
+        if self.saving.is_some() {
+            return;
+        }
+        let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Save here".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(mut paths))) = rx.await else {
+                return;
+            };
+            let Some(dir) = paths.pop() else {
+                return;
+            };
+            let _ = this.update(cx, |v, cx| v.start_download(list, &files, dir, cx));
+        })
+        .detach();
+    }
+
+    /// Downloads the remote's copied files into a private staging folder and puts them on the local clipboard, so
+    /// ⌘V / Ctrl+V in Finder or Explorer pastes them. Bounded by [`crate::rdp_files::AUTO_COPY_MAX_BYTES`].
+    fn copy_remote_files(
+        &mut self,
+        list: u32,
+        files: &[RemoteFile],
+        clicked: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if self.saving.is_some() {
+            return;
+        }
+        let plan = crate::rdp_files::plan(files);
+        let total: u64 = plan.files.iter().map(|f| f.size).sum();
+        if plan.files.is_empty() {
+            if clicked {
+                self.notice = Some((
+                    format!("Nothing to copy. {}", skipped_text(&plan.skipped)),
+                    true,
+                ));
+                cx.notify();
+            }
+            return;
+        }
+        let automatic_ok = total <= crate::rdp_files::AUTO_COPY_MAX_BYTES
+            && plan.files.len() <= crate::rdp_files::AUTO_COPY_MAX_FILES;
+        if !clicked && !automatic_ok {
+            self.notice = Some((
+                format!(
+                    "The remote copied {} files ({}): click \u{201c}Copy to clipboard\u{201d} or \u{201c}Save remote files\u{2026}\u{201d}.",
+                    plan.files.len(),
+                    human_size(total)
+                ),
+                false,
+            ));
+            cx.notify();
+            return;
+        }
+        if total > crate::rdp_files::CLICK_COPY_MAX_BYTES {
+            self.notice = Some((
+                format!(
+                    "{} is too much for the clipboard: use \u{201c}Save remote files\u{2026}\u{201d}.",
+                    human_size(total)
+                ),
+                true,
+            ));
+            cx.notify();
+            return;
+        }
+        self.saving = Some((0, total));
+        self.dl_clipboard = true;
+        self.dl_clip_snapshot = Some(clip_fingerprint(cx));
+        self.dl_cancel = false;
+        let task = cx.background_spawn(async move { crate::rdp_files::new_staging_dir() });
+        cx.spawn(async move |this, cx| {
+            let dir = task.await;
+            let _ = this.update(cx, |v, cx| match dir {
+                Ok(dir) if v.remote_files.as_ref().map(|r| r.0) == Some(list) && !v.dl_cancel => {
+                    let d = Download::new(list, dir, plan);
+                    v.download_advance(d, None, cx);
+                }
+                Ok(_) => {
+                    v.saving = None;
+                    v.dl_clipboard = false;
+                    cx.notify();
+                }
+                Err(e) => {
+                    v.saving = None;
+                    v.dl_clipboard = false;
+                    v.notice = Some((format!("Couldn't copy the files: {e}."), true));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn start_download(
+        &mut self,
+        list: u32,
+        files: &[RemoteFile],
+        dir: PathBuf,
+        cx: &mut Context<Self>,
+    ) {
+        if self.remote_files.as_ref().map(|r| r.0) != Some(list) || self.saving.is_some() {
+            self.notice = Some((
+                "The remote's clipboard changed: copy the files there again.".into(),
+                true,
+            ));
+            cx.notify();
+            return;
+        }
+        let plan = crate::rdp_files::plan(files);
+        if plan.files.is_empty() {
+            self.notice = Some((
+                format!("Nothing to save. {}", skipped_text(&plan.skipped)),
+                true,
+            ));
+            cx.notify();
+            return;
+        }
+        let d = Download::new(list, dir, plan);
+        self.saving = Some((0, d.total));
+        self.dl_clipboard = false;
+        self.dl_cancel = false;
+        self.download_advance(d, None, cx);
+    }
+
+    /// One write (or failure) and the next piece, on a background task; then the next piece is asked for.
+    fn download_advance(
+        &mut self,
+        mut d: Download,
+        input: Option<Option<Vec<u8>>>,
+        cx: &mut Context<Self>,
+    ) {
+        let asked = self.dl_asked;
+        let task = cx.background_spawn(async move {
+            match input {
+                Some(Some(data)) => d.write(&data, asked),
+                Some(None) => d.chunk_failed(),
+                None => {}
+            }
+            let next = d.next();
+            (d, next)
+        });
+        cx.spawn(async move |this, cx| {
+            let (d, next) = task.await;
+            let _ = this.update(cx, |v, cx| v.download_continue(d, next, cx));
+        })
+        .detach();
+    }
+
+    /// A piece arrived (or failed) for the save in progress; anything else is ignored.
+    fn download_step(&mut self, data: Option<Vec<u8>>, cx: &mut Context<Self>) {
+        if let Some(d) = self.download.take() {
+            self.download_advance(d, Some(data), cx);
+        }
+    }
+
+    fn download_continue(&mut self, mut d: Download, next: Next, cx: &mut Context<Self>) {
+        if self.dl_cancel || self.client.is_none() {
+            d.cancel();
+            return self.finish_download(d, true, cx);
+        }
+        self.saving = Some((d.done, d.total));
+        match next {
+            Next::Fetch(index, offset, len) => {
+                self.dl_asked = len;
+                let list = d.list;
+                self.download = Some(d);
+                self.send(&[Command::FetchChunk {
+                    list,
+                    index,
+                    offset,
+                    len,
+                }]);
+            }
+            Next::Finished => self.finish_download(d, false, cx),
+        }
+        cx.notify();
+    }
+
+    /// Puts files held by [`Self::finish_download`] (clipboard changed meanwhile) on the clipboard, on your click.
+    fn put_staged(&mut self, cx: &mut Context<Self>) {
+        let Some(paths) = self.staged_ready.take() else {
+            return;
+        };
+        let task =
+            cx.background_spawn(async move { crate::rdp_files::put_files_on_clipboard(&paths) });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |v, cx| {
+                v.notice = Some(match result {
+                    Ok(()) => ("Files on your clipboard.".into(), false),
+                    Err(e) => (
+                        format!("Couldn't put the files on the clipboard: {e}."),
+                        true,
+                    ),
+                });
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn cancel_download(&mut self, cx: &mut Context<Self>) {
+        match self.download.take() {
+            Some(mut d) => {
+                d.cancel();
+                self.finish_download(d, true, cx);
+            }
+            None if self.saving.is_some() => self.dl_cancel = true,
+            None => {}
+        }
+    }
+
+    fn finish_download(&mut self, d: Download, stopped: bool, cx: &mut Context<Self>) {
+        self.saving = None;
+        self.download = None;
+        let for_clipboard = std::mem::take(&mut self.dl_clipboard);
+        let snapshot = self.dl_clip_snapshot.take();
+        if for_clipboard && (stopped || !d.failed.is_empty() || d.saved.is_empty()) {
+            // Nothing half-copied stays behind (R2 B5).
+            let dir = d.dir.clone();
+            let failed: Vec<String> = d
+                .failed
+                .iter()
+                .take(3)
+                .map(|(f, why)| format!("{f} ({why})"))
+                .collect();
+            drop(d);
+            cx.background_spawn(async move { crate::rdp_files::remove_staged(&dir) })
+                .detach();
+            self.notice = Some((
+                if stopped {
+                    "Copy stopped.".to_string()
+                } else {
+                    format!("Couldn't copy the files: {}.", failed.join(", "))
+                },
+                !stopped,
+            ));
+            cx.notify();
+            return;
+        }
+        if for_clipboard && snapshot != Some(clip_fingerprint(cx)) {
+            // You copied something else meanwhile: that stays on your clipboard (R2 B3).
+            let n = d.saved.len();
+            self.staged_ready = Some(d.saved.clone());
+            self.notice = Some((
+                format!(
+                    "{n} file{} from the remote are ready, but your clipboard changed meanwhile, so it was left alone.",
+                    if n == 1 { "" } else { "s" }
+                ),
+                false,
+            ));
+            cx.notify();
+            return;
+        }
+        if for_clipboard {
+            let paths = d.saved.clone();
+            let n = paths.len();
+            let skipped = skipped_text(&d.skipped);
+            let task = cx
+                .background_spawn(async move { crate::rdp_files::put_files_on_clipboard(&paths) });
+            cx.spawn(async move |this, cx| {
+                let result = task.await;
+                let _ = this.update(cx, |v, cx| {
+                    v.notice = Some(match result {
+                        Ok(()) => (
+                            format!(
+                                "{n} file{} on your clipboard: paste {} in {} ({}). {skipped}",
+                                if n == 1 { "" } else { "s" },
+                                if n == 1 { "it" } else { "them" },
+                                if cfg!(target_os = "macos") { "Finder" } else { "a folder" },
+                                if cfg!(target_os = "macos") { "\u{2318}V" } else { "Ctrl+V" },
+                            )
+                            .trim_end()
+                            .to_string(),
+                            !skipped.is_empty(),
+                        ),
+                        Err(e) => (
+                            format!("Couldn't put the files on the clipboard: {e}. Use \u{201c}Save remote files\u{2026}\u{201d}."),
+                            true,
+                        ),
+                    });
+                    cx.notify();
+                });
+            })
+            .detach();
+            return;
+        }
+        let n = d.saved.len();
+        let mut text = format!(
+            "{}Saved {n} file{} to {}.",
+            if stopped { "Stopped. " } else { "" },
+            if n == 1 { "" } else { "s" },
+            d.dir.display()
+        );
+        if !d.failed.is_empty() {
+            let list: Vec<String> = d
+                .failed
+                .iter()
+                .take(3)
+                .map(|(f, why)| format!("{f} ({why})"))
+                .collect();
+            text.push_str(&format!(" Not saved: {}.", list.join(", ")));
+        }
+        if !d.skipped.is_empty() {
+            text.push(' ');
+            text.push_str(&skipped_text(&d.skipped));
+        }
+        let problem = stopped || !d.failed.is_empty() || !d.skipped.is_empty();
+        self.notice = Some((text, problem));
+        cx.notify();
+    }
+
+    fn send_files_dialog(&mut self, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: Some("Copy to remote".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let _ = this.update(cx, |v, cx| v.offer_paths(paths, cx));
+        })
+        .detach();
+    }
+
+    /// Puts local files on the remote clipboard (an explicit act: Send files, drop, or paste with files copied).
+    fn offer_paths(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        if !self.clip_files || !self.clip_ready || !matches!(self.phase, Phase::Connected) {
+            self.notice = Some((
+                if self.prod {
+                    "Files aren't copied to PROD hosts.".into()
+                } else {
+                    "This session can't take files (the clipboard is off or the server doesn't support it).".into()
+                },
+                true,
+            ));
+            cx.notify();
+            return;
+        }
+        let (files, skipped) = crate::rdp_files::open_for_offer(&paths);
+        self.place_offer(files, skipped, cx);
+    }
+
+    fn place_offer(
+        &mut self,
+        files: Vec<OfferedFile>,
+        skipped: Vec<(String, &'static str)>,
+        cx: &mut Context<Self>,
+    ) {
+        if files.is_empty() {
+            self.notice = Some((format!("Nothing to copy. {}", skipped_text(&skipped)), true));
+            cx.notify();
+            return;
+        }
+        self.offers = self.offers.wrapping_add(1);
+        let offer = Offer {
+            generation: self.offers,
+            files,
+            since: Instant::now(),
+        };
+        self.send(&[Command::OfferFiles {
+            generation: offer.generation,
+            files: offer.listing(),
+        }]);
+        let n = offer.files.len();
+        self.offer = Some(offer);
+        let mut text = format!(
+            "{n} file{} on the remote clipboard: paste {} into a remote folder (Ctrl+V).",
+            if n == 1 { "" } else { "s" },
+            if n == 1 { "it" } else { "them" }
+        );
+        if !skipped.is_empty() {
+            text.push(' ');
+            text.push_str(&skipped_text(&skipped));
+        }
+        self.offer_notice = Some(text.clone());
+        self.notice = Some((text, !skipped.is_empty()));
+        cx.notify();
+    }
+
+    /// Takes the files off the remote clipboard.
+    fn withdraw_offer(&mut self) {
+        if self.offer.take().is_some() {
+            self.send(&[Command::WithdrawFiles]);
+        }
+        self.clear_offer_notice();
+    }
+
+    /// The remote copied something: it owns the clipboard now, so our offer is gone (the helper dropped it too).
+    fn remote_took_clipboard(&mut self) {
+        self.offer = None;
+        self.clear_offer_notice();
+    }
+
+    fn clear_offer_notice(&mut self) {
+        if let Some(text) = self.offer_notice.take()
+            && self.notice.as_ref().is_some_and(|(t, _)| *t == text)
+        {
+            self.notice = None;
+        }
+    }
+
+    /// The server reads an offered file: checked against the offer, read on a background task (R1 B11).
+    fn serve_chunk(
+        &mut self,
+        generation: u32,
+        stream: u32,
+        index: u32,
+        offset: u64,
+        len: u32,
+        cx: &mut Context<Self>,
+    ) {
+        if self
+            .offer
+            .as_ref()
+            .is_some_and(|o| o.since.elapsed() > crate::rdp_files::OFFER_LIFETIME)
+        {
+            self.withdraw_offer();
+        }
+        let reader = self
+            .offer
+            .as_ref()
+            .and_then(|o| o.reader(generation, index, offset, len));
+        let Some(r) = reader else {
+            self.send(&[Command::FileChunk { stream, data: None }]);
+            return;
+        };
+        self.serving += 1;
+        let task = cx.background_spawn(async move { r.read() });
+        cx.spawn(async move |this, cx| {
+            let data = task.await;
+            let _ = this.update(cx, |v, _| {
+                v.serving = v.serving.saturating_sub(1);
+                v.send(&[Command::FileChunk { stream, data }]);
+            });
+        })
+        .detach();
+    }
+
+    fn copy_remote(&mut self, text: String, cx: &mut Context<Self>) {
+        self.remote_echo = Some(text_hash(&text));
+        self.clip_offered = None;
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
     }
 
     fn capture(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -753,6 +1556,7 @@ impl RdpView {
         if matches!(self.phase, Phase::Connected) && !self.captured {
             self.captured = true;
             self.keyboard.begin_capture();
+            self.offer_clipboard(false, cx);
             cx.notify();
         }
     }
@@ -802,19 +1606,18 @@ impl RdpView {
             return;
         };
         let typed_user = self.user.read(cx).text().trim().to_string();
-        let security = if self.tls_only {
-            Security::TlsOnly
-        } else {
-            Security::Nla
-        };
+        let policy = self.policy;
         // Nothing secret is read here: the typed password stays in its field and the keychain is not touched
-        // until the helper reports a verified certificate (`Event::NeedPassword`, see `supply_password`).
-        let use_credential = security == Security::Nla && self.use_credential;
+        // until the helper reports a verified certificate (`Event::NeedPassword`, see `password_requested`).
+        let use_credential = self.use_credential && self.credential.is_some();
         let user = match (&self.credential, use_credential) {
             (Some((_, _, Some(cred_user))), true) if typed_user.is_empty() => cred_user.clone(),
             _ => typed_user,
         };
-        if security == Security::Nla {
+        // NLA required: credentials are needed up front. Otherwise the server may pick TLS and show its own
+        // sign-in screen, so an empty card is fine (an NLA server is answered with a card, see
+        // `password_requested`).
+        if policy == NlaPolicy::Require {
             let have_secret = if use_credential {
                 self.credential.is_some()
             } else {
@@ -836,7 +1639,8 @@ impl RdpView {
         let (width, height) = self.pane_size();
         self.requested = (width, height);
         let pin = stored_pin(&self.host, self.port);
-        self.sequence = Some(myxterm_rdp::Sequence::new(security, pin));
+        self.sequence = Some(myxterm_rdp::Sequence::new(policy, pin));
+        let legacy_graphics = self.legacy_graphics || std::mem::take(&mut self.legacy_once);
         let request = ConnectRequest {
             address_host: self.host.clone(),
             address_port: self.port,
@@ -844,13 +1648,25 @@ impl RdpView {
             width,
             height,
             scale: 100,
-            security,
+            policy,
             pin,
             username,
             domain,
-            // Never from the app: a TLS-only session signs in on the remote logon screen (RDP_EMBED_R1 Q3.2).
-            send_password_without_nla: false,
+            legacy_graphics,
+            clipboard: if !CLIPBOARD_ALLOWED.load(Ordering::Relaxed) {
+                ClipboardMode::Off
+            } else if self.prod {
+                ClipboardMode::Text
+            } else {
+                ClipboardMode::TextAndFiles
+            },
         };
+        self.clip_files = request.clipboard == ClipboardMode::TextAndFiles;
+        self.remote_files = None;
+        self.offer = None;
+        self.clip_ready = false;
+        self.clip_offered = None;
+        self.remote_held = None;
         let wake = self.wake.clone();
         match Client::spawn(
             &engine,
@@ -895,12 +1711,99 @@ impl RdpView {
         }
     }
 
+    /// "Remember this password" is stored only after an NLA success; on the TLS path it is dropped with a notice.
     fn can_remember(&self) -> bool {
-        self.saved && !self.tls_only && !(self.use_credential && self.credential.is_some())
+        self.saved && !(self.use_credential && self.credential.is_some())
+    }
+
+    /// The helper verified the certificate and asks for the password (`nla`: for CredSSP, else for the Client Info
+    /// PDU). NLA: read it now and send it. TLS without NLA: only for a host the user accepted that for; otherwise
+    /// ask first (consent or downgrade card), nothing read until then.
+    fn password_requested(
+        &mut self,
+        source: Source,
+        nonce: u64,
+        nla: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if nla {
+            let nothing_typed = source == Source::Typed && self.password.read(cx).is_empty();
+            if nothing_typed || self.connect_user.is_empty() {
+                return self.vault_failed(
+                    "This server signs in with Network Level Authentication (NLA): type the user name and \
+                     password, then connect. Nothing was sent."
+                        .into(),
+                    cx,
+                );
+            }
+            return self.supply_password(source, nonce, true, cx);
+        }
+        // The Sequence refused `nla: false` already if the session requires NLA.
+        let seen = host_security()
+            .map(|h| h.get(&self.host, self.port))
+            .unwrap_or(myxterm_rdp::host_security::Seen::None);
+        match myxterm_rdp::host_security::tls_gate(seen, self.credential.is_some()) {
+            TlsGate::Proceed => self.supply_tls(source, nonce, cx),
+            gate => {
+                self.phase = Phase::TlsConsent {
+                    source,
+                    nonce,
+                    downgrade: gate == TlsGate::Downgrade,
+                };
+                cx.notify();
+            }
+        }
+    }
+
+    /// TLS without NLA, accepted for this host: the password (typed or saved) or, with none, an empty answer (the
+    /// server's own sign-in screen).
+    fn supply_tls(&mut self, source: Source, nonce: u64, cx: &mut Context<Self>) {
+        if self.remember && self.can_remember() {
+            self.notice = Some((
+                "Not remembered: without NLA MyXterm can't tell whether the password was right."
+                    .into(),
+                false,
+            ));
+        }
+        if source == Source::Typed && self.password.read(cx).is_empty() {
+            return self.send_password(nonce, Zeroizing::new(String::new()), cx);
+        }
+        self.supply_password(source, nonce, false, cx);
+    }
+
+    /// The consent / downgrade card's answer. `send`: sign in with the password (else the server's screen).
+    fn accept_tls(&mut self, send: bool, cx: &mut Context<Self>) {
+        let Phase::TlsConsent { source, nonce, .. } = self.phase else {
+            return;
+        };
+        // The record means "this host may get the password over TLS" (RDP_LAND_R1 L-1): only signing in with the
+        // password writes it. The server's own sign-in screen is for this connection only, and the card shows again
+        // next time (on a downgrade card the host stays `nla`).
+        if send && let Some(path) = host_security_path() {
+            let saved =
+                HostSecurity::open(&path).and_then(|mut h| h.accept_tls(&self.host, self.port));
+            if let Err(e) = saved {
+                self.notice = Some((format!("Couldn't save the choice for this host: {e}"), true));
+            }
+        }
+        self.phase = Phase::Connecting(Stage::Negotiating);
+        if send {
+            self.supply_tls(source, nonce, cx);
+        } else {
+            self.send_password(nonce, Zeroizing::new(String::new()), cx);
+        }
+        cx.notify();
     }
 
     /// The helper verified the certificate and asks for the password: read it now (and only now) and send it.
-    fn supply_password(&mut self, source: Source, nonce: u64, cx: &mut Context<Self>) {
+    /// `remember`: a typed password may be held for "Remember this password" (NLA only).
+    fn supply_password(
+        &mut self,
+        source: Source,
+        nonce: u64,
+        remember: bool,
+        cx: &mut Context<Self>,
+    ) {
         match source {
             Source::Typed => {
                 let secret = self.password.update(cx, |p, cx| p.take_secret(cx));
@@ -916,7 +1819,7 @@ impl RdpView {
                         cx,
                     );
                 }
-                if self.can_remember() && self.remember && !password.is_empty() {
+                if remember && self.can_remember() && self.remember && !password.is_empty() {
                     // Kept only until the outcome is known; stored after a successful NLA sign-in, wiped otherwise.
                     self.pending_remember = Some(PendingRemember {
                         username: self.connect_user.clone(),
@@ -1057,6 +1960,20 @@ impl RdpView {
     /// Ends the connection (strip button, tab menu Disconnect); the ended card offers Reconnect.
     pub(crate) fn disconnect(&mut self, cx: &mut Context<Self>) {
         self.release_keyboard(cx);
+        if !matches!(self.phase, Phase::Connected) && self.client.is_some() {
+            // Still connecting (TCP, TLS, CredSSP, capabilities, a handover, or a card waiting for an answer): the
+            // helper reads commands only at a few points of the connection sequence, so a Disconnect would be heard
+            // after the sign-in finished. Stop now, as the card's Cancel does (RDP_LAND_R1 L-2).
+            self.pending_remember = None;
+            self.end_attempt();
+            self.phase = Phase::Ended {
+                text: "Disconnected.".into(),
+                error: false,
+                summary: None,
+            };
+            cx.notify();
+            return;
+        }
         if let Some(cl) = &self.client {
             cl.disconnect();
         }
@@ -1112,16 +2029,51 @@ impl RdpView {
                 self.vault_failed(format!("{e}. The connection was closed."), cx);
                 return;
             }
-            if let Some((source, nonce)) = self.gate.on(&u) {
-                self.supply_password(source, nonce, cx);
+            if let Some((source, nonce, nla)) = self.gate.on(&u) {
+                self.password_requested(source, nonce, nla, cx);
             }
             self.settle_remember(&u, cx);
             match u {
+                Update::Event(Event::Stage(Stage::Redirecting)) => {
+                    // The server hands the session over: nothing typed for the old desktop goes anywhere, the picture
+                    // is cleared, and the keyboard is let go until the new desktop is up.
+                    self.release_keyboard(cx);
+                    self.outbox.clear();
+                    if let Some(cl) = &self.client {
+                        cl.with_framebuffer(|fb| fb.damage_all());
+                    }
+                    // The new desktop gets a fresh clipboard channel: nothing the old one announced or was offered
+                    // carries over, and a download from it stops (RDP_LAND_R1 C-3). ClipboardReady offers again.
+                    self.forget_clipboard();
+                    self.phase = Phase::Connecting(Stage::Redirecting);
+                }
                 Update::Event(Event::Stage(s)) => self.phase = Phase::Connecting(s),
+                Update::Event(Event::Redirected { width, height }) => {
+                    self.handovers += 1;
+                    self.phase = Phase::Connected;
+                    self.remote = (width, height);
+                    self.resize_unavailable = false;
+                    if !self.visible {
+                        self.send(&[Command::Visible(false)]);
+                    }
+                    self.schedule_resize(cx);
+                }
                 Update::Event(Event::Connected { width, height, nla }) => {
+                    // An NLA sign-in completed: a later fall to TLS on this host is a downgrade (A-1).
+                    if nla
+                        && let Some(path) = host_security_path()
+                        && let Err(e) = HostSecurity::open(&path)
+                            .and_then(|mut h| h.record_nla(&self.host, self.port))
+                    {
+                        self.notice = Some((
+                            format!("Couldn't record that this host uses NLA: {e}"),
+                            true,
+                        ));
+                    }
                     self.phase = Phase::Connected;
                     self.remote = (width, height);
                     self.nla = nla;
+                    self.handovers = 0;
                     if !self.visible {
                         self.send(&[Command::Visible(false)]);
                     }
@@ -1135,10 +2087,22 @@ impl RdpView {
                 Update::Event(Event::CertChanged { pinned, presented }) => {
                     self.phase = Phase::Changed { pinned, presented }
                 }
-                Update::Event(Event::Failed { kind, message }) => {
-                    let mut text = myxterm_rdp::fail_text(kind, &message);
-                    let mut summary =
-                        myxterm_rdp::friendly_failure(kind, &message).map(str::to_string);
+                Update::Event(Event::Failed {
+                    kind,
+                    phase,
+                    message,
+                }) => {
+                    let card = myxterm_rdp::failure_card(
+                        kind,
+                        phase,
+                        &message,
+                        myxterm_rdp::CardContext {
+                            policy: self.policy,
+                            legacy_graphics: self.legacy_graphics,
+                        },
+                    );
+                    let mut text = card.details;
+                    let mut summary = Some(card.summary);
                     // A rejected stored secret is never sent again by itself: it is marked rejected (the vault
                     // refuses to release it until it is updated in Credentials) and the card asks for a password.
                     if self.gate.rejected()
@@ -1158,7 +2122,8 @@ impl RdpView {
                         }
                     }
                     self.details_open = false;
-                    self.ended_system_first = myxterm_rdp::prefers_system_client(kind);
+                    self.ended_system_first = card.system_client_first;
+                    self.ended_legacy_offer = card.offer_legacy_graphics;
                     self.phase = Phase::Ended {
                         text,
                         error: true,
@@ -1177,6 +2142,57 @@ impl RdpView {
                     }
                 }
                 Update::Event(Event::ResizeUnavailable) => self.resize_unavailable = true,
+                Update::Event(Event::ClipboardReady) => {
+                    self.clip_ready = true;
+                    if self.captured {
+                        self.offer_clipboard(false, cx);
+                    }
+                }
+                Update::Event(Event::NeedText { id }) => self.answer_need_text(id, cx),
+                Update::Event(Event::RemoteText(t)) => {
+                    self.remote_took_clipboard();
+                    self.remote_text(t, cx)
+                }
+                Update::Event(Event::RemoteFiles { list, files }) => {
+                    self.remote_took_clipboard();
+                    if self.clip_files {
+                        // Right after your own copy gesture in this tab (one list per gesture), small copies come to
+                        // your clipboard; otherwise they wait for "Copy to clipboard" / "Save remote files…".
+                        let yours = self.captured
+                            && self
+                                .copy_gesture
+                                .take()
+                                .is_some_and(|t| t.elapsed() <= COPY_GESTURE_WINDOW);
+                        self.remote_files = Some((list, files.clone()));
+                        self.staged_ready = None;
+                        if yours {
+                            self.copy_remote_files(list, &files, false, cx);
+                        }
+                    }
+                }
+                Update::Event(Event::RemoteFilesRefused { count }) => {
+                    self.notice = Some((
+                        format!(
+                            "The remote copied {count} files, more than MyXterm takes at once (4000): nothing was transferred."
+                        ),
+                        true,
+                    ));
+                }
+                Update::Event(Event::RemoteChunk { data }) => self.download_step(Some(data), cx),
+                Update::Event(Event::ChunkFailed) => self.download_step(None, cx),
+                Update::Event(Event::NeedChunk {
+                    generation,
+                    stream,
+                    index,
+                    offset,
+                    len,
+                }) => self.serve_chunk(generation, stream, index, offset, len, cx),
+                Update::Event(Event::RemoteTextTooLarge) => {
+                    self.notice = Some((
+                        "The remote copied more than 1 MB of text: it wasn't transferred.".into(),
+                        true,
+                    ));
+                }
                 Update::Event(_) => {}
                 Update::Exited(why) => {
                     if self.is_live() {
@@ -1188,6 +2204,9 @@ impl RdpView {
                     }
                     self.client = None;
                     self.captured = false;
+                    self.prod_paste = None;
+                    self.forget_clipboard();
+                    self.saving = None;
                     // A keychain read still running belongs to this finished attempt: drop it.
                     self.vault_task = None;
                     self.sequence = None;
@@ -1196,6 +2215,20 @@ impl RdpView {
             }
         }
         cx.notify();
+    }
+
+    /// Clipboard state that belongs to one remote desktop's clipboard channel (the helper ended, or handed over).
+    fn forget_clipboard(&mut self) {
+        self.clip_ready = false;
+        self.copy_gesture = None;
+        self.clip_offered = None;
+        self.remote_held = None;
+        self.remote_files = None;
+        self.offer = None;
+        self.staged_ready = None;
+        if let Some(mut d) = self.download.take() {
+            d.cancel();
+        }
     }
 
     fn pane_resized(&mut self, cx: &mut Context<Self>) {
@@ -1295,6 +2328,9 @@ impl RdpView {
             // The first click takes the keyboard; it is also delivered (as in every remote desktop client).
             self.capture(window, cx);
         }
+        self.last_input = Some(Instant::now());
+        // A click can be a context-menu Copy.
+        self.copy_gesture = Some(Instant::now());
         if let Some(b) = button_index(ev.button) {
             self.buttons |= 1 << b;
             self.send(&[
@@ -1428,6 +2464,9 @@ fn stage_text(s: Stage) -> &'static str {
         Stage::Tls => "Checking the server's certificate…",
         Stage::Authenticating => "Signing in (Network Level Authentication)…",
         Stage::Negotiating => "Setting up the desktop…",
+        Stage::Redirecting => {
+            "The server is handing the session over (same computer, one-time sign-in)…"
+        }
     }
 }
 
@@ -1447,10 +2486,15 @@ impl RdpView {
         } else {
             format!("{}@{}", user.trim(), self.address())
         };
-        let (sec_text, sec_col, sec_warn) = match (&self.phase, self.tls_only) {
+        // Connected: what the connection did (cross-checked by the Sequence), for the whole life of the tab.
+        let (sec_text, sec_col, sec_warn) = match (&self.phase, self.policy) {
+            (Phase::Connected, _) if self.nla && self.handovers > 0 => {
+                ("NLA · handed over", color::OK, false)
+            }
             (Phase::Connected, _) if self.nla => ("NLA", color::OK, false),
-            (_, true) => ("TLS only · no NLA", color::WARN, true),
-            _ => ("NLA required", color::TEXT_TERTIARY, false),
+            (Phase::Connected, _) => ("TLS · no NLA", color::WARN, true),
+            (_, NlaPolicy::Require) => ("NLA required", color::TEXT_TERTIARY, false),
+            (_, NlaPolicy::Prefer) => ("NLA preferred", color::TEXT_TERTIARY, false),
         };
         let connected = matches!(self.phase, Phase::Connected);
         let kb = if !connected {
@@ -1511,6 +2555,98 @@ impl RdpView {
                                     color::TEXT_TERTIARY
                                 }))
                                 .child(t),
+                        )
+                    })
+                                        .when(connected && self.clip_files && self.clip_ready, |d| {
+                        d.child(
+                            strip_button("rdp-send-files", "Send files…")
+                                .tooltip(crate::files_panel::tip(
+                                    "Puts files on the remote clipboard; then paste them into a remote folder with \
+                                     Ctrl+V. You can also drop files on the desktop, or copy them in Finder and \
+                                     paste here. They are taken off again when you leave this tab.",
+                                    &[],
+                                ))
+                                .on_click(cx.listener(|this, _, _, cx| this.send_files_dialog(cx))),
+                        )
+                    })
+                    .when_some(self.saving, |d, (done, total)| {
+                        let pct = (done * 100).checked_div(total).unwrap_or(100).min(100);
+                        let verb = if self.dl_clipboard { "Copying" } else { "Saving" };
+                        d.child(
+                            strip_button("rdp-cancel-save", format!("{verb} {pct} % · Cancel"))
+                                .on_click(cx.listener(|this, _, _, cx| this.cancel_download(cx))),
+                        )
+                    })
+                    .when_some(
+                        self.staged_ready
+                            .as_ref()
+                            .filter(|_| connected && self.saving.is_none())
+                            .map(|p| p.len()),
+                        |d, n| {
+                            d.child(
+                                strip_button(
+                                    "rdp-put-staged",
+                                    format!("Put {n} file{} on clipboard", if n == 1 { "" } else { "s" }),
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| this.put_staged(cx))),
+                            )
+                        },
+                    )
+                    .when(
+                        connected
+                            && self.saving.is_none()
+                            && self.staged_ready.is_none()
+                            && self.remote_files.is_some(),
+                        |d| {
+                            d.child(
+                                strip_button("rdp-copy-files", "Copy to clipboard")
+                                    .tooltip(crate::files_panel::tip(
+                                        "Copies the remote's files to your clipboard (up to 2 GB), ready to paste \
+                                         in Finder or Explorer.",
+                                        &[],
+                                    ))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if let Some((list, files)) = this.remote_files.clone() {
+                                            this.copy_remote_files(list, &files, true, cx);
+                                        }
+                                    })),
+                            )
+                        },
+                    )
+                    .when_some(
+                        self.remote_files
+                            .as_ref()
+                            .filter(|_| connected && self.saving.is_none())
+                            .map(|(_, f)| f.len()),
+                        |d, n| {
+                            d.child(
+                                strip_button(
+                                    "rdp-save-files",
+                                    format!("Save {n} remote file{}…", if n == 1 { "" } else { "s" }),
+                                )
+                                .tooltip(crate::files_panel::tip(
+                                    "The remote copied files. Choose a folder to save them; nothing is downloaded \
+                                     until you do. Existing files are never replaced.",
+                                    &[],
+                                ))
+                                .on_click(cx.listener(|this, _, _, cx| this.save_remote_files(cx))),
+                            )
+                        },
+                    )
+                    .when(connected && self.remote_held.is_some(), |d| {
+                        d.child(
+                            strip_button("rdp-copy-remote", "Copy remote text")
+                                .tooltip(crate::files_panel::tip(
+                                    "The remote copied text while you weren't working in this pane, so it \
+                                     wasn't put on your clipboard. Click to copy it.",
+                                    &[],
+                                ))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if let Some(t) = this.remote_held.take() {
+                                        this.copy_remote(t.to_string(), cx);
+                                        cx.notify();
+                                    }
+                                })),
                         )
                     })
                     .when(connected, |d| {
@@ -1638,13 +2774,7 @@ impl RdpView {
 
     fn sign_in_card(&self, cx: &mut Context<Self>) -> gpui::Div {
         let mut body = div().flex().flex_col().gap_2();
-        if self.tls_only {
-            body = body.child(Self::note(
-                "TLS without Network Level Authentication (insecure, chosen for this session). The server's own \
-                 logon screen asks for the password; MyXterm sends none.",
-                color::WARN,
-            ));
-        } else {
+        {
             body = body.child(self.user.clone());
             match &self.credential {
                 Some((_, label, _)) => {
@@ -1712,13 +2842,25 @@ impl RdpView {
             } else {
                 "It is not stored."
             };
-            body = body.child(Self::note(
-                format!(
+            let how = match self.policy {
+                NlaPolicy::Require => {
                     "The password goes only to this computer, inside Network Level Authentication, after its \
-                     certificate is verified. {stored}"
-                ),
-                color::TEXT_TERTIARY,
-            ));
+                     certificate is verified."
+                }
+                NlaPolicy::Prefer => {
+                    "The password goes only to this computer after its certificate is verified, inside Network \
+                     Level Authentication when the server offers it; a server without NLA gets it only after you \
+                     agree for this host. Leave it empty to sign in on the server's own screen (servers without \
+                     NLA)."
+                }
+            };
+            if self.legacy_once {
+                body = body.child(Self::note(
+                    "The next connection uses legacy bitmap graphics (this time only).",
+                    color::TEXT_SECONDARY,
+                ));
+            }
+            body = body.child(Self::note(format!("{how} {stored}"), color::TEXT_TERTIARY));
             if self.prod {
                 body = body.child(Self::note(
                     format!(
@@ -1856,6 +2998,100 @@ impl RdpView {
         self.card_frame("Untrusted certificate".into(), body)
     }
 
+    /// TLS without NLA, first time for this host or after NLA was seen (RDP_TLS_GFX_R1 A-1/A-2). No default button.
+    fn tls_consent_card(
+        &self,
+        source: Source,
+        downgrade: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let has_secret = source == Source::Credential || !self.password.read(cx).is_empty();
+        let mut body = div().flex().flex_col().gap_2();
+        if downgrade {
+            body = body
+                .child(Self::note(
+                    format!(
+                        "{} signed in with Network Level Authentication (NLA) before, and now asks for a sign-in \
+                         without it (it selected TLS only). Nothing was sent.",
+                        self.address()
+                    ),
+                    color::ERROR,
+                ))
+                .child(Self::note(
+                    "If nothing was changed on that server on purpose, something on the network may be \
+                     interfering: cancel. Continue only if you know the server was reconfigured.",
+                    color::WARN,
+                ));
+        } else {
+            body = body
+                .child(Self::note(
+                    format!(
+                        "{} signs in without Network Level Authentication (NLA): it selected TLS only (xrdp, for \
+                         example, works this way). Its certificate was verified. Nothing was sent.",
+                        self.address()
+                    ),
+                    color::TEXT_SECONDARY,
+                ))
+                .child(Self::note(
+                    "Without NLA the password is protected only by that certificate: whoever holds it receives \
+                     the password. MyXterm asks once for this host and port.",
+                    color::WARN,
+                ));
+        }
+        if self.prod {
+            body = body.child(Self::note(
+                format!("PROD: {} is a production host.", self.address()),
+                color::PROD_TEXT,
+            ));
+        }
+        let go = if downgrade {
+            "Continue without NLA anyway"
+        } else {
+            "Continue without NLA"
+        };
+        let mut buttons = div().flex().flex_wrap().gap_2();
+        if has_secret {
+            buttons = buttons
+                .child(
+                    crate::workspace::Workspace::button(
+                        "rdp-tls-send",
+                        "",
+                        if downgrade {
+                            "Continue anyway: sign in with the password"
+                        } else {
+                            "Sign in without NLA with the password"
+                        },
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.accept_tls(true, cx))),
+                )
+                .child(
+                    crate::workspace::Workspace::button(
+                        "rdp-tls-screen",
+                        "",
+                        "Use the server's sign-in screen",
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.accept_tls(false, cx))),
+                );
+        } else {
+            buttons = buttons.child(
+                crate::workspace::Workspace::button("rdp-tls-screen", "", go, false)
+                    .on_click(cx.listener(|this, _, _, cx| this.accept_tls(false, cx))),
+            );
+        }
+        buttons = buttons.child(
+            crate::workspace::Workspace::button("rdp-tls-cancel", "", "Cancel", false)
+                .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
+        );
+        let title = if downgrade {
+            "This server used NLA before"
+        } else {
+            "No Network Level Authentication"
+        };
+        self.card_frame(title.into(), body.child(buttons))
+    }
+
     fn changed_card(
         &self,
         pinned: &[u8; 32],
@@ -1974,26 +3210,47 @@ impl RdpView {
             cx.notify();
         }));
         let system = self.system_client_button_styled(system_first, cx);
-        let body = body.child(if system_first {
-            div()
-                .flex()
-                .flex_wrap()
-                .gap_2()
-                .child(system)
-                .child(reconnect)
-        } else {
-            div()
-                .flex()
-                .flex_wrap()
-                .gap_2()
-                .child(reconnect)
-                .child(system)
+        let legacy = self.ended_legacy_offer.then(|| {
+            crate::workspace::Workspace::button(
+                "rdp-reconnect-legacy",
+                "refresh",
+                "Reconnect with legacy graphics",
+                false,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                // An explicit, one-time choice; the session setting stays as it is.
+                this.legacy_once = true;
+                this.phase = Phase::Card;
+                this.card_error = None;
+                cx.notify();
+            }))
         });
+        let body = body.child(
+            if system_first {
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(system)
+                    .child(reconnect)
+            } else {
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(reconnect)
+                    .child(system)
+            }
+            .children(legacy),
+        );
         self.card_frame(format!("Remote Desktop · {}", self.address()), body)
     }
 }
 
-fn strip_button(id: &'static str, label: &'static str) -> gpui::Stateful<gpui::Div> {
+fn strip_button(
+    id: &'static str,
+    label: impl Into<gpui::SharedString>,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .h(px(18.0))
@@ -2007,7 +3264,7 @@ fn strip_button(id: &'static str, label: &'static str) -> gpui::Stateful<gpui::D
         .hover(|s| s.bg(c(color::HOVER)))
         .text_size(px(11.0))
         .text_color(c(color::TEXT))
-        .child(label)
+        .child(label.into())
 }
 
 impl Render for RdpView {
@@ -2081,6 +3338,9 @@ impl Render for RdpView {
             Phase::Card => Some(self.sign_in_card(cx)),
             Phase::Connecting(s) => Some(self.connecting_card(*s, cx)),
             Phase::Trust(info) => Some(self.trust_card(info, cx)),
+            Phase::TlsConsent {
+                source, downgrade, ..
+            } => Some(self.tls_consent_card(*source, *downgrade, cx)),
             Phase::Changed { pinned, presented } => Some(self.changed_card(pinned, presented, cx)),
             Phase::Ended {
                 text,
@@ -2104,6 +3364,9 @@ impl Render for RdpView {
                     .bg(c(if connected { 0x000000 } else { color::TERMINAL }))
                     .track_focus(&self.focus)
                     .key_context("RemoteDesktop")
+                    .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
+                        this.offer_paths(paths.paths().to_vec(), cx);
+                    }))
                     .on_key_down(cx.listener(Self::key_down))
                     .on_key_up(cx.listener(Self::key_up))
                     .on_modifiers_changed(cx.listener(Self::modifiers_changed))
@@ -2197,6 +3460,9 @@ impl EntityInputHandler for RdpView {
             return;
         }
         let out = self.keyboard.text(text);
+        if !out.is_empty() {
+            self.last_input = Some(Instant::now());
+        }
         self.send(&out);
     }
 
@@ -2242,6 +3508,104 @@ impl EntityInputHandler for RdpView {
 
 #[cfg(test)]
 mod tests {
+    use super::{RemoteCopy, clipboard_chord, is_paste, remote_copy};
+    use myxterm_rdp::input::Mods;
+    use std::time::Duration;
+
+    fn m(control: bool, alt: bool, shift: bool, platform: bool) -> Mods {
+        Mods {
+            control,
+            alt,
+            shift,
+            platform,
+        }
+    }
+
+    #[test]
+    fn remote_text_reaches_the_clipboard_only_right_after_input_in_the_pane() {
+        let recent = Some(Duration::from_millis(500));
+        assert_eq!(remote_copy(true, recent), RemoteCopy::Write);
+        assert_eq!(
+            remote_copy(false, recent),
+            RemoteCopy::Hold,
+            "pane not focused"
+        );
+        assert_eq!(remote_copy(true, None), RemoteCopy::Hold, "no input yet");
+        assert_eq!(
+            remote_copy(true, Some(Duration::from_secs(10))),
+            RemoteCopy::Hold,
+            "a remote copying on its own"
+        );
+    }
+
+    #[test]
+    fn cmd_c_x_v_go_as_ctrl_on_macos_only() {
+        let cmd = m(false, false, false, true);
+        assert_eq!(
+            clipboard_chord("v", cmd, true),
+            m(true, false, false, false)
+        );
+        assert_eq!(
+            clipboard_chord("c", cmd, true),
+            m(true, false, false, false)
+        );
+        assert_eq!(
+            clipboard_chord("x", m(false, false, true, true), true),
+            m(true, false, true, false)
+        );
+        assert_eq!(
+            clipboard_chord("v", cmd, false),
+            cmd,
+            "elsewhere Super+V stays"
+        );
+        assert_eq!(
+            clipboard_chord("r", cmd, true),
+            cmd,
+            "other chords unchanged"
+        );
+        assert_eq!(
+            clipboard_chord("v", m(false, true, false, true), true),
+            m(false, true, false, true)
+        );
+    }
+
+    #[test]
+    fn copy_gestures_are_ctrl_c_x_and_ctrl_insert_only() {
+        use super::is_copy;
+        assert!(is_copy("c", m(true, false, false, false)));
+        assert!(is_copy("x", m(true, false, false, false)));
+        assert!(is_copy("insert", m(true, false, false, false)));
+        assert!(!is_copy("c", m(false, false, false, false)), "typing c");
+        assert!(!is_copy("v", m(true, false, false, false)), "paste");
+        assert!(
+            !is_copy("c", m(true, true, false, false)),
+            "AltGr+C is a character"
+        );
+        assert!(
+            !is_copy("c", m(false, false, false, true)),
+            "Super+C (not mapped)"
+        );
+    }
+
+    #[test]
+    fn paste_is_ctrl_v_or_shift_insert() {
+        assert!(is_paste("v", m(true, false, false, false)));
+        assert!(
+            is_paste("v", m(true, false, true, false)),
+            "Ctrl+Shift+V (terminals)"
+        );
+        assert!(is_paste("insert", m(false, false, true, false)));
+        assert!(!is_paste("v", m(false, false, false, false)));
+        assert!(
+            !is_paste("v", m(true, true, false, false)),
+            "AltGr+V is a character"
+        );
+        assert!(
+            !is_paste("v", m(false, false, false, true)),
+            "Super+V is the remote's clipboard history"
+        );
+    }
+
     use super::*;
 
     /// Owner review 2026-11-30: with the saved credential ticked, the password's place says how to type one, and a
@@ -2376,6 +3740,7 @@ mod tests {
                 Update::Event(Event::Stage(Stage::Authenticating)),
                 Update::Event(Event::Failed {
                     kind: myxterm_rdp::FailKind::Authentication,
+                    phase: myxterm_rdp::FailPhase::CredSsp,
                     message: "logon failure".into(),
                 }),
                 // A late success must not store a password that was already wiped.
@@ -2507,6 +3872,7 @@ mod tests {
             }),
             Update::Event(Event::Failed {
                 kind: myxterm_rdp::FailKind::NlaNotOffered,
+                phase: myxterm_rdp::FailPhase::X224,
                 message: String::new(),
             }),
             Update::Exited(None),
@@ -2519,15 +3885,18 @@ mod tests {
             // Only the helper's request after the certificate is verified releases it, once.
             let mut gate = PasswordGate::new(source);
             assert_eq!(gate.on(&Update::Event(Event::Stage(Stage::Tls))), None);
-            assert_eq!(
-                gate.on(&Update::Event(Event::NeedPassword { nonce: 9 })),
-                Some((source, 9))
-            );
-            assert_eq!(
-                gate.on(&Update::Event(Event::NeedPassword { nonce: 9 })),
-                None,
-                "once per connection"
-            );
+            for nla in [true, false] {
+                let mut gate = PasswordGate::new(source);
+                assert_eq!(
+                    gate.on(&Update::Event(Event::NeedPassword { nonce: 9, nla })),
+                    Some((source, 9, nla))
+                );
+                assert_eq!(
+                    gate.on(&Update::Event(Event::NeedPassword { nonce: 9, nla })),
+                    None,
+                    "once per connection"
+                );
+            }
         }
     }
 
@@ -2535,12 +3904,16 @@ mod tests {
     fn a_rejected_credential_is_never_retried_automatically() {
         let mut gate = PasswordGate::new(Source::Credential);
         assert_eq!(
-            gate.on(&Update::Event(Event::NeedPassword { nonce: 1 })),
-            Some((Source::Credential, 1))
+            gate.on(&Update::Event(Event::NeedPassword {
+                nonce: 1,
+                nla: true
+            })),
+            Some((Source::Credential, 1, true))
         );
         assert_eq!(
             gate.on(&Update::Event(Event::Failed {
                 kind: myxterm_rdp::FailKind::Authentication,
+                phase: myxterm_rdp::FailPhase::CredSsp,
                 message: "logon failure".into(),
             })),
             None
@@ -2548,7 +3921,10 @@ mod tests {
         assert!(gate.rejected());
         // A helper that asks again on the same connection gets nothing: no second keychain read, no resend.
         assert_eq!(
-            gate.on(&Update::Event(Event::NeedPassword { nonce: 2 })),
+            gate.on(&Update::Event(Event::NeedPassword {
+                nonce: 2,
+                nla: true
+            })),
             None
         );
         // A keychain read still running for it is no longer current: it is dropped, not sent.
@@ -2557,10 +3933,14 @@ mod tests {
         let mut gate = PasswordGate::new(Source::Typed);
         gate.on(&Update::Event(Event::Failed {
             kind: myxterm_rdp::FailKind::Authentication,
+            phase: myxterm_rdp::FailPhase::CredSsp,
             message: String::new(),
         }));
         assert_eq!(
-            gate.on(&Update::Event(Event::NeedPassword { nonce: 3 })),
+            gate.on(&Update::Event(Event::NeedPassword {
+                nonce: 3,
+                nla: true
+            })),
             None
         );
     }
@@ -2569,8 +3949,11 @@ mod tests {
     fn a_stale_keychain_read_is_never_sent_to_a_new_attempt() {
         // Attempt 1 asks; its keychain read is slow.
         let mut first = PasswordGate::new(Source::Credential);
-        let (_, nonce) = first
-            .on(&Update::Event(Event::NeedPassword { nonce: 77 }))
+        let (_, nonce, _) = first
+            .on(&Update::Event(Event::NeedPassword {
+                nonce: 77,
+                nla: true,
+            }))
             .unwrap();
         let generation = first.generation();
         assert!(first.is_current(generation, nonce));
@@ -2581,7 +3964,10 @@ mod tests {
             "attempt 1's read must not reach attempt 2"
         );
         // Even once attempt 2's helper asks (another nonce), the old read doesn't match.
-        second.on(&Update::Event(Event::NeedPassword { nonce: 78 }));
+        second.on(&Update::Event(Event::NeedPassword {
+            nonce: 78,
+            nla: false,
+        }));
         assert!(!second.is_current(generation, nonce));
         assert!(!second.is_current(second.generation(), nonce));
         assert!(second.is_current(second.generation(), 78));

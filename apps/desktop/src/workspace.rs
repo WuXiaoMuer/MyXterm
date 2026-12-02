@@ -23,6 +23,8 @@ use gpui::{
 use myxterm_sessions::{Entry, Kind, Store, ssh_config};
 use myxterm_terminal::{Command, StreamSpec};
 
+/// How long quitting waits for session logs to reach the disk (F-SEC-3).
+const LOG_FLUSH_AT_QUIT: std::time::Duration = std::time::Duration::from_secs(2);
 const SIDEBAR_W: f32 = 260.0;
 
 /// Sidebar width: 260 px, narrower in small windows (never below 200) so the content keeps room.
@@ -331,6 +333,7 @@ pub struct Workspace {
     desktops: Option<Entity<crate::remote_desktop::Launcher>>,
     /// "Open RDP sessions in a tab (experimental)" (PROTO-003), default off; a session can override it.
     rdp_in_tab: bool,
+    rdp_clipboard: bool,
     /// Saved session id of each RDP tab (by view entity).
     rdp_ids: std::collections::HashMap<gpui::EntityId, String>,
     /// The pending close is a quit (⌘Q / Ctrl+Shift+Q with live sessions).
@@ -391,6 +394,11 @@ pub struct Workspace {
     active: usize,
     /// A warning or error (stays until dismissed). Confirmations go to `info` and become toasts.
     banner: Option<String>,
+    /// A problem with the app's own files found at start (damaged preferences, F-SEC-2): its own bar, which later
+    /// banners never replace; it stays until dismissed.
+    data_notice: Option<String>,
+    /// The last run ended with a panic: where its report is. Its own quiet bar, shown once, until dismissed.
+    crash_notice: Option<std::path::PathBuf>,
     /// A confirmation ("Moved to …"): shown as a toast, never as a banner.
     info: Option<String>,
     toasts: Vec<toasts::Toast>,
@@ -441,6 +449,15 @@ pub struct Workspace {
 }
 
 /// The local shell command for a new local tab, starting in `dir` (home when `None`).
+/// The crash bar's text: what happened, where the report is, and that nothing left this computer.
+fn crash_text(report: &std::path::Path) -> String {
+    format!(
+        "{} closed unexpectedly last time. A report was saved on this computer: {}. Nothing was sent anywhere.",
+        crate::about::NAME,
+        report.display()
+    )
+}
+
 fn local_command(dir: Option<std::path::PathBuf>) -> Command {
     let (program, args, _) = crate::platform::local_shell();
     Command {
@@ -576,7 +593,7 @@ impl Workspace {
                 .first_line_paste()
                 .max_len(256)
         });
-        let settings = crate::app_settings::load();
+        let (settings, settings_notice) = crate::app_settings::load();
         let (store, banner) = match myxterm_sessions::data_dir()
             .map(|d| Store::load(d.join("sessions.toml")))
         {
@@ -626,6 +643,10 @@ impl Workspace {
             tunnels: None,
             desktops: None,
             rdp_in_tab: settings.rdp_in_tab,
+            rdp_clipboard: {
+                crate::rdp_view::set_clipboard_allowed(settings.rdp_clipboard);
+                settings.rdp_clipboard
+            },
             rdp_ids: std::collections::HashMap::new(),
             palette: None,
             home_list: None,
@@ -657,6 +678,8 @@ impl Workspace {
             open_many_cold: settings.open_many_cold,
             active: 0,
             banner,
+            data_notice: settings_notice,
+            crash_notice: crate::CRASH_NOTICE.lock().ok().and_then(|mut n| n.take()),
             info: None,
             toasts: Vec::new(),
             toast_seq: 0,
@@ -709,14 +732,33 @@ impl Workspace {
         }
         // A staged update installs when the app quits (Unix: renames; Windows: the helper after exit).
         let quit = cx.on_app_quit(|ws, _cx| {
+            // F-SEC-3: every session log gets what was received before the quit, its footer, and a flush, before the
+            // process ends (bounded: a stalled disk can't hold the quit for more than LOG_FLUSH_AT_QUIT). Before the
+            // update swap, which may replace the executable.
+            let pending = myxterm_sessionlog::flush_all(LOG_FLUSH_AT_QUIT);
+            if pending > 0 {
+                eprintln!(
+                    "myxterm: {pending} session log(s) still writing after {LOG_FLUSH_AT_QUIT:?} at quit; their end may be missing"
+                );
+            }
             ws.upd.apply_at_quit();
+            // Remote files staged for the clipboard don't outlive the app (RDP_LAND_R1 C-1).
+            crate::rdp_files::sweep_staging();
+            // A normal quit: a crash note left by a panic that was caught after all is withdrawn.
+            myxterm_paths::crash::clean_exit();
             async {}
+        });
+        // ...nor a run that ended without a clean quit: swept once per start, off the UI thread.
+        static SWEPT: std::sync::Once = std::sync::Once::new();
+        SWEPT.call_once(|| {
+            cx.background_spawn(async { crate::rdp_files::sweep_staging() })
+                .detach();
         });
         ws._subs.push(quit);
         apply_theme(ws.theme_choice, window);
         // "Follow system": re-apply when the OS switches between light and dark.
         let appearance = window.observe_window_appearance(|window, _cx| {
-            if crate::app_settings::load().theme == crate::app_settings::ThemeChoice::System {
+            if crate::app_settings::saved_theme() == crate::app_settings::ThemeChoice::System {
                 apply_theme(crate::app_settings::ThemeChoice::System, window);
                 window.refresh();
             }
@@ -961,9 +1003,22 @@ impl Workspace {
         Ok(pane)
     }
 
-    /// Whether an RDP session opens in a MyXterm tab: the session's own choice, else the app setting (default off).
-    fn rdp_in_tab(&self, entry: &Entry) -> bool {
-        entry.kind == Kind::Rdp && entry.desktop.embed.unwrap_or(self.rdp_in_tab)
+    /// Whether an RDP session opens in a MyXterm tab (see [`rdp_opens_in_tab`]).
+    fn rdp_in_tab(&self, entry: &Entry) -> RdpOpen {
+        if entry.kind != Kind::Rdp {
+            return RdpOpen::SystemClient;
+        }
+        rdp_opens_in_tab(
+            entry.desktop.embed,
+            self.rdp_in_tab,
+            myxterm_rdp::engine_path().is_some(),
+            || {
+                crate::remote_desktop::rdp_client_available(
+                    crate::remote_desktop::Os::current(),
+                    &crate::remote_desktop::Probe::system(),
+                )
+            },
+        )
     }
 
     /// Whether RDP tab `v` shows saved session `id` (kept here because `is_open` has no `App` to read the view).
@@ -975,7 +1030,13 @@ impl Workspace {
     /// VNC, the session goes to the system client (SESS-111) with the outcome (or the PROD confirmation request) as
     /// a banner notice.
     fn open_remote_desktop(&mut self, entry: &Entry, window: &mut Window, cx: &mut Context<Self>) {
-        if self.rdp_in_tab(entry) {
+        let how = self.rdp_in_tab(entry);
+        if how != RdpOpen::SystemClient {
+            if how == RdpOpen::TabNoSystemClient {
+                self.info = Some(
+                    "No RDP client is installed on this computer, so the session opens in a MyXterm tab.".into(),
+                );
+            }
             // Tunnelled sessions can't be dialled from a tab yet (it would reach the host directly): the system
             // client, which uses the tunnel, opens instead.
             if let Err(m) = crate::rdp_view::tab_supported(entry) {
@@ -3856,7 +3917,15 @@ impl Render for Workspace {
                             .flex()
                             .flex_col()
                             .child(self.tab_bar(window, cx))
-                            .when_some(self.banner.clone(), |d, b| d.child(self.banner_bar(b, cx)))
+                            .when_some(self.data_notice.clone(), |d, b| {
+                                d.child(self.banner_bar(b, true, cx))
+                            })
+                            .when_some(self.banner.clone(), |d, b| {
+                                d.child(self.banner_bar(b, false, cx))
+                            })
+                            .when_some(self.crash_notice.clone(), |d, p| {
+                                d.child(self.crash_bar(p, cx))
+                            })
                             .children(self.restore_bar(cx))
                             .children(self.updates_strip(cx))
                             .child(
@@ -5426,11 +5495,19 @@ impl Workspace {
 
     /// The banner (DES-007 §5.10): Info is a quiet neutral bar; Warn ("couldn't…", "can't…", "failed…") is a
     /// tint with a glyph. Both can be dismissed; neither shouts.
-    fn banner_bar(&self, text: String, cx: &mut Context<Self>) -> impl IntoElement {
+    /// `data`: the start-up notice about the app's own files ([`Workspace::data_notice`]), else the banner.
+    fn banner_bar(&self, text: String, data: bool, cx: &mut Context<Self>) -> impl IntoElement {
         // Banners are warnings only; confirmations are toasts (typed at the call site, DES-007 R2).
         let warn = true;
         div()
-            .h(px(30.0))
+            // The data notice wraps (it names a file to look at); other banners are one line.
+            .map(|d| {
+                if data {
+                    d.min_h(px(30.0)).py_1()
+                } else {
+                    d.h(px(30.0))
+                }
+            })
             .flex_none()
             .px_3()
             .flex()
@@ -5459,12 +5536,63 @@ impl Workspace {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .overflow_hidden()
-                    .text_ellipsis()
+                    .when(!data, |d| d.overflow_hidden().text_ellipsis())
                     .child(text),
             )
             .child(
-                focusable(div().id("banner-close"))
+                focusable(div().id(if data {
+                    "data-notice-close"
+                } else {
+                    "banner-close"
+                }))
+                .size(px(22.0))
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .rounded(px(size::R_SM))
+                .cursor_pointer()
+                .hover(|s| s.bg(c(color::HOVER)))
+                .tooltip(crate::files_panel::tip("Dismiss", &[]))
+                .on_click(cx.listener(move |ws, _, window, cx| {
+                    if data {
+                        ws.data_notice = None;
+                    } else {
+                        ws.banner = None;
+                    }
+                    ws.refocus_active(window, cx);
+                    cx.notify();
+                }))
+                .child(icon("close", 12.0, color::TEXT_TERTIARY)),
+            )
+    }
+
+    /// "MyXterm closed unexpectedly" (REG-015): a quiet bar on the start after a crash, with the report's place and
+    /// a button that shows it in the file manager. Nothing is sent anywhere; dismissing it is the end of it.
+    fn crash_bar(&self, report: std::path::PathBuf, cx: &mut Context<Self>) -> impl IntoElement {
+        let text = crash_text(&report);
+        div()
+            .min_h(px(30.0))
+            .py_1()
+            .flex_none()
+            .px_3()
+            .flex()
+            .items_center()
+            .gap_2()
+            .text_size(px(size::UI_SECONDARY))
+            .border_b_1()
+            .border_color(c(color::SEPARATOR))
+            .bg(c(color::SURFACE))
+            .text_color(c(color::TEXT))
+            .child(icon("info", 14.0, color::TEXT_SECONDARY))
+            .child(div().flex_1().min_w_0().child(text))
+            .child(
+                Self::button_kind("crash-show", "", "Show report", ButtonKind::Secondary)
+                    .h(px(22.0))
+                    .on_click(cx.listener(move |_, _, _, cx| cx.reveal_path(&report))),
+            )
+            .child(
+                focusable(div().id("crash-close"))
                     .size(px(22.0))
                     .flex()
                     .flex_none()
@@ -5475,7 +5603,7 @@ impl Workspace {
                     .hover(|s| s.bg(c(color::HOVER)))
                     .tooltip(crate::files_panel::tip("Dismiss", &[]))
                     .on_click(cx.listener(|ws, _, window, cx| {
-                        ws.banner = None;
+                        ws.crash_notice = None;
                         ws.refocus_active(window, cx);
                         cx.notify();
                     }))
@@ -5581,6 +5709,7 @@ impl Workspace {
             collapsed_folders: self.tree.collapsed_for_settings(),
             lock_arrangement: self.tree.locked,
             rdp_in_tab: self.rdp_in_tab,
+            rdp_clipboard: self.rdp_clipboard,
             restore_last_session: self.restore_last,
             connect_restored: self.connect_restored,
             open_many_cold: self.open_many_cold,
@@ -7016,8 +7145,79 @@ impl Workspace {
     }
 }
 
+/// How an RDP session opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RdpOpen {
+    SystemClient,
+    Tab,
+    /// "As in Settings" with the switch off, but no system client is installed and the helper is: a tab rather
+    /// than a "No RDP client found" error.
+    TabNoSystemClient,
+}
+
+/// The session's own "Open in" choice wins; else the Settings switch; else a tab when the RDP helper is installed
+/// and no system client is (`system_client` is probed only then).
+fn rdp_opens_in_tab(
+    session: Option<bool>,
+    setting: bool,
+    helper: bool,
+    system_client: impl FnOnce() -> bool,
+) -> RdpOpen {
+    match session {
+        Some(true) => RdpOpen::Tab,
+        Some(false) => RdpOpen::SystemClient,
+        None if setting => RdpOpen::Tab,
+        None if helper && !system_client() => RdpOpen::TabNoSystemClient,
+        None => RdpOpen::SystemClient,
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    /// REG-015: the note after a crash says where the report is and that nothing was sent; it promises nothing else.
+    #[test]
+    fn the_crash_note_names_the_report_and_says_nothing_was_sent() {
+        let p = std::path::Path::new("/data/logs/crash-reports/crash-20261202T101112Z-1-0.txt");
+        let t = super::crash_text(p);
+        assert!(
+            t.starts_with("MyXterm closed unexpectedly last time."),
+            "{t}"
+        );
+        assert!(t.contains("crash-20261202T101112Z-1-0.txt"));
+        assert!(t.contains("on this computer"));
+        assert!(t.ends_with("Nothing was sent anywhere."));
+    }
+
+    #[test]
+    fn rdp_open_rule() {
+        let never = || -> bool { panic!("system client probed") };
+        // The session's own choice wins, whatever is installed.
+        assert_eq!(
+            rdp_opens_in_tab(Some(true), false, false, never),
+            RdpOpen::Tab
+        );
+        assert_eq!(
+            rdp_opens_in_tab(Some(false), true, true, never),
+            RdpOpen::SystemClient
+        );
+        // The Settings switch.
+        assert_eq!(rdp_opens_in_tab(None, true, false, never), RdpOpen::Tab);
+        // Switch off: a system client if there is one ...
+        assert_eq!(
+            rdp_opens_in_tab(None, false, true, || true),
+            RdpOpen::SystemClient
+        );
+        // ... else a tab, but only with the helper installed (else the launcher's "install Remmina" message).
+        assert_eq!(
+            rdp_opens_in_tab(None, false, true, || false),
+            RdpOpen::TabNoSystemClient
+        );
+        assert_eq!(
+            rdp_opens_in_tab(None, false, false, never),
+            RdpOpen::SystemClient
+        );
+    }
+
     use super::*;
 
     /// VAULT_R1 §5: "Remember this password" writes the secret to the OS store only; the sessions file gets the

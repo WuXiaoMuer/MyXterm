@@ -108,7 +108,8 @@ test = "myxterm-terminal: osc_filter::tests::*, feed::tests::differential_filter
 id = "REG-015"
 title = "Session isolation"
 expected = "Terminating or crashing one transport leaves other sessions operational."
-status = "not_implemented"
+status = "passing"
+test = "myxterm-terminal: tests/panic_isolation.rs (a panic injected into one session's backend connect, read and write, output tee and output filter, on stream sessions and on Unix local shells: that session reports that it ended, every other session keeps working); myxterm-paths: tests/crash_hook.rs, crash::tests::* (the local crash report). Not covered: a panic on the UI thread still closes the app (it leaves a report and a note for the next start)."
 
 [[regression]]
 id = "REG-016"
@@ -2115,26 +2116,24 @@ severity = "high"
 status = "fixed"
 regression = "REG-064"
 
-# ---------- Found by the renderer differential test (2026-12-02, branch perf/renderer-damage, RENDERER_DAMAGE_R2) ----------
-
 [[regression]]
 id = "REG-066"
 title = "Scrolled-back view past the scrollback after a region scroll"
 expected = "Output that scrolls a region not starting at the top row while the view is scrolled back never leaves the view offset past the scrollback; frames, screen capture, prompt jumps, find and link lookups never index outside the grid."
 status = "passing"
-test = "myxterm-terminal: feed::tests::a_scroll_region_scrolling_while_scrolled_back_never_leaves_the_view_past_the_history; tests/frame_diff.rs"
+test = "myxterm-terminal: feed::tests::a_scroll_region_scrolling_while_scrolled_back_never_leaves_the_view_past_the_history; tests/view_bounds.rs (a_region_scroll_while_scrolled_back_leaves_every_view_read_inside_the_grid)"
 
 [[regression]]
 id = "REG-067"
 title = "Find next after a resize"
 expected = "Find next / previous after a resize or trimmed scrollback starts again from the bottom instead of using a match outside the grid."
 status = "passing"
-test = "myxterm-terminal: tests/frame_diff.rs (find_step after resize)"
+test = "myxterm-terminal: tests/view_bounds.rs (find_next_after_a_resize_starts_again_instead_of_reading_outside_the_grid)"
 
 [[bug]]
 id = "BUG-003"
 title = "Remote output could crash a frame while the view was scrolled back (alacritty 0.26 lets the view offset pass the scrollback when a scroll region not starting at the top scrolls)"
-source = "Differential frame test, perf/renderer-damage (upstream behaviour confirmed in a unit test; the crash itself not reproduced in the app)"
+source = "Differential frame test, perf/renderer-damage (upstream behaviour confirmed in a unit test; the panic reproduced in tests/view_bounds.rs on a real stream session, not by hand in the app)"
 report_date = "2026-12-02"
 verification = "confirmed"
 severity = "high"
@@ -2150,3 +2149,118 @@ verification = "confirmed"
 severity = "medium"
 status = "fixed"
 regression = "REG-067"
+
+# ---------- Found by the full review FULL_REVIEW_2026-12-02 (Group B, branch fix/atomic-stores) ----------
+
+[[regression]]
+id = "REG-068"
+title = "Store files are written atomically, durably, privately, and never silently overwrite another window's changes"
+expected = "sessions.toml, tunnels.toml, settings.toml, workspaces.toml, last-session.toml and credentials.toml are written through one helper: a unique 0600 temp file created exclusively in the same folder, fsync, previous file kept as .bak (hard link), rename, folder fsync; folder 0700 on Unix. A crash at any step leaves the old or the new file whole and the next save removes the leftover temp. A planted link at a temp name is never written through. Before writing, the file is compared with what this process last read or wrote; another window's changes are merged by id (sessions, folders, tunnels, workspaces, credentials) or key (settings); the same item changed in both windows is refused with a message, nothing is written, and the window then shows the other version. A missing store beside its .bak is an error at load, not an empty store."
+status = "passing"
+test = "myxterm-paths: store::tests::*; myxterm-sessions: tests::two_windows_adding_and_editing_different_sessions_lose_nothing, the_same_session_edited_in_two_windows_is_refused_not_overwritten, undo_reverts_only_its_own_change, a_file_damaged_by_hand_while_open_is_not_overwritten, the_file_and_its_backup_are_private, workspaces::tests::two_windows_merge_and_a_clash_is_refused; myxterm-tunnels: store::tests::two_windows_merge_and_a_clash_is_refused; myxterm-vault: credentials::tests::two_windows_merge_the_index_and_a_clash_is_refused; myxterm-desktop: app_settings::tests::two_windows_keep_each_others_changes"
+
+[[bug]]
+id = "BUG-005"
+title = "Session, tunnel, settings, workspace and credential-index saves: no fsync, a fixed temp name, world-readable files, and a second MyXterm window silently overwrote the first one's edits"
+source = "Full review FULL_REVIEW_2026-12-02 F-SEC-1 (code reading)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-068"
+
+[[regression]]
+id = "REG-069"
+title = "A damaged settings.toml is kept and reported, never replaced silently"
+expected = "A settings.toml that is not valid TOML is renamed to settings.toml.damaged-<time> (a free name), settings.toml.bak is loaded if it reads, else the defaults, and a banner that later banners never replace says so and names session logging. A valid file with a value this build can't read keeps every other key (logging included) and the file keeps the unreadable value. If the file disappears while the app runs, the next save writes every preference, never only the changed ones."
+status = "passing"
+test = "myxterm-desktop: app_settings::tests::a_damaged_file_is_kept_and_reported_never_overwritten, the_backup_is_used_before_defaults_and_logging_survives, an_unreadable_value_costs_only_that_key"
+
+[[bug]]
+id = "BUG-006"
+title = "A damaged settings.toml was silently replaced by defaults on the next save, turning session logging off without a message"
+source = "Full review FULL_REVIEW_2026-12-02 F-SEC-2 (code reading)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-069"
+
+[[regression]]
+id = "REG-070"
+title = "Quitting the app never loses the end of a session log"
+expected = "When the app quits, every session logger (open panes and panes closed just before) writes everything it received, the partial last line and the footer, and syncs the file, before the process ends; the wait is bounded (2 s) so a stalled disk can't hold the quit."
+status = "passing"
+test = "myxterm-sessionlog: tests/flush_all.rs quitting_writes_every_log_to_the_end; tests::close_waits_until_a_flood_is_on_disk, close_writes_the_partial_line_and_the_footer"
+
+[[bug]]
+id = "BUG-007"
+title = "The end of a session log (up to 8 MiB per pane, and the footer) could be lost when the app quit: writer threads were never waited for"
+source = "Full review FULL_REVIEW_2026-12-02 F-SEC-3 (code reading)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-070"
+
+[[regression]]
+id = "REG-071"
+title = "Decrypting a passphrase-protected key never stalls other SSH tabs"
+expected = "The bcrypt-pbkdf key-passphrase KDF runs on the SSH runtime's blocking pool (at most 4 at once), never on one of its two workers: four sign-ins with a 400-round key at once leave another connection's shell echo p100 under 500 ms, and all four sign in. Long blocking waits in many tabs leave room for another tab's quick blocking work."
+status = "passing"
+test = "myxterm-ssh: tests/review_r1.rs f_perf_4_key_passphrase_kdf_does_not_stall_other_connections; myxterm-sshterm: tests::parked_blocking_jobs_leave_room_for_a_healthy_tab"
+
+[[bug]]
+id = "BUG-008"
+title = "Signing in with a passphrase-protected key froze every built-in SSH tab for the KDF time (measured 6 s for four 400-round keys; two of the four sign-ins then timed out)"
+source = "Full review FULL_REVIEW_2026-12-02 F-PERF-4 (code reading, confirmed by test)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-071"
+
+[[regression]]
+id = "REG-072"
+title = "The control-socket directory is never chmodded through a planted link"
+expected = "A name in shared /tmp that is a symlink, a file or another user's directory is refused before anything is changed (the link's target keeps its mode); a new directory is created 0700; only a real directory we own is tightened."
+status = "passing"
+test = "myxterm-desktop: connect::tests::control_dir_never_chmods_through_a_planted_link"
+
+[[bug]]
+id = "BUG-009"
+title = "chmod 0700 of the control-socket directory followed a symlink another local user planted in /tmp"
+source = "Full review FULL_REVIEW_2026-12-02 F-SEC-5 (code reading)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-072"
+
+[[bug]]
+id = "BUG-010"
+title = "Built-in SSH closes the channel when an honest fast server outruns a slow consumer (shell 16 MiB, X11 4 MiB behind), because russh re-opens the window on receipt"
+source = "Full review FULL_REVIEW_2026-12-02 F-COR-1 (code reading); design FLOW_CONTROL_R1/R2"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "high"
+status = "open"
+
+# ---------- Found by fuzzing (crates/zmodem/fuzz, target `name`) ----------
+
+[[regression]]
+id = "REG-075"
+title = "A file name proposed over ZMODEM is one plain name on every OS, however long"
+expected = "Whatever bytes the remote end sends as a file name, the local name is never empty, `.` or `..`, has no path separator, control, zero-width or bidi character, no Windows-invalid character, no leading dot, no trailing dot or space, is no Windows device name, is at most 200 bytes, and sanitizing it again changes nothing."
+status = "passing"
+test = "myxterm-zmodem: name::tests::a_cut_long_name_still_follows_every_rule; crates/zmodem/fuzz target `name` (seed seeds/name-cut-at-a-dot)"
+
+[[bug]]
+id = "BUG-013"
+title = "A ZMODEM file name longer than 200 bytes could be cut to a name ending in a dot or a space, or to a Windows device name"
+source = "Fuzzing (crates/zmodem/fuzz, target `name`, first 45-second run)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-075"

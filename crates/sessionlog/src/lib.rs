@@ -26,6 +26,12 @@
 //! - **Files are private and never redirected**: created new (`O_CREAT|O_EXCL`: an existing file or a symlink at the
 //!   target is never opened, a fresh name is picked), mode 0600 on Unix, folders created 0700 and never through a
 //!   symlink below the log root. On Windows files inherit the folder's ACL (the user profile by default).
+//! - **Nothing is lost at quit** (F-SEC-3): every writer thread is registered; [`flush_all`] (called when the app
+//!   quits) stops every logger, lets each writer drain what was received, write the footer and flush, and waits for
+//!   them up to a deadline. A pane closed just before the quit is still draining in the background and is waited for
+//!   too. [`Logger::close`] does the same for one logger. The end of each file is synced to disk. Known limit: a
+//!   process killed by a signal (SIGKILL, a logout that doesn't let the app quit) skips this; what was still queued
+//!   (at most [`QUEUE_CAP`] per pane) is lost.
 
 #![forbid(unsafe_code)]
 
@@ -45,8 +51,9 @@ pub use template::{
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
-use std::time::SystemTime;
+use std::sync::{Arc, Condvar, Mutex, Weak};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant, SystemTime};
 
 /// Bytes that may wait for the disk per logged pane (about 30 ms of a 250 MB/s flood). More is a
 /// [`FailureKind::Overflow`].
@@ -309,6 +316,16 @@ impl Shared {
         self.gone.store(true, Ordering::Release);
     }
 
+    /// Stops logging: the writer drains what was received, writes the footer and ends. Stopping resolves a
+    /// failure: input flows again.
+    fn request_stop(&self) {
+        self.stop.store(true, Ordering::Release);
+        if let Some(l) = &self.input_lock {
+            l.store(false, Ordering::Release);
+        }
+        self.wake();
+    }
+
     /// Wakes the writer after a flag change. Taking the lock first means the writer is either before its flag check
     /// (and sees the flag) or already waiting (and gets the signal): no lost wake-up.
     fn wake(&self) {
@@ -415,10 +432,65 @@ pub(crate) fn start_with(
         on_event,
     });
     let w = writer::Writer::new(opener, config, shared.clone(), label);
-    std::thread::Builder::new()
+    let handle = std::thread::Builder::new()
         .name("myxterm-log-write".into())
         .spawn(move || w.run())?;
+    let mut reg = WRITERS.lock().unwrap_or_else(|e| e.into_inner());
+    // Finished writers leave the list here (and in `flush_all`), so it stays as long as the live ones.
+    reg.retain(|w| !w.handle.is_finished());
+    reg.push(Registered {
+        shared: Arc::downgrade(&shared),
+        handle,
+    });
     Ok(Logger { shared })
+}
+
+/// One writer thread: what [`flush_all`] stops and waits for.
+struct Registered {
+    /// Weak: the registry never keeps a logger's buffers alive (the writer thread holds them while it runs).
+    shared: Weak<Shared>,
+    handle: JoinHandle<()>,
+}
+
+/// Every writer thread started and not yet seen finished.
+static WRITERS: Mutex<Vec<Registered>> = Mutex::new(Vec::new());
+
+/// Stops every logger of the process and waits up to `timeout` for their writers to write what was received, the
+/// footer, and flush (F-SEC-3: called when the app quits). Returns how many writers were still busy at the deadline
+/// (a stalled disk); they keep running until the process ends.
+pub fn flush_all(timeout: Duration) -> usize {
+    let deadline = Instant::now() + timeout;
+    let writers = std::mem::take(&mut *WRITERS.lock().unwrap_or_else(|e| e.into_inner()));
+    for w in &writers {
+        if let Some(s) = w.shared.upgrade() {
+            s.request_stop();
+        }
+    }
+    let mut busy = 0;
+    for w in writers {
+        if wait_until(&w.handle, deadline) {
+            let _ = w.handle.join();
+        } else {
+            busy += 1;
+        }
+    }
+    busy
+}
+
+/// Waits (polling, the writer may be inside a blocking write) until the thread ends or `deadline` passes.
+fn wait_until(h: &JoinHandle<()>, deadline: Instant) -> bool {
+    let mut delay = Duration::from_millis(1);
+    loop {
+        if h.is_finished() {
+            return true;
+        }
+        let now = Instant::now();
+        if now >= deadline {
+            return false;
+        }
+        std::thread::sleep(delay.min(deadline - now));
+        delay = (delay * 2).min(Duration::from_millis(20));
+    }
 }
 
 impl Logger {
@@ -442,16 +514,35 @@ impl Logger {
 
     /// Stops logging (same as dropping it).
     pub fn stop(self) {}
+
+    /// Stops logging and waits up to `timeout` for the writer to write what was received, the footer, and flush.
+    /// True when it finished in time. Blocks the calling thread: not for the UI thread except at quit.
+    pub fn close(self, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        self.shared.request_stop();
+        let me = Arc::downgrade(&self.shared);
+        drop(self);
+        let w = {
+            let mut reg = WRITERS.lock().unwrap_or_else(|e| e.into_inner());
+            reg.iter()
+                .position(|w| w.shared.ptr_eq(&me))
+                .map(|i| reg.swap_remove(i))
+        };
+        let Some(w) = w else { return true };
+        if wait_until(&w.handle, deadline) {
+            let _ = w.handle.join();
+            true
+        } else {
+            // Still busy: back in the list, so the quit waits for it too.
+            WRITERS.lock().unwrap_or_else(|e| e.into_inner()).push(w);
+            false
+        }
+    }
 }
 
 impl Drop for Logger {
     fn drop(&mut self) {
-        self.shared.stop.store(true, Ordering::Release);
-        // Stopping resolves a failure: input flows again.
-        if let Some(l) = &self.shared.input_lock {
-            l.store(false, Ordering::Release);
-        }
-        self.shared.wake();
+        self.shared.request_stop();
     }
 }
 

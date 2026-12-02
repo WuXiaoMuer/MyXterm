@@ -28,6 +28,10 @@ impl Drop for Gone {
 pub(crate) trait LogFile: Write + Send {
     /// Errors when the file is no longer reachable at its path (deleted, folder removed, replaced).
     fn check(&self) -> io::Result<()>;
+    /// Makes what was written durable (at the end of a log, so its tail survives a power cut right after a quit).
+    fn sync(&self) -> io::Result<()> {
+        Ok(())
+    }
     fn path(&self) -> &Path;
     /// The appended file doesn't end with a line end.
     fn needs_newline(&self) -> bool {
@@ -460,7 +464,10 @@ impl Writer {
             }
         }
         if let Some(mut f) = self.out.file.take() {
-            let r = f.flush().and_then(|()| f.get_ref().check());
+            let r = f
+                .flush()
+                .and_then(|()| f.get_ref().check())
+                .and_then(|()| f.get_ref().sync());
             if let Err(e) = r.or(self.out.error.take().map_or(Ok(()), Err)) {
                 let path = self.out.path.clone();
                 self.out.shared.fail(Failure::from_io(&e, path));

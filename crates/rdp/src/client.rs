@@ -159,8 +159,13 @@ fn clean_cert(c: &mut myxterm_tlstrust::CertInfo) {
 /// Escapes and caps every string the helper sends before the UI sees it (the helper relays server text).
 fn sanitize(ev: Event) -> Event {
     match ev {
-        Event::Failed { kind, message } => Event::Failed {
+        Event::Failed {
             kind,
+            phase,
+            message,
+        } => Event::Failed {
+            kind,
+            phase,
             message: clean(&message),
         },
         Event::Closed { reason } => Event::Closed {
@@ -446,7 +451,9 @@ fn reader(mut r: impl Read, shared: &Mutex<Shared>, wake: &dyn Fn()) -> std::io:
                 continue;
             }
             _ if !hello => return Err(proto::DecodeError("no hello").into()),
-            Event::Connected { width, height, .. } | Event::DesktopSize { width, height } => {
+            Event::Connected { width, height, .. }
+            | Event::DesktopSize { width, height }
+            | Event::Redirected { width, height } => {
                 let mut s = shared.lock().unwrap_or_else(|p| p.into_inner());
                 if let Err(e) = s.fb.resize(*width, *height) {
                     return Err(std::io::Error::other(e.to_string()));
@@ -816,6 +823,7 @@ mod tests {
     fn helper_text_is_escaped_and_capped_before_the_ui() {
         let ev = sanitize(Event::Failed {
             kind: crate::FailKind::Protocol,
+            phase: crate::FailPhase::Session,
             message: format!("evil\u{202e}txt\n{}", "a".repeat(5000)),
         });
         match ev {

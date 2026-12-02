@@ -24,6 +24,7 @@ mod keys_view;
 mod nettools_view;
 mod palette;
 mod platform;
+mod rdp_files;
 mod rdp_view;
 mod reconnect;
 mod remote_desktop;
@@ -335,6 +336,29 @@ pub static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLoc
 pub static EARLY_NOTICE: std::sync::Mutex<Option<myxterm_update::boot::Notice>> =
     std::sync::Mutex::new(None);
 
+/// The report of the last run, if that run ended with a panic on its main thread: handed to the window, which
+/// says so once (no network, nothing sent; see `myxterm_paths::crash`).
+pub static CRASH_NOTICE: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+
+/// Crash reports stay on this computer (`<logs>/crash-reports`). Takes the last run's note first, then installs the
+/// panic hook for this run.
+fn crash_reports() {
+    let Some(dir) = myxterm_paths::crash::dir() else {
+        return;
+    };
+    if let Ok(mut n) = CRASH_NOTICE.lock() {
+        *n = myxterm_paths::crash::take_pending(&dir);
+    }
+    myxterm_paths::crash::install(
+        dir,
+        myxterm_paths::crash::Build {
+            app: about::NAME,
+            version: about::version().to_string(),
+            commit: about::commit().to_string(),
+        },
+    );
+}
+
 fn main() {
     // The system-OpenSSH engine's askpass helper (VAULT-101): ssh runs `myxterm "<prompt>"` with MYXTERM_ASKPASS_*
     // set. It asks the pane over its private socket, or reads ssh's own terminal; no window, no store, no logging.
@@ -417,6 +441,8 @@ fn main() {
             std::process::exit(updates::msi_helper_main(&args[2..]));
         }
     }
+    // From here on this is the app itself (not one of its helpers): panics leave a local report.
+    crash_reports();
     // Before the session store is read: finish or undo an interrupted update swap, count the new version's starts,
     // roll back after two failed ones (file reads only, no network).
     match updates::early_start() {

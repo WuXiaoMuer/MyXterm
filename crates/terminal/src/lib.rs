@@ -372,6 +372,11 @@ struct PtyObserver {
     osc7: Osc7Watcher,
     tee: tee::TeeReader,
     feed: Option<PtyFeed>,
+    /// Reports the end of the session when an observer panics.
+    listener: Listener,
+    /// The output tee or the OSC 7 watcher panicked (a bug): this session was reported as ended and its output is
+    /// discarded from then on. A session log that silently stopped would be worse than a tab that says it ended.
+    dead: bool,
 }
 
 /// The tap's parsing side: our filter + parser on alacritty's terminal (design review OSC8_OSC133_R1 P2).
@@ -393,9 +398,24 @@ impl myxterm_pty_tap::Observer for PtyObserver {
         if keep == 0 {
             return Verdict::Taken;
         }
+        if self.dead {
+            return Verdict::Taken;
+        }
         let rest = &bytes[..keep];
-        self.tee.observe(rest);
-        self.osc7.observe(rest);
+        // This runs on the session's own I/O thread: a panic here must end this session visibly, not kill the
+        // thread and leave a tab that looks alive.
+        let observed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.tee.observe(rest);
+            self.osc7.observe(rest);
+        }));
+        if observed.is_err() {
+            self.dead = true;
+            if let Ok(mut e) = self.listener.exit.lock() {
+                *e = Some(stream::ENGINE_ERROR.to_string());
+            }
+            self.listener.send_event(Event::Exit);
+            return Verdict::Taken;
+        }
         let Some(f) = self.feed.as_mut().filter(|f| !f.broken) else {
             return Verdict::Pass(keep);
         };
@@ -590,6 +610,8 @@ impl Session {
                     listener: listener.clone(),
                     broken: false,
                 }),
+                listener: listener.clone(),
+                dead: false,
             };
             myxterm_pty_tap::TapPty::new(pty, observer)?
         };

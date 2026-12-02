@@ -7,19 +7,22 @@
 //! The app treats the helper as untrusted (it relays server data): [`Event::decode`] rejects anything malformed,
 //! and every rect and size is checked again against the framebuffer before use ([`crate::Framebuffer`]).
 //! The password is never in [`Command::Connect`] (never argv or environment either): the helper asks for it with
-//! [`Event::NeedPassword`] only after the TLS handshake verified the server's certificate (OS trust or pin), and the
-//! app answers once with [`Command::Password`]. So nothing reads a password, typed or from the keychain, before the
-//! certificate decision. The encoded message is a zeroizing buffer.
+//! [`Event::NeedPassword`] only after the TLS handshake verified the server's certificate (OS trust or pin), on the
+//! NLA and the TLS-only path alike, and the app answers once with [`Command::Password`] (possibly empty: sign in on
+//! the server's own screen). So nothing reads a password, typed or from the keychain, before the certificate
+//! decision. The encoded message is a zeroizing buffer.
 
 use myxterm_tlstrust::CertInfo;
 use std::io::{self, Read, Write};
 use zeroize::Zeroizing;
 
 /// Bumped on any layout change; the helper refuses a different version.
-pub const VERSION: u16 = 4;
+pub const VERSION: u16 = 8;
 /// Largest message in either direction (type byte included). A rect bigger than this arrives in strips.
 pub const MAX_MESSAGE: usize = 4 << 20;
 pub const MAX_STRING: usize = 4096;
+/// Clipboard text in either direction, in UTF-8 bytes (RDP_CLIPBOARD.md §4). Larger text is not transferred.
+pub const MAX_CLIPBOARD_TEXT: usize = 1 << 20;
 /// Longest password the app sends (bytes). Longer ones are refused with a message, never cut.
 pub const MAX_PASSWORD: usize = MAX_STRING;
 /// Largest desktop accepted from a server or requested by the app (RDP_EMBED_R1 Q3.11, proposed numbers).
@@ -30,15 +33,7 @@ pub const MAX_PIXELS: usize = 8192 * 4320;
 /// shown scaled).
 pub const MIN_SIZE: u16 = 200;
 
-/// How the session is protected. There is no Standard RDP Security value at all (refused outright, Q3.2).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum Security {
-    /// TLS + NLA (CredSSP). The server must select HYBRID; anything else is a typed error, never a fallback.
-    #[default]
-    Nla,
-    /// TLS without NLA: an explicit, per-session "insecure" choice. The server's logon screen asks for the password.
-    TlsOnly,
-}
+pub use crate::negotiation::NlaPolicy;
 
 /// Connection stages for the Connecting card.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +42,9 @@ pub enum Stage {
     Tls,
     Authenticating,
     Negotiating,
+    /// The server handed the session over (Server Redirection + RDSTLS, e.g. GNOME's remote login): the helper
+    /// reconnects to the same address. Only while connected.
+    Redirecting,
 }
 
 /// Typed failures the UI turns into cards.
@@ -67,9 +65,89 @@ pub enum FailKind {
     /// The helper itself failed (version mismatch, bad request).
     Engine,
     /// The server ended the connection during setup, after sign-in, when it was told the client has no graphics
-    /// pipeline (MS-RDPEGFX): GNOME Remote Desktop closes with a Disconnect Provider Ultimatum then. Inferred from
-    /// where the ultimatum arrives (the client never advertises GFX), so the card keeps the raw error as details.
+    /// pipeline (MS-RDPEGFX): GNOME Remote Desktop closes with a Disconnect Provider Ultimatum then. Only with
+    /// legacy graphics chosen for the session (GFX is advertised otherwise); inferred from where the ultimatum
+    /// arrives, so the card keeps the raw error as details.
     GraphicsPipelineRequired,
+    /// The server selected a security protocol that wasn't requested or isn't usable (several at once, RDSTLS,
+    /// RDSAAD, an unknown bit). Ends before TLS.
+    UnsupportedSecurity,
+    /// The graphics pipeline broke a rule: capabilities never offered were confirmed, H.264 arrived although it was
+    /// disabled, the output was reset too often or to a size beyond the limits.
+    GraphicsPipeline,
+    /// The helper reached its memory ceiling (a hostile or broken server, or a desktop too large for it).
+    MemoryLimit,
+    /// A server redirection MyXterm doesn't follow: to another computer, of a kind it doesn't support, too many,
+    /// or after a sign-in without NLA.
+    RedirectRefused,
+}
+
+/// Where in the connection a failure happened (the card's first words).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FailPhase {
+    /// TCP connect (or a timeout before the server answered).
+    Connect,
+    /// X.224 security negotiation (cleartext, before TLS).
+    X224,
+    Tls,
+    /// NLA (CredSSP) sign-in.
+    CredSsp,
+    /// MCS, licensing and the capability exchange (after TLS / CredSSP, before the desktop).
+    Capabilities,
+    /// The graphics pipeline, connected.
+    Gfx,
+    /// The connected session, anything but graphics.
+    Session,
+    /// The helper itself (version, request, memory).
+    Engine,
+    /// Following a server redirection (reconnect with RDSTLS).
+    Redirection,
+}
+
+impl FailPhase {
+    fn code(self) -> u8 {
+        match self {
+            FailPhase::Connect => 0,
+            FailPhase::X224 => 1,
+            FailPhase::Tls => 2,
+            FailPhase::CredSsp => 3,
+            FailPhase::Capabilities => 4,
+            FailPhase::Gfx => 5,
+            FailPhase::Session => 6,
+            FailPhase::Engine => 7,
+            FailPhase::Redirection => 8,
+        }
+    }
+
+    fn from_code(c: u8) -> Option<FailPhase> {
+        Some(match c {
+            0 => FailPhase::Connect,
+            1 => FailPhase::X224,
+            2 => FailPhase::Tls,
+            3 => FailPhase::CredSsp,
+            4 => FailPhase::Capabilities,
+            5 => FailPhase::Gfx,
+            6 => FailPhase::Session,
+            7 => FailPhase::Engine,
+            8 => FailPhase::Redirection,
+            _ => return None,
+        })
+    }
+
+    /// The name a card starts with.
+    pub fn label(self) -> &'static str {
+        match self {
+            FailPhase::Connect => "Connection",
+            FailPhase::X224 => "Security negotiation (X.224)",
+            FailPhase::Tls => "TLS",
+            FailPhase::CredSsp => "NLA sign-in (CredSSP)",
+            FailPhase::Capabilities => "Session setup (capabilities)",
+            FailPhase::Gfx => "Graphics pipeline (GFX)",
+            FailPhase::Session => "Session",
+            FailPhase::Engine => "RDP engine",
+            FailPhase::Redirection => "Server redirection (RDSTLS)",
+        }
+    }
 }
 
 impl FailKind {
@@ -83,6 +161,10 @@ impl FailKind {
             FailKind::Protocol => 5,
             FailKind::Engine => 6,
             FailKind::GraphicsPipelineRequired => 7,
+            FailKind::UnsupportedSecurity => 8,
+            FailKind::GraphicsPipeline => 9,
+            FailKind::MemoryLimit => 10,
+            FailKind::RedirectRefused => 11,
         }
     }
 
@@ -96,12 +178,75 @@ impl FailKind {
             5 => FailKind::Protocol,
             6 => FailKind::Engine,
             7 => FailKind::GraphicsPipelineRequired,
+            8 => FailKind::UnsupportedSecurity,
+            9 => FailKind::GraphicsPipeline,
+            10 => FailKind::MemoryLimit,
+            11 => FailKind::RedirectRefused,
             _ => return None,
         })
     }
 }
 
 /// What the app asks the helper to connect to. Holds no password (see [`Command::Password`]).
+/// One piece of a file transfer, either way (RDP_CLIPBOARD_R1 Q3: small pieces, one at a time).
+pub const MAX_CHUNK: usize = 1 << 20;
+/// Files the app may offer to the remote at once (RDP_CLIPBOARD_R1 B2).
+pub const MAX_OFFER_FILES: usize = 1000;
+/// Entries of a remote file list passed to the app (RDP_CLIPBOARD_R1 B12: keeps the message under [`MAX_MESSAGE`]).
+pub const MAX_REMOTE_FILES: usize = 4000;
+/// A file name crossing the pipe, in UTF-8 bytes (base names only).
+pub const MAX_FILE_NAME: usize = 255;
+
+/// A local file offered to the remote: base name, size, modification time (Unix seconds).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LocalFile {
+    pub name: String,
+    pub size: u64,
+    pub mtime: u64,
+}
+
+/// One entry of a remote file list, with its index in the remote's list (the index the remote expects back).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RemoteFile {
+    pub index: u32,
+    pub name: String,
+    pub size: Option<u64>,
+    pub dir: bool,
+    /// Inside a copied folder (has a relative path): not saved in this version.
+    pub nested: bool,
+}
+
+/// Whether clipboard text may cross the pipe: all of it or nothing (RDP_CLIPBOARD_R1 B6).
+pub fn clipboard_text_fits(s: &str) -> bool {
+    s.len() <= MAX_CLIPBOARD_TEXT
+}
+
+/// What the session's clipboard channel may carry (RDP_CLIPBOARD.md §6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipboardMode {
+    Off,
+    Text,
+    TextAndFiles,
+}
+
+impl ClipboardMode {
+    fn code(self) -> u8 {
+        match self {
+            ClipboardMode::Off => 0,
+            ClipboardMode::Text => 1,
+            ClipboardMode::TextAndFiles => 2,
+        }
+    }
+    fn from_code(c: u8) -> Option<ClipboardMode> {
+        Some(match c {
+            0 => ClipboardMode::Off,
+            1 => ClipboardMode::Text,
+            2 => ClipboardMode::TextAndFiles,
+            _ => return None,
+        })
+    }
+}
+
 #[derive(Clone)]
 pub struct ConnectRequest {
     /// Where the TCP connection goes (the tunnel's loopback end when tunnelled).
@@ -113,14 +258,15 @@ pub struct ConnectRequest {
     pub height: u16,
     /// Desktop scale percent (100 = none).
     pub scale: u16,
-    pub security: Security,
+    /// Require NLA, or offer NLA and TLS and let the server pick ([`crate::negotiation`]).
+    pub policy: NlaPolicy,
     pub pin: Option<[u8; 32]>,
     pub username: String,
     pub domain: String,
-    /// TLS-only sessions only: ask for a password after TLS and put it in the Client Info PDU. Off unless a caller
-    /// sets it explicitly; the app never does (the user signs in on the remote logon screen, RDP_EMBED_R1 Q3.2). A
-    /// TLS-only connect with this off never asks for a password and sends an empty one.
-    pub send_password_without_nla: bool,
+    /// Don't advertise the graphics pipeline (MS-RDPEGFX): bitmap updates only. A per-session escape hatch; servers
+    /// without another graphics path (GNOME Remote Desktop) then end the connection.
+    pub legacy_graphics: bool,
+    pub clipboard: ClipboardMode,
 }
 
 impl std::fmt::Debug for ConnectRequest {
@@ -129,8 +275,10 @@ impl std::fmt::Debug for ConnectRequest {
             .field("address", &(&self.address_host, self.address_port))
             .field("server_name", &self.server_name)
             .field("size", &(self.width, self.height, self.scale))
-            .field("security", &self.security)
+            .field("policy", &self.policy)
             .field("pinned", &self.pin.is_some())
+            .field("legacy_graphics", &self.legacy_graphics)
+            .field("clipboard", &self.clipboard)
             .field("username", &self.username)
             .finish()
     }
@@ -191,12 +339,42 @@ pub enum Command {
     /// Hidden tab: ask the server to stop sending graphics; shown again: resume and repaint.
     Visible(bool),
     /// The answer to [`Event::NeedPassword`]: sent once per connection, only after the helper asked, carrying the
-    /// helper's nonce. The helper discards a password that arrived before it asked or carries another nonce.
+    /// helper's nonce. The helper discards a password that arrived before it asked or carries another nonce. Empty
+    /// on the TLS-only path = no autologon: the server shows its own sign-in screen.
     Password {
         nonce: u64,
         secret: SecretText,
     },
     Disconnect,
+    /// The local clipboard holds text the user may paste remotely (no content: RDP_CLIPBOARD_R1 B6). The helper
+    /// advertises it; the content is asked for with [`Event::NeedText`] only when the server wants it.
+    ClipboardAvailable,
+    /// Answer to [`Event::NeedText`]: the text (at most [`MAX_CLIPBOARD_TEXT`] bytes, never cut), or `None` = refused
+    /// (pane no longer focused, text gone or too large).
+    ClipboardText {
+        id: u32,
+        text: Option<String>,
+    },
+    /// Fetch bytes of remote file `index` of list `list` (at most [`MAX_CHUNK`]; one fetch at a time).
+    FetchChunk {
+        list: u32,
+        index: u32,
+        offset: u64,
+        len: u32,
+    },
+    /// Offer local files to the remote clipboard (an explicit user act only: RDP_CLIPBOARD_R1 B5). `generation`
+    /// identifies this offer in [`Event::NeedChunk`].
+    OfferFiles {
+        generation: u32,
+        files: Vec<LocalFile>,
+    },
+    /// Withdraw the current file offer.
+    WithdrawFiles,
+    /// Answer to [`Event::NeedChunk`]: the bytes, or `None` = refused.
+    FileChunk {
+        stream: u32,
+        data: Option<Vec<u8>>,
+    },
 }
 
 /// Helper → app.
@@ -233,6 +411,7 @@ pub enum Event {
     },
     Failed {
         kind: FailKind,
+        phase: FailPhase,
         message: String,
     },
     Closed {
@@ -240,10 +419,53 @@ pub enum Event {
     },
     /// Dynamic resize is not available on this server: the pane scales locally.
     ResizeUnavailable,
-    /// The certificate is verified (OS trust or the pin): the helper now needs the password for NLA (or for the
-    /// explicit TLS-only opt-in). The app answers with [`Command::Password`]; no password exists in the helper before.
+    /// The certificate is verified (OS trust or the pin): the helper now needs the password, for CredSSP (`nla`) or
+    /// for the Client Info PDU (TLS without NLA, the server selected PROTOCOL_SSL). Sent on both paths. The app
+    /// answers with [`Command::Password`]; no password exists in the helper before. `nla` is relayed from the
+    /// cleartext X.224 selection: it picks which card the app shows, never whether a secret is released (that rests
+    /// on the session's policy and the app's host record).
     NeedPassword {
         nonce: u64,
+        nla: bool,
+    },
+    /// The handover finished (after `Stage(Redirecting)`): connected again, on the same address, with a new desktop
+    /// of this size (black until drawn). No password was asked for.
+    Redirected {
+        width: u16,
+        height: u16,
+    },
+    /// The clipboard channel is up (the server supports it and the session allows it).
+    ClipboardReady,
+    /// Text the remote copied. At most [`MAX_CLIPBOARD_TEXT`] bytes; the app decides whether it reaches the OS clipboard.
+    RemoteText(String),
+    /// The remote copied text larger than [`MAX_CLIPBOARD_TEXT`]; it was not transferred.
+    RemoteTextTooLarge,
+    /// The server asks for the advertised local text; answer with [`Command::ClipboardText`] with the same id.
+    NeedText {
+        id: u32,
+    },
+    /// The remote copied files: metadata only, nothing is downloaded until the app asks.
+    RemoteFiles {
+        list: u32,
+        files: Vec<RemoteFile>,
+    },
+    /// The remote copied more files than [`MAX_REMOTE_FILES`] (or names too long): nothing offered.
+    RemoteFilesRefused {
+        count: u32,
+    },
+    /// The bytes of the outstanding [`Command::FetchChunk`] (no more than asked).
+    RemoteChunk {
+        data: Vec<u8>,
+    },
+    /// The outstanding fetch failed (refused, timed out or the remote's clipboard changed).
+    ChunkFailed,
+    /// The server asks for bytes of offered file `index` of offer `generation`; answer with [`Command::FileChunk`].
+    NeedChunk {
+        generation: u32,
+        stream: u32,
+        index: u32,
+        offset: u64,
+        len: u32,
     },
 }
 
@@ -261,6 +483,12 @@ pub mod tag {
     pub const VISIBLE: u8 = 0x21;
     pub const PASSWORD: u8 = 0x17;
     pub const DISCONNECT: u8 = 0x30;
+    pub const CLIPBOARD_AVAILABLE: u8 = 0x40;
+    pub const CLIPBOARD_TEXT: u8 = 0x41;
+    pub const FETCH_CHUNK: u8 = 0x42;
+    pub const OFFER_FILES: u8 = 0x43;
+    pub const WITHDRAW_FILES: u8 = 0x44;
+    pub const FILE_CHUNK: u8 = 0x45;
 
     pub const HELLO_ACK: u8 = 0x81;
     pub const STAGE: u8 = 0x82;
@@ -274,6 +502,16 @@ pub mod tag {
     pub const CLOSED: u8 = 0x8A;
     pub const RESIZE_UNAVAILABLE: u8 = 0x8B;
     pub const NEED_PASSWORD: u8 = 0x8C;
+    pub const REDIRECTED: u8 = 0x8D;
+    pub const CLIPBOARD_READY: u8 = 0x90;
+    pub const REMOTE_TEXT: u8 = 0x91;
+    pub const REMOTE_TEXT_TOO_LARGE: u8 = 0x92;
+    pub const NEED_TEXT: u8 = 0x93;
+    pub const REMOTE_FILES: u8 = 0x94;
+    pub const REMOTE_FILES_REFUSED: u8 = 0x95;
+    pub const REMOTE_CHUNK: u8 = 0x96;
+    pub const CHUNK_FAILED: u8 = 0x97;
+    pub const NEED_CHUNK: u8 = 0x98;
 }
 
 #[derive(Debug)]
@@ -344,6 +582,19 @@ impl Writer {
     }
     fn bool(&mut self, v: bool) -> &mut Self {
         self.u8(v as u8)
+    }
+    /// A chunk: u32 length and the bytes (callers keep it within [`MAX_CHUNK`]).
+    fn chunk(&mut self, d: &[u8]) -> &mut Self {
+        self.u32(u32::try_from(d.len()).unwrap_or(u32::MAX));
+        self.buf.extend_from_slice(d);
+        self
+    }
+    /// Clipboard text: u32 length and the whole text, never cut (RDP_CLIPBOARD_R1 B6). Callers only build messages
+    /// with text that [`clipboard_text_fits`]; anything longer fails to decode on the other side.
+    fn clip_text(&mut self, s: &str) -> &mut Self {
+        self.u32(u32::try_from(s.len()).unwrap_or(u32::MAX));
+        self.buf.extend_from_slice(s.as_bytes());
+        self
     }
     fn cert(&mut self, c: &CertInfo) -> &mut Self {
         self.str(&c.subject).str(&c.issuer);
@@ -424,6 +675,29 @@ impl<'a> Reader<'a> {
         out.copy_from_slice(self.take(32)?);
         Ok(out)
     }
+    fn chunk(&mut self) -> Result<Vec<u8>, DecodeError> {
+        let n = self.u32()? as usize;
+        if n > MAX_CHUNK {
+            return Err(DecodeError("chunk too large"));
+        }
+        Ok(self.take(n)?.to_vec())
+    }
+    /// A file name: a [`Self::str`] of at most [`MAX_FILE_NAME`] bytes.
+    fn file_name(&mut self) -> Result<String, DecodeError> {
+        let s = self.str()?;
+        if s.is_empty() || s.len() > MAX_FILE_NAME {
+            return Err(DecodeError("bad file name"));
+        }
+        Ok(s)
+    }
+    fn clip_text(&mut self) -> Result<String, DecodeError> {
+        let n = self.u32()? as usize;
+        if n > MAX_CLIPBOARD_TEXT {
+            return Err(DecodeError("clipboard text too long"));
+        }
+        let s = std::str::from_utf8(self.take(n)?).map_err(|_| DecodeError("not UTF-8"))?;
+        Ok(s.to_string())
+    }
     fn str(&mut self) -> Result<String, DecodeError> {
         let n = usize::from(self.u16()?);
         if n > MAX_STRING {
@@ -468,10 +742,10 @@ impl<'a> Reader<'a> {
     }
 }
 
-fn security_code(s: Security) -> u8 {
-    match s {
-        Security::Nla => 0,
-        Security::TlsOnly => 1,
+fn policy_code(p: NlaPolicy) -> u8 {
+    match p {
+        NlaPolicy::Require => 0,
+        NlaPolicy::Prefer => 1,
     }
 }
 
@@ -481,6 +755,7 @@ fn stage_code(s: Stage) -> u8 {
         Stage::Tls => 1,
         Stage::Authenticating => 2,
         Stage::Negotiating => 3,
+        Stage::Redirecting => 4,
     }
 }
 
@@ -501,12 +776,13 @@ impl Command {
                     .u16(r.width)
                     .u16(r.height)
                     .u16(r.scale)
-                    .u8(security_code(r.security))
+                    .u8(policy_code(r.policy))
                     .bool(r.pin.is_some())
                     .bytes(&r.pin.unwrap_or([0; 32]))
                     .str(&r.username)
                     .str(&r.domain)
-                    .bool(r.send_password_without_nla);
+                    .bool(r.legacy_graphics)
+                    .u8(r.clipboard.code());
                 w.finish()
             }
             Command::Key { scancode, down } => {
@@ -561,6 +837,42 @@ impl Command {
                 w.finish()
             }
             Command::Disconnect => Writer::new(DISCONNECT).finish(),
+            Command::ClipboardAvailable => Writer::new(CLIPBOARD_AVAILABLE).finish(),
+            Command::FetchChunk {
+                list,
+                index,
+                offset,
+                len,
+            } => {
+                let mut w = Writer::new(FETCH_CHUNK);
+                w.u32(*list).u32(*index).u64(*offset).u32(*len);
+                w.finish()
+            }
+            Command::OfferFiles { generation, files } => {
+                let mut w = Writer::new(OFFER_FILES);
+                w.u32(*generation).u32(files.len() as u32);
+                for f in files {
+                    w.str(&f.name).u64(f.size).u64(f.mtime);
+                }
+                w.finish()
+            }
+            Command::WithdrawFiles => Writer::new(WITHDRAW_FILES).finish(),
+            Command::FileChunk { stream, data } => {
+                let mut w = Writer::new(FILE_CHUNK);
+                w.u32(*stream).bool(data.is_some());
+                if let Some(d) = data {
+                    w.chunk(d);
+                }
+                w.finish()
+            }
+            Command::ClipboardText { id, text } => {
+                let mut w = Writer::new(CLIPBOARD_TEXT);
+                w.u32(*id).bool(text.is_some());
+                if let Some(t) = text {
+                    w.clip_text(t);
+                }
+                w.finish()
+            }
         }
     }
 
@@ -575,16 +887,18 @@ impl Command {
                 let width = r.u16()?;
                 let height = r.u16()?;
                 let scale = r.u16()?;
-                let security = match r.u8()? {
-                    0 => Security::Nla,
-                    1 => Security::TlsOnly,
-                    _ => return Err(DecodeError("bad security")),
+                let policy = match r.u8()? {
+                    0 => NlaPolicy::Require,
+                    1 => NlaPolicy::Prefer,
+                    _ => return Err(DecodeError("bad policy")),
                 };
                 let has_pin = r.bool()?;
                 let pin = r.fp()?;
                 let username = r.str()?;
                 let domain = r.str()?;
-                let send_password_without_nla = r.bool()?;
+                let legacy_graphics = r.bool()?;
+                let clipboard =
+                    ClipboardMode::from_code(r.u8()?).ok_or(DecodeError("bad clipboard mode"))?;
                 Command::Connect(Box::new(ConnectRequest {
                     address_host,
                     address_port,
@@ -592,11 +906,12 @@ impl Command {
                     width,
                     height,
                     scale,
-                    security,
+                    policy,
                     pin: has_pin.then_some(pin),
                     username,
                     domain,
-                    send_password_without_nla,
+                    legacy_graphics,
+                    clipboard,
                 }))
             }
             tag::KEY => Command::Key {
@@ -645,6 +960,53 @@ impl Command {
                 }
             }
             tag::DISCONNECT => Command::Disconnect,
+            tag::CLIPBOARD_AVAILABLE => Command::ClipboardAvailable,
+            tag::FETCH_CHUNK => {
+                let list = r.u32()?;
+                let index = r.u32()?;
+                let offset = r.u64()?;
+                let len = r.u32()?;
+                if len == 0 || len as usize > MAX_CHUNK {
+                    return Err(DecodeError("bad chunk length"));
+                }
+                Command::FetchChunk {
+                    list,
+                    index,
+                    offset,
+                    len,
+                }
+            }
+            tag::OFFER_FILES => {
+                let generation = r.u32()?;
+                let n = r.u32()? as usize;
+                if n == 0 || n > MAX_OFFER_FILES {
+                    return Err(DecodeError("bad file count"));
+                }
+                let mut files = Vec::with_capacity(n);
+                for _ in 0..n {
+                    files.push(LocalFile {
+                        name: r.file_name()?,
+                        size: r.u64()?,
+                        mtime: r.u64()?,
+                    });
+                }
+                Command::OfferFiles { generation, files }
+            }
+            tag::WITHDRAW_FILES => Command::WithdrawFiles,
+            tag::FILE_CHUNK => {
+                let stream = r.u32()?;
+                let data = if r.bool()? { Some(r.chunk()?) } else { None };
+                Command::FileChunk { stream, data }
+            }
+            tag::CLIPBOARD_TEXT => {
+                let id = r.u32()?;
+                let text = if r.bool()? {
+                    Some(r.clip_text()?)
+                } else {
+                    None
+                };
+                Command::ClipboardText { id, text }
+            }
             _ => return Err(DecodeError("unknown command")),
         };
         r.end()?;
@@ -693,9 +1055,13 @@ impl Event {
                 w.bytes(pinned).cert(presented);
                 w.finish()
             }
-            Event::Failed { kind, message } => {
+            Event::Failed {
+                kind,
+                phase,
+                message,
+            } => {
                 let mut w = Writer::new(FAILED);
-                w.u8(kind.code()).str(message);
+                w.u8(kind.code()).u8(phase.code()).str(message);
                 w.finish()
             }
             Event::Closed { reason } => {
@@ -704,9 +1070,65 @@ impl Event {
                 w.finish()
             }
             Event::ResizeUnavailable => Writer::new(RESIZE_UNAVAILABLE).finish(),
-            Event::NeedPassword { nonce } => {
+            Event::NeedPassword { nonce, nla } => {
                 let mut w = Writer::new(NEED_PASSWORD);
-                w.u64(*nonce);
+                w.u64(*nonce).bool(*nla);
+                w.finish()
+            }
+            Event::Redirected { width, height } => {
+                let mut w = Writer::new(REDIRECTED);
+                w.u16(*width).u16(*height);
+                w.finish()
+            }
+            Event::ClipboardReady => Writer::new(CLIPBOARD_READY).finish(),
+            Event::RemoteText(t) => {
+                let mut w = Writer::new(REMOTE_TEXT);
+                w.clip_text(t);
+                w.finish()
+            }
+            Event::RemoteTextTooLarge => Writer::new(REMOTE_TEXT_TOO_LARGE).finish(),
+            Event::NeedText { id } => {
+                let mut w = Writer::new(NEED_TEXT);
+                w.u32(*id);
+                w.finish()
+            }
+            Event::RemoteFiles { list, files } => {
+                let mut w = Writer::new(REMOTE_FILES);
+                w.u32(*list).u32(files.len() as u32);
+                for f in files {
+                    w.u32(f.index)
+                        .str(&f.name)
+                        .bool(f.size.is_some())
+                        .u64(f.size.unwrap_or(0))
+                        .bool(f.dir)
+                        .bool(f.nested);
+                }
+                w.finish()
+            }
+            Event::RemoteFilesRefused { count } => {
+                let mut w = Writer::new(REMOTE_FILES_REFUSED);
+                w.u32(*count);
+                w.finish()
+            }
+            Event::RemoteChunk { data } => {
+                let mut w = Writer::new(REMOTE_CHUNK);
+                w.chunk(data);
+                w.finish()
+            }
+            Event::ChunkFailed => Writer::new(CHUNK_FAILED).finish(),
+            Event::NeedChunk {
+                generation,
+                stream,
+                index,
+                offset,
+                len,
+            } => {
+                let mut w = Writer::new(NEED_CHUNK);
+                w.u32(*generation)
+                    .u32(*stream)
+                    .u32(*index)
+                    .u64(*offset)
+                    .u32(*len);
                 w.finish()
             }
         }
@@ -722,6 +1144,7 @@ impl Event {
                 1 => Stage::Tls,
                 2 => Stage::Authenticating,
                 3 => Stage::Negotiating,
+                4 => Stage::Redirecting,
                 _ => return Err(DecodeError("bad stage")),
             }),
             tag::CONNECTED => Event::Connected {
@@ -744,11 +1167,65 @@ impl Event {
             }
             tag::FAILED => Event::Failed {
                 kind: FailKind::from_code(r.u8()?).ok_or(DecodeError("bad failure kind"))?,
+                phase: FailPhase::from_code(r.u8()?).ok_or(DecodeError("bad failure phase"))?,
                 message: r.str()?,
             },
             tag::CLOSED => Event::Closed { reason: r.str()? },
             tag::RESIZE_UNAVAILABLE => Event::ResizeUnavailable,
-            tag::NEED_PASSWORD => Event::NeedPassword { nonce: r.u64()? },
+            tag::NEED_PASSWORD => Event::NeedPassword {
+                nonce: r.u64()?,
+                nla: r.bool()?,
+            },
+            tag::REDIRECTED => Event::Redirected {
+                width: r.u16()?,
+                height: r.u16()?,
+            },
+            tag::CLIPBOARD_READY => Event::ClipboardReady,
+            tag::REMOTE_TEXT => Event::RemoteText(r.clip_text()?),
+            tag::REMOTE_TEXT_TOO_LARGE => Event::RemoteTextTooLarge,
+            tag::NEED_TEXT => Event::NeedText { id: r.u32()? },
+            tag::REMOTE_FILES => {
+                let list = r.u32()?;
+                let n = r.u32()? as usize;
+                if n == 0 || n > MAX_REMOTE_FILES {
+                    return Err(DecodeError("bad file count"));
+                }
+                let mut files = Vec::with_capacity(n);
+                for _ in 0..n {
+                    let index = r.u32()?;
+                    let name = r.file_name()?;
+                    let has_size = r.bool()?;
+                    let size = r.u64()?;
+                    files.push(RemoteFile {
+                        index,
+                        name,
+                        size: has_size.then_some(size),
+                        dir: r.bool()?,
+                        nested: r.bool()?,
+                    });
+                }
+                Event::RemoteFiles { list, files }
+            }
+            tag::REMOTE_FILES_REFUSED => Event::RemoteFilesRefused { count: r.u32()? },
+            tag::REMOTE_CHUNK => Event::RemoteChunk { data: r.chunk()? },
+            tag::CHUNK_FAILED => Event::ChunkFailed,
+            tag::NEED_CHUNK => {
+                let generation = r.u32()?;
+                let stream = r.u32()?;
+                let index = r.u32()?;
+                let offset = r.u64()?;
+                let len = r.u32()?;
+                if len as usize > MAX_CHUNK {
+                    return Err(DecodeError("bad chunk length"));
+                }
+                Event::NeedChunk {
+                    generation,
+                    stream,
+                    index,
+                    offset,
+                    len,
+                }
+            }
             _ => return Err(DecodeError("unknown event")),
         };
         r.end()?;
@@ -851,11 +1328,12 @@ mod tests {
             width: 1280,
             height: 800,
             scale: 100,
-            security: Security::Nla,
+            policy: NlaPolicy::Require,
             pin: Some([9; 32]),
             username: "alice".into(),
             domain: "LAB".into(),
-            send_password_without_nla: false,
+            legacy_graphics: true,
+            clipboard: ClipboardMode::TextAndFiles,
         };
         let all = [
             Command::Hello { version: VERSION },
@@ -890,6 +1368,39 @@ mod tests {
             },
             Command::Visible(false),
             Command::Disconnect,
+            Command::ClipboardAvailable,
+            Command::ClipboardText { id: 7, text: None },
+            Command::ClipboardText {
+                id: 8,
+                text: Some(String::new()),
+            },
+            Command::ClipboardText {
+                id: 9,
+                text: Some("héllo\r\nwörld 🙂".into()),
+            },
+            Command::FetchChunk {
+                list: 3,
+                index: 2,
+                offset: u64::MAX - 5,
+                len: MAX_CHUNK as u32,
+            },
+            Command::OfferFiles {
+                generation: 4,
+                files: vec![LocalFile {
+                    name: "a.txt".into(),
+                    size: 10,
+                    mtime: 1_700_000_000,
+                }],
+            },
+            Command::WithdrawFiles,
+            Command::FileChunk {
+                stream: 1,
+                data: None,
+            },
+            Command::FileChunk {
+                stream: 2,
+                data: Some(vec![0, 1, 2]),
+            },
         ];
         for c in all {
             let bytes = c.encode();
@@ -926,11 +1437,12 @@ mod tests {
             width: 800,
             height: 600,
             scale: 100,
-            security: Security::TlsOnly,
+            policy: NlaPolicy::Prefer,
             pin: None,
             username: "u".into(),
             domain: String::new(),
-            send_password_without_nla: false,
+            legacy_graphics: false,
+            clipboard: ClipboardMode::Text,
         };
         let text = format!("{:?}", Command::Connect(Box::new(req)));
         assert!(!text.contains("password"), "{text}");
@@ -963,11 +1475,31 @@ mod tests {
             FailKind::Protocol,
             FailKind::Engine,
             FailKind::GraphicsPipelineRequired,
+            FailKind::UnsupportedSecurity,
+            FailKind::GraphicsPipeline,
+            FailKind::MemoryLimit,
+            FailKind::RedirectRefused,
         ];
         for k in all {
             assert_eq!(FailKind::from_code(k.code()), Some(k));
         }
         assert_eq!(FailKind::from_code(all.len() as u8), None);
+        let phases = [
+            FailPhase::Connect,
+            FailPhase::X224,
+            FailPhase::Tls,
+            FailPhase::CredSsp,
+            FailPhase::Capabilities,
+            FailPhase::Gfx,
+            FailPhase::Session,
+            FailPhase::Engine,
+            FailPhase::Redirection,
+        ];
+        for p in phases {
+            assert_eq!(FailPhase::from_code(p.code()), Some(p));
+            assert!(!p.label().is_empty());
+        }
+        assert_eq!(FailPhase::from_code(phases.len() as u8), None);
     }
 
     #[test]
@@ -1001,13 +1533,61 @@ mod tests {
             },
             Event::Failed {
                 kind: FailKind::NlaNotOffered,
+                phase: FailPhase::X224,
                 message: "no NLA".into(),
             },
             Event::Closed {
                 reason: "bye".into(),
             },
             Event::ResizeUnavailable,
-            Event::NeedPassword { nonce: u64::MAX },
+            Event::NeedPassword {
+                nonce: u64::MAX,
+                nla: true,
+            },
+            Event::NeedPassword {
+                nonce: 1,
+                nla: false,
+            },
+            Event::Stage(Stage::Redirecting),
+            Event::Redirected {
+                width: 1920,
+                height: 1080,
+            },
+            Event::ClipboardReady,
+            Event::RemoteText("line1\r\nline2 ✓".into()),
+            Event::RemoteText(String::new()),
+            Event::RemoteTextTooLarge,
+            Event::NeedText { id: u32::MAX },
+            Event::RemoteFiles {
+                list: 1,
+                files: vec![
+                    RemoteFile {
+                        index: 0,
+                        name: "report.pdf".into(),
+                        size: Some(5),
+                        dir: false,
+                        nested: false,
+                    },
+                    RemoteFile {
+                        index: 7,
+                        name: "logs".into(),
+                        size: None,
+                        dir: true,
+                        nested: true,
+                    },
+                ],
+            },
+            Event::RemoteFilesRefused { count: 100_000 },
+            Event::RemoteChunk { data: vec![9; 300] },
+            Event::RemoteChunk { data: Vec::new() },
+            Event::ChunkFailed,
+            Event::NeedChunk {
+                generation: 2,
+                stream: 5,
+                index: 0,
+                offset: 1 << 40,
+                len: 65536,
+            },
         ];
         for e in all {
             let bytes = e.encode();
@@ -1017,13 +1597,105 @@ mod tests {
     }
 
     #[test]
+    fn clipboard_text_is_bounded() {
+        // A length above the cap is refused before anything is read.
+        let mut p = ((MAX_CLIPBOARD_TEXT + 1) as u32).to_le_bytes().to_vec();
+        p.extend(std::iter::repeat_n(b'a', 8));
+        assert!(Event::decode(tag::REMOTE_TEXT, &p).is_err());
+        let mut c = 1u32.to_le_bytes().to_vec();
+        c.push(1);
+        c.extend(&p);
+        assert!(Command::decode(tag::CLIPBOARD_TEXT, &c).is_err());
+        assert!(
+            Command::decode(tag::CLIPBOARD_TEXT, &[1, 0, 0, 0, 2]).is_err(),
+            "bad bool"
+        );
+        // Invalid UTF-8 and truncation are refused.
+        assert!(Event::decode(tag::REMOTE_TEXT, &[2, 0, 0, 0, 0xC3, 0x28]).is_err());
+        assert!(Event::decode(tag::REMOTE_TEXT, &[5, 0, 0, 0, b'a']).is_err());
+        // Never cut: text over the cap doesn't decode at all, text at the cap arrives whole.
+        let long = "é".repeat(MAX_CLIPBOARD_TEXT / 2 + 1);
+        assert!(!clipboard_text_fits(&long));
+        let bytes = Event::RemoteText(long).encode();
+        let (tag, payload) = frame(&bytes);
+        assert!(Event::decode(tag, &payload).is_err());
+        let exact = "a".repeat(MAX_CLIPBOARD_TEXT);
+        assert!(clipboard_text_fits(&exact));
+        let bytes = Event::RemoteText(exact.clone()).encode();
+        let (tag, payload) = frame(&bytes);
+        assert_eq!(
+            Event::decode(tag, &payload).unwrap(),
+            Event::RemoteText(exact)
+        );
+    }
+
+    #[test]
+    fn file_messages_are_bounded() {
+        // Chunk over the cap, zero-length fetch, empty or oversize file lists, empty or long names.
+        let mut big = ((MAX_CHUNK + 1) as u32).to_le_bytes().to_vec();
+        big.extend([0u8; 4]);
+        assert!(Event::decode(tag::REMOTE_CHUNK, &big).is_err());
+        let fetch = |len: u32| {
+            let mut p = Vec::new();
+            p.extend(1u32.to_le_bytes());
+            p.extend(0u32.to_le_bytes());
+            p.extend(0u64.to_le_bytes());
+            p.extend(len.to_le_bytes());
+            Command::decode(tag::FETCH_CHUNK, &p)
+        };
+        assert!(fetch(0).is_err());
+        assert!(fetch(MAX_CHUNK as u32 + 1).is_err());
+        assert!(fetch(4096).is_ok());
+        let files = |n: u32| {
+            let mut p = 1u32.to_le_bytes().to_vec();
+            p.extend(n.to_le_bytes());
+            Event::decode(tag::REMOTE_FILES, &p)
+        };
+        assert!(files(0).is_err());
+        assert!(files(MAX_REMOTE_FILES as u32 + 1).is_err());
+        let long = Command::OfferFiles {
+            generation: 1,
+            files: vec![LocalFile {
+                name: "x".repeat(MAX_FILE_NAME + 1),
+                size: 1,
+                mtime: 0,
+            }],
+        };
+        let bytes = long.encode();
+        let (t, payload) = frame(&bytes);
+        assert!(Command::decode(t, &payload).is_err());
+        let empty_name = Event::RemoteFiles {
+            list: 1,
+            files: vec![RemoteFile {
+                index: 0,
+                name: String::new(),
+                size: None,
+                dir: false,
+                nested: false,
+            }],
+        };
+        let bytes = empty_name.encode();
+        let (t, payload) = frame(&bytes);
+        assert!(Event::decode(t, &payload).is_err());
+    }
+
+    #[test]
     fn hostile_messages_are_rejected() {
         // Unknown tag, truncation, trailing bytes, bad enum values, oversize length.
         assert!(Event::decode(0xFF, &[]).is_err());
         assert!(Event::decode(tag::CONNECTED, &[1, 0]).is_err());
         assert!(Event::decode(tag::FRAME_END, &[0]).is_err());
         assert!(Event::decode(tag::STAGE, &[9]).is_err());
-        assert!(Event::decode(tag::FAILED, &[99, 0, 0]).is_err());
+        assert!(Event::decode(tag::FAILED, &[99, 0, 0, 0]).is_err());
+        assert!(
+            Event::decode(tag::FAILED, &[0, 99, 0, 0]).is_err(),
+            "bad phase"
+        );
+        assert!(
+            Event::decode(tag::NEED_PASSWORD, &[0; 8]).is_err(),
+            "nla flag missing"
+        );
+        assert!(Event::decode(tag::NEED_PASSWORD, &[0, 0, 0, 0, 0, 0, 0, 0, 2]).is_err());
         assert!(Command::decode(tag::MOUSE_BUTTON, &[7, 1]).is_err());
         assert!(Command::decode(tag::UNICODE, &[0, 0xD8, 0, 0, 1]).is_err());
         let mut big = (MAX_MESSAGE as u32 + 1).to_le_bytes().to_vec();

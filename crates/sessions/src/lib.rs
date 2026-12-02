@@ -404,10 +404,25 @@ impl SshOptions {
     }
 }
 
+/// RDP in a tab: whether Network Level Authentication is required (PROTO-003, RDP_TLS_GFX_R1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum RdpNla {
+    /// Offer NLA and TLS; the server picks (NLA whenever it can). TLS without NLA needs the user's consent per host.
+    #[default]
+    Prefer,
+    /// Offer NLA only; a server without it is refused.
+    Require,
+}
+
+fn is_prefer(n: &RdpNla) -> bool {
+    *n == RdpNla::Prefer
+}
+
 /// RDP / VNC settings (SESS-111). The client asks for the password itself: MyXterm never writes one to a file or a
 /// command line.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(deny_unknown_fields)]
+#[serde(from = "DesktopOptionsFile")]
 pub struct DesktopOptions {
     /// Id of a saved SSH session whose connection carries a local forward to `host:port`; the client then connects
     /// to `127.0.0.1:<local port>`.
@@ -423,10 +438,53 @@ pub struct DesktopOptions {
     /// `None` follows the app setting "Open RDP sessions in a tab".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub embed: Option<bool>,
-    /// RDP in a tab: allow TLS without Network Level Authentication. Insecure, per session, never a fallback; no
-    /// password is sent (the remote logon screen asks).
+    /// RDP in a tab: `nla = "require"` refuses servers without NLA; the default offers NLA and TLS. Replaces the
+    /// old `tls_without_nla = true` (which meant what is now the default; read, never written).
+    #[serde(default, skip_serializing_if = "is_prefer")]
+    pub nla: RdpNla,
+    /// RDP in a tab: don't use the graphics pipeline (MS-RDPEGFX), bitmap updates only.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub tls_without_nla: bool,
+    pub legacy_graphics: bool,
+}
+
+/// What the file may hold: [`DesktopOptions`] plus keys only read for older files.
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct DesktopOptionsFile {
+    #[serde(default)]
+    tunnel_via: Option<String>,
+    #[serde(default)]
+    fullscreen: bool,
+    #[serde(default)]
+    cert_tofu: bool,
+    #[serde(default)]
+    embed: Option<bool>,
+    #[serde(default)]
+    nla: Option<RdpNla>,
+    #[serde(default)]
+    legacy_graphics: bool,
+    /// Before RDP_TLS_GFX: "allow TLS without NLA". It maps to `prefer`, which is the default now; an explicit `nla`
+    /// beside it wins (both present: the stricter one, since `tls_without_nla` can only loosen).
+    #[serde(default)]
+    tls_without_nla: bool,
+}
+
+impl From<DesktopOptionsFile> for DesktopOptions {
+    fn from(f: DesktopOptionsFile) -> DesktopOptions {
+        let nla = match (f.nla, f.tls_without_nla) {
+            (Some(n), _) => n,
+            (None, true) => RdpNla::Prefer,
+            (None, false) => RdpNla::default(),
+        };
+        DesktopOptions {
+            tunnel_via: f.tunnel_via,
+            fullscreen: f.fullscreen,
+            cert_tofu: f.cert_tofu,
+            embed: f.embed,
+            nla,
+            legacy_graphics: f.legacy_graphics,
+        }
+    }
 }
 
 impl DesktopOptions {
@@ -741,6 +799,18 @@ pub struct Store {
     locked: Option<String>,
     /// Changes on every mutation (process-wide unique), so views can cache what they derive from the store.
     revision: u64,
+    /// The file as this store last read or wrote it (F-SEC-1): a save first checks that nobody changed it since.
+    disk: myxterm_paths::store::Fingerprint,
+    /// The sessions and folders as last read or written: the common base when another MyXterm changed the file
+    /// meanwhile and the two are merged.
+    base: (Vec<Entry>, Vec<Vec<String>>),
+    /// After a refused save ([`Error::Conflict`]): the file as it is now, taken over once the refused change is
+    /// rolled back, so the next attempt starts from the other window's version instead of clashing again.
+    on_disk: Option<(
+        Vec<Entry>,
+        Vec<Vec<String>>,
+        myxterm_paths::store::Fingerprint,
+    )>,
 }
 
 /// A process-wide unique revision: a reloaded store never reuses the number of the one it replaces.
@@ -783,6 +853,9 @@ pub enum Op {
 pub struct Undo {
     entries: Vec<Entry>,
     folders: Vec<Vec<String>>,
+    /// The state right after the operation: undoing reverts only what the operation changed, so changes another
+    /// MyXterm made meanwhile (merged on save) stay.
+    after: (Vec<Entry>, Vec<Vec<String>>),
 }
 
 /// Why a folder name is refused, in words for the inline editor.
@@ -814,6 +887,10 @@ pub enum Error {
     Invalid(String),
     /// The file was written by a newer MyXterm and is never overwritten by this build.
     ReadOnly(PathBuf),
+    /// Another MyXterm (or an edit by hand) changed the file since this one read it, and the change here clashes
+    /// with that one (the same session edited on both sides, or edited there and deleted here). Nothing was written;
+    /// the other change wins and this one is refused (F-SEC-1: never a silent overwrite).
+    Conflict(String),
 }
 
 impl std::fmt::Display for Error {
@@ -827,6 +904,7 @@ impl std::fmt::Display for Error {
                 "{} was saved by a newer MyXterm; it is shown read-only and not changed",
                 p.display()
             ),
+            Error::Conflict(why) => f.write_str(why),
         }
     }
 }
@@ -859,27 +937,24 @@ impl Store {
     /// Loads `path`; a missing file is an empty store. A damaged file is an error (never silently overwritten, REG-013).
     pub fn load(path: impl Into<PathBuf>) -> Result<Store, Error> {
         let path = path.into();
-        let file = match std::fs::read_to_string(&path) {
-            Ok(text) => toml::from_str::<File>(&text)
-                .map_err(|e| Error::Parse(path.clone(), e.to_string()))?,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => File::default(),
-            Err(e) => return Err(Error::Io(path, e)),
+        let bytes =
+            myxterm_paths::store::read_for_load(&path).map_err(|e| Error::Io(path.clone(), e))?;
+        let file = match &bytes {
+            Some(b) => parse_file(&path, b)?,
+            None => File::default(),
         };
-        let mut folders: Vec<Vec<String>> = file
-            .folders
-            .into_iter()
-            .map(|f| f.path)
-            .filter(|p| !p.is_empty())
-            .collect();
-        folders.sort();
-        folders.dedup();
+        let version = file.version;
+        let (entries, folders) = file_state(file);
         Ok(Store {
             path,
-            entries: file.sessions,
+            base: (entries.clone(), folders.clone()),
+            entries,
             folders,
-            read_only: file.version > FILE_VERSION,
+            read_only: version > FILE_VERSION,
             locked: None,
             revision: next_revision(),
+            disk: myxterm_paths::store::Fingerprint::of(bytes.as_deref()),
+            on_disk: None,
         })
     }
 
@@ -930,7 +1005,11 @@ impl Store {
         let id = entry.id.clone();
         self.entries.push(entry);
         self.revision = next_revision();
-        self.save()?;
+        if let Err(e) = self.save() {
+            self.entries.pop();
+            self.adopt_disk();
+            return Err(e);
+        }
         Ok(id)
     }
 
@@ -944,6 +1023,7 @@ impl Store {
     /// [`Store::import`], also counting entries whose log settings were neutralised (absolute folder, append).
     pub fn import_counting(&mut self, entries: Vec<Entry>) -> Result<Imported, Error> {
         self.writable()?;
+        let before = self.entries.len();
         let mut added = 0;
         let mut dup = 0;
         let mut log_reset = 0;
@@ -964,7 +1044,11 @@ impl Store {
         }
         if added > 0 {
             self.revision = next_revision();
-            self.save()?;
+            if let Err(e) = self.save() {
+                self.entries.truncate(before);
+                self.adopt_disk();
+                return Err(e);
+            }
         }
         Ok(Imported {
             added,
@@ -983,12 +1067,21 @@ impl Store {
         let Some(slot) = self.entries.iter_mut().find(|e| e.id == entry.id) else {
             return Ok(false);
         };
-        *slot = Entry {
-            origin: Origin::Saved,
-            ..entry
-        };
+        let old = std::mem::replace(
+            slot,
+            Entry {
+                origin: Origin::Saved,
+                ..entry
+            },
+        );
         self.revision = next_revision();
-        self.save()?;
+        if let Err(e) = self.save() {
+            if let Some(slot) = self.entries.iter_mut().find(|e| e.id == old.id) {
+                *slot = old;
+            }
+            self.adopt_disk();
+            return Err(e);
+        }
         Ok(true)
     }
 
@@ -1061,9 +1154,10 @@ impl Store {
     /// Applies one operation and saves once. `Ok(None)`: nothing to do (no write). `Ok(Some(undo))`: done.
     pub fn apply(&mut self, op: Op) -> Result<Option<Undo>, Error> {
         self.writable()?;
-        let undo = Undo {
+        let mut undo = Undo {
             entries: self.entries.clone(),
             folders: self.folders.clone(),
+            after: Default::default(),
         };
         let changed = match self.apply_in_memory(op) {
             Ok(changed) => changed,
@@ -1080,9 +1174,11 @@ impl Store {
         self.folders.sort();
         self.folders.dedup();
         self.revision = next_revision();
+        undo.after = (self.entries.clone(), self.folders.clone());
         if let Err(e) = self.save() {
             self.entries = undo.entries;
             self.folders = undo.folders;
+            self.adopt_disk();
             return Err(e);
         }
         Ok(Some(undo))
@@ -1251,16 +1347,30 @@ impl Store {
         })
     }
 
-    /// Restores the state before an operation, in one write.
+    /// Restores the state before an operation, in one write. Only what the operation changed is reverted: changes
+    /// merged in from another MyXterm since then stay. Refused ([`Error::Conflict`]) when one of them touched the
+    /// same session.
     pub fn undo(&mut self, undo: Undo) -> Result<(), Error> {
         self.writable()?;
+        let entries =
+            myxterm_paths::store::merge_keyed(&undo.after.0, &undo.entries, &self.entries, |e| {
+                e.id.as_str()
+            })
+            .map_err(|ids| {
+                Error::Conflict(format!(
+                    "Can't undo: {} changed since, in another MyXterm window or by hand.",
+                    self.names(&ids)
+                ))
+            })?;
+        let folders = myxterm_paths::store::merge_set(&undo.after.1, &undo.folders, &self.folders);
         let redo = (
-            std::mem::replace(&mut self.entries, undo.entries),
-            std::mem::replace(&mut self.folders, undo.folders),
+            std::mem::replace(&mut self.entries, entries),
+            std::mem::replace(&mut self.folders, folders),
         );
         self.revision = next_revision();
         if let Err(e) = self.save() {
             (self.entries, self.folders) = redo;
+            self.adopt_disk();
             return Err(e);
         }
         Ok(())
@@ -1278,46 +1388,170 @@ impl Store {
     pub fn remove(&mut self, id: &str) -> Result<bool, Error> {
         self.writable()?;
         let before = self.entries.len();
+        let snapshot = self.entries.clone();
         self.entries.retain(|e| e.id != id);
         let removed = self.entries.len() != before;
         if removed {
             self.revision = next_revision();
-            self.save()?;
+            if let Err(e) = self.save() {
+                self.entries = snapshot;
+                self.adopt_disk();
+                return Err(e);
+            }
         }
         Ok(removed)
     }
 
-    /// Atomic write: temp file in the same directory, then rename; the previous file is kept as `.bak`.
-    pub fn save(&self) -> Result<(), Error> {
+    /// Writes the file (atomic, durable, 0600, previous version kept as `.bak`; `myxterm_paths::store`). If another
+    /// MyXterm changed the file since this store read or wrote it, both changes are merged by session id and folder
+    /// path and the store takes the merged state; a clash is refused with [`Error::Conflict`] and nothing is written.
+    pub fn save(&mut self) -> Result<(), Error> {
         self.writable()?;
-        let io = |e| Error::Io(self.path.clone(), e);
-        if let Some(dir) = self.path.parent() {
-            std::fs::create_dir_all(dir).map_err(io)?;
-        }
-        // Version 1 unless explicit folders exist, so files without them stay readable by older builds.
-        let file = File {
-            version: if self.folders.is_empty() {
-                1
-            } else {
-                FILE_VERSION
-            },
-            folders: self
-                .folders
-                .iter()
-                .map(|p| FolderRecord { path: p.clone() })
-                .collect(),
-            sessions: self.entries.clone(),
+        let path = self.path.clone();
+        let io = |e| Error::Io(path.clone(), e);
+        let mut merged: Option<(Vec<Entry>, Vec<Vec<String>>)> = None;
+        let mut clash = None;
+        let disk = myxterm_paths::store::save_checked(&self.path, self.disk, true, |on_disk| {
+            use myxterm_paths::store::OnDisk;
+            let theirs = match on_disk {
+                OnDisk::Unchanged | OnDisk::Changed(None) => None,
+                OnDisk::Changed(Some(b)) => {
+                    let fp = myxterm_paths::store::Fingerprint::of(Some(&b));
+                    let file = parse_file(&path, &b).map_err(|e| {
+                        Error::Conflict(format!(
+                            "{} was changed outside this window and can't be read now ({e}); nothing was saved and the file was left as it is.",
+                            path.display()
+                        ))
+                    })?;
+                    if file.version > FILE_VERSION {
+                        return Err(Error::ReadOnly(path.clone()));
+                    }
+                    Some((file_state(file), fp))
+                }
+            };
+            let (entries, folders) = match theirs {
+                None => (self.entries.clone(), self.folders.clone()),
+                Some(((t_entries, t_folders), fp)) => {
+                    let entries = myxterm_paths::store::merge_keyed(
+                        &self.base.0,
+                        &self.entries,
+                        &t_entries,
+                        |e| e.id.as_str(),
+                    )
+                    .map_err(|ids| {
+                        clash = Some((t_entries.clone(), t_folders.clone(), fp));
+                        Error::Conflict(format!(
+                            "Not saved: {} was also changed in another MyXterm window (or by hand) at the same time. That version was kept; make the change again.",
+                            self.names(&ids)
+                        ))
+                    })?;
+                    let folders =
+                        myxterm_paths::store::merge_set(&self.base.1, &self.folders, &t_folders);
+                    (entries, folders)
+                }
+            };
+            let text = file_text(&entries, &folders).map_err(|e| Error::Parse(path.clone(), e))?;
+            merged = Some((entries, folders));
+            Ok::<_, Error>(text.into_bytes())
+        });
+        let disk = match disk {
+            Ok(d) => d,
+            Err(Error::Io(_, e)) => return Err(io(e)),
+            Err(e) => {
+                self.on_disk = clash;
+                return Err(e);
+            }
         };
-        let text = toml::to_string_pretty(&file)
-            .map_err(|e| Error::Parse(self.path.clone(), e.to_string()))?;
-        let header = "# MyXterm saved sessions. No passwords or keys are stored here.\n\n";
-        let tmp = self.path.with_extension("toml.tmp");
-        std::fs::write(&tmp, format!("{header}{text}")).map_err(io)?;
-        if self.path.exists() {
-            let _ = std::fs::copy(&self.path, self.path.with_extension("toml.bak"));
+        let (entries, folders) = merged.unwrap_or_default();
+        if entries != self.entries || folders != self.folders {
+            self.entries = entries.clone();
+            self.folders = folders.clone();
+            self.revision = next_revision();
         }
-        std::fs::rename(&tmp, &self.path).map_err(io)
+        self.base = (entries, folders);
+        self.disk = disk;
+        Ok(())
     }
+
+    /// After a refused save and its rollback: takes over the file as it is now (see `on_disk`).
+    fn adopt_disk(&mut self) {
+        if let Some((entries, folders, disk)) = self.on_disk.take() {
+            self.base = (entries.clone(), folders.clone());
+            self.entries = entries;
+            self.folders = folders;
+            self.disk = disk;
+            self.revision = next_revision();
+        }
+    }
+
+    /// "Session “a”, “b”" for a conflict message (ids of sessions gone here are named by id).
+    fn names(&self, ids: &[String]) -> String {
+        let list: Vec<String> = ids
+            .iter()
+            .take(3)
+            .map(|id| {
+                let name = self
+                    .entries
+                    .iter()
+                    .chain(&self.base.0)
+                    .find(|e| &e.id == id)
+                    .map_or(id.as_str(), |e| e.name.as_str());
+                format!("\u{201c}{name}\u{201d}")
+            })
+            .collect();
+        let more = ids.len().saturating_sub(3);
+        let s = if ids.len() == 1 {
+            "session"
+        } else {
+            "sessions"
+        };
+        if more > 0 {
+            format!("{s} {} and {more} more", list.join(", "))
+        } else {
+            format!("{s} {}", list.join(", "))
+        }
+    }
+}
+
+impl From<std::io::Error> for Error {
+    fn from(e: std::io::Error) -> Error {
+        Error::Io(PathBuf::new(), e)
+    }
+}
+
+fn parse_file(path: &Path, bytes: &[u8]) -> Result<File, Error> {
+    let text =
+        std::str::from_utf8(bytes).map_err(|e| Error::Parse(path.to_path_buf(), e.to_string()))?;
+    toml::from_str::<File>(text).map_err(|e| Error::Parse(path.to_path_buf(), e.to_string()))
+}
+
+/// Entries and the sorted, unique explicit folders of a parsed file.
+fn file_state(file: File) -> (Vec<Entry>, Vec<Vec<String>>) {
+    let mut folders: Vec<Vec<String>> = file
+        .folders
+        .into_iter()
+        .map(|f| f.path)
+        .filter(|p| !p.is_empty())
+        .collect();
+    folders.sort();
+    folders.dedup();
+    (file.sessions, folders)
+}
+
+/// The file text for `entries` and `folders`.
+fn file_text(entries: &[Entry], folders: &[Vec<String>]) -> Result<String, String> {
+    // Version 1 unless explicit folders exist, so files without them stay readable by older builds.
+    let file = File {
+        version: if folders.is_empty() { 1 } else { FILE_VERSION },
+        folders: folders
+            .iter()
+            .map(|p| FolderRecord { path: p.clone() })
+            .collect(),
+        sessions: entries.to_vec(),
+    };
+    let text = toml::to_string_pretty(&file).map_err(|e| e.to_string())?;
+    let header = "# MyXterm saved sessions. No passwords or keys are stored here.\n\n";
+    Ok(format!("{header}{text}"))
 }
 
 /// A new saved-session entry (id assigned by [`Store::add`]).
@@ -1922,8 +2156,8 @@ mod tests {
         let rdp = r.get(&rdp_id).expect("rdp");
         assert_eq!(rdp.kind, Kind::Rdp);
         assert!(rdp.desktop.fullscreen && !rdp.desktop.cert_tofu);
-        assert!(rdp.desktop.embed.is_none() && !rdp.desktop.tls_without_nla);
-        assert!(!text.contains("embed") && !text.contains("tls_without_nla"));
+        assert!(rdp.desktop.embed.is_none() && rdp.desktop.nla == RdpNla::Prefer);
+        assert!(!text.contains("embed") && !text.contains("nla"));
         assert_eq!(rdp.label(), "rdp ops@win01.lab.example:3389 · via SSH");
         assert_eq!(r.get(&vnc_id).expect("vnc").label(), "vnc 192.0.2.30:5901");
         assert_eq!(
@@ -1945,14 +2179,50 @@ mod tests {
         let mut rdp = entry("win", "win02.lab.example", None, None);
         rdp.kind = Kind::Rdp;
         rdp.desktop.embed = Some(false);
-        rdp.desktop.tls_without_nla = true;
+        rdp.desktop.nla = RdpNla::Require;
+        rdp.desktop.legacy_graphics = true;
         let id = s.add(rdp).expect("add");
         let text = std::fs::read_to_string(&p).expect("read");
-        assert!(text.contains("embed = false") && text.contains("tls_without_nla = true"));
+        assert!(text.contains("embed = false") && text.contains("nla = \"require\""));
+        assert!(text.contains("legacy_graphics = true"));
         let r = Store::load(&p).expect("reload");
         let d = &r.get(&id).expect("rdp").desktop;
         assert_eq!(d.embed, Some(false));
-        assert!(d.tls_without_nla);
+        assert_eq!(d.nla, RdpNla::Require);
+        assert!(d.legacy_graphics);
+    }
+
+    /// RDP_TLS_GFX_R1 A-5: the old key still loads (as the default it meant) and is gone after the next write; with
+    /// both keys the explicit `nla` wins.
+    #[test]
+    fn the_old_tls_without_nla_key_migrates() {
+        let p = tmp("rdp-legacy-nla");
+        std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+        std::fs::write(
+            &p,
+            "version = 1\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"h.example\"\nkind = \"rdp\"\n\
+             [session.desktop]\ntls_without_nla = true\n\n\
+             [[session]]\nid = \"s-2\"\nname = \"y\"\nhost = \"h.example\"\nkind = \"rdp\"\n\
+             [session.desktop]\ntls_without_nla = true\nnla = \"require\"\n",
+        )
+        .expect("write");
+        let mut s = Store::load(&p).expect("load");
+        assert_eq!(s.get("s-1").expect("s-1").desktop.nla, RdpNla::Prefer);
+        assert!(s.get("s-1").expect("s-1").desktop.is_default());
+        assert_eq!(s.get("s-2").expect("s-2").desktop.nla, RdpNla::Require);
+        let e = s.get("s-1").cloned().expect("s-1");
+        s.update(e).expect("rewrite");
+        let text = std::fs::read_to_string(&p).expect("read");
+        assert!(!text.contains("tls_without_nla"), "{text}");
+        assert!(text.contains("nla = \"require\""), "{text}");
+        // Unknown keys are still refused.
+        std::fs::write(
+            &p,
+            "version = 1\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"h\"\nkind = \"rdp\"\n\
+             [session.desktop]\nnla_please = true\n",
+        )
+        .expect("write");
+        assert!(Store::load(&p).is_err());
     }
 
     #[test]
@@ -2188,6 +2458,181 @@ mod tests {
                 ..LogOptions::default()
             }
             .folder_is_absolute()
+        );
+    }
+
+    // ---------- F-SEC-1: two MyXterm windows (two processes) on one sessions.toml ----------
+
+    fn named(s: &Store, name: &str) -> Entry {
+        s.entries()
+            .iter()
+            .find(|e| e.name == name)
+            .cloned()
+            .expect(name)
+    }
+
+    #[test]
+    fn two_windows_adding_and_editing_different_sessions_lose_nothing() {
+        let mut a = store_with("two-windows", &[("one", &[], None), ("two", &[], None)]);
+        let mut b = Store::load(a.path()).expect("second window");
+        a.add(entry("from-a", "192.0.2.2", None, None))
+            .expect("a adds");
+        // B saves after A without having seen A's change: A's session must survive.
+        b.add(entry("from-b", "192.0.2.3", None, None))
+            .expect("b adds");
+        let mut one = named(&b, "one");
+        one.host = "192.0.2.10".into();
+        b.update(one).expect("b edits one");
+        let mut two = named(&a, "two");
+        two.port = Some(2222);
+        a.update(two).expect("a edits two (merging b's changes)");
+        b.apply(Op::CreateFolder(path(&["From B"])))
+            .expect("b folder");
+        let disk = Store::load(a.path()).expect("reload");
+        let names: Vec<&str> = disk.entries().iter().map(|e| e.name.as_str()).collect();
+        for n in ["one", "two", "from-a", "from-b"] {
+            assert!(names.contains(&n), "{n} lost: {names:?}");
+        }
+        assert_eq!(named(&disk, "one").host, "192.0.2.10");
+        assert_eq!(named(&disk, "two").port, Some(2222));
+        assert!(disk.folders().contains(&path(&["From B"])));
+        // The window that merged shows the other's changes too.
+        assert!(b.entries().iter().any(|e| e.name == "from-a"));
+        assert_eq!(named(&b, "two").port, Some(2222));
+    }
+
+    #[test]
+    fn the_same_session_edited_in_two_windows_is_refused_not_overwritten() {
+        let mut a = store_with(
+            "two-windows-clash",
+            &[("one", &[], None), ("two", &[], None)],
+        );
+        let mut b = Store::load(a.path()).expect("second window");
+        let mut x = named(&a, "one");
+        x.host = "192.0.2.20".into();
+        a.update(x).expect("a edits");
+        let mut y = named(&b, "one");
+        y.host = "192.0.2.30".into();
+        let e = b
+            .update(y.clone())
+            .expect_err("b's clashing edit is refused");
+        assert!(
+            matches!(e, Error::Conflict(ref m) if m.contains("one")),
+            "{e}"
+        );
+        assert_eq!(
+            named(&Store::load(a.path()).expect("reload"), "one").host,
+            "192.0.2.20"
+        );
+        // B now shows the file as it is (A's version), so making the change again works and is deliberate.
+        assert_eq!(named(&b, "one").host, "192.0.2.20");
+        b.update(y).expect("again, on top of a's version");
+        assert_eq!(
+            named(&Store::load(a.path()).expect("reload"), "one").host,
+            "192.0.2.30"
+        );
+        // A deleting a session B just edited is refused as well, and A then shows B's edit.
+        let e = a
+            .remove(&named(&a, "one").id)
+            .expect_err("delete of an edited session");
+        assert!(matches!(e, Error::Conflict(_)), "{e}");
+        assert_eq!(named(&a, "one").host, "192.0.2.30");
+        // A's next unrelated change merges.
+        let mut two = named(&a, "two");
+        two.notes = Some("from a".into());
+        a.update(two).expect("unrelated edit");
+        let disk = Store::load(a.path()).expect("reload");
+        assert_eq!(named(&disk, "one").host, "192.0.2.30");
+        assert_eq!(named(&disk, "two").notes.as_deref(), Some("from a"));
+    }
+
+    #[test]
+    fn undo_reverts_only_its_own_change() {
+        let mut a = store_with("undo-merge", &[("one", &["DC"], None), ("two", &[], None)]);
+        let mut b = Store::load(a.path()).expect("second window");
+        let id = named(&a, "one").id;
+        let undo = a
+            .apply(Op::Move {
+                ids: vec![id.clone()],
+                folder: Vec::new(),
+            })
+            .expect("move")
+            .expect("moved");
+        b.add(entry("from-b", "192.0.2.5", None, None))
+            .expect("b adds");
+        let mut two = named(&a, "two");
+        two.notes = Some("edited".into());
+        a.update(two).expect("merge b's add");
+        a.undo(undo).expect("undo the move");
+        assert_eq!(named(&a, "one").folder, path(&["DC"]));
+        let disk = Store::load(a.path()).expect("reload");
+        assert!(
+            disk.entries().iter().any(|e| e.name == "from-b"),
+            "undo dropped the other window's session"
+        );
+        assert_eq!(named(&disk, "two").notes.as_deref(), Some("edited"));
+    }
+
+    #[test]
+    fn a_file_damaged_by_hand_while_open_is_not_overwritten() {
+        let mut a = store_with("damaged-meanwhile", &[("one", &[], None)]);
+        std::fs::write(a.path(), "[[session]\nbroken").expect("damage");
+        let e = a
+            .add(entry("x", "192.0.2.9", None, None))
+            .expect_err("refused");
+        assert!(matches!(e, Error::Conflict(_)), "{e}");
+        assert_eq!(
+            std::fs::read_to_string(a.path()).expect("read"),
+            "[[session]\nbroken"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_file_and_its_backup_are_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let s = store_with("private", &[("one", &[], None), ("two", &[], None)]);
+        let mode = |p: &Path| std::fs::metadata(p).expect("meta").permissions().mode() & 0o777;
+        assert_eq!(mode(s.path()), 0o600);
+        assert_eq!(mode(&s.path().with_extension("toml.bak")), 0o600);
+        assert_eq!(mode(s.path().parent().expect("dir")), 0o700);
+    }
+
+    /// Group B R1 M6: what one save costs at 10,000 sessions now that it reads back, locks and syncs twice. Not a
+    /// gate (timing on a shared machine); run by hand: `cargo test -p myxterm-sessions --release -- --ignored
+    /// --nocapture save_cost`.
+    #[test]
+    #[ignore]
+    fn save_cost_at_10k_sessions() {
+        let p = tmp("save-cost");
+        let mut s = Store::load(&p).expect("load");
+        let mut many = Vec::new();
+        for i in 0..10_000 {
+            let mut e = entry(
+                &format!("host-{i}"),
+                &format!("10.0.{}.{}", i / 250, i % 250),
+                Some("ops"),
+                None,
+            );
+            e.id = format!("s-{i}");
+            e.folder = vec![format!("Site {}", i % 40), format!("Rack {}", i % 7)];
+            many.push(e);
+        }
+        s.import(many).expect("import");
+        let bytes = std::fs::metadata(&p).expect("meta").len();
+        let mut times = Vec::new();
+        for i in 0..10 {
+            let mut e = s.entries()[i].clone();
+            e.notes = Some(format!("edit {i}"));
+            let t = std::time::Instant::now();
+            s.update(e).expect("update");
+            times.push(t.elapsed());
+        }
+        times.sort();
+        println!(
+            "10k sessions, {bytes} bytes: save median {:?}, max {:?}",
+            times[times.len() / 2],
+            times[times.len() - 1]
         );
     }
 }

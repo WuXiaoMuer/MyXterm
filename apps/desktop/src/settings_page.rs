@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 26] = [
+pub(crate) const SETTINGS: [SettingDef; 27] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -221,7 +221,7 @@ pub(crate) const SETTINGS: [SettingDef; 26] = [
         id: "rdp_in_tab",
         section: "Remote desktop",
         label: "Open RDP sessions in a tab (experimental)",
-        help: "RDP sessions open inside MyXterm, with the identity strip and in-pane sign-in, instead of the system client. Requires Network Level Authentication unless a session allows TLS only. No clipboard, drives or sound yet. A session's own \u{201c}Open in\u{201d} choice wins.",
+        help: "RDP sessions open inside MyXterm, with the identity strip and in-pane sign-in, instead of the system client. Network Level Authentication is used whenever the server offers it. Copy and paste of text and files works; no drives or sound yet. A session's own \u{201c}Open in\u{201d} choice wins. With this off and no system RDP client installed (Remmina, FreeRDP), sessions open in a tab anyway.",
         synonyms: &[
             "rdp",
             "remote desktop",
@@ -230,6 +230,14 @@ pub(crate) const SETTINGS: [SettingDef; 26] = [
             "mstsc",
             "tab",
         ],
+        needs: Needs::Reconnect,
+    },
+    SettingDef {
+        id: "rdp_clipboard",
+        section: "Remote desktop",
+        label: "Clipboard in RDP tabs",
+        help: "Copy and paste text between this computer and the remote session. Your text goes to the remote only when it asks while you are working in that tab; text the remote copies reaches your clipboard only right after you used the tab (otherwise \u{201c}Copy remote text\u{201d} appears). PROD hosts get your text only when you paste, and multi-line text needs a second paste press. On macOS, \u{2318}C, \u{2318}X and \u{2318}V are sent as Ctrl. Files (not for PROD hosts): files the remote copies appear as \u{201c}Save N remote files\u{2026}\u{201d} and download only when you choose a folder, never replacing a file; your files go over with \u{201c}Send files\u{2026}\u{201d}, by dropping them on the desktop, or by pasting files copied in Finder or Explorer, and are taken off the remote clipboard when you leave the tab. Folders: not yet.",
+        synonyms: &["clipboard", "copy", "paste", "rdp", "remote desktop"],
         needs: Needs::Reconnect,
     },
     // WS-001 / SESS-102 (WORKSPACES_R1): PROD never connects by itself; that is not a setting.
@@ -439,6 +447,7 @@ impl Workspace {
             "log_lock_input" => self.log_settings.lock_input != d.logging.lock_input,
             "lock_arrangement" => self.tree.locked != d.lock_arrangement,
             "rdp_in_tab" => self.rdp_in_tab != d.rdp_in_tab,
+            "rdp_clipboard" => self.rdp_clipboard != d.rdp_clipboard,
             "restore_last_session" => self.restore_last != d.restore_last_session,
             "connect_restored" => self.connect_restored != d.connect_restored,
             "open_many_cold" => self.open_many_cold != d.open_many_cold,
@@ -454,6 +463,10 @@ impl Workspace {
             "command_bar_labels" => self.bar_labels = d.command_bar_labels,
             "files_auto_open" => self.files_auto = d.files_auto_open,
             "rdp_in_tab" => self.rdp_in_tab = d.rdp_in_tab,
+            "rdp_clipboard" => {
+                self.rdp_clipboard = d.rdp_clipboard;
+                crate::rdp_view::set_clipboard_allowed(self.rdp_clipboard);
+            }
             "restore_last_session" => self.set_restore_last(d.restore_last_session),
             "connect_restored" => self.connect_restored = d.connect_restored,
             "open_many_cold" => self.open_many_cold = d.open_many_cold,
@@ -687,6 +700,20 @@ impl Workspace {
                     cx,
                     |ws, _, cx| {
                         ws.rdp_in_tab = !ws.rdp_in_tab;
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
+            "rdp_clipboard" => self
+                .switch(
+                    "set-rdp-clipboard",
+                    self.rdp_clipboard,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.rdp_clipboard = !ws.rdp_clipboard;
+                        crate::rdp_view::set_clipboard_allowed(ws.rdp_clipboard);
                         ws.save_settings();
                         cx.notify();
                     },
@@ -1184,7 +1211,7 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 26] = [
+const SETTING_RESET_IDS: [&str; 27] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
@@ -1205,6 +1232,7 @@ const SETTING_RESET_IDS: [&str; 26] = [
     "reset-recent",
     "reset-tree-lock",
     "reset-rdp-tab",
+    "reset-rdp-clipboard",
     "reset-restore-last",
     "reset-connect-restored",
     "reset-open-cold",

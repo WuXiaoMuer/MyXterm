@@ -26,16 +26,16 @@ class Status(unittest.TestCase):
         try:
             shutil.copytree(ROOT / "website", tmp / "website", ignore=shutil.ignore_patterns("i18n", "[a-z][a-z]", "pt-br"))
             toml = (ROOT / "docs/features.toml").read_text(encoding="utf-8")
-            toml = re.sub(r'(id = "PROTO-003"(?:\n(?!\[\[).*)*?\nstatus = )"planned"', r'\1"partial"', toml)
+            toml = re.sub(r'(id = "PROTO-004"(?:\n(?!\[\[).*)*?\nstatus = )"planned"', r'\1"partial"', toml)
             (tmp / "features.toml").write_text(toml, encoding="utf-8")
             status.FEATURES = tmp / "features.toml"
             problems = status.run(False, tmp / "website")
             declared = [p for p in problems if "data-status-of" in p]
             self.assertGreaterEqual(len(declared), 9, problems)
-            self.assertTrue(any("xshell-alternative.html" in p and "PROTO-003 is partial" in p for p in problems), problems)
+            self.assertTrue(any("royal-ts-alternative.html" in p and "PROTO-004 is partial" in p for p in problems), problems)
             status.run(True, tmp / "website")
-            xshell = (tmp / "website/xshell-alternative.html").read_text(encoding="utf-8")
-            self.assertIn('<span class="st st-partial">partial</span> <span class="id">PROTO-003</span>', xshell)
+            royal = (tmp / "website/royal-ts-alternative.html").read_text(encoding="utf-8")
+            self.assertIn('<span class="st st-partial">partial</span> <span class="id">PROTO-004</span>', royal)
             left = status.run(False, tmp / "website")
             self.assertTrue(left, "sentences that state the old status still need a hand edit")
             self.assertTrue(all("data-status-of" in p or "differ" in p for p in left), left)
