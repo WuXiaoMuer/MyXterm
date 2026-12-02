@@ -218,15 +218,17 @@ pub(crate) const SETTINGS: [SettingDef; 27] = [
         needs: Needs::Now,
     },
     SettingDef {
-        id: "rdp_in_tab",
+        id: "rdp_client",
         section: "Remote desktop",
-        label: "Open RDP sessions in a tab (experimental)",
-        help: "RDP sessions open inside MyXterm, with the identity strip and in-pane sign-in, instead of the system client. Network Level Authentication is used whenever the server offers it. Copy and paste of text and files works; no drives or sound yet. A session's own \u{201c}Open in\u{201d} choice wins. With this off and no system RDP client installed (Remmina, FreeRDP), sessions open in a tab anyway.",
+        label: "RDP client",
+        help: "Built-in: RDP sessions open in a MyXterm tab, with the identity strip and in-pane sign-in; no other app is needed. System app: they open in the RDP app of this computer (Windows App, Remote Desktop Connection, Remmina, FreeRDP). If the chosen one isn't available, the other opens and a note says so. A session's own \u{201c}Open in\u{201d} choice wins. A session that uses an SSH tunnel always opens in the system app. The built-in client has no drives or sound yet.",
         synonyms: &[
             "rdp",
             "remote desktop",
             "windows",
+            "windows app",
             "embedded",
+            "built-in",
             "mstsc",
             "tab",
         ],
@@ -446,7 +448,7 @@ impl Workspace {
             "log_header" => self.log_settings.header != d.logging.header,
             "log_lock_input" => self.log_settings.lock_input != d.logging.lock_input,
             "lock_arrangement" => self.tree.locked != d.lock_arrangement,
-            "rdp_in_tab" => self.rdp_in_tab != d.rdp_in_tab,
+            "rdp_client" => self.rdp_client != d.rdp_client,
             "rdp_clipboard" => self.rdp_clipboard != d.rdp_clipboard,
             "restore_last_session" => self.restore_last != d.restore_last_session,
             "connect_restored" => self.connect_restored != d.connect_restored,
@@ -462,7 +464,7 @@ impl Workspace {
             "command_bar_pinned" => self.bar_pinned = d.command_bar_pinned,
             "command_bar_labels" => self.bar_labels = d.command_bar_labels,
             "files_auto_open" => self.files_auto = d.files_auto_open,
-            "rdp_in_tab" => self.rdp_in_tab = d.rdp_in_tab,
+            "rdp_client" => self.rdp_client = d.rdp_client,
             "rdp_clipboard" => {
                 self.rdp_clipboard = d.rdp_clipboard;
                 crate::rdp_view::set_clipboard_allowed(self.rdp_clipboard);
@@ -692,16 +694,19 @@ impl Workspace {
                     },
                 )
                 .into_any_element(),
-            "rdp_in_tab" => self
-                .switch(
-                    "set-rdp-tab",
-                    self.rdp_in_tab,
+            "rdp_client" => self
+                .segments(
+                    "set-rdp-client",
+                    &["Built-in", "System app"],
+                    usize::from(self.rdp_client == crate::app_settings::RdpClient::System),
                     locked.is_none(),
                     cx,
-                    |ws, _, cx| {
-                        ws.rdp_in_tab = !ws.rdp_in_tab;
-                        ws.save_settings();
-                        cx.notify();
+                    |ws, i| {
+                        ws.rdp_client = if i == 1 {
+                            crate::app_settings::RdpClient::System
+                        } else {
+                            crate::app_settings::RdpClient::Builtin
+                        };
                     },
                 )
                 .into_any_element(),

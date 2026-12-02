@@ -2356,7 +2356,7 @@ impl SessionEditor {
                     cx,
                 ));
         }
-        // PROTO-003: where this RDP session opens. "Settings" follows "Open RDP sessions in a tab".
+        // PROTO-003: where this RDP session opens. "As in Settings" follows Settings > RDP client.
         let open_in = rdp.then(|| {
             let chip = |key: &'static str,
                         label: &'static str,
@@ -2383,14 +2383,14 @@ impl SessionEditor {
                         .child(chip("embed-auto", "As in Settings", None, self.embed.is_none(), cx))
                         .child(chip(
                             "embed-tab",
-                            "MyXterm tab (experimental)",
+                            "MyXterm tab (built-in)",
                             Some(true),
                             self.embed == Some(true),
                             cx,
                         ))
                         .child(chip(
                             "embed-system",
-                            "System client",
+                            "System app",
                             Some(false),
                             self.embed == Some(false),
                             cx,
@@ -2415,19 +2415,19 @@ impl SessionEditor {
         });
         let client = match (crate::remote_desktop::Os::current(), rdp) {
             (crate::remote_desktop::Os::Mac, true) => {
-                "Opens in Microsoft's Windows App (or FreeRDP from Homebrew). It asks for the password; MyXterm never stores or passes one."
+                "Opens in a MyXterm tab unless \u{201c}Open in\u{201d} or Settings > RDP client says the system app: Microsoft's Windows App (or FreeRDP from Homebrew), which asks for the password itself. With no such app installed, the tab opens."
             }
             (crate::remote_desktop::Os::Mac, false) => {
                 "Opens in Screen Sharing. It asks for the password; MyXterm never stores or passes one."
             }
             (crate::remote_desktop::Os::Windows, true) => {
-                "Opens in Remote Desktop Connection (mstsc). It asks for the password; MyXterm never stores or passes one."
+                "Opens in a MyXterm tab unless \u{201c}Open in\u{201d} or Settings > RDP client says the system app: Remote Desktop Connection (mstsc), which asks for the password itself."
             }
             (crate::remote_desktop::Os::Windows, false) => {
                 "Opens in TigerVNC, RealVNC, TightVNC or UltraVNC if installed. The viewer asks for the password."
             }
             (crate::remote_desktop::Os::Linux, true) => {
-                "Opens in Remmina or FreeRDP if installed. The client asks for the password; MyXterm never passes one."
+                "Opens in a MyXterm tab unless \u{201c}Open in\u{201d} or Settings > RDP client says the system app: Remmina or FreeRDP, which asks for the password itself. With neither installed, the tab opens."
             }
             (crate::remote_desktop::Os::Linux, false) => {
                 "Opens in vncviewer (TigerVNC) or Remmina if installed. The viewer asks for the password."
