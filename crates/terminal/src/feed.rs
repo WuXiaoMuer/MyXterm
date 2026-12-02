@@ -198,7 +198,18 @@ mod tests {
         t.scroll_display(Scroll::Top);
         let history = t.grid().history_size();
         assert_eq!(t.grid().display_offset(), history);
-        // Region rows 3..10, scroll it up 5 times: alacritty adds 5 to the offset but no history.
+        // Upstream behaviour (alacritty 0.26), parsed without the feeder: region rows 3..10 scrolled up 5 times
+        // adds 5 to the offset but no history, and reading the view would then index outside the grid.
+        let mut raw = term(20, 10, 100);
+        let mut p: Processor<StdSyncHandler> = Processor::new();
+        p.advance(&mut raw, "line\r\n".repeat(14).as_bytes());
+        raw.scroll_display(Scroll::Top);
+        p.advance(&mut raw, b"\x1b[3;10r\x1b[5S\x1b[r");
+        assert!(
+            raw.grid().display_offset() > raw.grid().history_size(),
+            "alacritty no longer lets the offset pass the history: clamp_display_offset may be unneeded"
+        );
+        // Through the feeder it is clamped.
         f.feed(&mut t, b"\x1b[3;10r\x1b[5S\x1b[r");
         assert!(t.grid().display_offset() <= t.grid().history_size());
         // The whole view can be read.

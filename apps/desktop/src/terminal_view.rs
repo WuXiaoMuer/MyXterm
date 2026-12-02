@@ -20,8 +20,8 @@ use gpui::{
 };
 use myxterm_sshterm::{Note, NoteAction, NoteLevel};
 use myxterm_terminal::{
-    Command, LinkAction, LinkHit, Notice, Palette, SelectKind, Session, Size, Snapshot, StreamSpec,
-    Why,
+    Command, LinkAction, LinkHit, Notice, Palette, SelectKind, Session, Size, Snapshot,
+    SnapshotLine, StreamSpec, Why,
 };
 use unicode_width::UnicodeWidthChar;
 
@@ -277,6 +277,8 @@ pub struct TerminalView {
     /// The screen as last drawn, kept between frames and brought up to date row by row
     /// ([`Session::snapshot_into`], F-PERF-1). Also what a ⌘-click reads: what opens is what was painted.
     frame: Snapshot,
+    /// The rows as drawn, kept while their version is unchanged.
+    paint: PaintCache,
 }
 
 /// Pane notes kept at most.
@@ -504,6 +506,7 @@ impl TerminalView {
             zm: None,
             notes,
             frame: Snapshot::default(),
+            paint: PaintCache::default(),
         };
         view.attach_zmodem(cx);
         view
@@ -2408,15 +2411,17 @@ impl Render for TerminalView {
         }
         // Taking the frame re-arms the session's Damage notice. Keep this unconditional in render: a shown pane that
         // got a Damage notice must reach it, or it stops updating.
+        let trace = FrameTrace::start();
         self.session.snapshot_into(&self.palette, &mut self.frame);
+        FrameTrace::snapshot_done(trace);
         self.arm_sync_timer(cx);
-        let snapshot = self.frame.clone();
-        let palette = self.palette.clone();
+        let background = self.palette.background;
         let focused = self.focus.is_focused(window);
         let entity = cx.entity();
+        let paint_entity = cx.entity();
         let input_entity = cx.entity();
         let input_focus = self.focus.clone();
-        self.last_cursor = snapshot.cursor.map(|c| (c.col, c.row));
+        self.last_cursor = self.frame.cursor.map(|c| (c.col, c.row));
         let marked = self.marked.clone();
         let pad = self.pad;
         // A sign-in card takes focus only from this pane's own terminal, never from another tab or pane.
@@ -2438,7 +2443,7 @@ impl Render for TerminalView {
                     .flex_1()
                     .relative()
                     .overflow_hidden()
-                    .bg(lit(palette.background))
+                    .bg(lit(background))
                     .track_focus(&self.focus)
                     .key_context("Terminal")
                     .on_key_down(cx.listener(Self::key_down))
@@ -2484,8 +2489,20 @@ impl Render for TerminalView {
                                     ElementInputHandler::new(bounds, input_entity),
                                     cx,
                                 );
+                                // The kept frame and row cache are lent to the paint and put back (no lease on
+                                // the view while painting; RENDERER_DAMAGE_R1 S6).
+                                let (frame, mut cache, palette) =
+                                    paint_entity.update(cx, |v, _| {
+                                        (
+                                            std::mem::take(&mut v.frame),
+                                            std::mem::take(&mut v.paint),
+                                            v.palette.clone(),
+                                        )
+                                    });
+                                let trace = FrameTrace::start();
                                 paint_grid(
-                                    &snapshot,
+                                    &frame,
+                                    &mut cache,
                                     &palette,
                                     bounds,
                                     pad,
@@ -2497,12 +2514,17 @@ impl Render for TerminalView {
                                     window,
                                     cx,
                                 );
+                                FrameTrace::paint_done(trace, cache.rows.take_built());
                                 if let Some(text) = marked.filter(|t| !t.is_empty()) {
                                     paint_marked(
-                                        &snapshot, &palette, bounds, pad, mono, font_size, cell_w,
+                                        &frame, &palette, bounds, pad, mono, font_size, cell_w,
                                         line_h, &text, window, cx,
                                     );
                                 }
+                                paint_entity.update(cx, |v, _| {
+                                    v.frame = frame;
+                                    v.paint = cache;
+                                });
                             },
                         )
                         .size_full(),
@@ -2760,9 +2782,195 @@ fn apply_highlight(
     out
 }
 
+/// What every row of a frame depends on besides its own content (RENDERER_DAMAGE_R1 M5): when any of it changes, every
+/// row is built again.
+#[derive(Clone, PartialEq)]
+struct PaintKey {
+    font: gpui::Font,
+    font_size: Pixels,
+    cell_w: Pixels,
+    line_h: Pixels,
+    scale: f32,
+    /// Highlighting applies: switched on, and not on the alternate screen (TERM-015 acceptance 3).
+    highlight: bool,
+    rich: bool,
+    roles: myxterm_highlight::RoleColours,
+    foreground: u32,
+    selection: u32,
+    cursor_text: u32,
+    link: gpui::Hsla,
+}
+
+/// One row as drawn: background rectangles and shaped text, x measured from the grid's left edge.
+struct PaintedRow {
+    /// (x, width, colour)
+    backgrounds: Vec<(Pixels, Pixels, gpui::Hsla)>,
+    /// (x, shaped text)
+    text: Vec<(Pixels, gpui::ShapedLine)>,
+    /// A failed command's prompt row (TERM-010).
+    failed: bool,
+}
+
+/// What painting keeps between frames (F-PERF-1 step 3): each visible row as drawn, while its version is unchanged,
+/// and the glyph under the cursor. An unchanged row costs two loops over a few rectangles and shaped lines: no text,
+/// no shaping, no highlighter pass, no allocation of ours.
+#[derive(Default)]
+struct PaintCache {
+    rows: myxterm_terminal::RowCache<PaintKey, PaintedRow>,
+    cursor: Option<(PaintKey, char, gpui::ShapedLine)>,
+}
+
+/// Frames summarised per line of `MYXTERM_FRAME_TRACE` output.
+const TRACE_FRAMES: usize = 240;
+
+struct TraceBuf {
+    snapshot_us: [f32; TRACE_FRAMES],
+    paint_us: [f32; TRACE_FRAMES],
+    built: [u32; TRACE_FRAMES],
+    n: usize,
+    pending_snapshot_us: f32,
+}
+
+thread_local! {
+    static TRACE: std::cell::RefCell<TraceBuf> = const {
+        std::cell::RefCell::new(TraceBuf {
+            snapshot_us: [0.0; TRACE_FRAMES],
+            paint_us: [0.0; TRACE_FRAMES],
+            built: [0; TRACE_FRAMES],
+            n: 0,
+            pending_snapshot_us: 0.0,
+        })
+    };
+}
+
+/// Debug frame timing for measuring the renderer in the real app (RENDERER_DAMAGE_R1 M6b): with
+/// `MYXTERM_FRAME_TRACE=1`, the time to bring the kept frame up to date (`snapshot_into`, in render), the time to
+/// paint the grid, and the rows built (cache misses) are summarised on stderr every [`TRACE_FRAMES`] painted frames
+/// as p50 / p99 / max. With several panes visible the samples of all panes are mixed. Off (the default): one cached
+/// flag check per frame, nothing recorded.
+struct FrameTrace;
+
+impl FrameTrace {
+    fn on() -> bool {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ON.get_or_init(|| std::env::var_os("MYXTERM_FRAME_TRACE").is_some_and(|v| v == "1"))
+    }
+
+    fn start() -> Option<std::time::Instant> {
+        Self::on().then(std::time::Instant::now)
+    }
+
+    fn snapshot_done(started: Option<std::time::Instant>) {
+        if let Some(t) = started {
+            let us = t.elapsed().as_secs_f32() * 1e6;
+            TRACE.with_borrow_mut(|b| b.pending_snapshot_us = us);
+        }
+    }
+
+    fn paint_done(started: Option<std::time::Instant>, built: usize) {
+        let Some(t) = started else { return };
+        let us = t.elapsed().as_secs_f32() * 1e6;
+        TRACE.with_borrow_mut(|b| {
+            let i = b.n;
+            b.snapshot_us[i] = b.pending_snapshot_us;
+            b.paint_us[i] = us;
+            b.built[i] = u32::try_from(built).unwrap_or(u32::MAX);
+            b.n += 1;
+            if b.n < TRACE_FRAMES {
+                return;
+            }
+            b.n = 0;
+            let summary = |v: &mut [f32; TRACE_FRAMES]| {
+                v.sort_by(f32::total_cmp);
+                (v[TRACE_FRAMES / 2], v[TRACE_FRAMES * 99 / 100], v[TRACE_FRAMES - 1])
+            };
+            let (s50, s99, smax) = summary(&mut b.snapshot_us);
+            let (p50, p99, pmax) = summary(&mut b.paint_us);
+            let mut built = b.built.map(|x| x as f32);
+            let (b50, b99, bmax) = summary(&mut built);
+            eprintln!(
+                "frame trace ({TRACE_FRAMES} frames): snapshot_into p50 {s50:.1} p99 {s99:.1} max {smax:.1} µs · \
+                 paint_grid p50 {p50:.1} p99 {p99:.1} max {pmax:.1} µs · rows built p50 {b50} p99 {b99} max {bmax}"
+            );
+        });
+    }
+}
+
+/// Builds one row for the cache: backgrounds and selection walked in cell units (wide characters take two cells),
+/// text runs with their fonts and colours, the highlighter's colours, then the shaped segments.
+fn build_row(line: &SnapshotLine, key: &PaintKey, window: &mut Window) -> PaintedRow {
+    let selection_bg = lit(key.selection);
+    let default_fg = lit(key.foreground);
+    let mut backgrounds = Vec::new();
+    let mut col = 0usize;
+    let mut byte = 0usize;
+    let mut runs = Vec::with_capacity(line.runs.len());
+    for run in &line.runs {
+        let text = &line.text[byte..byte + run.len];
+        let cells: usize = text
+            .chars()
+            .map(|ch| UnicodeWidthChar::width(ch).unwrap_or(1).max(1))
+            .sum::<usize>()
+            - text
+                .chars()
+                .filter(|ch| UnicodeWidthChar::width(*ch) == Some(0))
+                .count();
+        let bg = if run.selected {
+            Some(selection_bg)
+        } else {
+            run.bg.map(lit)
+        };
+        if let Some(bg) = bg {
+            backgrounds.push((key.cell_w * col as f32, key.cell_w * cells as f32, bg));
+        }
+        let mut f = key.font.clone();
+        if run.bold {
+            f.weight = FontWeight::BOLD;
+        }
+        if run.italic {
+            f.style = FontStyle::Italic;
+        }
+        runs.push(TextRun {
+            len: run.len,
+            font: f,
+            color: lit(run.fg),
+            background_color: None,
+            // An OSC 8 link is underlined in the link colour while it's hovered or keyboard-focused (TERM-008).
+            underline: (run.underline || run.link_hover).then(|| UnderlineStyle {
+                thickness: px(1.0),
+                color: Some(if run.link_hover {
+                    key.link
+                } else {
+                    lit(run.fg)
+                }),
+                wavy: false,
+            }),
+            strikethrough: None,
+        });
+        col += cells;
+        byte += run.len;
+    }
+    if key.highlight {
+        let mut spans = Vec::new();
+        highlighter(key.rich).spans(&line.text, &mut spans);
+        // A role the scheme can't show readably keeps the default colour (contrast guard).
+        runs = apply_highlight(runs, &spans, default_fg, |role| {
+            key.roles.get(role).map(lit).unwrap_or(default_fg)
+        });
+    }
+    PaintedRow {
+        backgrounds,
+        text: shape_text(&line.text, &runs, key.cell_w, key.font_size, window),
+        // TERM-010: a failed command's prompt row gets a small rounded square in the left padding.
+        failed: line.mark.prompt && line.mark.exit.is_some_and(|e| e.failed()),
+    }
+}
+
+/// Paints the grid from the kept rows; only rows whose version changed are built (F-PERF-1).
 #[allow(clippy::too_many_arguments)]
 fn paint_grid(
     snap: &Snapshot,
+    cache: &mut PaintCache,
     palette: &Palette,
     bounds: Bounds<Pixels>,
     pad: (Pixels, Pixels),
@@ -2775,22 +2983,36 @@ fn paint_grid(
     cx: &mut App,
 ) {
     let origin = point(bounds.origin.x + pad.0, bounds.origin.y + pad.1);
-    let selection_bg = lit(palette.selection);
-    // Full-screen apps (vim, htop) draw their own colours: no highlighting there (TERM-015 acceptance 3).
-    let highlight = HIGHLIGHT.load(std::sync::atomic::Ordering::Relaxed) && !snap.alt_screen;
-    let rich = HIGHLIGHT_RICH.load(std::sync::atomic::Ordering::Relaxed);
-    let roles = role_colours(palette);
-    let mut spans = Vec::new();
-    let default_fg = lit(palette.foreground);
-    let link_colour = c(color::ACCENT);
+    let key = PaintKey {
+        font: mono,
+        font_size,
+        cell_w,
+        line_h,
+        scale: window.scale_factor(),
+        // Full-screen apps (vim, htop) draw their own colours: no highlighting there (TERM-015 acceptance 3).
+        highlight: HIGHLIGHT.load(std::sync::atomic::Ordering::Relaxed) && !snap.alt_screen,
+        rich: HIGHLIGHT_RICH.load(std::sync::atomic::Ordering::Relaxed),
+        roles: role_colours(palette),
+        foreground: palette.foreground,
+        selection: palette.selection,
+        cursor_text: palette.cursor_text,
+        link: c(color::ACCENT),
+    };
+    cache.rows.begin(&key, snap.lines.len());
     for (row, line) in snap.lines.iter().enumerate() {
         if line.text.is_empty() {
             continue;
         }
         let y = origin.y + line_h * row as f32;
-        // TERM-010: a failed command's prompt row gets a small rounded square in the left padding (a shape, not only a
-        // colour, and not a bar, so it can't be read as an environment band, UI_SPEC §5). Success shows nothing.
-        if line.mark.prompt && line.mark.exit.is_some_and(|e| e.failed()) {
+        let Some(painted) = cache
+            .rows
+            .row(row, line, |line| build_row(line, &key, window))
+        else {
+            continue;
+        };
+        // TERM-010: a shape, not only a colour, and not a bar, so it can't be read as an environment band (UI_SPEC §5).
+        // Success shows nothing.
+        if painted.failed {
             let d = (pad.0 * 0.55).max(px(3.0)).min(px(6.0));
             let x = bounds.origin.x + (pad.0 - d) * 0.5;
             let cy = y + (line_h - d) * 0.5;
@@ -2798,69 +3020,22 @@ fn paint_grid(
                 fill(Bounds::new(point(x, cy), gsize(d, d)), c(color::ERROR)).corner_radii(d * 0.2),
             );
         }
-        // Backgrounds and selection: walk runs in cell units (wide characters take two cells).
-        let mut col = 0usize;
-        let mut byte = 0usize;
-        let mut runs = Vec::with_capacity(line.runs.len());
-        for run in &line.runs {
-            let text = &line.text[byte..byte + run.len];
-            let cells: usize = text
-                .chars()
-                .map(|ch| UnicodeWidthChar::width(ch).unwrap_or(1).max(1))
-                .sum::<usize>()
-                - text
-                    .chars()
-                    .filter(|ch| UnicodeWidthChar::width(*ch) == Some(0))
-                    .count();
-            let bg = if run.selected {
-                Some(selection_bg)
-            } else {
-                run.bg.map(lit)
-            };
-            if let Some(bg) = bg {
-                let x = origin.x + cell_w * col as f32;
-                window.paint_quad(fill(
-                    Bounds::new(point(x, y), gsize(cell_w * cells as f32, line_h)),
-                    bg,
-                ));
-            }
-            let mut f = mono.clone();
-            if run.bold {
-                f.weight = FontWeight::BOLD;
-            }
-            if run.italic {
-                f.style = FontStyle::Italic;
-            }
-            runs.push(TextRun {
-                len: run.len,
-                font: f,
-                color: lit(run.fg),
-                background_color: None,
-                // An OSC 8 link is underlined in the link colour while it's hovered or keyboard-focused (TERM-008).
-                underline: (run.underline || run.link_hover).then(|| UnderlineStyle {
-                    thickness: px(1.0),
-                    color: Some(if run.link_hover {
-                        link_colour
-                    } else {
-                        lit(run.fg)
-                    }),
-                    wavy: false,
-                }),
-                strikethrough: None,
-            });
-            col += cells;
-            byte += run.len;
+        for &(x, w, colour) in &painted.backgrounds {
+            window.paint_quad(fill(
+                Bounds::new(point(origin.x + x, y), gsize(w, line_h)),
+                colour,
+            ));
         }
-        if highlight {
-            highlighter(rich).spans(&line.text, &mut spans);
-            // A role the scheme can't show readably keeps the default colour (contrast guard).
-            runs = apply_highlight(runs, &spans, default_fg, |role| {
-                roles.get(role).map(lit).unwrap_or(default_fg)
-            });
+        for (x, shaped) in &painted.text {
+            let _ = shaped.paint(
+                point(origin.x + *x, y),
+                line_h,
+                TextAlign::Left,
+                None,
+                window,
+                cx,
+            );
         }
-        paint_text(
-            &line.text, &runs, origin.x, y, cell_w, line_h, font_size, window, cx,
-        );
     }
 
     // Cursor: filled block when focused (character redrawn in the "on fill" colour), hollow when not.
@@ -2875,21 +3050,27 @@ fn paint_grid(
             window.paint_quad(fill(rect, lit(palette.cursor)));
             if let Some(ch) = char_at_cell(snap, cur.row, cur.col).filter(|ch| !ch.is_whitespace())
             {
-                let run = TextRun {
-                    len: ch.len_utf8(),
-                    font: mono,
-                    color: lit(palette.cursor_text),
-                    background_color: None,
-                    underline: None,
-                    strikethrough: None,
-                };
-                let shaped = window.text_system().shape_line(
-                    SharedString::from(ch.to_string()),
-                    font_size,
-                    &[run],
-                    Some(cell_w),
-                );
-                let _ = shaped.paint(point(x, y), line_h, TextAlign::Left, None, window, cx);
+                let kept = matches!(&cache.cursor, Some((k, c, _)) if *k == key && *c == ch);
+                if !kept {
+                    let run = TextRun {
+                        len: ch.len_utf8(),
+                        font: key.font.clone(),
+                        color: lit(palette.cursor_text),
+                        background_color: None,
+                        underline: None,
+                        strikethrough: None,
+                    };
+                    let shaped = window.text_system().shape_line(
+                        SharedString::from(ch.to_string()),
+                        font_size,
+                        &[run],
+                        Some(cell_w),
+                    );
+                    cache.cursor = Some((key, ch, shaped));
+                }
+                if let Some((_, _, shaped)) = &cache.cursor {
+                    let _ = shaped.paint(point(x, y), line_h, TextAlign::Left, None, window, cx);
+                }
             }
         } else {
             window.paint_quad(gpui::outline(
@@ -3114,27 +3295,23 @@ fn runs_for(runs: &[TextRun], start: usize, end: usize) -> Vec<TextRun> {
     out
 }
 
-/// Paints one line on the cell grid. ASCII lines are shaped once with every glyph forced to one cell (fast path);
-/// lines with wide characters are split so each wide glyph is centred in its two cells and never squeezes its neighbours.
-#[allow(clippy::too_many_arguments)]
-fn paint_text(
+/// Shapes one line for the cell grid. ASCII lines are shaped once with every glyph forced to one cell (fast path);
+/// lines with wide characters are split so each wide glyph is centred in its two cells and never squeezes its
+/// neighbours. Returns the segments with their x offset from the grid's left edge.
+fn shape_text(
     text: &str,
     runs: &[TextRun],
-    x0: Pixels,
-    y: Pixels,
     cell_w: Pixels,
-    line_h: Pixels,
     font_size: Pixels,
     window: &mut Window,
-    cx: &mut App,
-) {
-    let paint = |start: usize,
-                 end: usize,
-                 col: usize,
-                 force: Option<Pixels>,
-                 center_cells: usize,
-                 window: &mut Window,
-                 cx: &mut App| {
+) -> Vec<(Pixels, gpui::ShapedLine)> {
+    let mut out = Vec::new();
+    let mut shape = |start: usize,
+                     end: usize,
+                     col: usize,
+                     force: Option<Pixels>,
+                     center_cells: usize,
+                     window: &mut Window| {
         if start >= end {
             return;
         }
@@ -3144,18 +3321,18 @@ fn paint_text(
             &runs_for(runs, start, end),
             force,
         );
-        let mut x = x0 + cell_w * col as f32;
+        let mut x = cell_w * col as f32;
         if center_cells > 0 {
             let slot = cell_w * center_cells as f32;
             if shaped.width < slot {
                 x += (slot - shaped.width) / 2.0;
             }
         }
-        let _ = shaped.paint(point(x, y), line_h, TextAlign::Left, None, window, cx);
+        out.push((x, shaped));
     };
     if text.is_ascii() {
-        paint(0, text.len(), 0, Some(cell_w), 0, window, cx);
-        return;
+        shape(0, text.len(), 0, Some(cell_w), 0, window);
+        return out;
     }
     let (mut col, mut seg_start, mut seg_col) = (0usize, 0usize, 0usize);
     let mut chars = text.char_indices().peekable();
@@ -3163,7 +3340,7 @@ fn paint_text(
         match UnicodeWidthChar::width(ch).unwrap_or(1) {
             0 => {}
             2 => {
-                paint(seg_start, i, seg_col, Some(cell_w), 0, window, cx);
+                shape(seg_start, i, seg_col, Some(cell_w), 0, window);
                 // Keep combining marks / variation selectors with their base glyph.
                 let mut end = i + ch.len_utf8();
                 while let Some(&(j, next)) = chars.peek() {
@@ -3174,7 +3351,7 @@ fn paint_text(
                         break;
                     }
                 }
-                paint(i, end, col, None, 2, window, cx);
+                shape(i, end, col, None, 2, window);
                 col += 2;
                 seg_start = end;
                 seg_col = col;
@@ -3182,7 +3359,8 @@ fn paint_text(
             _ => col += 1,
         }
     }
-    paint(seg_start, text.len(), seg_col, Some(cell_w), 0, window, cx);
+    shape(seg_start, text.len(), seg_col, Some(cell_w), 0, window);
+    out
 }
 
 /// What the identity strip leads with, and its band (PREMIUM_R3 T1, T3).
