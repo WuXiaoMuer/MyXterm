@@ -78,7 +78,7 @@
       <p>We read the release notes, security advisories and pricing pages of about twenty tools for this piece, on 2 December 2026. We build one of these tools, so read the MyXterm section with that in mind; everything said about the others links to their own pages.</p>
       <p>The short version of the year: post-quantum key exchange became the default, Linux desktops finished moving to Wayland, two well-known terminals changed who owns or can read their code, and one popular Electron client had a run of serious security advisories. Meanwhile the oldest tools are still the ones a lot of people reach for at 2 am.</p>
 
-      <nav class="on-this-page" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#map">Four kinds of tool</a></li><li><a href="#gpu">Fast terminals</a></li><li><a href="#managers">SSH clients and managers</a></li><li><a href="#workstations">All-in-one workstations</a></li><li><a href="#ai">AI terminals</a></li><li><a href="#table">Comparison table</a></li><li><a href="#timeline">2025–2026 timeline</a></li><li><a href="#trends">Trends</a></li><li><a href="#myxterm">Where MyXterm fits</a></li><li><a href="#faq">FAQ</a></li><li><a href="#sources">Sources</a></li></ul></nav>
+      <nav class="on-this-page" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#map">Four kinds of tool</a></li><li><a href="#gpu">Fast terminals</a></li><li><a href="#managers">SSH clients and managers</a></li><li><a href="#workstations">All-in-one workstations</a></li><li><a href="#agents">AI terminals</a></li><li><a href="#table">Comparison table</a></li><li><a href="#timeline">2025–2026 timeline</a></li><li><a href="#trends">Trends</a></li><li><a href="#myxterm">Where MyXterm fits</a></li><li><a href="#faq">FAQ</a></li><li><a href="#sources">Sources</a></li></ul></nav>
 
       <h2 id="map">Four kinds of tool, and why people use two</h2>
       <p>Two questions sort almost every product. How much does it know about your hosts? And how much does it do besides drawing text? A terminal emulator answers "nothing" to the first; a connection manager answers "everything". Our article <a href="/articles/what-is-a-connection-manager">What is a connection manager?</a> explains those layers in detail.</p>
@@ -144,9 +144,9 @@
         <li><strong>Watch out for:</strong> features are attack surface. URL handlers, link openers, drag and drop and file-transfer protocols all process data a remote host controls. Electron apps also carry a browser engine's memory and startup cost.</li>
       </ul>
 
-      <h2 id="ai">AI terminals: agents first, terminal second</h2>
+      <h2 id="agents">AI terminals: agents first, terminal second</h2>
       <p data-i18n="fact"><strong>Warp</strong> made its client open source on 28 April 2026 under AGPL-3.0, with its UI framework under MIT <a class="src" href="#s-warp-oss">[14]</a> <a class="src" href="#s-itsfoss">[15]</a>. The app has worked without login since November 2024 <a class="src" href="#s-warp-login">[16]</a>. Its pricing is now about agents: the Free plan includes no monthly agent usage but lets you bring your own model keys, and paid plans start at $20 a month, less when billed yearly <a class="src" href="#s-warp-price">[17]</a>. <strong>Wave</strong> (Apache-2.0) needs no account; its AI can read terminal output and edit files with your approval, using your own API keys or local models <a class="src" href="#s-wave">[18]</a>.</p>
-      <p>The interesting split is between AI as the product and AI as an option. iTerm2 keeps its AI in a separate plugin so that terminal data can't be sent over the network by accident <a class="src" href="#s-iterm-ai">[19]</a>. Not everyone wants the help: an electerm user filed an issue titled "How to turn OFF the “Get AI suggestions” pop-up" <a class="src" href="#s-electerm-ai">[22]</a>.</p>
+      <p>The interesting split is between AI as the product and AI as an option. iTerm2 keeps its AI in a separate plugin so that terminal data can't be sent over the network by accident <a class="src" href="#s-iterm-plugin">[19]</a>. Not everyone wants the help: an electerm user filed an issue titled "How to turn OFF the “Get AI suggestions” pop-up" <a class="src" href="#s-electerm-issue">[22]</a>.</p>
       <ul>
         <li><strong>Good at:</strong> explaining errors, writing commands, running multi-step tasks on a dev machine.</li>
         <li><strong>Watch out for:</strong> where your output goes. On production hosts, scrollback holds addresses, usernames and sometimes secrets. Check which provider sees it, and whether you can switch the feature off completely.</li>
@@ -268,10 +268,10 @@
         <li id="s-warp-login">Warp, "Lifting the login requirement", 22 November 2024: <a href="https://www.warp.dev/blog/lifting-login-requirement">warp.dev/blog/lifting-login-requirement</a></li>
         <li id="s-warp-price">Warp pricing: <a href="https://www.warp.dev/pricing">warp.dev/pricing</a></li>
         <li id="s-wave">Wave Terminal repository and README: <a href="https://github.com/wavetermdev/waveterm">github.com/wavetermdev/waveterm</a></li>
-        <li id="s-iterm-ai">iTerm2, the optional plugin page: <a href="https://iterm2.com/ai-plugin.html">iterm2.com</a></li>
+        <li id="s-iterm-plugin" data-i18n="skip">iTerm2, the optional plugin page: <a href="https://iterm2.com/ai-plugin.html">iterm2.com</a></li>
         <li id="s-openssh">OpenSSH release notes (10.0, 10.1): <a href="https://www.openssh.org/releasenotes.html">openssh.org/releasenotes.html</a></li>
         <li id="s-msrdp">Microsoft, "Windows App to replace Remote Desktop app for Windows": <a href="https://techcommunity.microsoft.com/blog/windows-itpro-blog/windows-app-to-replace-remote-desktop-app-for-windows/4390893">techcommunity.microsoft.com/blog/windows-itpro-blog/windows-app-to-replace-remote-desktop-app-for-windows/4390893</a></li>
-        <li id="s-electerm-ai">electerm issue 3832, opened 9 March 2025: <a href="https://github.com/electerm/electerm/issues/3832">github.com/electerm/electerm/issues/3832</a></li>
+        <li id="s-electerm-issue">electerm issue 3832, opened 9 March 2025: <a href="https://github.com/electerm/electerm/issues/3832">github.com/electerm/electerm/issues/3832</a></li>
         <li id="s-warp-docs">Warp installation and system requirements: <a href="https://docs.warp.dev/getting-started/readme/installation-and-setup">docs.warp.dev/getting-started/readme/installation-and-setup</a></li>
       </ol>
       <p class="updated">Last updated <time datetime="2026-12-02">2026-12-02</time></p>

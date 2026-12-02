@@ -18926,10 +18926,10 @@ pages = ["articles/terminals-and-ssh-clients-2026"]
 src = '''<a href="#workstations">All-in-one workstations</a>'''
 tgt = '''<a href="#workstations">Estaciones de trabajo todo en uno</a>'''
 
-[segments.21459c3af5c2]
+[segments.cdfb567aae90]
 pages = ["articles/terminals-and-ssh-clients-2026"]
-src = '''<a href="#ai">AI terminals</a>'''
-tgt = '''<a href="#ai">Terminales con inteligencia artificial</a>'''
+src = '''<a href="#agents">AI terminals</a>'''
+tgt = '''<a href="#agents">Terminales con inteligencia artificial</a>'''
 
 [segments.bba6f8e99db8]
 pages = ["articles/terminals-and-ssh-clients-2026"]
@@ -19138,10 +19138,10 @@ fact = true
 src = '''<strong>Warp</strong> made its client open source on 28 April 2026 under AGPL-3.0, with its UI framework under MIT <a href="#s-warp-oss" class="src">[14]</a> <a href="#s-itsfoss" class="src">[15]</a>. The app has worked without login since November 2024 <a href="#s-warp-login" class="src">[16]</a>. Its pricing is now about agents: the Free plan includes no monthly agent usage but lets you bring your own model keys, and paid plans start at $20 a month, less when billed yearly <a href="#s-warp-price" class="src">[17]</a>. <strong>Wave</strong> (Apache-2.0) needs no account; its AI can read terminal output and edit files with your approval, using your own API keys or local models <a href="#s-wave" class="src">[18]</a>.'''
 tgt = '''<strong>Warp</strong> abrió el código de su cliente el 28 de abril de 2026 bajo AGPL-3.0, con su framework de interfaz bajo MIT <a href="#s-warp-oss" class="src">[14]</a> <a href="#s-itsfoss" class="src">[15]</a>. La aplicación funciona sin iniciar sesión desde noviembre de 2024 <a href="#s-warp-login" class="src">[16]</a>. Ahora sus precios giran en torno a los agentes: el plan Free no incluye uso mensual de agentes, pero permite usar claves de modelo propias, y los planes de pago empiezan en $20 al mes, menos con facturación anual <a href="#s-warp-price" class="src">[17]</a>. <strong>Wave</strong> (Apache-2.0) no requiere cuenta; su asistente puede leer la salida del terminal y editar archivos con la aprobación del usuario, con claves de API propias o modelos locales <a href="#s-wave" class="src">[18]</a>.'''
 
-[segments.549317abac9a]
+[segments.02d349df7b29]
 pages = ["articles/terminals-and-ssh-clients-2026"]
-src = '''The interesting split is between AI as the product and AI as an option. iTerm2 keeps its AI in a separate plugin so that terminal data can't be sent over the network by accident <a href="#s-iterm-ai" class="src">[19]</a>. Not everyone wants the help: an electerm user filed an issue titled "How to turn OFF the “Get AI suggestions” pop-up" <a href="#s-electerm-ai" class="src">[22]</a>.'''
-tgt = '''La división interesante está entre la inteligencia artificial como producto y como opción. iTerm2 mantiene su asistente en un plugin aparte para que los datos del terminal no puedan enviarse por la red por accidente <a href="#s-iterm-ai" class="src">[19]</a>. No todo el mundo quiere esa ayuda: un usuario de electerm preguntó en una incidencia cómo desactivar la ventana emergente de sugerencias <a href="#s-electerm-ai" class="src">[22]</a>.'''
+src = '''The interesting split is between AI as the product and AI as an option. iTerm2 keeps its AI in a separate plugin so that terminal data can't be sent over the network by accident <a href="#s-iterm-plugin" class="src">[19]</a>. Not everyone wants the help: an electerm user filed an issue titled "How to turn OFF the “Get AI suggestions” pop-up" <a href="#s-electerm-issue" class="src">[22]</a>.'''
+tgt = '''La división interesante está entre la inteligencia artificial como producto y como opción. iTerm2 mantiene su asistente en un plugin aparte para que los datos del terminal no puedan enviarse por la red por accidente <a href="#s-iterm-plugin" class="src">[19]</a>. No todo el mundo quiere esa ayuda: un usuario de electerm preguntó en una incidencia cómo desactivar la ventana emergente de sugerencias <a href="#s-electerm-issue" class="src">[22]</a>.'''
 
 [segments.cb6869cbd20e]
 pages = ["articles/terminals-and-ssh-clients-2026"]
@@ -19895,12 +19895,6 @@ pages = ["articles/terminals-and-ssh-clients-2026"]
 fact = true
 src = '''Wave Terminal repository and README: <a href="https://github.com/wavetermdev/waveterm">github.com/wavetermdev/waveterm</a>'''
 tgt = '''Repositorio y README de Wave Terminal: <a href="https://github.com/wavetermdev/waveterm">github.com/wavetermdev/waveterm</a>'''
-
-[segments.780150cee9fc]
-pages = ["articles/terminals-and-ssh-clients-2026"]
-fact = true
-src = '''iTerm2, the optional plugin page: <a href="https://iterm2.com/ai-plugin.html">iterm2.com</a>'''
-tgt = '''iTerm2, página del plugin opcional: <a href="https://iterm2.com/ai-plugin.html">iterm2.com</a>'''
 
 [segments.08088e2440b2]
 pages = ["articles/terminals-and-ssh-clients-2026"]
