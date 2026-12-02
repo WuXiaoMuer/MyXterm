@@ -429,11 +429,11 @@ pub fn launch(
         } if !target.is_builtin() => {
             // System OpenSSH: the new ssh gets its own askpass socket and the pane's password card (VAULT-101).
             let launch = match crate::ssh_tab::system_sign_in(&target, entry, prod, &mut cmd) {
-                Some(plan) => Launch::SystemSsh {
+                Ok(plan) => Launch::SystemSsh {
                     cmd,
                     plan: Box::new(plan),
                 },
-                None => Launch::Pty(cmd),
+                Err(_) => Launch::Pty(cmd),
             };
             (launch, Identity::Ssh(target), None)
         }

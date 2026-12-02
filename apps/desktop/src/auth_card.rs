@@ -86,8 +86,51 @@ impl Field {
 struct Active {
     card: Card,
     fields: Vec<Field>,
-    /// "Remember this password" ticked (only meaningful when the card offers it). Starts unticked.
+    /// "Remember this password" ticked (only meaningful when the card offers it). Starts unticked, or as the user
+    /// left it on this hop's previous card ([`RememberChoices`]).
     remember: bool,
+}
+
+/// The hop a card asks for (None: cards that never offer "Remember").
+fn card_hop(card: &Card) -> Option<&HopLabel> {
+    match &card.ask {
+        Ask::Ssh(p) => Some(&p.hop),
+        Ask::SystemPassword { hop } => Some(hop),
+        Ask::ConfirmRelease { .. } | Ask::ConfirmProxyRelease { .. } => None,
+    }
+}
+
+/// The user's "Remember this password" choice per hop, for one connection attempt (BUG-020). The first card of a
+/// hop starts unticked (VAULT_R1 §5: never ticked by default, PROD included). When the server refuses the password
+/// and the card comes again for the same hop, it starts as the user left it: in RC1 it came back unticked, so after
+/// a typo the right password was never remembered although the user had ticked the box. A refused password is
+/// still never stored (the broker wipes it); only the tick is carried.
+#[derive(Default)]
+struct RememberChoices(Vec<((String, u16, String), bool)>);
+
+impl RememberChoices {
+    fn key(hop: &HopLabel) -> (String, u16, String) {
+        (hop.host.clone(), hop.port, hop.user.clone())
+    }
+
+    /// How a card for `hop` starts.
+    fn start(&self, hop: Option<&HopLabel>) -> bool {
+        hop.and_then(|h| {
+            let k = Self::key(h);
+            self.0.iter().find(|(key, _)| *key == k).map(|(_, on)| *on)
+        })
+        .unwrap_or(myxterm_vault::remember::DEFAULT_TICKED)
+    }
+
+    /// The user left a card for `hop` with the box `on`.
+    fn record(&mut self, hop: Option<&HopLabel>, on: bool) {
+        let Some(h) = hop else { return };
+        let k = Self::key(h);
+        match self.0.iter_mut().find(|(key, _)| *key == k) {
+            Some(e) => e.1 = on,
+            None => self.0.push((k, on)),
+        }
+    }
 }
 
 pub struct AuthPane {
@@ -98,6 +141,8 @@ pub struct AuthPane {
     step: Option<(HopLabel, Step)>,
     banner: Option<Unverified>,
     active: Option<Active>,
+    /// "Remember this password" as the user left it, per hop, for this connection attempt.
+    choices: RememberChoices,
     queue: VecDeque<Card>,
     connected: Option<Connected>,
     failure: Option<Failure>,
@@ -146,6 +191,7 @@ impl AuthPane {
             step: None,
             banner: None,
             active: None,
+            choices: RememberChoices::default(),
             queue: VecDeque::new(),
             connected: None,
             failure: None,
@@ -228,10 +274,11 @@ impl AuthPane {
             }
             Ask::ConfirmRelease { .. } | Ask::ConfirmProxyRelease { .. } => {}
         }
+        let remember = self.choices.start(card_hop(&card));
         self.active = Some(Active {
             card,
             fields,
-            remember: myxterm_vault::remember::DEFAULT_TICKED,
+            remember,
         });
     }
 
@@ -311,6 +358,11 @@ impl AuthPane {
 
     fn submit(&mut self, window: Option<&mut Window>, cx: &mut Context<Self>) {
         let remember = self.remember_offered() && self.active.as_ref().is_some_and(|a| a.remember);
+        if self.remember_offered()
+            && let Some(a) = &self.active
+        {
+            self.choices.record(card_hop(&a.card), a.remember);
+        }
         let Some(a) = &self.active else { return };
         // The answer, marked "remember" only where the broker offered it (it re-checks).
         let answer = |a: Answer| {
@@ -1090,7 +1142,8 @@ mod tests {
         const { assert!(!myxterm_vault::remember::DEFAULT_TICKED) };
         let src = include_str!("auth_card.rs");
         let code = src.split("#[cfg(test)]").next().unwrap_or(src);
-        assert!(code.contains("remember: myxterm_vault::remember::DEFAULT_TICKED,"));
+        assert!(code.contains(".unwrap_or(myxterm_vault::remember::DEFAULT_TICKED)"));
+        assert!(code.contains("let remember = self.choices.start(card_hop(&card));"));
         assert_eq!(
             code.matches("answer(Answer::").count(),
             3,
@@ -1100,5 +1153,33 @@ mod tests {
         assert!(code.contains("answer(Answer::Responses(answers))"));
         // The checkbox is real: a Tab stop exposed as a checkbox with its state.
         assert!(code.contains(".role(Role::CheckBox)") && code.contains(".aria_toggled("));
+    }
+
+    fn hop(host: &str) -> myxterm_ssh::HopLabel {
+        myxterm_ssh::HopLabel {
+            index: 0,
+            count: 1,
+            host: host.into(),
+            port: 22,
+            user: "ops".into(),
+        }
+    }
+
+    /// BUG-020 (RC1 S6.03): tick Remember, mistype, the card comes again for the same hop: it is still ticked, so
+    /// the right password is remembered. A first card, another hop and "no hop" start unticked.
+    #[test]
+    fn a_card_that_comes_again_after_a_refused_password_keeps_the_tick() {
+        let mut c = super::RememberChoices::default();
+        let db = hop("db1.lab.example");
+        assert!(!c.start(Some(&db)), "never ticked by default");
+        c.record(Some(&db), true);
+        assert!(c.start(Some(&db)), "the retry card keeps the user's tick");
+        assert!(
+            !c.start(Some(&hop("jump.lab.example"))),
+            "another hop starts unticked"
+        );
+        assert!(!c.start(None));
+        c.record(Some(&db), false);
+        assert!(!c.start(Some(&db)), "unticking is kept too");
     }
 }

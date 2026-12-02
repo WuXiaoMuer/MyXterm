@@ -579,6 +579,19 @@ impl TerminalView {
         self.environment = environment;
     }
 
+    /// A note in the pane's note bar (e.g. why this tab can't use stored passwords).
+    pub fn add_note(&mut self, level: NoteLevel, text: String, cx: &mut Context<Self>) {
+        push_note(
+            &mut self.notes,
+            Note {
+                level,
+                text,
+                action: None,
+            },
+        );
+        cx.notify();
+    }
+
     /// Telnet / serial: offer "Send saved password" for this credential (None hides it).
     pub fn set_saved_password(&mut self, p: Option<SavedPassword>) {
         self.saved_password = p;

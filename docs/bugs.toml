@@ -2318,3 +2318,21 @@ verification = "confirmed"
 severity = "high"
 status = "fixed"
 regression = "REG-080"
+
+[[regression]]
+id = "REG-081"
+title = "Remember this password survives a mistyped first try, and a stored password can be changed or forgotten"
+expected = "Tick Remember, type a wrong password, then the right one on the card that comes again: the box is still ticked there and the right password is stored, assigned to the saved session and used on reconnect. A password the server refused is never stored and a stored one it refused is never sent again in this run. A system-OpenSSH tab that can't use stored passwords says why in the pane instead of showing a Remember box that does nothing. The session editor and the Credentials window can change a stored password (masked fields) or forget it."
+status = "passing"
+test = "myxterm-desktop: auth_card::tests::a_card_that_comes_again_after_a_refused_password_keeps_the_tick, auth_card::tests::remember_starts_unticked_and_only_password_answers_carry_it; myxterm-sshterm tests/engine.rs: remembered_password_is_stored_after_success_scoped_to_the_host_and_used_next_time, a_rejected_typed_password_is_never_remembered"
+
+[[bug]]
+id = "BUG-020"
+title = "Remember this password didn't persist or get reused in either SSH engine; no way to change or forget a stored password from the session editor"
+source = "RC1 manual testing S6.03/S6.04 (Remember ticked, wrong then right password, no saved entry, reconnect prompted again); GitHub Discussion #87"
+report_date = "2026-12-02"
+affected_version = "0.1.0-rc.1 (23922a6)"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-081"
