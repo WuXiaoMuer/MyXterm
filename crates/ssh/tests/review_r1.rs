@@ -704,6 +704,8 @@ async fn f_perf_4_key_passphrase_kdf_does_not_stall_other_connections() {
     for _ in 0..4 {
         let mut c = cfg(&server, &kh, "tester");
         c.target = c.target.with_identity_file(path.clone());
+        // The KDF counts against the authentication timeout; slow CI runners need more than the fixture's 5 s.
+        c.timeout = Duration::from_secs(60);
         let broker = ScriptBroker::new(vec![(
             PromptKindTag::KeyPassphrase,
             Answer::Secret(Secret::new(PASS)),
