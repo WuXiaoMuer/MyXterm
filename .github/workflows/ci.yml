@@ -1,5 +1,5 @@
 # CI on Linux for every push to main / ci/** and every PR: the whole workspace, the GPUI desktop app included.
-# macOS + Windows live in ci-desktop.yml (fewer runs: macOS minutes count x10 and Windows x2 while the repo is private).
+# macOS + Windows live in ci-desktop.yml (every PR that touches Rust or Cargo files).
 # Everyday builds use the `fast` profile (no LTO, 16 CGUs); the shipping `release` profile runs only in release.yml.
 name: ci
 
