@@ -8,6 +8,14 @@
   <updated>2026-12-02T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <entry>
+    <title>Terminals and SSH clients in late 2026: who is good at what</title>
+    <id>tag:myxterm.org,2026-12-02:articles/terminals-and-ssh-clients-2026</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/articles/terminals-and-ssh-clients-2026"/>
+    <published>2026-12-02T00:00:00Z</published>
+    <updated>2026-12-02T00:00:00Z</updated>
+    <summary>Fast GPU terminals, SSH clients, all-in-one workstations and AI terminals in late 2026: strengths, weak spots, the key events, and where MyXterm fits.</summary>
+  </entry>
+  <entry>
     <title>What is a connection manager? SSH, RDP and serial sessions in one place</title>
     <id>tag:myxterm.org,2026-12-01:articles/what-is-a-connection-manager</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/articles/what-is-a-connection-manager"/>

@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Емулятори термінала та SSH-клієнти у 2026 році | MyXterm</title>
+  <meta name="description" content="Швидкі GPU-термінали, SSH-клієнти, комбайни «все в одному» та термінали з агентами наприкінці 2026 року: сильні й слабкі сторони, події та місце MyXterm.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/uk/articles/terminals-and-ssh-clients-2026">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/terminals-and-ssh-clients-2026">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/terminals-and-ssh-clients-2026">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/terminals-and-ssh-clients-2026">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/terminals-and-ssh-clients-2026">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/terminals-and-ssh-clients-2026">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/terminals-and-ssh-clients-2026">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/terminals-and-ssh-clients-2026">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/terminals-and-ssh-clients-2026">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Емулятори термінала та SSH-клієнти у 2026 році | MyXterm">
+  <meta property="og:description" content="Швидкі GPU-термінали, SSH-клієнти, комбайни «все в одному» та термінали з агентами наприкінці 2026 року: сильні й слабкі сторони, події та місце MyXterm.">
+  <meta property="og:url" content="https://myxterm.org/uk/articles/terminals-and-ssh-clients-2026">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Сторінка Hosts у MyXterm: картки хостів із мітками PROD, STG і LAB (вигадані демонстраційні дані).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Емулятори термінала та SSH-клієнти у 2026 році | MyXterm">
+  <meta name="twitter:description" content="Швидкі GPU-термінали, SSH-клієнти, комбайни «все в одному» та термінали з агентами наприкінці 2026 року: сильні й слабкі сторони, події та місце MyXterm.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Статті MyXterm" href="/articles.xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Статті", "item": "https://myxterm.org/uk/articles/"}, {"@type": "ListItem", "position": 3, "name": "Термінали та SSH-клієнти у 2026 році", "item": "https://myxterm.org/uk/articles/terminals-and-ssh-clients-2026"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Термінали та SSH-клієнти наприкінці 2026 року: хто в чому сильний", "description": "Швидкі GPU-термінали, SSH-клієнти, комбайни «все в одному» та термінали з агентами наприкінці 2026 року: сильні й слабкі сторони, події та місце MyXterm.", "datePublished": "2026-12-02", "dateModified": "2026-12-02", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/uk/"}, "mainEntityOfPage": "https://myxterm.org/uk/articles/terminals-and-ssh-clients-2026", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Який емулятор термінала швидший за інші у 2026 році?", "acceptedAnswer": {"@type": "Answer", "text": "Чесної однозначної відповіді немає. Ghostty, kitty, Alacritty і WezTerm рендерять на GPU і достатньо швидкі, щоб вузьким місцем зазвичай були shell або мережа. Обирайте за платформою та функціями: Ghostty і kitty не працюють у Windows, в Alacritty немає вкладок, у WezTerm немає свіжого релізу з тегом."}}, {"@type": "Question", "name": "Чи потрібен SSH-клієнт, якщо я вже користуюся Ghostty або Windows Terminal?", "acceptedAnswer": {"@type": "Answer", "text": "Для кількох десятків хостів ні: вистачить OpenSSH і доброго ~/.ssh/config. Менеджер підключень починає окупатися, коли вам також потрібні SFTP, serial, Telnet чи RDP, коли ви хочете бачити на екрані позначку продакшн-хостів або ділитеся списком хостів із колегами."}}, {"@type": "Question", "name": "Чи є безкоштовний SSH-клієнт з SFTP і serial для Mac, Windows і Linux?", "acceptedAnswer": {"@type": "Answer", "text": "Так. Tabby і electerm безкоштовні, поширюються за ліцензією MIT і вже вийшли в реліз; WindTerm безкоштовний, його код частково відкритий. MyXterm безкоштовний і з відкритим кодом (Apache-2.0), але перебуває на стадії пре-альфа, підписаного релізу поки немає."}}, {"@type": "Question", "name": "Чи надсилають термінали зі штучним інтелектом вивід мого термінала в хмару?", "acceptedAnswer": {"@type": "Answer", "text": "Залежить від інструмента та його налаштувань. Агенти Warp працюють через його платні тарифи або ваші власні ключі до моделей; Wave працює з вашими ключами або локальною моделлю; iTerm2 тримає такі функції в окремому необов’язковому плагіні. Перш ніж використовувати асистента на продакшн-хостах, перевірте, який провайдер отримує текст."}}]}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти до вмісту</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/uk/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основна навігація">
+        <ul>
+          <li><a href="/uk/docs/">Документація</a></li>
+          <li><a href="/uk/articles/" aria-current="true">Статті</a></li>
+          <li><a href="/uk/alternatives">Порівняння</a></li>
+          <li><a href="/uk/faq">FAQ</a></li>
+          <li><a href="/uk/roadmap">Дорожня карта</a></li>
+          <li><a href="/uk/news">Новини</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/articles/terminals-and-ssh-clients-2026" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/terminals-and-ssh-clients-2026" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/terminals-and-ssh-clients-2026" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/terminals-and-ssh-clients-2026" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/terminals-and-ssh-clients-2026" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/terminals-and-ssh-clients-2026" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/uk/download">Завантажити</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Інтерфейс застосунку та трекер завдань (issues) на GitHub&nbsp;— англійською. Завдання ми читаємо англійською (також приймаємо російською).</p>
+      <p class="breadcrumbs"><a href="/uk/">Головна</a> / <a href="/uk/articles/">Статті</a> / Термінали та SSH-клієнти у 2026 році</p>
+      <article class="doc guide">
+      <h1>Термінали та SSH-клієнти наприкінці 2026 року: хто в чому сильний</h1>
+      <p class="guide-meta">Автор: Pavel Stegnii · Опубліковано <time datetime="2026-12-02">02.12.2026</time> · <a href="/uk/articles/">Усі статті</a></p>
+      <div class="tldr">
+        <p><strong>Коротко.</strong> Емулятори термінала та SSH-клієнти нині поділяються на чотири табори. Швидкі GPU-термінали (Ghostty, kitty, Alacritty, WezTerm, Windows Terminal) чудово відмальовують текст, але залишають ваші хости на відкуп <code>~/.ssh/config</code>. Менеджери підключень (SecureCRT, Termius, Royal TS, PuTTY) знають ваш парк хостів. Комбайни «все в одному» (MobaXterm, Tabby, electerm, WindTerm) збирають термінал, сесії та передавання файлів в одному вікні. Термінали зі штучним інтелектом (Warp, Wave) побудовані навколо агентів. Жоден інструмент не виграє в усіх чотирьох категоріях, і більшість людей користується двома.</p>
+      </div>
+
+      <p>Для цієї статті ми 2&nbsp;грудня 2026&nbsp;р. прочитали примітки до релізів, бюлетені безпеки та сторінки з цінами приблизно двадцяти інструментів. Один із цих інструментів створюємо ми самі, тож розділ про MyXterm читайте з поправкою на це; усе, що сказано про інші, підкріплено посиланнями на їхні власні сторінки.</p>
+      <p>Рік коротко: постквантовий обмін ключами став варіантом за замовчуванням, Linux-десктопи завершили перехід на Wayland, у двох відомих терміналів змінилося, кому належить код або хто може його читати, а один популярний Electron-клієнт отримав низку серйозних бюлетенів безпеки. Тим часом по найстаріші інструменти багато хто досі тягнеться о 2 ночі.</p>
+
+      <nav class="on-this-page" aria-label="На цій сторінці"><strong>На цій сторінці</strong><ul><li><a href="#map">Чотири типи інструментів</a></li><li><a href="#gpu">Швидкі термінали</a></li><li><a href="#managers">SSH-клієнти та менеджери</a></li><li><a href="#workstations">Комбайни «все в одному»</a></li><li><a href="#ai">Термінали з агентами</a></li><li><a href="#table">Порівняльна таблиця</a></li><li><a href="#timeline">Хронологія 2025–2026</a></li><li><a href="#trends">Тенденції</a></li><li><a href="#myxterm">Місце MyXterm</a></li><li><a href="#faq">Питання й відповіді</a></li><li><a href="#sources">Джерела</a></li></ul></nav>
+
+      <h2 id="map">Чотири типи інструментів і чому люди користуються двома</h2>
+      <p>Майже будь-який продукт можна віднести до певної групи за двома питаннями. Скільки він знає про ваші хости? І скільки робить, окрім відмальовування тексту? Емулятор термінала на перше питання відповідає «нічого», менеджер підключень&nbsp;— «усе». Докладніше про ці рівні&nbsp;— у нашій статті <a href="/uk/articles/what-is-a-connection-manager">Що таке менеджер підключень?</a></p>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="tm1-title tm1-desc" viewBox="0 0 720 420" xmlns="http://www.w3.org/2000/svg">
+          <title id="tm1-title">Чотири типи терміналів і SSH-інструментів</title>
+          <desc id="tm1-desc">Схема два на два. По горизонталі: скільки інструмент знає про ваші хости. По вертикалі: скільки він робить, окрім відмальовування тексту. Унизу ліворуч швидкі емулятори термінала, як-от Ghostty, kitty, Alacritty, WezTerm, iTerm2 і Windows Terminal. Унизу праворуч SSH-клієнти й менеджери підключень, як-от PuTTY, SecureCRT, Termius, Royal TS і Remote Desktop Manager. Угорі праворуч комбайни «все в одному», як-от MobaXterm, Tabby, electerm, WindTerm і MyXterm. Угорі ліворуч термінали зі штучним інтелектом і термінали, прив’язані до облікового запису, як-от Warp і Wave.</desc>
+          <defs><marker id="tm1-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <rect class="dg-box" x="50" y="16" width="320" height="170" rx="8"/>
+          <text class="dg-head" x="68" y="44">Термінали з агентами та акаунтом</text>
+          <text class="dg-mono" x="68" y="72" data-i18n="skip">Warp · Wave</text>
+          <text class="dg-small" x="68" y="104">Агенти, блоки команд, блокноти</text>
+          <text class="dg-small" x="68" y="126">Хмарі потрібен обліковий запис або ключ</text>
+          <rect class="dg-accent" x="386" y="16" width="320" height="170" rx="8"/>
+          <text class="dg-head" x="404" y="44">Комбайни «все в одному»</text>
+          <text class="dg-mono" x="404" y="72" data-i18n="skip">MobaXterm · Tabby · electerm</text>
+          <text class="dg-mono" x="404" y="92" data-i18n="skip">WindTerm · MyXterm</text>
+          <text class="dg-small" x="404" y="122">Термінал, сесії, SFTP, serial</text>
+          <text class="dg-small" x="404" y="144">в одному вікні</text>
+          <rect class="dg-box" x="50" y="202" width="320" height="170" rx="8"/>
+          <text class="dg-head" x="68" y="230">Швидкі емулятори термінала</text>
+          <text class="dg-mono" x="68" y="258" data-i18n="skip">Ghostty · kitty · Alacritty · WezTerm</text>
+          <text class="dg-mono" x="68" y="278" data-i18n="skip">iTerm2 · Windows Terminal · Ptyxis</text>
+          <text class="dg-small" x="68" y="308">Швидко малюють текст, а хости</text>
+          <text class="dg-small" x="68" y="330">живуть у shell і ~/.ssh/config</text>
+          <rect class="dg-box" x="386" y="202" width="320" height="170" rx="8"/>
+          <text class="dg-head" x="404" y="230">SSH-клієнти та менеджери</text>
+          <text class="dg-mono" x="404" y="258" data-i18n="skip">PuTTY · SecureCRT · Termius</text>
+          <text class="dg-mono" x="404" y="278" data-i18n="skip">Royal TS · RDM · mRemoteNG · Xshell</text>
+          <text class="dg-small" x="404" y="308">Хости, облікові дані, протоколи;</text>
+          <text class="dg-small" x="404" y="330">термінал — лише одна з частин</text>
+          <line class="dg-line" x1="50" y1="398" x2="706" y2="398" marker-end="url(#tm1-ah)"/>
+          <text class="dg-small" x="378" y="414" text-anchor="middle">Більше знає про ваші хости</text>
+          <line class="dg-line" x1="30" y1="372" x2="30" y2="20" marker-end="url(#tm1-ah)"/>
+          <text class="dg-small" x="22" y="196" text-anchor="middle" transform="rotate(-90 22 196)">Робить більше, ніж малює текст</text>
+        </svg>
+        <figcaption>Де розташовані інструменти. Межі розмиті: Termius має розумне автодоповнення, iTerm2 має плагін зі штучним інтелектом, а Windows Terminal уміє створювати SSH-профілі.</figcaption>
+      </figure>
+      <p>Більшість тих, від кого ми отримуємо відгуки, поєднують швидкий термінал для локальної роботи з менеджером або комбайном для парку хостів. Проблеми починаються, коли ці два списки хостів розходяться.</p>
+
+      <h2 id="gpu">Швидкі термінали: чудові з текстом, мовчать про хости</h2>
+      <p>Це найжвавіший куток. <strong>Ghostty</strong> випустив 1.2 у вересні 2025&nbsp;р. (149 учасників, палітра команд, FreeBSD), 1.3 у березні 2026&nbsp;р. з пошуком у буфері прокручування та нативними смугами прокручування і 1.4 у жовтні 2026&nbsp;р.: ця версія стискає неактивну частину буфера прокручування і, за словами проєкту, скорочує використання пам’яті для великої текстової історії на 70–90&nbsp;% <a class="src" href="#s-ghostty">[1]</a>. У грудні 2025&nbsp;р. проєкт перейшов під крило Hack Club як фіскального спонсора, ліцензія MIT не змінилася <a class="src" href="#s-ghostty-np">[2]</a>. У тих самих примітках до 1.4 відмовилися від будь-яких планів щодо версії застосунку для Windows, а збірці на GTK тепер потрібен GTK 4.18, якого немає в Ubuntu 24.04 LTS <a class="src" href="#s-ghostty">[1]</a>.</p>
+      <p><strong>kitty</strong> (GPL-3.0) тримає швидкий темп релізів: 0.51.1 вийшла 23&nbsp;листопада 2026&nbsp;р.; бінарні збірки є лише для macOS і Linux <a class="src" href="#s-gh">[3]</a> <a class="src" href="#s-kitty">[4]</a>. <strong>Alacritty</strong> (0.17.0, квітень 2026&nbsp;р.) працює в Linux, BSD, macOS і Windows і свідомо обходиться без вкладок і розділення на панелі <a class="src" href="#s-gh">[3]</a>. <strong>WezTerm</strong>&nbsp;— термінал і мультиплексор на Rust для всіх трьох систем, але його останній реліз із тегом вийшов у лютому 2024&nbsp;р.; розробка триває в нічних збірках, а README називає його проєктом, яким автор займається у вільний час <a class="src" href="#s-gh">[3]</a>.</p>
+      <p>На великих платформах типові інструменти стали кращими. <strong>Windows Terminal</strong> 1.25 став стабільним у жовтні 2026&nbsp;р.: пошук у налаштуваннях, протокол клавіатури kitty і збереження вікон із буфером прокручування чи без нього <a class="src" href="#s-wt">[5]</a>; ще Preview 1.24 почав створювати SSH-профілі з <code>ssh_config</code> <a class="src" href="#s-wt124">[6]</a>. Ubuntu 25.10 замінила GNOME Terminal на Ptyxis з GPU-прискоренням і відмовилася від сеансу GNOME на X11 <a class="src" href="#s-ubuntu">[7]</a>. <strong>iTerm2</strong> 3.7 (вересень 2026&nbsp;р.) отримав групи вкладок, застосунок-компаньйон для iOS та інтеграцію з агентами для програмування <a class="src" href="#s-iterm">[8]</a>.</p>
+      <ul>
+        <li><strong>Сильні сторони:</strong> затримка, відображення Unicode і шрифтів, сучасні протоколи (графіка й клавіатура kitty), налаштування скриптами через конфігураційні файли, низький поріг входу: усі вони безкоштовні.</li>
+        <li><strong>На що зважати:</strong> немає списку хостів, немає роботи з обліковими даними, немає SFTP-браузера, немає послідовних портів. Мають значення й прогалини в платформах: Ghostty і kitty немає для Windows, iTerm2 працює лише в macOS, Windows Terminal&nbsp;— лише у Windows.</li>
+      </ul>
+
+      <h2 id="managers">SSH-клієнти та менеджери підключень: вони знають ваш парк</h2>
+      <p>Інструменти, на яких стандартизуються мережеві та Windows-команди, змінюються повільно, і почасти в цьому їхній сенс. <strong>PuTTY</strong> 0.83 (лютий 2025&nbsp;р.) додав постквантовий обмін ключами ML-KEM, а 0.84 (травень 2026&nbsp;р.) виправив віддалено спричинюване подвійне звільнення пам’яті (double-free) в обміні ключами RSA та ще дві незначні проблеми <a class="src" href="#s-putty">[9]</a>. <strong>SecureCRT</strong> 9.7 (грудень 2025&nbsp;р.) отримав знімки (snapshots), тобто збережені набори сесій разом із їхньою розкладкою, та облікові дані без імені користувача для enable-паролів Cisco <a class="src" href="#s-crt">[10]</a>. <strong>Termius</strong> зберігає безкоштовний тариф Starter із локальним сховищем та розумним автодоповненням; синхронізація між пристроями починається з тарифу Pro за $10 на місяць у разі оплати за рік <a class="src" href="#s-termius">[11]</a>.</p>
+      <p>Royal TS, Remote Desktop Manager, mRemoteNG і Xshell доповнюють групу; їхні платформи й ціни&nbsp;— на нашій <a href="/uk/alternatives">сторінці порівняння</a>. Одне зауваження щодо супроводу: останній реліз mRemoteNG, позначений на GitHub як стабільний, вийшов у 2019&nbsp;році, а збірки 2026&nbsp;року публікуються як пре-релізи <a class="src" href="#s-gh">[3]</a>.</p>
+      <ul>
+        <li><strong>Сильні сторони:</strong> тисячі сесій, облікові дані, jump-хости, скрипти, serial і Telnet для мережевого обладнання, підтримка від постачальника.</li>
+        <li><strong>На що зважати:</strong> ціни за робоче місце, інструменти лише для Windows у змішаних командах, синхронізація та командні функції, що живуть у хмарі постачальника.</li>
+      </ul>
+
+      <h2 id="workstations">Комбайни «все в одному»: одне вікно для всього</h2>
+      <p><strong>MobaXterm</strong> досі є еталоном у Windows. Версія 26.5 (вересень 2026&nbsp;р.) додала перенаправлення WebAuthn для RDP і перевірку того, що вбудовані інструменти не змінено, перед їх розпакуванням; 26.6 (жовтень 2026&nbsp;р.) принесла новий 64-бітний рушій RDP <a class="src" href="#s-moba">[12]</a>. Безкоштовна редакція Home обмежує кількість сесій і тунелів; Professional оплачується за кожного користувача <a class="src" href="#s-moba">[12]</a>.</p>
+      <p data-i18n="fact"><strong>Tabby</strong> (MIT, Electron)&nbsp;— популярний кросплатформний варіант; у жовтні 2026&nbsp;р. вийшла v1.0.238. У травні 2026&nbsp;р. проєкт опублікував один критичний бюлетень безпеки та кілька бюлетенів високого рівня небезпеки: посилання <code>tabby://</code> могло запускати команди, відображений вивід міг запустити ZMODEM, а імена перетягнутих файлів могли впроваджувати shell-команди; виправлення увійшли у версії від 1.0.232 до 1.0.234. У липні з’явився ще обхід шляху (path traversal) в SFTP під Windows <a class="src" href="#s-tabby">[13]</a>. <strong>electerm</strong> (MIT) випускає релізи майже щотижня, 6.0.6 вийшла 1&nbsp;грудня 2026&nbsp;р. <a class="src" href="#s-gh">[3]</a>. <strong>WindTerm</strong> безкоштовний, його код частково відкритий; останній реліз, 2.7.0, вийшов у березні 2025&nbsp;р. <a class="src" href="#s-gh">[3]</a>.</p>
+      <ul>
+        <li><strong>Сильні сторони:</strong> щоденна суміш SSH, SFTP, serial, Telnet та одного-двох віддалених робочих столів без перемикання між застосунками. Який вигляд має така суміш, показано в нашому <a href="/uk/docs/guides/network-engineer-ssh-serial-telnet">посібнику для мережевих інженерів</a>.</li>
+        <li><strong>На що зважати:</strong> функції&nbsp;— це поверхня атаки. Обробники URL, відкривання посилань, перетягування та протоколи передавання файлів обробляють дані, які контролює віддалений хост. Крім того, Electron-застосунки несуть із собою витрати пам’яті й час запуску браузерного рушія.</li>
+      </ul>
+
+      <h2 id="ai">Термінали зі штучним інтелектом: спершу агенти, потім термінал</h2>
+      <p data-i18n="fact"><strong>Warp</strong> відкрив код свого клієнта 28&nbsp;квітня 2026&nbsp;р. під ліцензією AGPL-3.0, а його UI-фреймворк&nbsp;— під MIT <a class="src" href="#s-warp-oss">[14]</a> <a class="src" href="#s-itsfoss">[15]</a>. Застосунок працює без входу в обліковий запис із листопада 2024&nbsp;р. <a class="src" href="#s-warp-login">[16]</a>. Тарифи тепер будуються навколо агентів: безкоштовний план Free не містить щомісячного використання агентів, але дозволяє підключити власні ключі до моделей, а платні тарифи починаються від $20 на місяць, у разі оплати за рік дешевше <a class="src" href="#s-warp-price">[17]</a>. <strong>Wave</strong> (Apache-2.0) не потребує облікового запису; його асистент може читати вивід термінала й за вашим схваленням редагувати файли, використовуючи ваші власні API-ключі або локальні моделі <a class="src" href="#s-wave">[18]</a>.</p>
+      <p>Цікава межа пролягає між штучним інтелектом як продуктом і як опцією. iTerm2 тримає такі функції в окремому плагіні, щоб дані термінала не можна було випадково надіслати мережею <a class="src" href="#s-iterm-ai">[19]</a>. Допомога потрібна не всім: користувач electerm запитав у завданні (issue), як вимкнути спливне вікно з підказками <a class="src" href="#s-electerm-ai">[22]</a>.</p>
+      <ul>
+        <li><strong>Сильні сторони:</strong> пояснення помилок, написання команд, виконання багатокрокових завдань на машині розробника.</li>
+        <li><strong>На що зважати:</strong> куди йде ваш вивід. На продакшн-хостах буфер прокручування містить адреси, імена користувачів, а іноді й секрети. Перевірте, який провайдер його бачить і чи можна повністю вимкнути цю функцію.</li>
+      </ul>
+
+      <h2 id="table">Інструменти пліч-о-пліч</h2>
+      <p data-i18n="fact">Версії, ліцензії та ціни наведено так, як їх опубліковано на дати, зазначені в <a href="#sources">джерелах</a>; ціни інструментів, що мають власну сторінку порівняння, взято з тієї сторінки. «У чому сильний» і «На що зважати»&nbsp;— наше прочитання цих фактів.</p>
+      <div data-i18n="fact" class="table-wrap" role="region" aria-label="Порівняння емуляторів термінала та SSH-клієнтів" tabindex="0">
+        <table class="stack">
+          <thead><tr><th scope="col">Інструмент</th><th scope="col">Вид</th><th scope="col">Платформи</th><th scope="col">Ліцензія та ціна</th><th scope="col">У чому сильний</th><th scope="col">На що зважати</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Ghostty</th><td data-label="Вид">Термінал</td><td data-label="Платформи">macOS, Linux, FreeBSD</td><td data-label="Ліцензія">Безкоштовно, MIT</td><td data-label="У чому сильний">Нативний інтерфейс, швидкість, графіка kitty</td><td data-label="На що зважати">Застосунок для Windows не планується; у Linux потрібен новий GTK</td></tr>
+            <tr><th scope="row">kitty</th><td data-label="Вид">Термінал</td><td data-label="Платформи">macOS, Linux</td><td data-label="Ліцензія">Безкоштовно, GPL-3.0</td><td data-label="У чому сильний">Протоколи графіки й клавіатури, скрипти</td><td data-label="На що зважати">Немає Windows</td></tr>
+            <tr><th scope="row">Alacritty</th><td data-label="Вид">Термінал</td><td data-label="Платформи">Windows, macOS, Linux, BSD</td><td data-label="Ліцензія">Безкоштовно, Apache-2.0</td><td data-label="У чому сильний">Мінімалізм і швидкість</td><td data-label="На що зважати">Вкладок і панелей немає навмисно</td></tr>
+            <tr><th scope="row">WezTerm</th><td data-label="Вид">Термінал і мультиплексор</td><td data-label="Платформи">Windows, macOS, Linux</td><td data-label="Ліцензія">Безкоштовно, MIT</td><td data-label="У чому сильний">Налаштування на Lua, вбудоване мультиплексування</td><td data-label="На що зважати">Немає релізів із тегом з лютого 2024&nbsp;р.</td></tr>
+            <tr><th scope="row">Windows Terminal</th><td data-label="Вид">Термінал</td><td data-label="Платформи">Windows</td><td data-label="Ліцензія">Безкоштовно, MIT</td><td data-label="У чому сильний">Типовий у Windows, PowerShell і WSL</td><td data-label="На що зважати">Профілі, а не список хостів</td></tr>
+            <tr><th scope="row">iTerm2</th><td data-label="Вид">Термінал</td><td data-label="Платформи">macOS</td><td data-label="Ліцензія">Безкоштовно, GPL-2.0</td><td data-label="У чому сильний">Інтеграція з tmux, глибока підтримка можливостей macOS</td><td data-label="На що зважати">Лише Mac</td></tr>
+            <tr><th scope="row"><a href="/uk/putty-alternative">PuTTY</a></th><td data-label="Вид">SSH-клієнт</td><td data-label="Платформи">Windows, Unix</td><td data-label="Ліцензія">Безкоштовно, MIT</td><td data-label="У чому сильний">Компактний, перевірений часом, serial і Telnet</td><td data-label="На що зважати">Немає вкладок і збережених паролів</td></tr>
+            <tr><th scope="row"><a href="/uk/securecrt-alternative">SecureCRT</a></th><td data-label="Вид">Менеджер підключень</td><td data-label="Платформи">Windows, macOS, Linux</td><td data-label="Ліцензія">Платно, від $119</td><td data-label="У чому сильний">Скрипти для мережевого обладнання, підтримка</td><td data-label="На що зважати">Ціна за користувача</td></tr>
+            <tr><th scope="row"><a href="/uk/termius-alternative">Termius</a></th><td data-label="Вид">SSH-клієнт</td><td data-label="Платформи">Десктоп і мобільні</td><td data-label="Ліцензія">Безкоштовний Starter; Pro $10/міс.</td><td data-label="У чому сильний">Ті самі хости на телефоні й ноутбуці</td><td data-label="На що зважати">Синхронізація й командні сховища платні, у їхній хмарі</td></tr>
+            <tr><th scope="row"><a href="/uk/mobaxterm-alternative">MobaXterm</a></th><td data-label="Вид">Усе в одному</td><td data-label="Платформи">Windows</td><td data-label="Ліцензія">Безкоштовна Home з обмеженнями; Professional платна</td><td data-label="У чому сильний">X11-сервер, RDP, SFTP та утиліти в одному вікні</td><td data-label="На що зважати">Лише Windows; обмеження редакції Home</td></tr>
+            <tr><th scope="row"><a href="/uk/tabby-alternative">Tabby</a></th><td data-label="Вид">Усе в одному</td><td data-label="Платформи">Windows, macOS, Linux, веб</td><td data-label="Ліцензія">Безкоштовно, MIT</td><td data-label="У чому сильний">Плагіни, теми, serial</td><td data-label="На що зважати">Вага Electron; бюлетені 2026&nbsp;р. (оновіться)</td></tr>
+            <tr><th scope="row"><a href="/uk/electerm-alternative">electerm</a></th><td data-label="Вид">Усе в одному</td><td data-label="Платформи">Windows, macOS, Linux, мобільні</td><td data-label="Ліцензія">Безкоштовно, MIT</td><td data-label="У чому сильний">Багато протоколів, часті релізи</td><td data-label="На що зважати">Вага Electron</td></tr>
+            <tr><th scope="row"><a href="/uk/windterm-alternative">WindTerm</a></th><td data-label="Вид">Усе в одному</td><td data-label="Платформи">Windows, macOS, Linux</td><td data-label="Ліцензія">Безкоштовно; код частково відкритий</td><td data-label="У чому сильний">Нативна швидкість, безкоштовно для компаній</td><td data-label="На що зважати">Немає релізів з березня 2025&nbsp;р.</td></tr>
+            <tr><th scope="row">Warp</th><td data-label="Вид">Термінал з агентами</td><td data-label="Платформи">macOS, Windows, Linux <a class="src" href="#s-warp-docs">[23]</a></td><td data-label="Ліцензія">Клієнт під AGPL-3.0; платні тарифи для агентів</td><td data-label="У чому сильний">Агенти й блоки команд</td><td data-label="На що зважати">Агенти працюють через платний сервіс або ваші ключі</td></tr>
+            <tr><th scope="row">Wave</th><td data-label="Вид">Термінал з агентами</td><td data-label="Платформи">macOS, Windows, Linux</td><td data-label="Ліцензія">Безкоштовно, Apache-2.0</td><td data-label="У чому сильний">Асистент з вашими ключами або локальними моделями</td><td data-label="На що зважати">Не розрахований на великі парки SSH-хостів</td></tr>
+            <tr><th scope="row">MyXterm</th><td data-label="Вид">Усе в одному</td><td data-label="Платформи">macOS, Windows, Linux</td><td data-label="Ліцензія">Безкоштовно, Apache-2.0, без облікового запису</td><td data-label="У чому сильний">Великі парки SSH-хостів, позначення продакшн-хостів</td><td data-label="На що зважати">Пре-альфа, непідписані попередні збірки</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p data-i18n="fact">Royal TS, Remote Desktop Manager, Xshell, mRemoteNG і Remmina разом із цінами порівняно на <a href="/uk/alternatives">сторінці альтернатив</a>.</p>
+
+      <h2 id="timeline">Що сталося у 2025 і 2026 роках</h2>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="tm2-title tm2-desc" viewBox="0 0 720 500" xmlns="http://www.w3.org/2000/svg">
+          <title id="tm2-title">Хронологія подій: термінали та SSH, 2025–2026</title>
+          <desc id="tm2-desc">З лютого 2025 до жовтня 2026 року: PuTTY 0.83 додає постквантовий обмін ключами; OpenSSH 10.0 робить його варіантом за замовчуванням; Microsoft припиняє підтримку застосунку Remote Desktop зі Store; Ghostty 1.2; Ubuntu 25.10 переходить на Ptyxis і лише Wayland; Ghostty переходить до некомерційного спонсора; SecureCRT 9.7; Ghostty 1.3; Warp відкриває код клієнта; бюлетені безпеки Tabby; виправлення безпеки в PuTTY 0.84; iTerm2 3.7; Windows Terminal 1.25; MobaXterm 26.6 з новим рушієм RDP; Ghostty 1.4 відмовляється від планів щодо Windows.</desc>
+          <line class="dg-line" x1="130" y1="20" x2="130" y2="484"/>
+          <text class="dg-head" x="20" y="26">2025</text>
+          <circle class="dg-ok" cx="130" cy="42" r="5"/><text class="dg-mono" x="118" y="46" text-anchor="end" data-i18n="skip">Feb</text><text x="146" y="46">PuTTY 0.83 додає постквантовий обмін ключами ML-KEM</text>
+          <circle class="dg-ok" cx="130" cy="70" r="5"/><text class="dg-mono" x="118" y="74" text-anchor="end" data-i18n="skip">Apr</text><text x="146" y="74">OpenSSH 10.0: гібридний постквантовий за замовчуванням, DSA вилучено</text>
+          <circle class="dg-warn" cx="130" cy="98" r="5"/><text class="dg-mono" x="118" y="102" text-anchor="end" data-i18n="skip">May</text><text x="146" y="102">Microsoft припиняє підтримку Remote Desktop зі Store</text>
+          <circle class="dg-ok" cx="130" cy="126" r="5"/><text class="dg-mono" x="118" y="130" text-anchor="end" data-i18n="skip">Sep</text><text x="146" y="130">Ghostty 1.2: палітра команд, FreeBSD</text>
+          <circle class="dg-ok" cx="130" cy="154" r="5"/><text class="dg-mono" x="118" y="158" text-anchor="end" data-i18n="skip">Oct</text><text x="146" y="158">Ubuntu 25.10: Ptyxis за замовчуванням, без сеансу GNOME на X11</text>
+          <circle class="dg-ok" cx="130" cy="182" r="5"/><text class="dg-mono" x="118" y="186" text-anchor="end" data-i18n="skip">Oct</text><text x="146" y="186">OpenSSH 10.1 попереджає про непостквантовий обмін ключами</text>
+          <circle class="dg-ok" cx="130" cy="210" r="5"/><text class="dg-mono" x="118" y="214" text-anchor="end" data-i18n="skip">Dec</text><text x="146" y="214">Ghostty переходить до некомерційного фіскального спонсора</text>
+          <circle class="dg-ok" cx="130" cy="238" r="5"/><text class="dg-mono" x="118" y="242" text-anchor="end" data-i18n="skip">Dec</text><text x="146" y="242">SecureCRT 9.7: знімки сесій та їхньої розкладки</text>
+          <text class="dg-head" x="20" y="276">2026</text>
+          <circle class="dg-ok" cx="130" cy="292" r="5"/><text class="dg-mono" x="118" y="296" text-anchor="end" data-i18n="skip">Mar</text><text x="146" y="296">Ghostty 1.3: пошук у буфері прокручування</text>
+          <circle class="dg-ok" cx="130" cy="320" r="5"/><text class="dg-mono" x="118" y="324" text-anchor="end" data-i18n="skip">Apr</text><text x="146" y="324">Warp відкриває код клієнта під AGPL-3.0</text>
+          <circle class="dg-warn" cx="130" cy="348" r="5"/><text class="dg-mono" x="118" y="352" text-anchor="end" data-i18n="skip">May</text><text x="146" y="352">Tabby: один критичний і кілька бюлетенів високого рівня</text>
+          <circle class="dg-warn" cx="130" cy="376" r="5"/><text class="dg-mono" x="118" y="380" text-anchor="end" data-i18n="skip">May</text><text x="146" y="380">PuTTY 0.84 виправляє double-free в обміні ключами RSA</text>
+          <circle class="dg-ok" cx="130" cy="404" r="5"/><text class="dg-mono" x="118" y="408" text-anchor="end" data-i18n="skip">Sep</text><text x="146" y="408">iTerm2 3.7: групи вкладок, застосунок-компаньйон для iOS</text>
+          <circle class="dg-ok" cx="130" cy="432" r="5"/><text class="dg-mono" x="118" y="436" text-anchor="end" data-i18n="skip">Oct</text><text x="146" y="436">Windows Terminal 1.25 стабільний; рушій RDP у MobaXterm 26.6</text>
+          <circle class="dg-warn" cx="130" cy="460" r="5"/><text class="dg-mono" x="118" y="464" text-anchor="end" data-i18n="skip">Oct</text><text x="146" y="464">Ghostty 1.4 відмовляється від планів щодо Windows</text>
+        </svg>
+        <figcaption>Пунктирні кружки позначають виправлення безпеки або те, що зникло; суцільні&nbsp;— нові можливості. Дати взято з приміток самих проєктів.</figcaption>
+      </figure>
+
+      <h2 id="trends">П’ять тенденцій, про які варто знати</h2>
+      <ol>
+        <li><strong>Постквантовий обмін ключами став нормою.</strong> OpenSSH 10.0 (квітень 2025&nbsp;р.) за замовчуванням використовує <code>mlkem768x25519-sha256</code> і вилучив DSA; 10.1 попереджає, коли з’єднання відкочується до обміну ключами без постквантового захисту <a class="src" href="#s-openssh">[20]</a>. Якщо ваш клієнт або старий комутатор не вміє його узгоджувати, ви почнете бачити це попередження.</li>
+        <li><strong>Нативний код виграє у швидкості, Electron&nbsp;— в охопленні.</strong> Ghostty (Zig), Alacritty і WezTerm (Rust) та клієнт Warp на Rust задають планку швидкості. Tabby і electerm показують, що дає Electron: одна кодова база на всіх платформах, плагіни й веб-версія ціною витрат пам’яті та більшої поверхні атаки.</li>
+        <li><strong>Функції термінала&nbsp;— це функції безпеки.</strong> Бюлетені Tabby 2026 року стосувалися обробників URL, відкривання посилань, перетягування та ZMODEM, а не самого SSH <a class="src" href="#s-tabby">[13]</a>. Усе, що перетворює віддалений вивід на дію, заслуговує на підтвердження.</li>
+        <li><strong>Знову важливо, кому належить код.</strong> Ghostty обрав некомерційного спонсора, щоб у майбутньому виключити раптову зміну правил гри <a class="src" href="#s-ghostty-np">[2]</a>. Warp пішов іншим шляхом: відкритий клієнт, платні хмарні агенти. Обидві моделі чесні; просто знайте, на яку з них ви погоджуєтеся.</li>
+        <li><strong>Wayland став стандартом у Linux.</strong> Ubuntu 25.10 вийшла з GNOME без сеансу X11 <a class="src" href="#s-ubuntu">[7]</a>, а у списку змін PuTTY 0.84 зазначено кращу підтримку Wayland <a class="src" href="#s-putty">[9]</a>. Інструментам, що покладаються на прийоми X11 для глобальних гарячих клавіш чи випадних вікон, потрібен інший спосіб.</li>
+      </ol>
+      <p>І ще про Windows: 27&nbsp;травня 2025&nbsp;р. Microsoft вивела з ужитку застосунок «Remote Desktop» зі Store на користь Windows App, а тим, хто підключається до власних ПК, порадила тим часом використовувати <code>mstsc</code> <a class="src" href="#s-msrdp">[21]</a>. Менеджери підключень, що запускають RDP, мають знати, який клієнт є в системі.</p>
+
+      <h2 id="myxterm">Місце MyXterm</h2>
+      <p data-i18n="fact">MyXterm&nbsp;— безкоштовний SSH-клієнт і менеджер підключень з відкритим вихідним кодом (Apache-2.0) для macOS, Windows і Linux, без облікового запису й без телеметрії. Він на стадії пре-альфа. <strong>Підписаного релізу немає. Непідписані попередні збірки для деяких платформ або збирання з вихідного коду.</strong></p>
+      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/hosts-dark.png" aria-label="Відкрити повне вікно: сторінка Hosts MyXterm із картками хостів, згрупованими за папками, з мітками PROD і STG."><img src="/assets/crops/hosts-detail.png" width="720" height="300" loading="lazy" decoding="async" alt="Сторінка Hosts MyXterm: картки хостів, згруповані за папками, у кожної адреса, ланцюжок переходів і мітка PROD або STG."></a><figcaption>Сторінка Hosts у MyXterm групує збережені сесії за папками й позначає середовище словами. Вигадані демонстраційні дані. <span class="view-hint">Відкрити повне вікно</span></figcaption></figure>
+      <p>Він стоїть у куті комбайнів і розрахований на тих, хто має сотні чи тисячі хостів і водночас хоче термінал, що відчувається нативним. Що працює сьогодні (кожен пункт&nbsp;— частково):</p>
+      <ul data-i18n="fact">
+        <li>Дерево сесій, розраховане на 10&nbsp;000+ записів, зі швидким пошуком <span class="st st-partial">частково</span> <span class="id">SESS-001</span>; імпорт із <code>~/.ssh/config</code>, MobaXterm, PuTTY і SecureCRT <span class="st st-partial">частково</span> <span class="id">SSH-011</span>.</li>
+        <li>Змінений ключ хоста&nbsp;— жорстка зупинка <span class="st st-partial">частково</span> <span class="id">SSH-008</span>; паролі зберігаються у сховищі ключів ОС <span class="st st-partial">частково</span> <span class="id">VAULT-001</span>.</li>
+        <li>SFTP поруч із терміналом <span class="st st-partial">частково</span> <span class="id">SFTP-001</span>; serial <span class="st st-partial">частково</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">частково</span> <span class="id">PROTO-001</span> і mosh <span class="st st-partial">частково</span> <span class="id">PROTO-002</span>; введення одразу в кілька сесій <span class="st st-partial">частково</span> <span class="id">AUTO-003</span>.</li>
+        <li>RDP і VNC відкриваються в системному клієнті <span class="st st-partial">частково</span> <span class="id">SESS-111</span>; вбудована вкладка RDP поки експериментальна <span class="st st-partial">частково</span> <span class="id">PROTO-003</span>.</li>
+      </ul>
+      <p data-i18n="fact">У чому він відстає: GPU-рендерер із відстеженням змінених областей поки лише <span class="st st-planned">заплановано</span> <span class="id">TERM-002</span>, тож швидкі термінали вище випереджають його в чистій швидкості відмальовування. Немає мобільного застосунку, спільного доступу для команд і системи плагінів. Експорт і резервне копіювання <span class="st st-planned">заплановано</span> <span class="id">SESS-007</span>. Необов’язковий локальний асистент на основі штучного інтелекту, за замовчуванням вимкнений, теж <span class="st st-planned">заплановано</span> <span class="id">AI-001</span>. Жодну функцію ще не перевірено на всіх платформах, а Windows і Linux перевіряються переважно в CI.</p>
+      <p>Якщо вам потрібен зрілий інструмент уже сьогодні, оберіть із таблиці вище. Якщо хочете стежити за MyXterm чи протестувати його, <a href="/uk/download">завантажте попередню збірку</a>, прочитайте, <a href="/uk/docs/guides/manage-many-ssh-sessions">як керувати сотнями SSH-сесій</a>, або подивіться, чим він відрізняється від <a href="/uk/mobaxterm-alternative">MobaXterm</a>, <a href="/uk/termius-alternative">Termius</a>, <a href="/uk/securecrt-alternative">SecureCRT</a> і <a href="/uk/tabby-alternative">Tabby</a>.</p>
+
+      <h2 id="faq">Поширені запитання</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-tm-1">
+        <h3 id="faq-tm-1">Який емулятор термінала швидший за інші у 2026 році?</h3>
+        <p>Чесної однозначної відповіді немає. Ghostty, kitty, Alacritty і WezTerm рендерять на GPU і достатньо швидкі, щоб вузьким місцем зазвичай були shell або мережа. Обирайте за платформою та функціями: Ghostty і kitty не працюють у Windows, в Alacritty немає вкладок, у WezTerm немає свіжого релізу з тегом.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-tm-2">
+        <h3 id="faq-tm-2">Чи потрібен SSH-клієнт, якщо я вже користуюся Ghostty або Windows Terminal?</h3>
+        <p>Для кількох десятків хостів ні: вистачить OpenSSH і доброго <code>~/.ssh/config</code>. Менеджер підключень починає окупатися, коли вам також потрібні SFTP, serial, Telnet чи RDP, коли ви хочете бачити на екрані позначку продакшн-хостів або ділитеся списком хостів із колегами.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-tm-3">
+        <h3 id="faq-tm-3">Чи є безкоштовний SSH-клієнт з SFTP і serial для Mac, Windows і Linux?</h3>
+        <p>Так. Tabby і electerm безкоштовні, поширюються за ліцензією MIT і вже вийшли в реліз; WindTerm безкоштовний, його код частково відкритий. MyXterm безкоштовний і з відкритим кодом (Apache-2.0), але перебуває на стадії пре-альфа, підписаного релізу поки немає.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-tm-4">
+        <h3 id="faq-tm-4">Чи надсилають термінали зі штучним інтелектом вивід мого термінала в хмару?</h3>
+        <p>Залежить від інструмента та його налаштувань. Агенти Warp працюють через його платні тарифи або ваші власні ключі до моделей; Wave працює з вашими ключами або локальною моделлю; iTerm2 тримає такі функції в окремому необов’язковому плагіні. Перш ніж використовувати асистента на продакшн-хостах, перевірте, який провайдер отримує текст.</p>
+      </section>
+
+      <h2 id="sources">Джерела</h2>
+      <p data-i18n="fact" class="small muted">Усі джерела прочитано 2&nbsp;грудня 2026&nbsp;р. Проєкти змінюють свої сторінки, ціни й ліцензії; перш ніж ухвалювати рішення, перевірте джерело. Статуси MyXterm узято з <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> того самого дня; <q>частково</q> означає, що функція працює в застосунку, але ще не відповідає всім критеріям приймання.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-ghostty">Примітки до релізів Ghostty 1.2.0, 1.3.0 і 1.4.0: <a href="https://ghostty.org/docs/install/release-notes/1-2-0">ghostty.org/docs/install/release-notes/1-2-0</a>, <a href="https://ghostty.org/docs/install/release-notes/1-3-0">1-3-0</a>, <a href="https://ghostty.org/docs/install/release-notes/1-4-0">1-4-0</a></li>
+        <li id="s-ghostty-np">Mitchell Hashimoto, «Ghostty is now non-profit», 3&nbsp;грудня 2025&nbsp;р.: <a href="https://mitchellh.com/writing/ghostty-non-profit">mitchellh.com/writing/ghostty-non-profit</a></li>
+        <li id="s-gh">Репозиторії, ліцензії та релізи kitty, Alacritty, WezTerm, electerm, WindTerm і mRemoteNG на GitHub: <a href="https://github.com/kovidgoyal/kitty/releases">kovidgoyal/kitty</a>, <a href="https://github.com/alacritty/alacritty">alacritty/alacritty</a>, <a href="https://github.com/wezterm/wezterm">wezterm/wezterm</a>, <a href="https://github.com/electerm/electerm/releases">electerm/electerm</a>, <a href="https://github.com/kingToolbox/WindTerm/releases">kingToolbox/WindTerm</a>, <a href="https://github.com/mRemoteNG/mRemoteNG/releases">mRemoteNG/mRemoteNG</a></li>
+        <li id="s-kitty">kitty, встановлення бінарної збірки: <a href="https://sw.kovidgoyal.net/kitty/binary/">sw.kovidgoyal.net/kitty/binary</a></li>
+        <li id="s-wt">Примітки до релізу Windows Terminal 1.25: <a href="https://github.com/microsoft/terminal/releases/tag/v1.25.2733.0">github.com/microsoft/terminal/releases/tag/v1.25.2733.0</a></li>
+        <li id="s-wt124">Реліз Windows Terminal Preview 1.24, 26&nbsp;серпня 2025&nbsp;р.: <a href="https://devblogs.microsoft.com/commandline/windows-terminal-preview-1-24-release/">devblogs.microsoft.com/commandline/windows-terminal-preview-1-24-release</a></li>
+        <li id="s-ubuntu">OMG! Ubuntu про нові функції Ubuntu 25.10: <a href="https://www.omgubuntu.co.uk/2025/10/ubuntu-25-10-new-features">omgubuntu.co.uk/2025/10/ubuntu-25-10-new-features</a></li>
+        <li id="s-iterm">Новини iTerm2: <a href="https://iterm2.com/news.html">iterm2.com/news.html</a></li>
+        <li id="s-putty">Список змін PuTTY (0.83, 0.84): <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/changes.html">chiark.greenend.org.uk/~sgtatham/putty/changes.html</a></li>
+        <li id="s-crt">VanDyke Software, пресреліз про SecureCRT 9.7, 9&nbsp;грудня 2025&nbsp;р.: <a href="https://www.vandyke.com/aboutus/news/pressreleases/securecrt/securecrt97.html">vandyke.com/aboutus/news/pressreleases/securecrt/securecrt97.html</a></li>
+        <li id="s-termius">Ціни Termius: <a href="https://termius.com/pricing">termius.com/pricing</a></li>
+        <li id="s-moba">Сторінка завантаження MobaXterm Home Edition і список змін: <a href="https://mobaxterm.mobatek.net/download-home-edition.html">mobaxterm.mobatek.net/download-home-edition.html</a>; редакції: <a href="https://mobaxterm.mobatek.net/download.html">mobaxterm.mobatek.net/download.html</a></li>
+        <li id="s-tabby">Бюлетені безпеки Tabby: <a href="https://github.com/Eugeny/tabby/security/advisories">github.com/Eugeny/tabby/security/advisories</a>; релізи: <a href="https://github.com/Eugeny/tabby/releases">github.com/Eugeny/tabby/releases</a></li>
+        <li id="s-warp-oss">Warp, «Warp is now open-source», 28&nbsp;квітня 2026&nbsp;р.: <a href="https://www.warp.dev/blog/warp-is-now-open-source">warp.dev/blog/warp-is-now-open-source</a></li>
+        <li id="s-itsfoss">It's FOSS про ліцензії Warp: <a href="https://itsfoss.com/news/warp-goes-open-source/">itsfoss.com/news/warp-goes-open-source</a></li>
+        <li id="s-warp-login">Warp, «Lifting the login requirement», 22&nbsp;листопада 2024&nbsp;р.: <a href="https://www.warp.dev/blog/lifting-login-requirement">warp.dev/blog/lifting-login-requirement</a></li>
+        <li id="s-warp-price">Ціни Warp: <a href="https://www.warp.dev/pricing">warp.dev/pricing</a></li>
+        <li id="s-wave">Репозиторій і README Wave Terminal: <a href="https://github.com/wavetermdev/waveterm">github.com/wavetermdev/waveterm</a></li>
+        <li id="s-iterm-ai">iTerm2, сторінка необов’язкового плагіна: <a href="https://iterm2.com/ai-plugin.html">iterm2.com</a></li>
+        <li id="s-openssh">Примітки до релізів OpenSSH (10.0, 10.1): <a href="https://www.openssh.org/releasenotes.html">openssh.org/releasenotes.html</a></li>
+        <li id="s-msrdp">Microsoft, «Windows App to replace Remote Desktop app for Windows»: <a href="https://techcommunity.microsoft.com/blog/windows-itpro-blog/windows-app-to-replace-remote-desktop-app-for-windows/4390893">techcommunity.microsoft.com/blog/windows-itpro-blog/windows-app-to-replace-remote-desktop-app-for-windows/4390893</a></li>
+        <li id="s-electerm-ai">Завдання (issue) electerm 3832, відкрите 9&nbsp;березня 2025&nbsp;р.: <a href="https://github.com/electerm/electerm/issues/3832">github.com/electerm/electerm/issues/3832</a></li>
+        <li id="s-warp-docs">Встановлення Warp і системні вимоги: <a href="https://docs.warp.dev/getting-started/readme/installation-and-setup">docs.warp.dev/getting-started/readme/installation-and-setup</a></li>
+      </ol>
+      <p class="updated">Оновлено <time datetime="2026-12-02">02.12.2026</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Безкоштовно й з відкритим кодом назавжди. Без облікових записів. Без телеметрії.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/uk/download">Завантажити</a></li>
+            <li><a href="/uk/docs/">Документація</a></li>
+            <li><a href="/uk/alternatives">Порівняння</a></li>
+            <li><a href="/uk/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/uk/docs/guides/">Посібники</a></li>
+            <li><a href="/uk/articles/">Статті</a></li>
+            <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
+            <li><a href="/uk/faq">FAQ</a></li>
+            <li><a href="/uk/news">Новини</a></li>
+            <li><a href="/uk/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/docs/security">Безпека</a></li>
+            <li><a href="/uk/privacy">Конфіденційність</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторій</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Завдання (issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обговорення</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релізи</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Політика безпеки</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Мова">
+          <h2 class="footer-h">Мова</h2>
+          <ul><li><a href="/articles/terminals-and-ssh-clients-2026" hreflang="en" lang="en">English</a></li><li><a href="/de/articles/terminals-and-ssh-clients-2026" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/articles/terminals-and-ssh-clients-2026" hreflang="es" lang="es">Español</a></li><li><a href="/fr/articles/terminals-and-ssh-clients-2026" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/articles/terminals-and-ssh-clients-2026" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/articles/terminals-and-ssh-clients-2026" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/articles/terminals-and-ssh-clients-2026" hreflang="uk" lang="uk" aria-current="true">Українська</a></li></ul>
+          <p class="small lang-credits">Цей переклад ще не перевірив носій мови&nbsp;— допоможіть покращити його на GitHub: <a href="/uk/docs/contributing#translations">як допомогти з перекладом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
+      <p>Ghostty, kitty, Alacritty, WezTerm, iTerm2, Windows Terminal, Ptyxis, Warp, Wave, PuTTY, SecureCRT, Termius, MobaXterm, Tabby, electerm, WindTerm, Royal TS, Remote Desktop Manager, mRemoteNG, Xshell, Remmina і Ubuntu&nbsp;— торговельні марки їхніх власників; MyXterm не пов’язаний із жодним із них, і жоден із них не схвалює й не спонсорує MyXterm. Їх згадано лише для опису сумісності та відмінностей.</p>
+      <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-12-02">02.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>
