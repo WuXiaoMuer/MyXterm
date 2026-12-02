@@ -24,9 +24,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir rc1 && cd rc1
-          gh run download 46939080882 -R "$GITHUB_REPOSITORY" -n myxterm-linux-x86_64-v0.1.0-rc.1.tar.gz -n MyXterm-0.1.0-rc.1-x86_64.AppImage -n SHA256SUMS
-          find . -type f | sort
-          find . -type f \( -name '*.tar.gz' -o -name '*.AppImage' -o -name SHA256SUMS \) -exec mv {} . \;
+          # The release uploads with archive: false, which gh run download cannot unpack; the API serves the raw file.
+          for a in 15639088379:myxterm-linux-x86_64-v0.1.0-rc.1.tar.gz 15638888473:MyXterm-0.1.0-rc.1-x86_64.AppImage 15638988448:SHA256SUMS; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/${a%%:*}/zip" > "${a#*:}"
+          done
+          ls -l
           grep -E 'linux-x86_64.*tar.gz|AppImage' SHA256SUMS | sha256sum -c -
       - name: Variant
         run: |
