@@ -25,9 +25,9 @@ use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
@@ -48,6 +48,10 @@ struct Cfg {
     out: PathBuf,
     sizes: Vec<(u16, u16)>,
     rounds: usize,
+    /// A shell command that prints the server's log (xrdp.log), read before and after each connection.
+    server_log: String,
+    /// Lowercase text that only a connection using the graphics pipeline logs.
+    gfx_mark: String,
 }
 
 fn cfg() -> Option<Cfg> {
@@ -81,7 +85,9 @@ fn cfg() -> Option<Cfg> {
         rounds: std::env::var("MYXTERM_RDP_BENCH_ROUNDS")
             .ok()
             .and_then(|r| r.parse().ok())
-            .unwrap_or(2),
+            .unwrap_or(3),
+        server_log: var("MYXTERM_RDP_BENCH_SERVER_LOG"),
+        gfx_mark: var("MYXTERM_RDP_BENCH_GFX_MARK").to_lowercase(),
     })
 }
 
@@ -92,6 +98,18 @@ struct Wire {
     port: u16,
     to_client: Arc<AtomicU64>,
     to_server: Arc<AtomicU64>,
+    /// Thread ids of the two pump threads: their CPU is subtracted from the app side's.
+    tids: Arc<Mutex<Vec<u32>>>,
+}
+
+/// This thread's id, from `/proc/thread-self` (`<pid>/task/<tid>`).
+fn thread_id() -> Option<u32> {
+    std::fs::read_link("/proc/thread-self")
+        .ok()?
+        .file_name()?
+        .to_str()?
+        .parse()
+        .ok()
 }
 
 fn relay(host: &str, port: u16) -> Wire {
@@ -101,6 +119,8 @@ fn relay(host: &str, port: u16) -> Wire {
     let to_server = Arc::new(AtomicU64::new(0));
     let upstream = format!("{host}:{port}");
     let (tc, ts) = (to_client.clone(), to_server.clone());
+    let tids = Arc::new(Mutex::new(Vec::new()));
+    let tids2 = tids.clone();
     std::thread::spawn(move || {
         let Ok((client, _)) = listener.accept() else {
             return;
@@ -109,7 +129,11 @@ fn relay(host: &str, port: u16) -> Wire {
         let _ = client.set_nodelay(true);
         let _ = server.set_nodelay(true);
         let pump = |mut from: TcpStream, mut to: TcpStream, n: Arc<AtomicU64>| {
+            let tids = tids2.clone();
             std::thread::spawn(move || {
+                if let Some(t) = thread_id() {
+                    tids.lock().unwrap_or_else(|p| p.into_inner()).push(t);
+                }
                 let mut buf = vec![0u8; 64 * 1024];
                 loop {
                     match from.read(&mut buf) {
@@ -138,6 +162,7 @@ fn relay(host: &str, port: u16) -> Wire {
         port: local,
         to_client,
         to_server,
+        tids,
     }
 }
 
@@ -145,7 +170,11 @@ fn relay(host: &str, port: u16) -> Wire {
 // /proc
 
 fn proc_cpu_ticks(pid: u32) -> u64 {
-    let Ok(s) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
+    stat_cpu_ticks(&format!("/proc/{pid}/stat"))
+}
+
+fn stat_cpu_ticks(path: &str) -> u64 {
+    let Ok(s) = std::fs::read_to_string(path) else {
         return 0;
     };
     // Fields after the parenthesised comm: state is field 3, utime 14, stime 15.
@@ -195,6 +224,10 @@ struct Conn {
     /// xrdp's connection process and the session's Xorg (those that appeared with this connection).
     server: Vec<u32>,
     size: (u16, u16),
+    fulls: std::cell::Cell<u64>,
+    since: Instant,
+    /// While measuring the idle phase: what was drawn, when (ms since connected), how much, how many rects.
+    trace: std::cell::RefCell<Option<Vec<String>>>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -212,8 +245,13 @@ struct Phase {
     secs: f64,
     to_client: u64,
     to_server: u64,
-    frames: u64,
+    /// UI wake-ups: one per `FrameEnd` the app had not yet looked at (the client coalesces until `poll`).
+    wakeups: u64,
     damage_px: u64,
+    /// How often the damage had collapsed to the whole desktop (more than the framebuffer's rect slots).
+    full_damage: u64,
+    /// Idle phase only: each draw.
+    trace: Vec<String>,
     helper_cpu: f64,
     app_cpu: f64,
     server_cpu: f64,
@@ -227,7 +265,15 @@ impl Conn {
             to_server: self.wire.to_server.load(Ordering::Relaxed),
             woken: self.woken.load(Ordering::Relaxed),
             helper: proc_cpu_ticks(self.pid),
-            app: proc_cpu_ticks(std::process::id()),
+            app: proc_cpu_ticks(std::process::id()).saturating_sub(
+                self.wire
+                    .tids
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .iter()
+                    .map(|t| stat_cpu_ticks(&format!("/proc/self/task/{t}/stat")))
+                    .sum(),
+            ),
             server: self.server.iter().map(|p| proc_cpu_ticks(*p)).sum(),
         }
     }
@@ -270,21 +316,41 @@ impl Conn {
     fn take_damage(&self) -> u64 {
         self.client.with_framebuffer(|fb| {
             let d = fb.take_damage();
-            if d.is_full() {
+            let px = if d.is_full() {
+                self.fulls.set(self.fulls.get() + 1);
                 u64::from(fb.width()) * u64::from(fb.height())
             } else {
                 d.rects()
                     .iter()
                     .map(|r| u64::from(r.w) * u64::from(r.h))
                     .sum()
+            };
+            if px > 0
+                && let Some(t) = self.trace.borrow_mut().as_mut()
+            {
+                t.push(format!(
+                    "{} ms: {px} px, {}",
+                    self.since.elapsed().as_millis(),
+                    if d.is_full() {
+                        "full (rect slots overflowed)".to_string()
+                    } else {
+                        format!("{} rects", d.rects().len())
+                    }
+                ));
             }
+            px
         })
     }
 
     fn measure(&self, name: &'static str, dur: Duration) -> Phase {
         let a = self.snap();
+        let fulls = self.fulls.get();
         let t = Instant::now();
+        if name == "idle" {
+            *self.trace.borrow_mut() = Some(Vec::new());
+        }
         let (events, px) = self.pump(dur);
+        let trace = self.trace.borrow_mut().take().unwrap_or_default();
         let secs = t.elapsed().as_secs_f64();
         let b = self.snap();
         let cpu = |x: u64, y: u64| (y.saturating_sub(x)) as f64 / USER_HZ / secs * 100.0;
@@ -294,8 +360,10 @@ impl Conn {
             to_client: b.to_client - a.to_client,
             to_server: b.to_server - a.to_server,
             // Every FrameEnd wakes the UI once; other events wake it too and are subtracted.
-            frames: (b.woken - a.woken).saturating_sub(events),
+            wakeups: (b.woken - a.woken).saturating_sub(events),
             damage_px: px,
+            full_damage: self.fulls.get() - fulls,
+            trace,
             helper_cpu: cpu(a.helper, b.helper),
             app_cpu: cpu(a.app, b.app),
             server_cpu: cpu(a.server, b.server),
@@ -398,6 +466,7 @@ fn request(
         username: user.to_string(),
         domain: String::new(),
         legacy_graphics: legacy,
+        clipboard: myxterm_rdp::proto::ClipboardMode::Off,
     }
 }
 
@@ -496,6 +565,9 @@ fn connect(cfg: &Cfg, user: &str, size: (u16, u16), pin: [u8; 32], legacy: bool)
         pid,
         server: Vec::new(),
         size,
+        fulls: std::cell::Cell::new(0),
+        since: Instant::now(),
+        trace: std::cell::RefCell::new(None),
     };
     // The session's desktop: wait for the first pixels, then for the drawing to stop.
     let end = Instant::now() + Duration::from_secs(60);
@@ -506,12 +578,24 @@ fn connect(cfg: &Cfg, user: &str, size: (u16, u16), pin: [u8; 32], legacy: bool)
             break;
         }
     }
-    conn.settle(Duration::from_secs(3), Duration::from_secs(30));
+    conn.settle(Duration::from_secs(5), Duration::from_secs(40));
     conn.server = server_pids()
         .into_iter()
         .filter(|p| !before.contains(p))
         .collect();
     conn
+}
+
+fn server_log(cfg: &Cfg) -> Vec<String> {
+    let out = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(&cfg.server_log)
+        .output()
+        .expect("run the server log command");
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::to_string)
+        .collect()
 }
 
 fn signal(cfg: &Cfg, user: &str, what: &str) {
@@ -520,8 +604,11 @@ fn signal(cfg: &Cfg, user: &str, what: &str) {
 
 struct Run {
     mode: &'static str,
+    requested: (u16, u16),
     size: (u16, u16),
     round: usize,
+    /// Lines of the server's log, written during this connection, that only the graphics pipeline logs.
+    gfx_lines: usize,
     phases: Vec<Phase>,
     latency_ms: Vec<f64>,
     helper_peak_kib: u64,
@@ -543,6 +630,7 @@ fn run_one(cfg: &Cfg, user: &str, size: (u16, u16), pin: [u8; 32], legacy: bool)
     for f in ["text", "video", "end"] {
         let _ = std::fs::remove_file(cfg.ctl.join(user).join(f));
     }
+    let log_before = server_log(cfg).len();
     let c = connect(cfg, user, size, pin, legacy);
     let mut phases = vec![c.measure("idle", IDLE)];
     let latency_ms = c.latency();
@@ -562,8 +650,17 @@ fn run_one(cfg: &Cfg, user: &str, size: (u16, u16), pin: [u8; 32], legacy: bool)
     signal(cfg, user, "end");
     c.client.disconnect();
     let _ = wait_for(&c.client, &c.wakes, 15, |u| matches!(u, Update::Exited(_)));
+    let log = server_log(cfg);
+    let gfx_lines = log
+        .get(log_before..)
+        .unwrap_or_default()
+        .iter()
+        .filter(|l| l.to_lowercase().contains(&cfg.gfx_mark))
+        .count();
     Run {
         mode: if legacy { "legacy" } else { "gfx" },
+        requested: size,
+        gfx_lines,
         size: c.size,
         round: 0,
         phases,
@@ -578,15 +675,18 @@ fn report(cfg: &Cfg, runs: &[Run]) {
     let mut jl = String::new();
     let _ = writeln!(
         md,
-        "| mode | desktop | round | phase | s | server→client KiB/s | client→server KiB/s | frames/s | damaged Mpx/s | \
+        "| mode | desktop | round | phase | s | server→client KiB/s | client→server KiB/s | UI wake-ups/s | damaged Mpx/s (merged rects) | full-desktop damage | \
          helper CPU % | app CPU % | server CPU % | helper RSS MiB |"
     );
-    let _ = writeln!(md, "|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+    let _ = writeln!(
+        md,
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
+    );
     for r in runs {
         for p in &r.phases {
             let _ = writeln!(
                 md,
-                "| {} | {}x{} | {} | {} | {:.1} | {:.1} | {:.1} | {:.1} | {:.2} | {:.1} | {:.1} | {:.1} | {:.1} |",
+                "| {} | {}x{} | {} | {} | {:.1} | {:.1} | {:.1} | {:.1} | {:.2} | {} | {:.1} | {:.1} | {:.1} | {:.1} |",
                 r.mode,
                 r.size.0,
                 r.size.1,
@@ -595,8 +695,9 @@ fn report(cfg: &Cfg, runs: &[Run]) {
                 p.secs,
                 p.to_client as f64 / 1024.0 / p.secs,
                 p.to_server as f64 / 1024.0 / p.secs,
-                p.frames as f64 / p.secs,
+                p.wakeups as f64 / p.secs,
                 p.damage_px as f64 / 1e6 / p.secs,
+                p.full_damage,
                 p.helper_cpu,
                 p.app_cpu,
                 p.server_cpu,
@@ -605,7 +706,7 @@ fn report(cfg: &Cfg, runs: &[Run]) {
             let _ = writeln!(
                 jl,
                 "{{\"mode\":\"{}\",\"width\":{},\"height\":{},\"round\":{},\"phase\":\"{}\",\"secs\":{:.3},\
-                 \"bytes_to_client\":{},\"bytes_to_server\":{},\"frames\":{},\"damage_px\":{},\
+                 \"bytes_to_client\":{},\"bytes_to_server\":{},\"wakeups\":{},\"damage_px\":{},\"full_damage\":{},\
                  \"helper_cpu_pct\":{:.3},\"app_cpu_pct\":{:.3},\"server_cpu_pct\":{:.3},\"helper_rss_kib\":{}}}",
                 r.mode,
                 r.size.0,
@@ -615,8 +716,9 @@ fn report(cfg: &Cfg, runs: &[Run]) {
                 p.secs,
                 p.to_client,
                 p.to_server,
-                p.frames,
+                p.wakeups,
                 p.damage_px,
+                p.full_damage,
                 p.helper_cpu,
                 p.app_cpu,
                 p.server_cpu,
@@ -626,13 +728,13 @@ fn report(cfg: &Cfg, runs: &[Run]) {
     }
     let _ = writeln!(
         md,
-        "\n| mode | desktop | round | key-to-echo median ms | p95 ms | echoes seen | helper peak RSS MiB | server pids |"
+        "\n| mode | desktop | round | key-to-echo median ms | p95 ms | echoes seen | helper peak RSS MiB | server pids | GFX log lines |"
     );
-    let _ = writeln!(md, "|---|---|---|---|---|---|---|---|");
+    let _ = writeln!(md, "|---|---|---|---|---|---|---|---|---|");
     for r in runs {
         let _ = writeln!(
             md,
-            "| {} | {}x{} | {} | {:.1} | {:.1} | {}/{} | {:.1} | {} |",
+            "| {} | {}x{} | {} | {:.1} | {:.1} | {}/{} | {:.1} | {} | {} |",
             r.mode,
             r.size.0,
             r.size.1,
@@ -642,7 +744,8 @@ fn report(cfg: &Cfg, runs: &[Run]) {
             r.latency_ms.len(),
             KEYS,
             r.helper_peak_kib as f64 / 1024.0,
-            r.server_pids
+            r.server_pids,
+            r.gfx_lines
         );
         let _ = writeln!(
             jl,
@@ -657,6 +760,23 @@ fn report(cfg: &Cfg, runs: &[Run]) {
                 .collect::<Vec<_>>()
                 .join(","),
             r.helper_peak_kib
+        );
+    }
+    let _ = writeln!(md, "\nDraws during the idle phase (ms since connected):\n");
+    for r in runs {
+        let idle = &r.phases[0];
+        let _ = writeln!(
+            md,
+            "- {} {}x{} round {}: {}",
+            r.mode,
+            r.size.0,
+            r.size.1,
+            r.round,
+            if idle.trace.is_empty() {
+                "none".to_string()
+            } else {
+                idle.trace.join("; ")
+            }
         );
     }
     std::fs::create_dir_all(&cfg.out).expect("out dir");
@@ -705,33 +825,60 @@ fn gfx_vs_legacy() {
     }
     report(&cfg, &runs);
 
-    // What must hold whatever the numbers: every connection drew, idle costs (next to) nothing, and the echo of a
-    // key press arrived.
+    // Gates (RDP_LAND_R1 L-4): what must hold whatever the ratios. Ratios and latency are reported, not gated.
+    let mut bad = Vec::new();
     for r in &runs {
-        let idle = &r.phases[0];
-        assert!(
-            idle.helper_cpu <= 2.0,
-            "{} {}x{}: helper CPU {:.2} % on a static desktop",
-            r.mode,
-            r.size.0,
-            r.size.1,
-            idle.helper_cpu
-        );
-        assert!(
-            r.latency_ms.len() >= KEYS * 9 / 10,
-            "{} {}x{}: only {} of {KEYS} key presses drew anything",
-            r.mode,
-            r.size.0,
-            r.size.1,
-            r.latency_ms.len()
-        );
-        let video = r.phases.iter().find(|p| p.name == "video").expect("video");
-        assert!(
-            video.frames > 0 && video.damage_px > 0,
-            "{} {}x{}: no frames during the video phase",
-            r.mode,
-            r.size.0,
-            r.size.1
-        );
+        let id = format!("{} {}x{} round {}", r.mode, r.size.0, r.size.1, r.round);
+        if r.size != r.requested {
+            bad.push(format!(
+                "{id}: asked for {}x{}, got {}x{}",
+                r.requested.0, r.requested.1, r.size.0, r.size.1
+            ));
+        }
+        // The path really taken: the graphics pipeline only when asked for, never with legacy graphics.
+        if (r.mode == "gfx") != (r.gfx_lines > 0) {
+            bad.push(format!(
+                "{id}: {} server log lines with {:?}",
+                r.gfx_lines, cfg.gfx_mark
+            ));
+        }
+        if r.server_pids == 0 {
+            bad.push(format!("{id}: no server processes found for the session"));
+        }
+        let phase = |n: &str| r.phases.iter().find(|p| p.name == n).expect("phase");
+        let idle = phase("idle");
+        // A static desktop: nothing drawn, and the helper at the tick floor (3 ticks in 10 s).
+        if idle.wakeups > 0 || idle.helper_cpu > 0.3 {
+            bad.push(format!(
+                "{id}: static desktop: {} wake-ups, helper CPU {:.2} %",
+                idle.wakeups, idle.helper_cpu
+            ));
+        }
+        if r.latency_ms.len() < KEYS * 9 / 10 {
+            bad.push(format!(
+                "{id}: only {} of {KEYS} key presses drew anything",
+                r.latency_ms.len()
+            ));
+        }
+        let video = phase("video");
+        if video.wakeups == 0 || video.damage_px == 0 {
+            bad.push(format!("{id}: nothing drawn during the video"));
+        }
+        let shown = phase("shown");
+        if shown.damage_px == 0 {
+            bad.push(format!("{id}: no repaint after the tab was shown again"));
+        }
+        // Half the helper's soft memory limit (512 MiB, alloc_cap.rs).
+        if r.helper_peak_kib > 256 * 1024 {
+            bad.push(format!(
+                "{id}: helper peak RSS {} MiB > 256 MiB",
+                r.helper_peak_kib / 1024
+            ));
+        }
     }
+    assert!(
+        bad.is_empty(),
+        "benchmark gates failed:\n{}",
+        bad.join("\n")
+    );
 }

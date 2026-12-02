@@ -1,0 +1,40 @@
+[2026-12-02T00:09:30.471+0000] [INFO ] client supports gfx protocol
+[2026-12-02T00:09:30.472+0000] [INFO ] xrdp_caps_process_codecs: RemoteFX(76772F12-BD72-4463-AFB3-B73C9C6F7886), codec id [3], properties len [41]
+[2026-12-02T00:09:30.478+0000] [INFO ] xrdp_egfx_create: error 0 channel_id 1
+[2026-12-02T00:09:30.478+0000] [INFO ] xrdp_mm_egfx_caps_advertise:
+[2026-12-02T00:09:30.479+0000] [INFO ] xrdp_mm_egfx_caps_advertise: xrdp_egfx_send_capsconfirm error 0 best_index 8
+[2026-12-02T00:09:30.480+0000] [INFO ] xrdp_egfx_reset_graphics:
+[2026-12-02T00:09:30.480+0000] [INFO ] xrdp_egfx_reset_graphics: width 3840 height 2160 monitorcount 1
+[2026-12-02T00:09:30.480+0000] [INFO ] xrdp_encoder_create: starting gfx rfx pro codec session
+[2026-12-02T00:09:30.480+0000] [INFO ] xrdp_mm_egfx_caps_advertise: egfx created.
+[2026-12-02T00:09:30.480+0000] [INFO ] xrdp_mm_egfx_caps_advertise: xrdp_egfx_send_reset_graphics error 0 monitorCount 0
+[2026-12-02T00:09:30.480+0000] [INFO ] xrdp_mm_egfx_create_surfaces: map surface_id 0 left 0 top 0 width 3840 height 2160
+[2026-12-02T00:09:30.480+0000] [INFO ] xrdp_mm_egfx_invalidate_wm_screen:
+[2026-12-02T00:10:37.295+0000] [INFO ] client supports gfx protocol
+[2026-12-02T00:10:37.310+0000] [INFO ] xrdp_caps_process_codecs: RemoteFX(76772F12-BD72-4463-AFB3-B73C9C6F7886), codec id [3], properties len [41]
+[2026-12-02T00:10:37.358+0000] [INFO ] xrdp_egfx_create: error 0 channel_id 1
+[2026-12-02T00:10:37.360+0000] [INFO ] xrdp_mm_egfx_caps_advertise:
+[2026-12-02T00:10:37.372+0000] [INFO ] xrdp_mm_egfx_caps_advertise: xrdp_egfx_send_capsconfirm error 0 best_index 8
+[2026-12-02T00:10:37.373+0000] [INFO ] xrdp_egfx_reset_graphics:
+[2026-12-02T00:10:37.374+0000] [INFO ] xrdp_egfx_reset_graphics: width 1920 height 1080 monitorcount 1
+[2026-12-02T00:10:37.376+0000] [INFO ] xrdp_mm_egfx_caps_advertise: xrdp_egfx_send_reset_graphics error 0 monitorCount 0
+[2026-12-02T00:10:37.377+0000] [INFO ] xrdp_encoder_create: starting gfx rfx pro codec session
+[2026-12-02T00:10:37.377+0000] [INFO ] xrdp_mm_egfx_create_surfaces: map surface_id 0 left 0 top 0 width 1920 height 1080
+[2026-12-02T00:10:37.379+0000] [INFO ] xrdp_mm_egfx_invalidate_wm_screen:
+[2026-12-02T00:10:37.380+0000] [INFO ] xrdp_mm_egfx_caps_advertise: egfx created.
+[2026-12-02T00:11:43.357+0000] [INFO ] xrdp_caps_process_codecs: RemoteFX(76772F12-BD72-4463-AFB3-B73C9C6F7886), codec id [3], properties len [41]
+[2026-12-02T00:11:43.360+0000] [INFO ] xrdp_encoder_create: starting rfx codec session
+[2026-12-02T00:12:49.635+0000] [INFO ] client supports gfx protocol
+[2026-12-02T00:12:49.637+0000] [INFO ] xrdp_caps_process_codecs: RemoteFX(76772F12-BD72-4463-AFB3-B73C9C6F7886), codec id [3], properties len [41]
+[2026-12-02T00:12:49.642+0000] [INFO ] xrdp_egfx_create: error 0 channel_id 1
+[2026-12-02T00:12:49.644+0000] [INFO ] xrdp_mm_egfx_caps_advertise:
+[2026-12-02T00:12:49.645+0000] [INFO ] xrdp_mm_egfx_caps_advertise: xrdp_egfx_send_capsconfirm error 0 best_index 8
+[2026-12-02T00:12:49.646+0000] [INFO ] xrdp_egfx_reset_graphics:
+[2026-12-02T00:12:49.646+0000] [INFO ] xrdp_egfx_reset_graphics: width 3840 height 2160 monitorcount 1
+[2026-12-02T00:12:49.646+0000] [INFO ] xrdp_encoder_create: starting gfx rfx pro codec session
+[2026-12-02T00:12:49.646+0000] [INFO ] xrdp_mm_egfx_caps_advertise: egfx created.
+[2026-12-02T00:12:49.646+0000] [INFO ] xrdp_mm_egfx_caps_advertise: xrdp_egfx_send_reset_graphics error 0 monitorCount 0
+[2026-12-02T00:12:49.646+0000] [INFO ] xrdp_mm_egfx_create_surfaces: map surface_id 0 left 0 top 0 width 3840 height 2160
+[2026-12-02T00:12:49.646+0000] [INFO ] xrdp_mm_egfx_invalidate_wm_screen:
+[2026-12-02T00:13:55.280+0000] [INFO ] xrdp_caps_process_codecs: RemoteFX(76772F12-BD72-4463-AFB3-B73C9C6F7886), codec id [3], properties len [41]
+[2026-12-02T00:13:55.283+0000] [INFO ] xrdp_encoder_create: starting rfx codec session
