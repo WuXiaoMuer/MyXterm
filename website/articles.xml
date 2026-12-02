@@ -5,8 +5,16 @@
   <id>tag:myxterm.org,2026:articles</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/articles.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/articles/"/>
-  <updated>2026-12-01T00:00:00Z</updated>
+  <updated>2026-12-02T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
+  <entry>
+    <title>What is a connection manager? SSH, RDP and serial sessions in one place</title>
+    <id>tag:myxterm.org,2026-12-01:articles/what-is-a-connection-manager</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/articles/what-is-a-connection-manager"/>
+    <published>2026-12-01T00:00:00Z</published>
+    <updated>2026-12-02T00:00:00Z</updated>
+    <summary>A connection manager keeps servers, switches and Windows hosts in one inventory and opens each with the right protocol, user, jump host and credential.</summary>
+  </entry>
   <entry>
     <title>Why our Windows build didn&#x27;t start on a clean Windows</title>
     <id>tag:myxterm.org,2026-12-01:articles/windows-build-did-not-start</id>
@@ -14,14 +22,6 @@
     <published>2026-12-01T00:00:00Z</published>
     <updated>2026-12-01T00:00:00Z</updated>
     <summary>Our Windows download exited with 0xC0000135 on a clean Windows Server. How RUSTFLAGS overrode +crt-static, why CI missed it, and the check we added.</summary>
-  </entry>
-  <entry>
-    <title>What is a connection manager? SSH, RDP and serial sessions in one place</title>
-    <id>tag:myxterm.org,2026-12-01:articles/what-is-a-connection-manager</id>
-    <link rel="alternate" type="text/html" href="https://myxterm.org/articles/what-is-a-connection-manager"/>
-    <published>2026-12-01T00:00:00Z</published>
-    <updated>2026-12-01T00:00:00Z</updated>
-    <summary>A connection manager keeps servers, switches and Windows hosts in one inventory and opens each with the right protocol, user, jump host and credential.</summary>
   </entry>
   <entry>
     <title>&quot;MyXterm.app is damaged&quot;: what macOS actually checks</title>
