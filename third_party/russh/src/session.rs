@@ -1,3 +1,4 @@
+// Modified by the MyXterm project, 2026-12: consumer-driven window adjustment (WindowCredit); see MYXTERM_PATCH.md.
 // Copyright 2016 Pierre-Étienne Meunier
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -21,7 +22,7 @@ use std::time::Duration;
 
 use byteorder::{BigEndian, ByteOrder};
 use bytes::Bytes;
-use log::{debug, trace};
+use log::{debug, trace, warn};
 use ssh_encoding::Encode;
 use tokio::sync::oneshot;
 
@@ -308,6 +309,53 @@ impl Encrypted {
         self.byte(channel, msg::CHANNEL_CLOSE)?;
         self.channels.remove(&channel);
         Ok(())
+    }
+
+    /// MyXterm: consumer-driven mode. Debits the receive window for `len` payload bytes and sends nothing; the
+    /// window grows again only through [`Self::credit_window`]. Data beyond the window (a peer that ignores flow
+    /// control) leaves the window at zero; the application detects and handles that (it counts bytes itself).
+    pub(crate) fn consume_window(&mut self, channel: ChannelId, len: usize) {
+        if let Some(channel) = self.channels.get_mut(&channel) {
+            let len = u32::try_from(len).unwrap_or(u32::MAX);
+            channel.sender_window_size = channel.sender_window_size.saturating_sub(len);
+        }
+    }
+
+    /// MyXterm: returns `bytes` of receive window to the peer with one `CHANNEL_WINDOW_ADJUST`, clamped so the window
+    /// never exceeds `target`. A no-op (never an error) for an unknown, unconfirmed or closing channel and for zero.
+    /// Returns the bytes granted. With honest accounting the clamp never cuts: a credit refers to bytes debited on
+    /// receipt. A cut is counted in [`crate::window_credit_clamped_bytes`] and logged.
+    pub(crate) fn credit_window(
+        &mut self,
+        channel: ChannelId,
+        bytes: u32,
+        target: u32,
+    ) -> Result<u32, crate::Error> {
+        let Some(channel) = self.channels.get_mut(&channel) else {
+            return Ok(0);
+        };
+        if !channel.confirmed || channel.pending_close {
+            return Ok(0);
+        }
+        let grant = bytes.min(target.saturating_sub(channel.sender_window_size));
+        if grant < bytes {
+            let cut = bytes - grant;
+            crate::WINDOW_CREDIT_CLAMPED.fetch_add(u64::from(cut), std::sync::atomic::Ordering::Relaxed);
+            warn!(
+                "window credit for channel {} clamped by {cut} bytes (window {}, target {target})",
+                channel.sender_channel, channel.sender_window_size
+            );
+        }
+        if grant == 0 {
+            return Ok(0);
+        }
+        push_packet!(self.write, {
+            self.write.push(msg::CHANNEL_WINDOW_ADJUST);
+            channel.recipient_channel.encode(&mut self.write)?;
+            grant.encode(&mut self.write)?;
+        });
+        channel.sender_window_size += grant;
+        Ok(grant)
     }
 
     pub fn sender_window_size(&self, channel: ChannelId) -> usize {
@@ -1574,5 +1622,132 @@ mod tests {
         assert_eq!(channel.pending_data.back().unwrap().0.as_ref(), b"new");
         assert!(encrypted.write.is_empty());
         assert!(writer.buffer().buffer.is_empty());
+    }
+
+    // MyXterm: consumer-driven window (consume_window / credit_window).
+
+    fn adjusts(buf: &[u8]) -> Vec<(u32, u32)> {
+        let mut out = Vec::new();
+        let mut cursor = 0;
+        while cursor < buf.len() {
+            let len = BigEndian::read_u32(&buf[cursor..cursor + 4]) as usize;
+            let body = &buf[cursor + 4..cursor + 4 + len];
+            if body[0] == msg::CHANNEL_WINDOW_ADJUST {
+                out.push((
+                    BigEndian::read_u32(&body[1..5]),
+                    BigEndian::read_u32(&body[5..9]),
+                ));
+            }
+            cursor += 4 + len;
+        }
+        out
+    }
+
+    #[test]
+    fn consumer_mode_debits_without_sending_and_credits_exactly() {
+        let id = ChannelId(30);
+        let mut enc = test_encrypted();
+        enc.channels.insert(id, test_ready_channel(id, 77));
+        enc.consume_window(id, 1000);
+        assert_eq!(enc.channels[&id].sender_window_size, 24);
+        assert!(enc.write.is_empty(), "no WINDOW_ADJUST on receipt");
+        assert_eq!(enc.credit_window(id, 600, 1024).unwrap(), 600);
+        assert_eq!(enc.channels[&id].sender_window_size, 624);
+        assert_eq!(adjusts(&enc.write), vec![(77, 600)]);
+    }
+
+    #[test]
+    fn consumer_mode_clamps_to_target_and_sends_no_zero_adjust() {
+        let id = ChannelId(31);
+        let mut enc = test_encrypted();
+        enc.channels.insert(id, test_ready_channel(id, 78));
+        let before = crate::window_credit_clamped_bytes();
+        enc.consume_window(id, 100);
+        assert_eq!(enc.credit_window(id, 300, 1024).unwrap(), 100);
+        assert_eq!(enc.channels[&id].sender_window_size, 1024);
+        assert!(crate::window_credit_clamped_bytes() >= before + 200);
+        assert_eq!(enc.credit_window(id, 5, 1024).unwrap(), 0);
+        assert_eq!(enc.credit_window(id, 0, 1024).unwrap(), 0);
+        assert_eq!(adjusts(&enc.write), vec![(78, 100)]);
+    }
+
+    #[test]
+    fn consumer_mode_overrun_leaves_the_window_at_zero() {
+        let id = ChannelId(32);
+        let mut enc = test_encrypted();
+        enc.channels.insert(id, test_ready_channel(id, 79));
+        enc.consume_window(id, 5000);
+        assert_eq!(enc.channels[&id].sender_window_size, 0);
+    }
+
+    #[test]
+    fn consumer_mode_credit_is_a_no_op_for_unknown_unconfirmed_or_closing_channels() {
+        let mut enc = test_encrypted();
+        assert_eq!(enc.credit_window(ChannelId(99), 10, 1024).unwrap(), 0);
+        let a = ChannelId(33);
+        let mut unconfirmed = test_ready_channel(a, 80);
+        unconfirmed.confirmed = false;
+        unconfirmed.sender_window_size = 0;
+        enc.channels.insert(a, unconfirmed);
+        assert_eq!(enc.credit_window(a, 10, 1024).unwrap(), 0);
+        let b = ChannelId(34);
+        let mut closing = test_ready_channel(b, 81);
+        closing.pending_close = true;
+        closing.sender_window_size = 0;
+        enc.channels.insert(b, closing);
+        assert_eq!(enc.credit_window(b, 10, 1024).unwrap(), 0);
+        assert!(enc.write.is_empty());
+    }
+
+    /// Random interleavings of data (within and beyond the window) and credits never push the window above target,
+    /// and with honest credits (never more than was debited) the peer's view equals ours.
+    #[test]
+    fn consumer_mode_random_interleavings_stay_within_target() {
+        let id = ChannelId(35);
+        let target = 1024u32;
+        let mut seed = 0x2545_f491_4f6c_dd1du64;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for _ in 0..200 {
+            let mut enc = test_encrypted();
+            enc.channels.insert(id, test_ready_channel(id, 82));
+            // What the peer may still send: initial window + adjusts - sent.
+            let mut peer_window = u64::from(target);
+            let mut owed = 0u32; // debited, not yet credited
+            for _ in 0..500 {
+                let r = next();
+                if r % 2 == 0 {
+                    let len = (r >> 8) as usize % 1500;
+                    let honest = (len as u64) <= peer_window;
+                    enc.consume_window(id, len);
+                    if honest {
+                        peer_window -= len as u64;
+                        owed += len as u32;
+                    } else {
+                        peer_window = 0;
+                        owed = target - enc.channels[&id].sender_window_size;
+                    }
+                } else {
+                    let ask = if r % 3 == 0 {
+                        (r >> 8) as u32 % 3000
+                    } else {
+                        ((r >> 8) as u32 % (owed + 1)).min(owed)
+                    };
+                    enc.write.clear();
+                    let granted = enc.credit_window(id, ask, target).unwrap();
+                    owed = owed.saturating_sub(granted);
+                    peer_window += u64::from(granted);
+                    let sent: u32 = adjusts(&enc.write).iter().map(|a| a.1).sum();
+                    assert_eq!(sent, granted);
+                }
+                let w = enc.channels[&id].sender_window_size;
+                assert!(w <= target);
+                assert_eq!(u64::from(w), peer_window);
+            }
+        }
     }
 }

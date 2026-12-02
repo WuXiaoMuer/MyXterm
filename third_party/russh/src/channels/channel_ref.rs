@@ -1,3 +1,4 @@
+// Modified by the MyXterm project, 2026-12: consumer-driven window adjustment (WindowCredit); see MYXTERM_PATCH.md.
 use tokio::sync::mpsc::Sender;
 
 use super::WindowSizeRef;
@@ -16,6 +17,17 @@ impl ChannelRef {
         Self {
             sender,
             window_size: WindowSizeRef::new(0),
+        }
+    }
+
+    /// MyXterm: a channel whose [`super::WindowCredit`] wakes the client session `wake`.
+    pub(crate) fn with_credit_wake(
+        sender: Sender<ChannelMsg>,
+        wake: std::sync::Arc<tokio::sync::Notify>,
+    ) -> Self {
+        Self {
+            sender,
+            window_size: WindowSizeRef::with_credit_wake(0, Some(wake)),
         }
     }
 

@@ -1,3 +1,4 @@
+// Modified by the MyXterm project, 2026-12: consumer-driven window adjustment (WindowCredit); see MYXTERM_PATCH.md.
 // Copyright 2016 Pierre-Étienne Meunier
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -105,6 +106,8 @@ pub struct Session {
     ext_info_count: u8,
     /// USERAUTH_REQUESTs sent and not yet answered with success or failure
     pending_auth_requests: usize,
+    /// MyXterm: woken by `WindowCredit::consumed`; the session loop then sweeps the channels' credit.
+    credit_wake: Arc<tokio::sync::Notify>,
 }
 
 impl Drop for Session {
@@ -320,6 +323,7 @@ pub struct Handle<H: Handler> {
     join: russh_util::runtime::JoinHandle<Result<(), H::Error>>,
     channel_buffer_size: usize,
     agent_session_binding: Option<crate::keys::agent::AgentSessionBinding>,
+    credit_wake: Arc<tokio::sync::Notify>,
 }
 
 impl<H: Handler> Drop for Handle<H> {
@@ -844,7 +848,7 @@ impl<H: Handler> Handle<H> {
     /// `confirmed` field of the corresponding `Channel`.
     pub async fn channel_open_session(&self) -> Result<Channel<Msg>, crate::Error> {
         let (sender, receiver) = channel(self.channel_buffer_size);
-        let channel_ref = ChannelRef::new(sender);
+        let channel_ref = ChannelRef::with_credit_wake(sender, self.credit_wake.clone());
         let window_size_ref = channel_ref.window_size().clone();
 
         self.sender
@@ -862,7 +866,7 @@ impl<H: Handler> Handle<H> {
         originator_port: u32,
     ) -> Result<Channel<Msg>, crate::Error> {
         let (sender, receiver) = channel(self.channel_buffer_size);
-        let channel_ref = ChannelRef::new(sender);
+        let channel_ref = ChannelRef::with_credit_wake(sender, self.credit_wake.clone());
         let window_size_ref = channel_ref.window_size().clone();
 
         self.sender
@@ -893,7 +897,7 @@ impl<H: Handler> Handle<H> {
         originator_port: u32,
     ) -> Result<Channel<Msg>, crate::Error> {
         let (sender, receiver) = channel(self.channel_buffer_size);
-        let channel_ref = ChannelRef::new(sender);
+        let channel_ref = ChannelRef::with_credit_wake(sender, self.credit_wake.clone());
         let window_size_ref = channel_ref.window_size().clone();
 
         self.sender
@@ -915,7 +919,7 @@ impl<H: Handler> Handle<H> {
         socket_path: S,
     ) -> Result<Channel<Msg>, crate::Error> {
         let (sender, receiver) = channel(self.channel_buffer_size);
-        let channel_ref = ChannelRef::new(sender);
+        let channel_ref = ChannelRef::with_credit_wake(sender, self.credit_wake.clone());
         let window_size_ref = channel_ref.window_size().clone();
 
         self.sender
@@ -1258,6 +1262,7 @@ where
         session_sender,
     );
     session.begin_rekey()?;
+    let credit_wake = session.credit_wake.clone();
     let (kex_done_signal, kex_done_signal_rx) = oneshot::channel();
     let join = russh_util::runtime::spawn(session.run(stream, handler, Some(kex_done_signal)));
 
@@ -1278,6 +1283,7 @@ where
         join,
         channel_buffer_size,
         agent_session_binding,
+        credit_wake,
     })
 }
 
@@ -1337,6 +1343,7 @@ impl Session {
             server_sig_algs: None,
             ext_info_count: 0,
             pending_auth_requests: 0,
+            credit_wake: Arc::new(tokio::sync::Notify::new()),
         }
     }
 
@@ -1432,7 +1439,14 @@ impl Session {
             let rekey_timer =
                 crate::future_or_pending(self.rekey_time_remaining(), tokio::time::sleep);
             pin!(rekey_timer);
+            // MyXterm: consumer-driven window credit. Not gated on kex or pending data: WINDOW_ADJUST goes into
+            // `enc.write`, which `Encrypted::flush` holds back during a key exchange.
+            let consumer_window = self.common.config.consumer_window_adjust;
+            let credit_wake = self.credit_wake.clone();
             tokio::select! {
+                () = credit_wake.notified(), if consumer_window => {
+                    self.sweep_window_credit()?;
+                }
                 r = &mut reading => {
                     let (stream_read, mut buffer, mut opening_cipher) = match r {
                         Ok((_, stream_read, buffer, opening_cipher)) => (stream_read, buffer, opening_cipher),
@@ -1586,6 +1600,21 @@ impl Session {
         }
 
         result
+    }
+
+    /// MyXterm: sends WINDOW_ADJUST for the credit every channel's consumer has returned since the last sweep.
+    fn sweep_window_credit(&mut self) -> Result<(), crate::Error> {
+        let target = self.common.config.window_size;
+        let Some(enc) = self.common.encrypted.as_mut() else {
+            return Ok(());
+        };
+        for (id, chan) in &self.channels {
+            let bytes = chan.window_size().credit.take();
+            if bytes > 0 {
+                enc.credit_window(*id, bytes, target)?;
+            }
+        }
+        Ok(())
     }
 
     fn process_disconnect(
@@ -2785,6 +2814,17 @@ pub struct Config {
     pub gex: GexParams,
     /// If active, invoke `set_nodelay(true)` on the ssh socket; disabled by default (i.e. Nagle's algorithm is active).
     pub nodelay: bool,
+    /// MyXterm: consumer-driven flow control (RFC 4254 section 5.2). Off by default (upstream behaviour: a channel's
+    /// window is re-opened as soon as data arrives).
+    ///
+    /// When on, the window of **every** channel of this session is re-opened only by [`crate::WindowCredit::consumed`]
+    /// (from [`crate::Channel::window_credit`] / [`crate::ChannelWriteHalf::window_credit`]), so a consumer that stops
+    /// reading stops only its own channel's sender, and nothing is buffered beyond one window. The application must
+    /// credit the payload length of **every** `Data` and `ExtendedData` message it receives, including ones it
+    /// discards; anything it does not credit stays out of the window for good. russh's own readers
+    /// ([`crate::Channel::make_reader`], [`crate::Channel::into_stream`], [`crate::ChannelReadHalf::make_reader`]) do
+    /// **not** credit: with this flag on they stall after one window.
+    pub consumer_window_adjust: bool,
 }
 
 impl Default for Config {
@@ -2807,6 +2847,7 @@ impl Default for Config {
             anonymous: false,
             gex: Default::default(),
             nodelay: false,
+            consumer_window_adjust: false,
         }
     }
 }
