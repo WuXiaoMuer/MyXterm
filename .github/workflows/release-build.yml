@@ -175,8 +175,10 @@ jobs:
             "$LINUX_BUILD_IMAGE" bash -euo pipefail -c '
               dnf -y -q install dnf-plugins-core
               dnf config-manager --set-enabled crb
-              dnf -y -q install gcc gcc-c++ make cmake perl-core git pkgconf-pkg-config \
-                libxkbcommon-devel libxkbcommon-x11-devel libxcb-devel libX11-devel wayland-devel \
+              # tsflags= (empty) installs documentation too: the base image sets nodocs, and libxcb ships its COPYING
+              # as documentation, so without it the licence that goes with the bundled libxcb-xkb is missing.
+              dnf -y -q --setopt=tsflags= install gcc gcc-c++ make cmake perl-core git pkgconf-pkg-config \
+                libxkbcommon-devel libxkbcommon-x11-devel libxcb libxcb-devel libX11-devel wayland-devel \
                 fontconfig-devel freetype-devel
               git config --global --add safe.directory /src
               export PATH=/root/.cargo/bin:$PATH
@@ -186,7 +188,7 @@ jobs:
               # lacks (libxkbcommon-x11-0, libxcb-xkb1); the .deb and .rpm declare them instead. Licences go along.
               rm -rf target/bundle-libs && mkdir -p target/bundle-libs/licenses
               cp -L /usr/lib64/libxkbcommon-x11.so.0 /usr/lib64/libxcb-xkb.so.1 target/bundle-libs/
-              lic() { f=$(find /usr/share/licenses -ipath "*/$1*/*" -type f | sort | head -n1); [ -n "$f" ] || { echo "::error::no licence file for $1"; exit 1; }; echo "$f"; }
+              lic() { f=$(find /usr/share/licenses /usr/share/doc -ipath "*/$1*/*" -type f \( -iname "*copying*" -o -iname "*licen*" \) | sort | head -n1); [ -n "$f" ] || { echo "::error::no licence file for $1"; exit 1; }; echo "$f"; }
               cp -L "$(lic libxkbcommon)" target/bundle-libs/licenses/libxkbcommon-LICENSE
               cp -L "$(lic libxcb)" target/bundle-libs/licenses/libxcb-COPYING
             '
