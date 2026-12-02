@@ -2115,6 +2115,40 @@ severity = "high"
 status = "fixed"
 regression = "REG-064"
 
+[[regression]]
+id = "REG-066"
+title = "Scrolled-back view past the scrollback after a region scroll"
+expected = "Output that scrolls a region not starting at the top row while the view is scrolled back never leaves the view offset past the scrollback; frames, screen capture, prompt jumps, find and link lookups never index outside the grid."
+status = "passing"
+test = "myxterm-terminal: feed::tests::a_scroll_region_scrolling_while_scrolled_back_never_leaves_the_view_past_the_history; tests/view_bounds.rs (a_region_scroll_while_scrolled_back_leaves_every_view_read_inside_the_grid)"
+
+[[regression]]
+id = "REG-067"
+title = "Find next after a resize"
+expected = "Find next / previous after a resize or trimmed scrollback starts again from the bottom instead of using a match outside the grid."
+status = "passing"
+test = "myxterm-terminal: tests/view_bounds.rs (find_next_after_a_resize_starts_again_instead_of_reading_outside_the_grid)"
+
+[[bug]]
+id = "BUG-003"
+title = "Remote output could crash a frame while the view was scrolled back (alacritty 0.26 lets the view offset pass the scrollback when a scroll region not starting at the top scrolls)"
+source = "Differential frame test, perf/renderer-damage (upstream behaviour confirmed in a unit test; the panic reproduced in tests/view_bounds.rs on a real stream session, not by hand in the app)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-066"
+
+[[bug]]
+id = "BUG-004"
+title = "Find next (Enter in the find bar) after a resize could index outside the grid"
+source = "Differential frame test, perf/renderer-damage"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-067"
+
 # ---------- Found by the full review FULL_REVIEW_2026-12-02 (Group B, branch fix/atomic-stores) ----------
 
 [[regression]]
