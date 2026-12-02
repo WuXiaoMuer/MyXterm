@@ -869,11 +869,19 @@ pub fn tab_inventory(query: &str, tabs: &[TabRow]) -> (Vec<Item>, usize) {
 }
 
 /// The row Enter acts on right after the list changes (design review R3 P3). A tab, a command or a typed `user@host` is
-/// preselected; a saved host never is (UI_SPEC §5: Enter right after opening must never connect anywhere, and the
-/// first host can be PROD), so then nothing is selected and the footer says only "↓ Choose".
-pub fn preselect(items: &[Item]) -> Option<usize> {
+/// preselected. A saved host is preselected only when the typed filter narrowed the list to that one host and it is
+/// not PROD (S5.07: type a name, Enter opens it); otherwise nothing is selected and the footer says only "↓ Choose"
+/// (UI_SPEC §5: Enter right after opening must never connect anywhere, and Enter never opens a PROD host by itself).
+pub fn preselect(items: &[Item], query: &str, prod: &dyn Fn(&str) -> bool) -> Option<usize> {
     match items.first()? {
-        Item::Host(_) | Item::Workspace(_) | Item::Template(_) => None,
+        Item::Host(id) => {
+            let only_host = items
+                .iter()
+                .skip(1)
+                .all(|i| matches!(i, Item::Command(_) | Item::Connect(_)));
+            (!query.trim().is_empty() && only_host && !prod(id)).then_some(0)
+        }
+        Item::Workspace(_) | Item::Template(_) => None,
         Item::Tab(_) | Item::Command(_) | Item::Connect(_) => Some(0),
     }
 }
@@ -964,7 +972,7 @@ mod tests {
         let (found, _) = items("core", &src);
         assert_eq!(ids(&found, &[]), ["host:h1", "ws:w1", "tpl:t1"]);
         let (only_ws, _) = items_for_workspace_only("rack", &src);
-        assert_eq!(preselect(&only_ws), None);
+        assert_eq!(preselect(&only_ws, "", &|_| false), None);
         let (empty, _) = items("", &src);
         assert!(
             !empty
@@ -1039,7 +1047,7 @@ mod tests {
         let (none, n) = tab_inventory("zzzz", &tabs);
         assert!(none.is_empty() && n == 0);
         // Enter on the first row switches tabs; it never connects.
-        assert_eq!(preselect(&hit), Some(0));
+        assert_eq!(preselect(&hit, "x", &|_| false), Some(0));
     }
 
     #[test]
@@ -1088,7 +1096,11 @@ mod tests {
             ]
         );
         assert!(!ids(&got, &cmds).iter().any(|i| i.starts_with("a-imp")));
-        assert_eq!(preselect(&got), Some(0), "a tab first is preselected");
+        assert_eq!(
+            preselect(&got, "", &|_| false),
+            Some(0),
+            "a tab first is preselected"
+        );
     }
 
     #[test]
@@ -1115,7 +1127,7 @@ mod tests {
             ["host:b", "a-new", "a-local", "a-files", "a-settings"]
         );
         // A host first: nothing is preselected, Enter does nothing until the user chooses.
-        assert_eq!(preselect(&got), None);
+        assert_eq!(preselect(&got, "", &|_| false), None);
     }
 
     #[test]
@@ -1137,7 +1149,7 @@ mod tests {
         };
         let (got, _) = items("web07", &src);
         assert_eq!(got.first(), Some(&Item::Tab(1)));
-        assert_eq!(preselect(&got), Some(0));
+        assert_eq!(preselect(&got, "web07", &|_| false), Some(0));
         let (got, _) = items("ops@web", &src);
         assert!(got.contains(&Item::Tab(1)), "matched on the host");
         let (got, _) = items("prod", &src);
@@ -1168,7 +1180,7 @@ mod tests {
         ] {
             let (got, total) = items(q, &src);
             assert_eq!(got.first(), Some(&Item::Connect(q.to_string())), "{q}");
-            assert_eq!(preselect(&got), Some(0), "{q}");
+            assert_eq!(preselect(&got, q, &|_| false), Some(0), "{q}");
             assert!(total >= 1);
             let target = crate::connect::parse(q).expect(q);
             assert!(!target.host.is_empty(), "{q}");
@@ -1230,7 +1242,48 @@ mod tests {
         };
         let (got, _) = items("zzprod", &src);
         assert_eq!(got.first(), Some(&Item::Host("p".into())));
-        assert_eq!(preselect(&got), None);
+        let prod = |id: &str| id == "p";
+        assert_eq!(
+            preselect(&got, "zzprod", &prod),
+            None,
+            "PROD: never by Enter alone"
+        );
+    }
+
+    /// S5.07: a filter that leaves one saved (non-PROD) host selects it, so Enter opens it; two hosts, an empty box
+    /// or a PROD host keep "↓ Choose". Fails while hosts are never preselected.
+    #[test]
+    fn a_filter_down_to_one_host_preselects_it_unless_prod() {
+        let cmds = commands();
+        let entries = [
+            host("a", "web07", None, false),
+            host("b", "web08", None, false),
+            host("p", "db01", Some("prod"), false),
+        ];
+        let refs: Vec<&_> = entries.iter().collect();
+        let none = |_: &str| false;
+        let src = Sources {
+            tabs: &[],
+            hosts: &refs,
+            recent: &[],
+            cmds: &cmds,
+            hidden: &none,
+            workspaces: &[],
+        };
+        let prod = |id: &str| id == "p";
+        let (got, _) = items("web07", &src);
+        assert_eq!(got.first(), Some(&Item::Host("a".into())));
+        assert_eq!(preselect(&got, "web07", &prod), Some(0));
+        let (got, _) = items("web", &src);
+        assert!(got.iter().filter(|i| matches!(i, Item::Host(_))).count() > 1);
+        assert_eq!(
+            preselect(&got, "web", &prod),
+            None,
+            "two hosts: the user chooses"
+        );
+        let (got, _) = items("db01", &src);
+        assert_eq!(got.first(), Some(&Item::Host("p".into())));
+        assert_eq!(preselect(&got, "db01", &prod), None, "PROD");
     }
 
     #[test]

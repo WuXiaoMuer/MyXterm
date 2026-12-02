@@ -135,6 +135,17 @@ pub enum Why {
     TextDiffers,
     /// The address has user info (`good.com@evil.example`), an escaped host or an over-long authority.
     OddAuthority,
+    /// A web address found in the text (no OSC 8 link): the program didn't mark it as a link, so it is shown first.
+    PlainText,
+}
+
+/// The action for a web address found in a line's text (TERM-107, S3.08): what [`decide`] says, except that one it
+/// would open straight away is confirmed first, because nothing but the text vouches for it.
+pub fn decide_plain(url: &str, local: bool, hostname: &str) -> LinkAction {
+    match decide(url, url, local, hostname) {
+        LinkAction::Open => LinkAction::Confirm(Why::PlainText),
+        other => other,
+    }
 }
 
 /// Longest authority opened without a confirmation: it always fits the link plate whole.
@@ -564,5 +575,18 @@ mod tests {
         assert!(text_names_other_host("README.md", "github.com"));
         assert!(text_names_other_host("see bank.com now", "evil.test"));
         assert!(!text_names_other_host("github.com/org/repo", "github.com"));
+    }
+
+    /// S3.08: a plain web address is never opened by the click alone; odd ones keep their stronger reason.
+    #[test]
+    fn a_plain_web_address_is_confirmed_first() {
+        assert_eq!(
+            decide_plain("https://example.com/docs", false, "box"),
+            LinkAction::Confirm(Why::PlainText)
+        );
+        assert_eq!(
+            decide_plain("https://good.example@evil.example/", false, "box"),
+            LinkAction::Confirm(Why::OddAuthority)
+        );
     }
 }

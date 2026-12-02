@@ -184,7 +184,9 @@ fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-]", "alt-]"), NextPane, None),
         KeyBinding::new(k("cmd-[", "alt-["), PrevPane, None),
         KeyBinding::new(k("cmd-alt-i", "ctrl-shift-i"), ToggleMultiInput, None),
-        KeyBinding::new("shift-f10", SessionActions, None),
+        // Not in a terminal: there Shift+F10 is the program's key (ESC [21;2~, S14.02); the tab's menu stays on the tab
+        // itself, the tree and "Tab actions…" in the palette.
+        KeyBinding::new("shift-f10", SessionActions, Some("!Terminal")),
         // Rename the active tab from anywhere (owner test 2026-12-01: F2 is brightness on a Mac keyboard and belongs to
         // the remote program inside a terminal). Shift-qualified, so a terminal never loses a chord (UI_SPEC §6).
         KeyBinding::new(k("cmd-shift-r", "ctrl-shift-f2"), RenameTab, None),
@@ -309,8 +311,19 @@ fn menus(cx: &mut App) {
             .collect();
         menus.push(Menu::new(name).items(items));
     }
-    menus.push(Menu::new("Window").items([MenuItem::action("Minimize", Minimize)]));
+    menus.push(Menu::new("Window").items(window_menu()));
     cx.set_menus(menus);
+}
+
+/// The macOS Window menu: Minimize, then the tab order (S5.02: Move tab left/right were in the palette, the tab menu
+/// and on ⌘⇧←/→ only, because Edit is at its 12-row cap; the Window menu is where macOS apps keep tab commands).
+fn window_menu() -> Vec<MenuItem> {
+    vec![
+        MenuItem::action("Minimize", Minimize),
+        MenuItem::separator(),
+        MenuItem::action("Move Tab Left", MoveTabLeft),
+        MenuItem::action("Move Tab Right", MoveTabRight),
+    ]
 }
 
 /// Initial window size in logical px. `MYXTERM_WINDOW=WIDTHxHEIGHT` overrides it (used to check narrow-window layouts);
@@ -535,6 +548,55 @@ mod tests {
                 "ctrl-r"
             }
         ));
+    }
+
+    /// S14.02: inside a terminal no app shortcut takes Shift+F10 (or a bare F-key); on a tab or in the tree it opens
+    /// the menu. Fails while the binding has no context.
+    #[test]
+    fn shift_f10_belongs_to_the_terminal() {
+        use gpui::{KeyContext, Keystroke};
+        let ctx = |names: &[&str]| -> Vec<KeyContext> {
+            names
+                .iter()
+                .map(|n| KeyContext::parse(n).unwrap())
+                .collect()
+        };
+        let in_terminal = ctx(&["Workspace", "Terminal"]);
+        let on_tab = ctx(&["Workspace"]);
+        fn taken(typed: &'static str, at: &[KeyContext]) -> bool {
+            let ks = Keystroke::parse(typed).unwrap();
+            super::key_bindings().iter().any(|kb| {
+                kb.match_keystrokes(std::slice::from_ref(&ks)) == Some(false)
+                    && kb.predicate().is_none_or(|p| p.eval(at))
+            })
+        }
+        assert!(!taken("shift-f10", &in_terminal));
+        assert!(taken("shift-f10", &on_tab));
+        for f in [
+            "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12",
+        ] {
+            assert!(!taken(f, &in_terminal), "{f}");
+        }
+    }
+
+    /// S5.02: the menu bar offers Move tab left/right (fails while the Window menu holds only Minimize).
+    #[test]
+    fn the_window_menu_moves_tabs() {
+        let names: Vec<String> = super::window_menu()
+            .iter()
+            .filter_map(|m| match m {
+                gpui::MenuItem::Action { action, .. } => Some(action.name().to_string()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            names.iter().any(|n| n.ends_with("MoveTabLeft")),
+            "{names:?}"
+        );
+        assert!(
+            names.iter().any(|n| n.ends_with("MoveTabRight")),
+            "{names:?}"
+        );
     }
 
     #[test]

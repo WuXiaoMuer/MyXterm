@@ -34,6 +34,19 @@ pub enum RdpClient {
     System,
 }
 
+/// "Option as Meta" (S14.02): which Option (Alt) key sends ESC + key in a terminal instead of its composed character
+/// (Option+B: ESC b, not ∫). Off by default: Option then types the layout's characters (@, €, [ on many layouts).
+/// Left and Right are macOS only (the app can tell the sides apart there); elsewhere the setting is Off or Both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum OptionAsMeta {
+    #[default]
+    Off,
+    Left,
+    Right,
+    Both,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default)]
@@ -78,6 +91,9 @@ pub struct Settings {
     /// off deletes `last-session.toml`.
     #[serde(default)]
     pub restore_last_session: bool,
+    /// "Option as Meta" (macOS) / "Alt as Meta" (Windows, Linux) in terminals. Off by default.
+    #[serde(default)]
+    pub option_as_meta: OptionAsMeta,
     /// Restored and bulk-opened cold tabs that are eligible (no PROD, no startup command, saved sessions only) connect
     /// by themselves, a few at a time. Off by default; PROD never connects by itself.
     #[serde(default)]
@@ -281,6 +297,7 @@ impl Default for Settings {
             rdp_client: RdpClient::Builtin,
             rdp_clipboard: true,
             restore_last_session: false,
+            option_as_meta: OptionAsMeta::Off,
             connect_restored: false,
             open_many_cold: false,
         }

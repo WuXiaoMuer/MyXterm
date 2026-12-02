@@ -62,7 +62,8 @@ use command_bar::MENU_IDS;
 
 struct PaletteState {
     input: Entity<TextInput>,
-    /// The row Enter acts on. A tab, a command or a typed `user@host` first is preselected; a saved host never is
+    /// The row Enter acts on. A tab, a command or a typed `user@host` first is preselected; a saved host only when the
+    /// filter left just that one and it isn't PROD (S5.07); otherwise not
     /// (it can be PROD, and Enter right after opening must never connect anywhere: UI_SPEC §5, design review R3 P3).
     selected: Option<usize>,
     /// The open-tab list (the tab bar's "N open" button, APP_REVIEW_R1 #6): only tabs, all of them, in bar order.
@@ -334,6 +335,8 @@ pub struct Workspace {
     /// "RDP client" in Settings (PROTO-003): the built-in tab (default) or the system app; a session can override it.
     rdp_client: crate::app_settings::RdpClient,
     rdp_clipboard: bool,
+    /// "Option as Meta" in Settings (S14.02); the terminals read the app-wide copy in `terminal_view`.
+    pub(crate) option_as_meta: crate::app_settings::OptionAsMeta,
     /// Saved session id of each RDP tab (by view entity).
     rdp_ids: std::collections::HashMap<gpui::EntityId, String>,
     /// The pending close is a quit (⌘Q / Ctrl+Shift+Q with live sessions).
@@ -646,6 +649,10 @@ impl Workspace {
             rdp_clipboard: {
                 crate::rdp_view::set_clipboard_allowed(settings.rdp_clipboard);
                 settings.rdp_clipboard
+            },
+            option_as_meta: {
+                crate::terminal_view::set_option_as_meta(settings.option_as_meta);
+                settings.option_as_meta
             },
             rdp_ids: std::collections::HashMap::new(),
             palette: None,
@@ -5768,6 +5775,7 @@ impl Workspace {
             rdp_client: self.rdp_client,
             rdp_clipboard: self.rdp_clipboard,
             restore_last_session: self.restore_last,
+            option_as_meta: self.option_as_meta,
             connect_restored: self.connect_restored,
             open_many_cold: self.open_many_cold,
         };
@@ -6570,14 +6578,14 @@ impl Workspace {
             &input,
             |ws, input, _: &crate::text_input::InputEvent, cx| {
                 let q = input.read(cx).text();
-                let sel = crate::palette::preselect(&ws.palette_items(&q, cx).0);
+                let sel = ws.palette_preselect(&q, cx);
                 if let Some(p) = ws.palette.as_mut() {
                     p.selected = sel;
                 }
                 cx.notify();
             },
         ));
-        let selected = crate::palette::preselect(&self.palette_items(text, cx).0);
+        let selected = self.palette_preselect(text, cx);
         self.palette = Some(PaletteState {
             input,
             selected,
@@ -6585,6 +6593,16 @@ impl Workspace {
             session: self.selected.clone(),
         });
         cx.notify();
+    }
+
+    /// The row Enter acts on for `query` (`palette::preselect`): a lone saved host only when it is not PROD.
+    fn palette_preselect(&self, query: &str, cx: &App) -> Option<usize> {
+        let prod = |id: &str| {
+            self.entry_by_id(id).is_some_and(|e| {
+                env_style(e.environment.as_deref()).is_some_and(|(col, _)| col == color::PROD)
+            })
+        };
+        crate::palette::preselect(&self.palette_items(query, cx).0, query, &prod)
     }
 
     /// Ranked palette rows for `query` and the number that matched (see `palette::items`).
