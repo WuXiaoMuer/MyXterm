@@ -5,7 +5,6 @@ use crate::config::ConnectConfig;
 use crate::error::{Error, Result};
 use crate::forward::{self, ForwardHandle, LocalForward};
 use crate::x11::{self, InboundGate, X11Forwarding, X11Mode, X11Outcome};
-use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::runtime::Handle as Runtime;
@@ -20,7 +19,8 @@ pub struct ExecFailure {
 }
 
 /// The SFTP subsystem as a byte stream, for an SFTP client of the caller's choice (e.g. `russh_sftp`'s `SftpSession`).
-/// Pumped like every channel: a stalled SFTP reader closes this channel, never the transport.
+/// Pumped like every channel: a stalled SFTP reader pauses only this channel's sender (consumer-driven window), never
+/// the transport.
 pub type SftpStream = ChannelStream;
 
 /// Aborts a spawned task when dropped (an early return must not leave an xauth run behind).
@@ -61,7 +61,7 @@ pub async fn connect<B: Broker>(config: ConnectConfig, broker: Arc<B>) -> Result
         closed,
         rt,
         request_timeout: config.timeout,
-        byte_cap: config.channel_byte_cap,
+        limits: channel::Limits::of(&config),
         gate,
     })
 }
@@ -82,7 +82,7 @@ pub struct Connection {
     closed: ClosedTx,
     rt: Runtime,
     request_timeout: Duration,
-    byte_cap: usize,
+    limits: channel::Limits,
     /// Which server-opened channels are accepted (X11 grants).
     gate: Arc<InboundGate>,
 }
@@ -130,17 +130,29 @@ impl Connection {
         }
     }
 
-    async fn session_channel(&self) -> Result<russh::Channel<russh::client::Msg>> {
-        tokio::time::timeout(self.request_timeout, self.target().channel_open_session())
+    /// Test only: asks the target hop for a key re-exchange (FLOW_CONTROL_R3 S3).
+    #[cfg(feature = "test-fixture")]
+    #[doc(hidden)]
+    pub async fn test_rekey(&self) -> Result<()> {
+        self.target()
+            .rekey_soon()
+            .await
+            .map_err(|e| Error::Channel(e.to_string()))
+    }
+
+    /// A confirmed session channel, closed again if the caller drops it before handing it to a pump.
+    async fn session_channel(&self) -> Result<channel::Opening> {
+        let ch = tokio::time::timeout(self.request_timeout, self.target().channel_open_session())
             .await
             .map_err(|_| Error::Channel("session channel open timed out".into()))?
-            .map_err(|e| Error::Channel(e.to_string()))
+            .map_err(|e| Error::Channel(e.to_string()))?;
+        Ok(channel::Opening::new(ch, &self.rt))
     }
 
     /// Opens an interactive shell on a PTY.
     pub async fn open_shell(&self, pty: Pty) -> Result<Shell> {
         let mut ch = self.session_channel().await?;
-        let mut pending = VecDeque::new();
+        let mut pending = channel::Pending::default();
         ch.request_pty(true, &pty.term, pty.cols, pty.rows, 0, 0, &[])
             .await
             .map_err(|e| Error::Channel(e.to_string()))?;
@@ -149,7 +161,8 @@ impl Connection {
             .await
             .map_err(|e| Error::Channel(e.to_string()))?;
         channel::wait_reply(&mut ch, &mut pending, "shell", self.request_timeout).await?;
-        let (reader, writer) = channel::open_halves(ch, pending, self.byte_cap, &self.rt);
+        let (reader, writer) =
+            channel::open_halves(ch.into_inner(), pending, self.limits, &self.rt);
         Ok(Shell { reader, writer })
     }
 
@@ -167,7 +180,7 @@ impl Connection {
             AbortOnDrop(self.rt.spawn(async move { x11::prepare(&f).await }))
         };
         let mut ch = self.session_channel().await?;
-        let mut pending = VecDeque::new();
+        let mut pending = channel::Pending::default();
         ch.request_pty(true, &pty.term, pty.cols, pty.rows, 0, 0, &[])
             .await
             .map_err(|e| Error::Channel(e.to_string()))?;
@@ -221,7 +234,8 @@ impl Connection {
             let hook = g.end_hook();
             (hook, Box::new(g) as Box<dyn Send + Sync>)
         });
-        let (reader, writer) = channel::open_halves_with(ch, pending, self.byte_cap, end, &self.rt);
+        let (reader, writer) =
+            channel::open_halves_with(ch.into_inner(), pending, self.limits, end, &self.rt);
         Ok((Shell { reader, writer }, outcome))
     }
 
@@ -229,12 +243,13 @@ impl Connection {
     pub async fn exec<S: AsRef<str>>(&self, argv: &[S]) -> Result<Exec> {
         let command = channel::shell_quote(argv)?;
         let mut ch = self.session_channel().await?;
-        let mut pending = VecDeque::new();
+        let mut pending = channel::Pending::default();
         ch.exec(true, command)
             .await
             .map_err(|e| Error::Channel(e.to_string()))?;
         channel::wait_reply(&mut ch, &mut pending, "exec", self.request_timeout).await?;
-        let (reader, writer) = channel::open_halves(ch, pending, self.byte_cap, &self.rt);
+        let (reader, writer) =
+            channel::open_halves(ch.into_inner(), pending, self.limits, &self.rt);
         Ok(Exec { reader, writer })
     }
 
@@ -246,15 +261,15 @@ impl Connection {
             return Err(Error::Config("empty command or NUL in it".into()));
         }
         let mut ch = self.session_channel().await?;
-        let mut pending = VecDeque::new();
+        let mut pending = channel::Pending::default();
         ch.exec(true, command)
             .await
             .map_err(|e| Error::Channel(e.to_string()))?;
         channel::wait_reply(&mut ch, &mut pending, "exec", self.request_timeout).await?;
         Ok(ChannelStream::with_pending(
-            ch,
+            ch.into_inner(),
             pending,
-            self.byte_cap,
+            self.limits,
             &self.rt,
         ))
     }
@@ -277,7 +292,7 @@ impl Connection {
             .session_channel()
             .await
             .map_err(|error| ExecFailure { sent: false, error })?;
-        let mut pending = VecDeque::new();
+        let mut pending = channel::Pending::default();
         ch.exec(true, command.as_bytes().to_vec())
             .await
             .map_err(|e| ExecFailure {
@@ -291,7 +306,8 @@ impl Connection {
             }
             Err(error) => return Err(ExecFailure { sent: true, error }),
         }
-        let (reader, writer) = channel::open_halves(ch, pending, self.byte_cap, &self.rt);
+        let (reader, writer) =
+            channel::open_halves(ch.into_inner(), pending, self.limits, &self.rt);
         let _ = writer.eof().await;
         Ok(Exec { reader, writer })
     }
@@ -312,7 +328,7 @@ impl Connection {
         ch.request_subsystem(true, "sftp")
             .await
             .map_err(|e| Error::Channel(e.to_string()))?;
-        let mut pending = VecDeque::new();
+        let mut pending = channel::Pending::default();
         match channel::wait_reply(
             &mut ch,
             &mut pending,
@@ -334,7 +350,7 @@ impl Connection {
                 "the server sent data before the SFTP handshake".into(),
             ));
         }
-        Ok(ChannelStream::new(ch, self.byte_cap, &self.rt))
+        Ok(ChannelStream::new(ch.into_inner(), self.limits, &self.rt))
     }
 
     /// Opens SFTP and runs the protocol handshake with `russh_sftp`, bounded by the connection timeout.
@@ -358,7 +374,7 @@ impl Connection {
             stop: self.stop.subscribe(),
             closed: self.closed.subscribe(),
             open_timeout: self.request_timeout,
-            byte_cap: self.byte_cap,
+            limits: self.limits,
             rt: self.rt.clone(),
         })
         .await

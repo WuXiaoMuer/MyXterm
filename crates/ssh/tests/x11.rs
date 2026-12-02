@@ -492,10 +492,9 @@ async fn grant_ends_when_the_server_closes_the_shell() {
     drop(shell);
 }
 
-/// X11_R1 M4: a hostile server floods X11 channels. Unauthenticated ones close after the 48-byte check without
-/// ever reaching the X server; the ones past the per-shell cap are refused; an authenticated channel whose local X
-/// server stops reading is closed once its 4 MiB cap is reached instead of buffering without bound. The terminal on
-/// the same connection keeps working throughout.
+/// X11_R1 M4: a hostile server floods X11 channels. Unauthenticated ones close after the 48-byte check (or at the
+/// 64 KiB pre-authentication limit) without ever reaching the X server; the ones past the per-shell cap are refused.
+/// The terminal on the same connection keeps working throughout. (A stalled X server: see the next test.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn flooded_x11_channels_stay_bounded() {
     let s = server(false);
@@ -565,18 +564,23 @@ async fn flooded_x11_channels_stay_bounded() {
     drop(held);
 }
 
+/// F-COR-1: an authenticated X connection whose local X server stops reading stalls the remote X client through the
+/// SSH window (at most one window plus socket buffers in flight), instead of being closed; the shell keeps working;
+/// when the X server reads again, all of it arrives in order. Also: the X11 channel moves more than three windows.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn authenticated_channel_to_a_stalled_x_server_is_capped() {
+async fn authenticated_channel_to_a_stalled_x_server_stalls_the_client() {
     let s = server(false);
     let dir = tempfile::tempdir().unwrap();
-    // An X server that accepts and never reads.
+    // An X server that answers the connection setup, like a real one, then stops reading until told to.
     let sock = dir.path().join("stall:0");
     let listener = tokio::net::UnixListener::bind(&sock).unwrap();
-    let accepted = Arc::new(Mutex::new(Vec::new()));
-    let acc2 = accepted.clone();
+    let (acc_tx, acc_rx) = tokio::sync::oneshot::channel();
     let _stall = tokio::spawn(async move {
-        while let Ok((c, _)) = listener.accept().await {
-            acc2.lock().unwrap().push(c);
+        if let Ok((mut c, _)) = listener.accept().await {
+            let mut setup = [0u8; 48];
+            c.read_exact(&mut setup).await.unwrap();
+            c.write_all(b"X-OK").await.unwrap();
+            let _ = acc_tx.send(c);
         }
     });
     let display = XDisplay::parse(sock.to_str().unwrap(), Os::current()).unwrap();
@@ -591,34 +595,64 @@ async fn authenticated_channel_to_a_stalled_x_server_is_capped() {
     let fake = fake_cookie(&s);
     let ch = open_x11(&s).await.unwrap();
     let (mut rd, mut wr) = tokio::io::split(ch.into_stream());
-    // 64 MiB offered; the client must close the channel long before taking it all (cap 4 MiB + socket buffers).
-    let writer = tokio::spawn(async move {
-        let mut sent = 0usize;
-        let _ = wr.write_all(&client_packet(b'l', NAME, &fake)).await;
-        let chunk = vec![0x42u8; 256 * 1024];
-        while sent < 64 * 1024 * 1024 {
-            match tokio::time::timeout(Duration::from_secs(5), wr.write_all(&chunk)).await {
-                Ok(Ok(())) => sent += chunk.len(),
-                _ => break,
-            }
-        }
-        sent
-    });
-    let mut buf = [0u8; 64];
-    let r = tokio::time::timeout(Duration::from_secs(30), rd.read(&mut buf))
+    const TOTAL: usize = 16 * 1024 * 1024; // 8 windows
+    let sent = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let sent2 = sent.clone();
+    // A real X client sends the setup and waits for the server's answer before anything else.
+    wr.write_all(&client_packet(b'l', NAME, &fake))
         .await
-        .expect("the client closed the channel");
-    assert!(matches!(r, Ok(0) | Err(_)), "{r:?}");
-    let sent = writer.await.unwrap();
+        .unwrap();
+    let mut ok = [0u8; 4];
+    tokio::time::timeout(Duration::from_secs(10), rd.read_exact(&mut ok))
+        .await
+        .expect("the X server's setup answer")
+        .unwrap();
+    assert_eq!(&ok, b"X-OK");
+    let writer = tokio::spawn(async move {
+        let mut at = 0usize;
+        while at < TOTAL {
+            let n = (TOTAL - at).min(32 * 1024);
+            let block: Vec<u8> = (at..at + n).map(|i| pattern_byte(i as u64)).collect();
+            wr.write_all(&block).await.unwrap();
+            at += n;
+            sent2.store(at, std::sync::atomic::Ordering::SeqCst);
+        }
+        wr
+    });
+    let mut x = tokio::time::timeout(Duration::from_secs(10), acc_rx)
+        .await
+        .expect("the X connection was authenticated and reached the X server")
+        .unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let stalled = sent.load(std::sync::atomic::Ordering::SeqCst);
+    // One window plus what the local socket and the copy loop hold.
     assert!(
-        sent < 64 * 1024 * 1024,
-        "the channel was cut before 64 MiB went in ({sent} bytes)"
+        stalled <= myxterm_ssh::CHANNEL_WINDOW as usize + 1024 * 1024,
+        "the X client was not held back by the window ({stalled} bytes in)"
     );
-    assert_eq!(
-        accepted.lock().unwrap().len(),
-        1,
-        "it was authenticated and reached the X server"
+    // Not closed: nothing to read and no end of stream from the client side.
+    let mut buf = [0u8; 64];
+    assert!(
+        tokio::time::timeout(Duration::from_millis(300), rd.read(&mut buf))
+            .await
+            .is_err(),
+        "the client closed the stalled X channel"
     );
+    echo_works(&mut shell).await;
+
+    // The X server reads again: every byte in order.
+    let mut got = 0usize;
+    let mut chunk = vec![0u8; 64 * 1024];
+    while got < TOTAL {
+        let n = tokio::time::timeout(Duration::from_secs(30), x.read(&mut chunk))
+            .await
+            .expect("X data stalled after the server resumed reading")
+            .unwrap();
+        assert!(n > 0, "X stream ended at {got}");
+        check_pattern(got as u64, &chunk[..n]);
+        got += n;
+    }
+    drop(writer.await.unwrap());
     echo_works(&mut shell).await;
 }
 

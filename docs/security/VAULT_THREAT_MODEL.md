@@ -3,6 +3,9 @@
 Scope: the opt-in encrypted vault file (ADR-0008), format v1 ([`VAULT_FORMAT.md`](VAULT_FORMAT.md)), and the parts
 of the app that will create, unlock and write it. The OS keychain store (ADR-0003) is the comparison point.
 
+The application-wide model (servers, terminal output, transfers, imports, updates, PROD safety) is
+[`THREAT_MODEL.md`](THREAT_MODEL.md).
+
 Status legend: **done** = implemented and tested in `crates/vault-format` (phase 1) · **planned (phase N)** = designed,
 not built · **none** = no mitigation exists; stated so nobody assumes one.
 

@@ -7,6 +7,11 @@ This product includes or will include third-party software; their licenses and
 notices are listed in THIRD_PARTY_LICENSES.md and are shown in the application's
 About screen.
 
+This product includes a modified copy of russh (https://github.com/Eugeny/russh),
+Copyright 2016 Pierre-Étienne Meunier and the russh contributors, licensed under
+the Apache License, Version 2.0. The modifications are described in
+third_party/russh/MYXTERM_PATCH.md.
+
 MyXterm is an independent project. It is not affiliated with, endorsed by, or
 derived from Mobatek or MobaXterm. "MobaXterm" is a trademark of its owner and is
 used here only to describe compatibility (for example, importing sessions).
