@@ -2167,3 +2167,37 @@ verification = "confirmed"
 severity = "medium"
 status = "fixed"
 regression = "REG-070"
+
+[[regression]]
+id = "REG-071"
+title = "Decrypting a passphrase-protected key never stalls other SSH tabs"
+expected = "The bcrypt-pbkdf key-passphrase KDF runs on the SSH runtime's blocking pool (capped at 8 threads), never on one of its two workers: four sign-ins with a 400-round key at once leave another connection's shell echo p100 under 250 ms, and all four sign in."
+status = "passing"
+test = "myxterm-ssh: tests/review_r1.rs f_perf_4_key_passphrase_kdf_does_not_stall_other_connections"
+
+[[bug]]
+id = "BUG-008"
+title = "Signing in with a passphrase-protected key froze every built-in SSH tab for the KDF time (measured 6 s for four 400-round keys; two of the four sign-ins then timed out)"
+source = "Full review FULL_REVIEW_2026-12-02 F-PERF-4 (code reading, confirmed by test)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-071"
+
+[[regression]]
+id = "REG-072"
+title = "The control-socket directory is never chmodded through a planted link"
+expected = "A name in shared /tmp that is a symlink, a file or another user's directory is refused before anything is changed (the link's target keeps its mode); a new directory is created 0700; only a real directory we own is tightened."
+status = "passing"
+test = "myxterm-desktop: connect::tests::control_dir_never_chmods_through_a_planted_link"
+
+[[bug]]
+id = "BUG-009"
+title = "chmod 0700 of the control-socket directory followed a symlink another local user planted in /tmp"
+source = "Full review FULL_REVIEW_2026-12-02 F-SEC-5 (code reading)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-072"
