@@ -6,7 +6,8 @@
 //!   → install the grant in the connection's inbound gate → x11-req("MIT-MAGIC-COOKIE-1", hex(fake), screen) → shell
 //! server opens "x11" channel ──▶ ClientHandler::server_channel_open_x11 (sync: gate check, accept/reject, spawn)
 //!   task: read 12 + 36 bytes (10 s, 64 KiB channel cap) → fake cookie? → connect the local X server (5 s, peer uid
-//!   check on Unix sockets) → send the setup with the real cookie → copy both ways (4 MiB channel cap)
+//!   check on Unix sockets) → send the setup with the real cookie → copy both ways (consumer-driven SSH window: a stalled
+//!   X server stalls the X client; 4 MiB memory backstop)
 //! ```
 //!
 //! - **Default deny**: every server-initiated channel is refused on every hop, except `x11` on the target while a
@@ -29,7 +30,7 @@ pub use display::{Os, XDisplay, XTarget};
 use russh::Channel;
 use russh::client::Msg;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -101,10 +102,13 @@ impl std::fmt::Debug for X11Forwarding {
 pub const UNTRUSTED_LIFETIME: Duration = Duration::from_secs(20 * 60);
 /// Concurrent X connections per shell. Desktops rarely use more than 10–20.
 pub const MAX_CHANNELS: usize = 32;
-/// Channel byte cap until the cookie is checked (a real client sends 48 bytes and waits) (X11_R1 M4).
+/// Channel byte cap until the cookie is checked (a real client sends 48 bytes and waits) (X11_R1 M4). Passing it
+/// closes the channel with [`crate::ChannelCloseReason::X11PreAuthLimit`] before the X server sees a byte.
 pub const PRE_AUTH_CAP: usize = 64 * 1024;
-/// Channel byte cap once authenticated: a burst for a slow local X server.
-pub const AUTHED_CAP: usize = 4 * 1024 * 1024;
+/// Memory backstop once authenticated. A stalled local X server stalls the remote X client through the SSH window
+/// (one [`crate::channel::WINDOW`], 2 MiB, per X connection), so this is never reached by a client that respects the
+/// window: two windows. Real worst case per shell: `MAX_CHANNELS` x about 2 MiB = 64 MiB (FLOW_CONTROL_R1 S6).
+pub const AUTHED_CAP: usize = 2 * crate::channel::WINDOW as usize;
 const SETUP_TIMEOUT: Duration = Duration::from_secs(10);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -478,8 +482,15 @@ impl X11Grant {
         if self.revoke_after_accept {
             self.revoke();
         }
-        let cap = Arc::new(AtomicUsize::new(PRE_AUTH_CAP));
-        let stream = ChannelStream::with_cap(ch, cap.clone(), &self.rt);
+        let authed = Arc::new(AtomicBool::new(false));
+        let stream = ChannelStream::x11(
+            ch,
+            authed.clone(),
+            PRE_AUTH_CAP,
+            AUTHED_CAP,
+            crate::channel::WINDOW,
+            &self.rt,
+        );
         let g = self.clone();
         let Ok(mut t) = self.tasks.lock() else {
             return; // poisoned: dropping the stream closes the channel
@@ -491,10 +502,10 @@ impl X11Grant {
             drop(stream); // closes the (already confirmed) channel; see above
             return;
         }
-        t.spawn_on(async move { g.serve(stream, cap).await }, &self.rt);
+        t.spawn_on(async move { g.serve(stream, authed).await }, &self.rt);
     }
 
-    async fn serve(self: Arc<Self>, mut chan: ChannelStream, cap: Arc<AtomicUsize>) {
+    async fn serve(self: Arc<Self>, mut chan: ChannelStream, authed: Arc<AtomicBool>) {
         let checked = tokio::time::timeout(SETUP_TIMEOUT, async {
             let mut h = [0u8; setup::HEADER];
             chan.read_exact(&mut h).await.map_err(|_| "closed")?;
@@ -508,7 +519,7 @@ impl X11Grant {
         let Ok(Ok(hdr)) = checked else {
             return; // wrong cookie, malformed, or too slow: the channel closes, the X server never saw it
         };
-        cap.store(AUTHED_CAP, Ordering::Release);
+        authed.store(true, Ordering::Release);
         let mut local =
             match tokio::time::timeout(CONNECT_TIMEOUT, connect_local(&self.target)).await {
                 Ok(Ok(l)) => l,

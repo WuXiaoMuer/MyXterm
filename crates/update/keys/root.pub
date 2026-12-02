@@ -1,4 +1,4 @@
-# MyXterm root public key (minisign). NOT CONFIGURED YET.
-#
-# The root key signs only "the release key is now X" statements and is kept offline. The owner replaces this
-# comment with the two lines of the root key's `.pub` file. Steps: docs/release/UPDATE_KEYS.md
+# MyXterm root public key (minisign). Signs only release-key rotation statements; the secret key is kept offline.
+# Fingerprint: 753A77D291127F54. Steps: docs/release/UPDATE_KEYS.md
+untrusted comment: minisign public key 753A77D291127F54
+RWRUfxKR0nc6dYhuQVbMfK7R5M9FpLbFs0N0gDX/T/eeWrjRSkjzY+Mp

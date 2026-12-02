@@ -25,6 +25,7 @@ Components that are not Rust crates (full list and licence texts in the generate
 | Component | Licence | Where |
 |---|---|---|
 | JetBrains Mono 2.304 | SIL Open Font License 1.1 (`apps/desktop/assets/fonts/JetBrainsMono-OFL.txt`) | embedded in the program |
+| russh 0.65.4, modified copy in `third_party/russh` | Apache-2.0 (`third_party/russh/LICENSE.txt`; changes in `third_party/russh/MYXTERM_PATCH.md`) | linked into the program |
 | libxkbcommon-x11 | MIT | Linux portable archive and AppImage only |
 | libxcb-xkb | X11 (`packaging/licenses/libxcb-COPYING`) | Linux portable archive and AppImage only |
 

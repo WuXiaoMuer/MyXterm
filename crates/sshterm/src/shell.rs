@@ -331,11 +331,13 @@ impl Read for ShellRead {
                 }
                 Got::Event(Some(ChannelEvent::Eof)) => {}
                 Got::Event(None) => {
-                    if let Some(ChannelCloseReason::Overflow { cap }) = self.rx.close_reason() {
-                        return Err(io::Error::other(format!(
-                            "output arrived faster than it could be shown (more than {} MiB behind); the shell channel was closed",
-                            cap / (1024 * 1024)
-                        )));
+                    if let Some(why) = self
+                        .rx
+                        .close_reason()
+                        .as_ref()
+                        .and_then(ChannelCloseReason::describe)
+                    {
+                        return Err(io::Error::other(format!("shell: {why}")));
                     }
                     if let Some(e) = self.exit.take() {
                         return Err(io::Error::other(e));
