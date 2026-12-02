@@ -423,7 +423,8 @@ fn find_prompt<T>(t: &Term<T>, from: i32, older: bool) -> Option<i32> {
 /// Scrolls so the previous (`older`) or next prompt is the top row of the view. Returns whether the view moved.
 /// Without a later prompt, "next" returns to the live bottom.
 pub fn jump<T: EventListener>(t: &mut Term<T>, older: bool) -> bool {
-    let offset = t.grid().display_offset();
+    // Never past the history (see feed::clamp_display_offset).
+    let offset = t.grid().display_offset().min(t.grid().history_size());
     let top = -i32::try_from(offset).unwrap_or(0);
     let target = find_prompt(t, top, older);
     let new_offset = match target {
