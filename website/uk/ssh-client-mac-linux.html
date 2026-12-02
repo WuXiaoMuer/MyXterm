@@ -80,6 +80,9 @@
         <li>Використовуйте системний OpenSSH (ваші <code>~/.ssh/config</code>, агент і ключі працюють так само, як у терміналі) або вбудований SSH-рушій із входом прямо в панелі: пароль, keyboard-interactive і MFA, ключі, агент.</li>
         <li>Картка ключа хоста з відбитком під час першого підключення; змінений ключ хоста&nbsp;— жорстка зупинка.</li>
         <li>Jump-хости (ланцюжки ProxyJump), показані як ланцюжок переходів на картках хостів і в рядку стану.</li>
+        <li>Проксі SOCKS5, HTTP CONNECT і proxy-command перед першим переходом.</li>
+        <li>Переадресація X11, типово недовірена; MyXterm знаходить XQuartz на Mac і Xorg або XWayland у Linux.</li>
+        <li>Вкладка SSH-ключів: генерування ключів Ed25519, ECDSA або RSA, перегляд ключів агента, очищення відомих хостів і розгортання публічного ключа на хості.</li>
         <li>Повторне підключення в тій самій панелі після обриву, зі збереженим буфером прокручування.</li>
         <li>Сховище збережених сесій, розраховане на 10&nbsp;000+ хостів, з теками, середовищами (PROD, staging, лабораторія), обраним, пошуком та імпортом із <code>~/.ssh/config</code>, PuTTY, SecureCRT і MobaXterm (Royal&nbsp;TS заплановано).</li>
       </ul>
@@ -89,14 +92,16 @@
         <li>Панель Files відкривається на SSH-вкладках через те саме підключення: без повторного входу, і вона завжди показує хост, до якого прив’язана.</li>
         <li>Двопанельний Commander (цей комп’ютер і сервер) з клавішами Total Commander.</li>
         <li>Передавання з перевіркою: тимчасовий файл, атомарне перейменування й необов’язкова перевірка SHA-256, перш ніж передавання вважається завершеним; наявний файл ніколи не перезаписується мовчки.</li>
+        <li>SCP для маршрутизаторів і пристроїв без SFTP, а також ZMODEM (<code>sz</code>, <code>rz</code>) у терміналах SSH, Telnet і послідовного порту.</li>
       </ul>
 
       <h2 id="more">Термінал та інструменти</h2>
       <ul data-i18n="fact">
         <li>Термінал із рендерингом на GPU, вкладками й розділенням на панелі, ваші власні оболонки (zsh, bash, fish, nushell, pwsh), пошук у буфері прокручування та захист вставлення.</li>
+        <li>Журнал для кожної сесії окремо, Save output у файл, посилання в терміналі, що показують справжню адресу, і позначки команд для переходу між запрошеннями.</li>
         <li>SSH-тунелі (локальні, віддалені, SOCKS), які типово слухають на loopback-інтерфейсі.</li>
         <li>Serial-консолі з пресетами виробників мережевого обладнання, Telnet (позначений як незашифрований) і mosh.</li>
-        <li>RDP- і VNC-сесії відкриваються в системному клієнті (у Linux: Remmina, FreeRDP або <code>vncviewer</code>).</li>
+        <li>RDP- і VNC-сесії відкриваються в системному клієнті (у Linux: Remmina, FreeRDP або <code>vncviewer</code>); RDP у вкладці MyXterm експериментальний і типово вимкнений.</li>
         <li>Мережеві інструменти: ping, traceroute, DNS-запит, перевірка TCP-порту, Wake-on-LAN.</li>
       </ul>
       <p>Налаштовуєте великий список хостів? Прочитайте, <a href="/uk/docs/guides/manage-many-ssh-sessions">як керувати сотнями SSH- і RDP-сесій</a>, а для маршрутизаторів і комутаторів&nbsp;— <a href="/uk/docs/guides/network-engineer-ssh-serial-telnet">SSH, serial і Telnet для мережевих інженерів</a>.</p>
@@ -158,7 +163,7 @@
       <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
-      <p class="updated footer-updated">Оновлено <time datetime="2026-12-01">01.12.2026</time></p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-12-02">02.12.2026</time></p>
     </div>
   </footer>
 </body>

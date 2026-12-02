@@ -111,11 +111,11 @@
           <thead><tr><th scope="col">Файл</th><th scope="col">Що це</th><th scope="col">Оберіть, якщо</th></tr></thead>
           <tbody>
             <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.zip</code></td><td>Портативний .zip: усе зберігається в його власній папці; підходить для флешки; збережені паролі залишаються на цьому ПК. <code>myxterm.exe</code>, файл-позначка <code>MyXterm.portable</code>, файли ліцензій і примітка <code>UNSIGNED.txt</code>. Нічого не встановлюється.</td><td>Ви хочете спробувати, не маєте прав адміністратора або запускаєте з USB-накопичувача чи папки з інструментами.</td></tr>
-            <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.msi</code></td><td>Пакет Windows Installer: встановлює для всіх користувачів у <code>C:\Program Files\MyXterm</code> з ярликом у меню «Пуск» і оновлюється на місці.</td><td>Вам потрібен звичайний встановлений застосунок. Попередні збірки містять його починаючи з <code>preview-3c63417</code> (28.11.2026): встановлення для всього комп’ютера, без підпису, як і .zip.</td></tr>
+            <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.msi</code></td><td>Пакет Windows Installer: встановлює для всіх користувачів у <code>C:\Program Files\MyXterm</code> з ярликом у меню «Пуск» і оновлюється на місці.</td><td>Вам потрібен звичайний встановлений застосунок. Він є в кожній попередній збірці: встановлення для всього комп’ютера, без підпису, як і .zip.</td></tr>
           </tbody>
         </table>
       </div>
-      <p data-i18n="fact">Пакети для Microsoft Store і <code>winget</code> заплановано, щойно збірки будуть підписані.</p>
+      <p data-i18n="fact">Назву MyXterm зарезервовано в Microsoft Store, і робочий процес релізу збирає пакет для Store, але його ще не подано, тож у Store MyXterm поки немає. Пакет <code>winget</code> заплановано, щойно збірки будуть підписані.</p>
 
       <h2 id="install">Встановлення</h2>
       <h3>Портативний .zip</h3>
@@ -147,6 +147,7 @@
       <h2 id="data">Де зберігаються налаштування й дані</h2>
       <ul data-i18n="fact">
         <li><strong>Сесії, налаштування, тунелі й журнали сесій:</strong> для портативного .zip — папка <code>data</code> поруч із <code>myxterm.exe</code>; для .msi — <code>%APPDATA%\MyXterm</code> (наприклад, <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> і папка <code>logs</code>).</li>
+        <li><strong>Довірені SSH-хости:</strong> <code>%USERPROFILE%\.ssh\known_hosts</code>, той самий файл, що й у клієнта OpenSSH; портативний .zip зберігає власний у <code>data\ssh\known_hosts</code>.</li>
         <li><strong>Паролі та інші секрети:</strong> Диспетчер облікових даних Windows, як загальні облікові дані з іменами <code>org.myxterm.MyXterm/&lt;id&gt;</code>, збережені для вашого користувача лише на цьому комп’ютері (вони не переміщуються разом із доменним профілем). Імена ніколи не містять імен хостів. Резервного зберігання у файлі немає.</li>
         <li>Сама програма: папка, яку ви розпакували, або <code>C:\Program Files\MyXterm</code> для .msi.</li>
       </ul>
@@ -177,15 +178,16 @@ cargo run --release -p myxterm-desktop</code></pre>
         <li><strong>Сполучення клавіш:</strong> звичайні <kbd>Ctrl</kbd>+літера належать оболонці, тому сполучення застосунку використовують <kbd>Ctrl+Shift</kbd>, як у Windows Terminal: <kbd>Ctrl+Shift+T</kbd> нова вкладка, <kbd>Ctrl+Shift+W</kbd> закрити вкладку, <kbd>Ctrl+Shift+K</kbd> палітра команд, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> копіювати й вставити (також <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Alt+Shift+=</kbd> розділити, <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd> перемкнути вкладку.</li>
         <li><strong>Локальні оболонки:</strong> типово PowerShell; у виборі оболонки також є PowerShell 7 і 5, cmd, Git Bash, MSYS2, Cygwin і дистрибутиви WSL. Локальні вкладки працюють через ConPTY.</li>
         <li><strong>SSH:</strong> нові SSH-сесії типово використовують вбудований SSH-рушій, бо клієнт OpenSSH, що постачається з Windows, не вміє ділити одне з’єднання між панелями. Системний OpenSSH (із <code>System32</code>) усе ще можна вибрати для окремої сесії.</li>
-        <li><strong>RDP і VNC:</strong> MyXterm поки не має вбудованого переглядача віддаленого робочого стола. RDP-сесії відкриваються в «Підключенні до віддаленого робочого стола» (<code>mstsc.exe</code>), а VNC-сесії — у TigerVNC, RealVNC, TightVNC або UltraVNC, якщо один із них встановлено. MyXterm ніколи не передає їм пароль; його запитує клієнт.</li>
+        <li><strong>RDP і VNC:</strong> RDP-сесії відкриваються в «Підключенні до віддаленого робочого стола» (Remote Desktop Connection, <code>mstsc.exe</code>), а VNC-сесії&nbsp;— у TigerVNC, RealVNC, TightVNC або UltraVNC, якщо один із них встановлено. MyXterm ніколи не передає їм пароль; його запитує клієнт. RDP усередині вкладки MyXterm експериментальний і типово вимкнений (Settings, Remote desktop).</li>
         <li><strong>Секрети:</strong> Диспетчер облікових даних Windows (див. <a href="#data">Дані й налаштування</a>).</li>
       </ul>
 
       <h2 id="status">Чесно про стан на Windows</h2>
-      <p data-i18n="fact">MyXterm розробляють і щодня запускають на macOS (Apple silicon). На Windows станом на 28.11.2026:</p>
+      <p data-i18n="fact">MyXterm розробляють і щодня запускають на macOS (Apple silicon). На Windows станом на 02.12.2026:</p>
       <ul data-i18n="fact">
         <li>Зміни в коді на Rust збираються й тестуються в CI на Windows (форматування, лінтери, модульні тести, перевірка запуску).</li>
         <li>Непідписану попередню збірку вручну запустили на чистій віртуальній машині з Windows Server 2022. Перша не запустилася (їй був потрібен <code>VCRUNTIME140.dll</code>); після виправлення попередня збірка запустилася на сторінці Hosts, і локальна вкладка PowerShell працювала. SmartScreen показав попередження, як і очікувалося.</li>
+        <li>30 листопада <code>--self-check</code> портативної збірки пройшов 7 із 7 перевірок на цьому комп’ютері, зокрема запуск допоміжного процесу RDP і збереження, зчитування та видалення тестового запису в Диспетчері облікових даних (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md">журнал лабораторії</a>).</li>
         <li>Ще не перевірено вручну: SSH і RDP у збірці для Windows, інсталятор .msi (CI встановлює, запускає й видаляє його на машині збирання) і робочі станції з Windows 10 або 11.</li>
       </ul>
       <p data-i18n="fact">Відповідний запис — APP-102 у <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a>. Якщо щось не працює, будь ласка, <a href="https://github.com/adramelech/MyXterm/issues">створіть завдання (issue)</a>.</p>
@@ -264,7 +266,7 @@ cargo run --release -p myxterm-desktop</code></pre>
       <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
-      <p class="updated footer-updated">Оновлено <time datetime="2026-11-28">28.11.2026</time></p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-12-02">02.12.2026</time></p>
     </div>
   </footer>
 </body>

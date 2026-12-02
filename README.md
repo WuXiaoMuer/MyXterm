@@ -68,19 +68,31 @@ Each item works on macOS today. Most are partial against their full spec
 
 **Terminal**
 - GPU-rendered terminal, local shells (zsh, bash, fish, PowerShell, WSL detection), tabs and split panes.
+- A tab menu (rename, duplicate, disconnect but keep the tab, close other tabs, copy the SSH command); tabs reorder by
+  drag or by keys.
 - Scrollback search, a paste guard (always on for PROD), working-directory tracking, per-pane font zoom.
+- Links that programs print (OSC 8) show their real address before anything opens; command marks (OSC 133) jump
+  between prompts.
+- Session logging with per-session settings, Save output to a text or HTML file, output highlighting.
 
 **SSH**
 - System OpenSSH, or the built-in engine (russh) with in-pane sign-in: password, keyboard-interactive/MFA, keys, agent.
 - Host-key card with fingerprint; a changed key is a hard stop.
-- ProxyJump chains, `~/.ssh/config` import.
+- ProxyJump chains, SOCKS5 / HTTP CONNECT / proxy-command proxies, `~/.ssh/config` import.
+- X11 forwarding in both engines, untrusted by default; finds XQuartz, Xorg/XWayland, WSLg or VcXsrv.
+- An SSH keys tab: key list with fingerprints, Ed25519/ECDSA/RSA generation, the agent's keys, a known-hosts manager,
+  and deploying a public key to a host (like `ssh-copy-id`).
+- Remember this password: stored in the OS keychain only after the server accepted it (built-in engine, and system
+  ssh on macOS and Linux).
 - Reconnect bar: same pane, scrollback kept, honest about the lost process.
 
 **Files (SFTP)**
 - The Files dock opens by itself on SSH tabs, bound to the tab's own connection, never inferred from prompt text.
 - A two-panel **Commander** (local ⇄ remote, Total Commander style).
 - Verified transfers: temporary file plus atomic rename, SHA-256 check, success only after verification. Conflict
-  cards with apply-to-all.
+  cards with apply-to-all. Measured against OpenSSH in
+  [`docs/performance/SFTP_SCALE_2026-11-30.md`](docs/performance/SFTP_SCALE_2026-11-30.md).
+- SCP mode for devices without SFTP (single files by path), and ZMODEM (`sz` / `rz`) in SSH, Telnet and serial tabs.
 
 **Sessions**
 - A session store built for 10,000+ hosts: folders, environments (PROD / STG / LAB / custom), favourites, recent.
@@ -94,17 +106,21 @@ Each item works on macOS today. Most are partial against their full spec
 **More protocols and tools**
 - SSH tunnels (local / remote / SOCKS) with conflict detection. Listeners bind to loopback by default.
 - Serial consoles, Telnet (marked unencrypted), mosh.
-- RDP and VNC open in the system client, with no password on the command line.
+- Run command on hosts: one command on many SSH hosts with a preview, a canary host first and PROD last.
+- RDP and VNC open in the system client, with no password on the command line. RDP in a MyXterm tab is experimental
+  and off by default.
 - Network toolbox: ping, traceroute, DNS lookup, TCP port check, Wake-on-LAN.
-- FTP/FTPS: the protocol core is in (explicit TLS only, no downgrade, injection-safe). Commander integration is next.
+- FTP/FTPS: the protocol core and transfer engine are in (explicit TLS only, no downgrade, injection-safe); the app
+  integration is next.
 
 **App**
 - Dark, light and high-contrast themes.
 - A command bar that can be pinned or hidden, menus generated from one command table, a command palette.
 - Searchable settings, toasts, JetBrains Mono bundled.
+- An update check that is off until you agree; portable mode for the Windows `.zip` and the Linux `.tar.gz`.
 
-See the [roadmap](ROADMAP.md) for what's next: session logging, snippets, Run-on-N hosts, workspaces, signed update
-checks, installers.
+See the [roadmap](ROADMAP.md) for what's next: workspaces, snippets and macros, FTP/FTPS in the app, signed releases
+and signed update metadata.
 
 ## Build from source
 
