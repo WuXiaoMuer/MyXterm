@@ -3145,6 +3145,23 @@ acceptance = '''
 '''
 
 [[feature]]
+id = "TERM-124"
+name = "Copy on select and paste with a mouse button (PuTTY style), both opt-in"
+area = "terminal"
+tier = "P1"
+status = "implemented"
+test_status = "partial"
+mobaxterm = "both"
+source = "GitHub discussion #90"
+notes = "2026-12-02: Settings > Terminal > \"Copy on select\" (default off) and \"Paste with the mouse\" (Off / Right click / Middle click / Both, default Off), app-wide atomics read by every terminal pane. Mouse paste calls the same paste_text as the Paste action (paste guard applies); PROD panes refuse it before the clipboard is read (UI_SPEC §5). Tests: copy_on_select_copies_only_when_turned_on_and_selecting, mouse_paste_follows_the_setting_and_is_refused_in_prod, mouse_paste_goes_through_the_guarded_paste_path, copy_on_select_and_mouse_paste_are_off_by_default_and_round_trip. Not tested: real mouse events in the running app on Windows and Linux; no X11 primary selection (the middle click pastes the clipboard)."
+acceptance = '''
+1. Both settings are off by default on every OS and round-trip through settings.toml. [all]
+2. With "Copy on select" on, a finished mouse selection is on the clipboard at button release; a plain click leaves the clipboard alone. [all]
+3. A mouse paste goes through the paste guard: multi-line or hidden-character text waits for Enter. [all]
+4. A mouse button never pastes into a PROD pane, whatever the setting (UI_SPEC §5). [all]
+'''
+
+[[feature]]
 id = "PROTO-108"
 name = "SPICE and X2Go sessions via external clients (structured args)"
 area = "protocols"
