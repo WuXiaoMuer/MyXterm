@@ -37,9 +37,5 @@ targets = [
 ignore-dev-dependencies = true
 ignore-build-dependencies = false
 
-# Licence texts come from the crate sources in Cargo.lock only: no lookups at clearlydefined.io, so the same lockfile
-# gives the same file.
-no-clearly-defined = true
-
 # MyXterm's own crates (`publish = false`, Apache-2.0, the LICENSE file in every package) are not third-party code.
 private = { ignore = true }

@@ -52,7 +52,7 @@ if ($SelfTest) {
       $sig = Get-AuthenticodeSignature $c
       if ($sig.Status -eq 'NotSigned' -or -not $sig.SignerCertificate) { throw "$c carries no signature after signing" }
       if ($sig.SignerCertificate.Thumbprint -ne $cert.Thumbprint) { throw "$c is signed by an unexpected certificate" }
-      if ($sig.Status -eq 'HashMismatch') { throw "$c: the signature does not match the file" }
+      if ($sig.Status -eq 'HashMismatch') { throw "${c}: the signature does not match the file" }
       Write-Output "self-test: $(Split-Path $c -Leaf) signed (status $($sig.Status): the test certificate is untrusted on purpose)"
     }
     foreach ($p in $paths) {
@@ -83,8 +83,8 @@ try {
   Sign-Files $cert.Thumbprint $paths $timestamp
   foreach ($p in $paths) {
     $sig = Get-AuthenticodeSignature $p
-    if ($sig.Status -ne 'Valid') { throw "$p: signature status is $($sig.Status) ($($sig.StatusMessage))" }
-    if (-not $sig.TimeStamperCertificate) { throw "$p: the signature has no timestamp" }
+    if ($sig.Status -ne 'Valid') { throw "${p}: signature status is $($sig.Status) ($($sig.StatusMessage))" }
+    if (-not $sig.TimeStamperCertificate) { throw "${p}: the signature has no timestamp" }
     Write-Output "signed: $(Split-Path $p -Leaf) (Valid, timestamped)"
   }
 } finally {
