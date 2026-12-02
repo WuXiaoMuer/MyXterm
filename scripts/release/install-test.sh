@@ -76,6 +76,9 @@ say "${PRETTY_NAME:-unknown distribution}: $kind $(basename "$new")${old:+ (upgr
 case "$kind" in
   deb)
     export DEBIAN_FRONTEND=noninteractive
+    # Ubuntu's container images tell dpkg to leave out /usr/share/doc; a normal system installs it, and the licence
+    # files live there. Install the way a normal system does.
+    rm -f /etc/dpkg/dpkg.cfg.d/excludes
     apt-get update -qq
     # Recommended packages (a Vulkan driver) are left out: nothing here opens a window, and Mesa is large.
     inst() { apt-get install -y -qq --no-install-recommends --allow-downgrades "$1" > /dev/null; }
