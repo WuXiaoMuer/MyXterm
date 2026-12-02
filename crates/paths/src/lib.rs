@@ -38,6 +38,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod crash;
 pub mod store;
 
 use std::ffi::OsString;

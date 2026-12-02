@@ -35,7 +35,7 @@ Verified features applicable per platform: macOS 0 · Windows 0 · Linux 0.
 
 | Total | Not implemented | Implemented | Passing | Failing | Not testable |
 |---|---|---|---|---|---|
-| 72 | 57 | 2 | 13 | 0 | 0 |
+| 72 | 56 | 2 | 14 | 0 | 0 |
 
 ### Defects (from `docs/bugs.toml`)
 
