@@ -43,6 +43,9 @@ pub use target::{Hop, Target};
 use std::sync::OnceLock;
 use tokio::runtime::Runtime;
 
+/// Threads in the SSH runtime's blocking pool (PERFORMANCE_BUDGET §7).
+pub const BLOCKING_THREADS: usize = 8;
+
 /// The process-wide runtime that carries every built-in-engine connection: two worker threads that park when idle, so
 /// 100 idle tabs cost no CPU and no thread per tab. A panicking task costs only its own connection.
 pub fn runtime() -> std::io::Result<&'static Runtime> {
@@ -50,6 +53,9 @@ pub fn runtime() -> std::io::Result<&'static Runtime> {
     RT.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
+            // PERFORMANCE_BUDGET §7: the blocking pool is capped at 8 (tokio's default is 512). It runs key-file
+            // reads, the key-passphrase KDF (F-PERF-4), known_hosts loads and keychain reads; more work queues.
+            .max_blocking_threads(BLOCKING_THREADS)
             .thread_name("myxterm-ssh")
             .enable_all()
             .build()

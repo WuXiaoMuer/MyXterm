@@ -1356,6 +1356,7 @@ async fn auth_key_file(
         // Missing or unreadable key files are skipped, as OpenSSH does for default identities.
         return Ok(Step::Continue);
     };
+    let text = Arc::new(text);
     let key: PrivateKey = match russh::keys::decode_secret_key(&text, None) {
         Ok(k) => k,
         Err(russh::keys::Error::KeyIsEncrypted) => {
@@ -1380,13 +1381,22 @@ async fn auth_key_file(
                         });
                     }
                 };
-                match russh::keys::decode_secret_key(&text, Some(pass.expose())) {
+                // bcrypt-pbkdf takes tens to hundreds of milliseconds (more with `-a 100`): never on a runtime
+                // worker, which carries every other SSH tab (F-PERF-4). The blocking pool is capped where the
+                // runtime is built.
+                let (t, p) = (text.clone(), pass);
+                let decoded = tokio::task::spawn_blocking(move || {
+                    let r = russh::keys::decode_secret_key(&t, Some(p.expose()));
+                    drop(p);
+                    r
+                })
+                .await;
+                match decoded.unwrap_or(Err(russh::keys::Error::KeyIsEncrypted)) {
                     Ok(k) => {
                         asker.outcome(PromptKindTag::KeyPassphrase, AuthOutcome::Accepted);
                         break k;
                     }
                     Err(_) => {
-                        drop(pass);
                         asker.outcome(PromptKindTag::KeyPassphrase, AuthOutcome::Rejected);
                         if asker.may_retry(PromptKindTag::KeyPassphrase, Some(path)) {
                             continue;

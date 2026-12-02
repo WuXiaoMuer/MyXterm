@@ -48,6 +48,21 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
    interim**: their inbound volume is chosen by the far end, so a legitimate bulk transfer to a slow local reader can be
    cut. The real fix is consumer-driven window adjustment in russh (send `WINDOW_ADJUST` when the consumer takes data);
    to be proposed upstream and carried as a pinned patch if needed, before TUN-001 uses the engine.
+   **Status 2026-12-02 (F-COR-1, design checked, not implemented).** The interim also carries X11 forwarding (4 MiB
+   cap), and the shell cap is reachable by an honest fast server with a slow consumer. Design for the fix:
+   (a) russh carried as a vendored, verifiable patch (pristine crates.io import + one `.patch`, a CI check that the
+   tarball plus the patch equals the vendored copy, licence text and per-file change notices) until upstream takes it;
+   a per-connection `Config` flag makes every channel's window consumer-driven (no automatic `WINDOW_ADJUST` on
+   receipt), and a synchronous `window_consumed(bytes)` on the channel returns credit, clamped to the window;
+   (b) the engine returns credit when the consumer takes data (batched at a quarter window, never awaited by the pump,
+   also for data dropped or left queued when a reader is dropped); (c) the pump coalesces small data events so the
+   byte cap bounds memory, not packet count, and a peer that sends more than the window it was given is detected in
+   payload bytes and closed with its own reason, separate from the memory cap and the X11 pre-authentication limit.
+   Release-gate tests: a 128 MiB flood with the consumer paused 5 s keeps the channel and stays within one window;
+   an X11 channel to a stalled X server stalls the X client instead of closing; reader drop with a full queue, rekey
+   mid-flood, a tiny-packet flood and credit starvation do not close or wedge anything. Open before coding: a vendored
+   (path) crate is invisible to RustSec advisory matching in cargo-deny/cargo-audit, so a compensating check and an
+   exit plan (upstream release or a pinned fork) are needed. Waiting for the owner: vendored copy vs. a public fork.
 6. **Cleanup without an ambient runtime (R1 B4).** `connect` captures the tokio runtime handle; `Connection`, channel
    writers, streams and forwards use it in `Drop`, so a tab closed on the UI thread still sends DISCONNECT/CLOSE (with
    timeouts). Dropping the `connect()` future cancels a pending host-key prompt inside russh's session task.

@@ -834,18 +834,23 @@ const SFTP_INIT_TIMEOUT: Duration = Duration::from_secs(5);
 /// channel, so an upload fills the link at any RTT the window allows (16, the library default, capped uploads at
 /// 512 KiB per round trip: about 10 MiB/s at 50 ms). 32 KiB writes are what every SFTP server must accept.
 const SFTP_WRITES_IN_FLIGHT: usize = 64;
-/// Reads in flight per file: 16 x the server's read size (up to 255 KiB with `limits@openssh.com`) already exceeds
-/// the 2 MiB window.
-const SFTP_READS_IN_FLIGHT: usize = 16;
+/// Reads in flight per file, as OpenSSH's own client keeps (F-PERF-6). Servers without `limits@openssh.com` (older
+/// OpenSSH, most network gear, many non-OpenSSH servers) answer 32 KiB reads: 64 x 32 KiB = 2 MiB fills the window
+/// at any RTT, where 16 capped downloads at 512 KiB per round trip (about 10 MiB/s at 50 ms). With 255 KiB reads the
+/// 2 MiB SSH window still bounds what is on the wire; replies that arrived but are not yet written to disk are bounded
+/// by 64 x 255 KiB = 16 MiB for the one running transfer (they pile up only when the local disk is slower than the
+/// link). russh-sftp fixes this count when the session starts, before the read size is known, so it can't follow the
+/// negotiated read length (`clamp(window / read_len, 16, 64)` needs an API russh-sftp 4.0 doesn't have).
+const SFTP_READS_IN_FLIGHT: usize = 64;
 
 /// How long one SFTP request may wait for its reply while no transfer runs (listing, stat, mkdir …).
 pub(crate) const SFTP_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// The same while a transfer runs. The SFTP layer starts a request's clock when the request enters the stream, so a
-/// request waits for everything queued ahead of it: up to 16 reads of 255 KiB or 64 writes of 32 KiB (plus what the
-/// SSH channel buffers). On a 200 kbit/s link that is far more than 30 s although bytes move all the time; a fixed
-/// 30 s failed such transfers with "Timeout". The long limit keeps links down to about 7 KB/s working; a peer that
-/// really stopped is caught by the transfer's own stall check (`STALL_TIMEOUT`) instead.
-pub(crate) const SFTP_TRANSFER_REQUEST_TIMEOUT: Duration = Duration::from_secs(600);
+/// request waits for everything queued ahead of it: up to 64 reads of 255 KiB (16 MiB) or 64 writes of 32 KiB (plus
+/// what the SSH channel buffers). On a 200 kbit/s link that is far more than 30 s although bytes move all the time; a
+/// fixed 30 s failed such transfers with "Timeout". The long limit keeps links down to about 7 KB/s working with 16 MiB
+/// queued; a peer that really stopped is caught by the transfer's own stall check (`STALL_TIMEOUT`) instead.
+pub(crate) const SFTP_TRANSFER_REQUEST_TIMEOUT: Duration = Duration::from_secs(2400);
 /// A transfer fails when one read or write of its data moves no byte for this long (an SFTP read completes per data
 /// packet of up to 255 KiB, so links below about 2 KB/s read as stalled; [`Files::set_stall_timeout`]).
 /// How long removing an upload's temporary file after a failure or cancel may take before the queue moves on.
@@ -861,6 +866,8 @@ fn sftp_config() -> russh_sftp::client::Config {
     }
 }
 const MASTER_WAIT: Duration = Duration::from_secs(120);
+/// The longest pause between two checks of the terminal's master while waiting for its sign-in.
+const MASTER_CHECK_MAX: Duration = Duration::from_secs(2);
 const CHUNK: usize = 256 * 1024;
 /// Hard cap on queued transfers (bounded queues, ENGINEERING_RULES §4). More are reported as failed, never dropped silently.
 pub const MAX_QUEUED_TRANSFERS: usize = 1000;
@@ -1166,7 +1173,43 @@ fn ssh(remote: &Remote, extra: &[&str]) -> tokio::process::Command {
     c
 }
 
-async fn master_ready(remote: &Remote) -> bool {
+/// The terminal's ControlMaster socket, fully expanded: from the options when they name it literally, else from
+/// `ssh -G` (one run, bounded). `None` when it can't be known (then every check runs `ssh -O check`).
+async fn control_socket(remote: &Remote) -> Option<PathBuf> {
+    let usable =
+        |p: &str| (!p.contains('%') && Path::new(p).is_absolute()).then(|| PathBuf::from(p));
+    // OpenSSH keeps the first value given for an option.
+    let given = remote
+        .options
+        .iter()
+        .find_map(|o| o.strip_prefix("ControlPath="))?;
+    if let Some(p) = usable(given) {
+        return Some(p);
+    }
+    let mut c = ssh(remote, &["-G"]);
+    c.stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    let out = tokio::time::timeout(Duration::from_secs(5), c.output())
+        .await
+        .ok()?
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .find_map(|l| l.strip_prefix("controlpath "))
+        .and_then(usable)
+}
+
+/// Whether the terminal's master is up. OpenSSH creates the control socket only after signing in, so a known socket
+/// path that doesn't exist answers "no" without starting `ssh` (F-PERF-7).
+async fn master_ready(remote: &Remote, socket: Option<&Path>) -> bool {
+    if let Some(p) = socket
+        && matches!(std::fs::symlink_metadata(p), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+    {
+        return false;
+    }
     let mut c = ssh(remote, &["-O", "check"]);
     c.stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
@@ -1348,7 +1391,7 @@ impl scp::Opener for Transport {
                 Transport::Ssh(remote) => {
                     // Only through the terminal's live master: with the socket gone, ssh would fall back to a new
                     // direct connection (a second sign-in, maybe as someone else). Refuse instead (review R1 S3).
-                    if !master_ready(remote).await {
+                    if !master_ready(remote, None).await {
                         return Err(
                             "the terminal's SSH connection has ended; SCP never signs in on its own".into(),
                         );
@@ -1402,7 +1445,10 @@ async fn open_transport(
             // 1. Wait for the terminal's connection to be signed in (the user may be typing a password or OTP now).
             let started = std::time::Instant::now();
             let mut announced = false;
-            while !master_ready(remote).await {
+            let socket = control_socket(remote).await;
+            // 250 ms doubling to 2 s: quick right after the terminal signs in, a few checks a minute later (F-PERF-7).
+            let mut delay = Duration::from_millis(250);
+            while !master_ready(remote, socket.as_deref()).await {
                 if !announced {
                     notify(Event::Waiting);
                     announced = true;
@@ -1417,7 +1463,8 @@ async fn open_transport(
                 if rx.is_closed() {
                     return Err(Unopened::Reported);
                 }
-                tokio::time::sleep(Duration::from_millis(500)).await;
+                tokio::time::sleep(delay).await;
+                delay = (delay * 2).min(MASTER_CHECK_MAX);
             }
             // 2. Open the SFTP subsystem through the master connection.
             let mut c = ssh(remote, &["-T", "-s"]);

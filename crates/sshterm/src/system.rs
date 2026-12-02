@@ -30,8 +30,10 @@ use tokio::sync::{mpsc, oneshot};
 
 /// Requests queued for the pane at most (cards wait for the user, so this is only a bound).
 const QUEUE: usize = 16;
-/// While an answer's outcome is pending, OpenSSH is asked this often whether the connection is up.
-const CHECK_EVERY: Duration = Duration::from_millis(400);
+/// While an answer's outcome is pending, OpenSSH is asked whether the connection is up: often right after the answer
+/// (a sign-in usually completes within a second), then less and less (F-PERF-7). See [`Core::check_every`].
+const CHECK_FIRST: Duration = Duration::from_millis(250);
+const CHECK_MAX: Duration = Duration::from_secs(2);
 /// An answer whose outcome isn't known after this long is dropped (a held password is wiped, never stored).
 const OUTCOME_WINDOW: Duration = Duration::from_secs(120);
 
@@ -66,6 +68,9 @@ pub struct Resolved {
     pub known_keys: usize,
     /// The host name ssh's password prompt names: `HostKeyAlias` if set, else `host` (R2 S3).
     pub prompt_host: String,
+    /// The ControlMaster socket, when `ssh -G` printed it fully expanded (absolute, no `%` token left). OpenSSH
+    /// creates it only once the connection is signed in, so while it is missing `ssh -O check` isn't run (F-PERF-7).
+    pub control_path: Option<PathBuf>,
 }
 
 /// The two questions put to OpenSSH; a trait so tests can answer them.
@@ -122,6 +127,7 @@ pub fn parse_resolved(
     let mut port = 22u16;
     let mut strict = false;
     let mut alias = None;
+    let mut control_path = None;
     let mut files: Vec<PathBuf> = Vec::new();
     for line in text.lines() {
         let Some((k, v)) = line.split_once(' ') else {
@@ -133,6 +139,10 @@ pub fn parse_resolved(
             "port" => port = v.parse().map_err(|_| "ssh -G: bad port")?,
             "stricthostkeychecking" => strict = matches!(v, "true" | "yes" | "ask"),
             "hostkeyalias" => alias = Some(v.to_string()),
+            // Older OpenSSH prints the path unexpanded: then it is not used.
+            "controlpath" if !v.contains('%') && Path::new(v).is_absolute() => {
+                control_path = Some(PathBuf::from(v));
+            }
             "userknownhostsfile" | "globalknownhostsfile" => {
                 // ssh -G prints these with `~` already expanded; anything else isn't read (no key known: nothing is
                 // released automatically).
@@ -153,6 +163,7 @@ pub fn parse_resolved(
         strict,
         host_key_known: known_keys > 0,
         known_keys,
+        control_path,
     })
 }
 
@@ -653,10 +664,33 @@ impl Core {
         self.answered_at = None;
     }
 
+    /// How long to wait before asking OpenSSH again: 250 ms right after the answer, doubling to 2 s (F-PERF-7).
+    pub fn check_every(&self) -> Duration {
+        let since = self.answered_at.map_or(Duration::ZERO, |t| t.elapsed());
+        check_interval(since)
+    }
+
+    /// The control socket is known and does not exist yet: the connection is certainly not signed in, and no `ssh`
+    /// needs to be started to learn that. Any other answer (unknown path, exists, can't tell) means "ask OpenSSH".
+    pub fn socket_absent(&self) -> bool {
+        self.resolved
+            .as_ref()
+            .and_then(|r| r.control_path.as_deref())
+            .is_some_and(|p| {
+                matches!(std::fs::symlink_metadata(p), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+            })
+    }
+
     fn outcome_overdue(&self) -> bool {
         self.answered_at
             .is_some_and(|t| t.elapsed() > OUTCOME_WINDOW)
     }
+}
+
+/// 250 ms, doubled every 2 s since the answer, at most 2 s: a few checks in the first seconds, then one per 2 s.
+fn check_interval(since: Duration) -> Duration {
+    let doublings = (since.as_secs() / 2).min(8) as u32;
+    CHECK_FIRST.saturating_mul(1 << doublings).min(CHECK_MAX)
 }
 
 /// Shows `card` in the pane and waits for the reply, or until the helper goes away (ssh gave up) or the pane is
@@ -691,7 +725,7 @@ fn serve(listener: &mut Listener, core: &mut Core, probe: &dyn Probe, ssh_pid: u
     let tx = core.tx.clone();
     loop {
         if core.pending() {
-            if probe.signed_in(ssh_pid) {
+            if !core.socket_absent() && probe.signed_in(ssh_pid) {
                 core.signed_in();
             } else if !probe.alive(ssh_pid) || core.outcome_overdue() {
                 core.give_up();
@@ -701,11 +735,11 @@ fn serve(listener: &mut Listener, core: &mut Core, probe: &dyn Probe, ssh_pid: u
             if !core.pending() {
                 return;
             }
-            std::thread::sleep(CHECK_EVERY);
+            std::thread::sleep(core.check_every());
             continue;
         }
         // Idle: block until the helper or the canceller connects. Pending: wake up to ask OpenSSH again.
-        let timeout = core.pending().then_some(CHECK_EVERY);
+        let timeout = core.pending().then(|| core.check_every());
         let incoming = match listener.accept(timeout, ssh_pid) {
             Ok(Accepted::Request(i)) => i,
             Ok(Accepted::Cancelled) | Err(askpass::Error::Closed) => {
@@ -795,6 +829,7 @@ mod tests {
             host_key_known: known,
             known_keys: usize::from(known),
             prompt_host: "db1.lab".into(),
+            control_path: None,
         }
     }
 
@@ -1306,8 +1341,26 @@ mod tests {
                 host_key_known: true,
                 known_keys: 1,
                 prompt_host: "db1.lab.example".into(),
+                control_path: None,
             }
         );
+        // ControlPath: used only when fully expanded and absolute.
+        let cp = |line: &str| {
+            parse_resolved(&format!("user a\nhostname h\n{line}\n"), |_, _, _| 0)
+                .unwrap()
+                .control_path
+        };
+        assert_eq!(
+            cp("controlpath /run/mx/449ffdc1144f13bd"),
+            Some(PathBuf::from("/run/mx/449ffdc1144f13bd"))
+        );
+        assert_eq!(
+            cp("controlpath /run/mx/%C"),
+            None,
+            "unexpanded (older OpenSSH)"
+        );
+        assert_eq!(cp("controlpath none"), None);
+        assert_eq!(cp("controlpath rel/sock"), None);
         let r = parse_resolved(
             "user a\nhostname h\nport 22\nstricthostkeychecking accept-new\nhostkeyalias other\n",
             |_, name, _| usize::from(name == "h"),
@@ -1316,6 +1369,54 @@ mod tests {
         assert!(!r.strict && !r.host_key_known, "alias is looked up");
         assert_eq!(r.prompt_host, "other", "the prompt names the alias");
         assert!(parse_resolved("port 22\n", |_, _, _| 1).is_err());
+    }
+
+    /// F-PERF-7: OpenSSH is asked less and less often while an outcome is pending.
+    #[test]
+    fn sign_in_checks_back_off() {
+        let ms = |s: u64| check_interval(Duration::from_millis(s)).as_millis();
+        assert_eq!(ms(0), 250);
+        assert_eq!(ms(1_999), 250);
+        assert_eq!(ms(2_000), 500);
+        assert_eq!(ms(4_000), 1_000);
+        assert_eq!(ms(6_000), 2_000);
+        assert_eq!(ms(119_000), 2_000);
+        // Checks over the whole 120 s outcome window: 71, instead of 300 at a fixed 400 ms.
+        let (mut t, mut n) = (Duration::ZERO, 0);
+        while t < OUTCOME_WINDOW {
+            t += check_interval(t);
+            n += 1;
+        }
+        assert!(n <= 71, "{n} checks");
+    }
+
+    /// F-PERF-7: no `ssh -O check` while the control socket doesn't exist yet.
+    #[test]
+    fn missing_control_socket_means_not_signed_in() {
+        struct WithSocket(PathBuf);
+        impl Probe for WithSocket {
+            fn resolve(&self) -> Result<Resolved, String> {
+                Ok(Resolved {
+                    control_path: Some(self.0.clone()),
+                    ..resolved(true)
+                })
+            }
+            fn signed_in(&self, _: u32) -> bool {
+                unreachable!()
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("myxterm-cp-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let sock = dir.join("cm");
+        let _ = std::fs::remove_file(&sock);
+        let (tx, _rx) = mpsc::channel(QUEUE);
+        let mut c = Core::new(SignIn::default(), None, tx);
+        assert!(!c.socket_absent(), "nothing resolved: ask OpenSSH");
+        c.resolve(&WithSocket(sock.clone()));
+        assert!(c.socket_absent());
+        std::fs::write(&sock, b"").unwrap();
+        assert!(!c.socket_absent());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
