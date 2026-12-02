@@ -404,10 +404,25 @@ impl SshOptions {
     }
 }
 
+/// RDP in a tab: whether Network Level Authentication is required (PROTO-003, RDP_TLS_GFX_R1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum RdpNla {
+    /// Offer NLA and TLS; the server picks (NLA whenever it can). TLS without NLA needs the user's consent per host.
+    #[default]
+    Prefer,
+    /// Offer NLA only; a server without it is refused.
+    Require,
+}
+
+fn is_prefer(n: &RdpNla) -> bool {
+    *n == RdpNla::Prefer
+}
+
 /// RDP / VNC settings (SESS-111). The client asks for the password itself: MyXterm never writes one to a file or a
 /// command line.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(deny_unknown_fields)]
+#[serde(from = "DesktopOptionsFile")]
 pub struct DesktopOptions {
     /// Id of a saved SSH session whose connection carries a local forward to `host:port`; the client then connects
     /// to `127.0.0.1:<local port>`.
@@ -423,10 +438,53 @@ pub struct DesktopOptions {
     /// `None` follows the app setting "Open RDP sessions in a tab".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub embed: Option<bool>,
-    /// RDP in a tab: allow TLS without Network Level Authentication. Insecure, per session, never a fallback; no
-    /// password is sent (the remote logon screen asks).
+    /// RDP in a tab: `nla = "require"` refuses servers without NLA; the default offers NLA and TLS. Replaces the
+    /// old `tls_without_nla = true` (which meant what is now the default; read, never written).
+    #[serde(default, skip_serializing_if = "is_prefer")]
+    pub nla: RdpNla,
+    /// RDP in a tab: don't use the graphics pipeline (MS-RDPEGFX), bitmap updates only.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub tls_without_nla: bool,
+    pub legacy_graphics: bool,
+}
+
+/// What the file may hold: [`DesktopOptions`] plus keys only read for older files.
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct DesktopOptionsFile {
+    #[serde(default)]
+    tunnel_via: Option<String>,
+    #[serde(default)]
+    fullscreen: bool,
+    #[serde(default)]
+    cert_tofu: bool,
+    #[serde(default)]
+    embed: Option<bool>,
+    #[serde(default)]
+    nla: Option<RdpNla>,
+    #[serde(default)]
+    legacy_graphics: bool,
+    /// Before RDP_TLS_GFX: "allow TLS without NLA". It maps to `prefer`, which is the default now; an explicit `nla`
+    /// beside it wins (both present: the stricter one, since `tls_without_nla` can only loosen).
+    #[serde(default)]
+    tls_without_nla: bool,
+}
+
+impl From<DesktopOptionsFile> for DesktopOptions {
+    fn from(f: DesktopOptionsFile) -> DesktopOptions {
+        let nla = match (f.nla, f.tls_without_nla) {
+            (Some(n), _) => n,
+            (None, true) => RdpNla::Prefer,
+            (None, false) => RdpNla::default(),
+        };
+        DesktopOptions {
+            tunnel_via: f.tunnel_via,
+            fullscreen: f.fullscreen,
+            cert_tofu: f.cert_tofu,
+            embed: f.embed,
+            nla,
+            legacy_graphics: f.legacy_graphics,
+        }
+    }
 }
 
 impl DesktopOptions {
@@ -2098,8 +2156,8 @@ mod tests {
         let rdp = r.get(&rdp_id).expect("rdp");
         assert_eq!(rdp.kind, Kind::Rdp);
         assert!(rdp.desktop.fullscreen && !rdp.desktop.cert_tofu);
-        assert!(rdp.desktop.embed.is_none() && !rdp.desktop.tls_without_nla);
-        assert!(!text.contains("embed") && !text.contains("tls_without_nla"));
+        assert!(rdp.desktop.embed.is_none() && rdp.desktop.nla == RdpNla::Prefer);
+        assert!(!text.contains("embed") && !text.contains("nla"));
         assert_eq!(rdp.label(), "rdp ops@win01.lab.example:3389 · via SSH");
         assert_eq!(r.get(&vnc_id).expect("vnc").label(), "vnc 192.0.2.30:5901");
         assert_eq!(
@@ -2121,14 +2179,50 @@ mod tests {
         let mut rdp = entry("win", "win02.lab.example", None, None);
         rdp.kind = Kind::Rdp;
         rdp.desktop.embed = Some(false);
-        rdp.desktop.tls_without_nla = true;
+        rdp.desktop.nla = RdpNla::Require;
+        rdp.desktop.legacy_graphics = true;
         let id = s.add(rdp).expect("add");
         let text = std::fs::read_to_string(&p).expect("read");
-        assert!(text.contains("embed = false") && text.contains("tls_without_nla = true"));
+        assert!(text.contains("embed = false") && text.contains("nla = \"require\""));
+        assert!(text.contains("legacy_graphics = true"));
         let r = Store::load(&p).expect("reload");
         let d = &r.get(&id).expect("rdp").desktop;
         assert_eq!(d.embed, Some(false));
-        assert!(d.tls_without_nla);
+        assert_eq!(d.nla, RdpNla::Require);
+        assert!(d.legacy_graphics);
+    }
+
+    /// RDP_TLS_GFX_R1 A-5: the old key still loads (as the default it meant) and is gone after the next write; with
+    /// both keys the explicit `nla` wins.
+    #[test]
+    fn the_old_tls_without_nla_key_migrates() {
+        let p = tmp("rdp-legacy-nla");
+        std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+        std::fs::write(
+            &p,
+            "version = 1\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"h.example\"\nkind = \"rdp\"\n\
+             [session.desktop]\ntls_without_nla = true\n\n\
+             [[session]]\nid = \"s-2\"\nname = \"y\"\nhost = \"h.example\"\nkind = \"rdp\"\n\
+             [session.desktop]\ntls_without_nla = true\nnla = \"require\"\n",
+        )
+        .expect("write");
+        let mut s = Store::load(&p).expect("load");
+        assert_eq!(s.get("s-1").expect("s-1").desktop.nla, RdpNla::Prefer);
+        assert!(s.get("s-1").expect("s-1").desktop.is_default());
+        assert_eq!(s.get("s-2").expect("s-2").desktop.nla, RdpNla::Require);
+        let e = s.get("s-1").cloned().expect("s-1");
+        s.update(e).expect("rewrite");
+        let text = std::fs::read_to_string(&p).expect("read");
+        assert!(!text.contains("tls_without_nla"), "{text}");
+        assert!(text.contains("nla = \"require\""), "{text}");
+        // Unknown keys are still refused.
+        std::fs::write(
+            &p,
+            "version = 1\n[[session]]\nid = \"s-1\"\nname = \"x\"\nhost = \"h\"\nkind = \"rdp\"\n\
+             [session.desktop]\nnla_please = true\n",
+        )
+        .expect("write");
+        assert!(Store::load(&p).is_err());
     }
 
     #[test]

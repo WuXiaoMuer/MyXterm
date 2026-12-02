@@ -2,11 +2,14 @@
 //! runs only with `MYXTERM_RDP_TEST=1`. The job creates a throwaway user with a random password and passes it in
 //! `MYXTERM_RDP_TEST_USER` / `MYXTERM_RDP_TEST_PASSWORD`; nothing here has a default password.
 //!
-//! What it proves on that server: first use shows the certificate card with xrdp's certificate; the pinned
-//! connection gets frames, takes input and disconnects cleanly; a wrong pin is a hard stop; an NLA-only session is
-//! refused by a server without NLA (xrdp) instead of falling back.
+//! What it proves on that server: a session that prefers NLA (the default) offers TLS too, and xrdp (no CredSSP)
+//! selects it; first use shows the certificate card with xrdp's certificate; the pinned connection asks for the
+//! password only after the certificate (`nla: false`); answered empty, xrdp draws its own sign-in screen, which
+//! takes input and disconnects cleanly; answered with the password, xrdp signs in straight away (Client Info
+//! autologon); a wrong pin is a hard stop; a session requiring NLA is refused by xrdp instead of falling back.
+//! The graphics pipeline is advertised throughout (the runner's xrdp 0.9 has none and sends bitmaps).
 
-use myxterm_rdp::proto::{Command, ConnectRequest, Event, FailKind, SecretText, Security};
+use myxterm_rdp::proto::{Command, ConnectRequest, Event, FailKind, NlaPolicy, SecretText};
 use myxterm_rdp::{Client, Update};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, channel};
@@ -40,7 +43,7 @@ fn env() -> Option<Env> {
     })
 }
 
-fn request(e: &Env, security: Security, pin: Option<[u8; 32]>, send_pw: bool) -> ConnectRequest {
+fn request(e: &Env, policy: NlaPolicy, pin: Option<[u8; 32]>) -> ConnectRequest {
     ConnectRequest {
         address_host: e.host.clone(),
         address_port: e.port,
@@ -48,11 +51,11 @@ fn request(e: &Env, security: Security, pin: Option<[u8; 32]>, send_pw: bool) ->
         width: 1024,
         height: 768,
         scale: 100,
-        security,
+        policy,
         pin,
         username: e.user.clone(),
         domain: String::new(),
-        send_password_without_nla: send_pw,
+        legacy_graphics: false,
     }
 }
 
@@ -91,7 +94,7 @@ fn wait(
 }
 
 fn first_use_pin(e: &Env) -> [u8; 32] {
-    let (c, rx) = start(request(e, Security::TlsOnly, None, false));
+    let (c, rx) = start(request(e, NlaPolicy::Prefer, None));
     let seen = wait(&c, &rx, 30, |u| {
         matches!(
             u,
@@ -128,8 +131,12 @@ fn wait_for_frame(c: &Client, rx: &Receiver<()>) -> (u16, u16) {
         for u in &batch {
             match u {
                 Update::Event(Event::Connected { width, height, .. }) => size = (*width, *height),
-                Update::Event(Event::Failed { kind, message }) => {
-                    panic!("failed: {kind:?} {message}")
+                Update::Event(Event::Failed {
+                    kind,
+                    phase,
+                    message,
+                }) => {
+                    panic!("failed: {kind:?} in {phase:?}: {message}")
                 }
                 Update::Exited(why) => panic!("engine exited: {why:?}"),
                 _ => {}
@@ -203,26 +210,9 @@ fn send_input_and_disconnect(c: &Client, rx: &Receiver<()>, size: (u16, u16)) {
     );
 }
 
-#[test]
-#[ignore = "needs an RDP server: MYXTERM_RDP_TEST=1 (CI job rdp-interop)"]
-fn xrdp_end_to_end() {
-    let Some(e) = env() else { return };
-    let pin = first_use_pin(&e);
-
-    // 1. TLS-only (xrdp has no NLA), pinned, no password sent: xrdp's own logon screen is drawn.
-    let (c, rx) = start(request(&e, Security::TlsOnly, Some(pin), false));
-    let size = wait_for_frame(&c, &rx);
-    eprintln!("logon screen: {}x{}", size.0, size.1);
-    send_input_and_disconnect(&c, &rx, size);
-    drop(c);
-
-    // 2. TLS-only with the explicit per-session opt-in to send the throwaway user's password. xrdp then skips its
-    //    logon screen and starts an X session; the runner has no X server, so no pixels may follow. What this
-    //    checks: the connection sequence with credentials completes and the session ends cleanly. That xrdp
-    //    accepted the password is checked by the CI job in xrdp's log ("login successful for user ...").
-    let (c, rx) = start(request(&e, Security::TlsOnly, Some(pin), true));
-    // The helper asks only after the pinned certificate is verified; the password goes out only then.
-    let asked = wait(&c, &rx, 30, |u| {
+/// Waits for the password request of a TLS-only sign-in (`nla: false`) and returns its nonce.
+fn wait_for_tls_password_request(c: &Client, rx: &Receiver<()>) -> u64 {
+    let asked = wait(c, rx, 30, |u| {
         matches!(
             u,
             Update::Exited(_)
@@ -230,13 +220,42 @@ fn xrdp_end_to_end() {
                 | Update::Event(Event::Failed { .. })
         )
     });
-    let nonce = asked
+    asked
         .iter()
         .find_map(|u| match u {
-            Update::Event(Event::NeedPassword { nonce }) => Some(*nonce),
+            Update::Event(Event::NeedPassword { nonce, nla: false }) => Some(*nonce),
             _ => None,
         })
-        .unwrap_or_else(|| panic!("the helper asks for the password after TLS: {asked:?}"));
+        .unwrap_or_else(|| {
+            panic!("the helper asks for the password after TLS, without NLA: {asked:?}")
+        })
+}
+
+#[test]
+#[ignore = "needs an RDP server: MYXTERM_RDP_TEST=1 (CI job rdp-interop)"]
+fn xrdp_end_to_end() {
+    let Some(e) = env() else { return };
+    let pin = first_use_pin(&e);
+
+    // 1. TLS (xrdp has no NLA), pinned, answered with no password: xrdp's own logon screen is drawn.
+    let (c, rx) = start(request(&e, NlaPolicy::Prefer, Some(pin)));
+    let nonce = wait_for_tls_password_request(&c, &rx);
+    c.send(&Command::Password {
+        nonce,
+        secret: SecretText(Zeroizing::new(String::new())),
+    });
+    let size = wait_for_frame(&c, &rx);
+    eprintln!("logon screen: {}x{}", size.0, size.1);
+    send_input_and_disconnect(&c, &rx, size);
+    drop(c);
+
+    // 2. TLS with the throwaway user's password in the Client Info PDU (INFO_AUTOLOGON). xrdp then skips its logon
+    //    screen and starts a session; the runner has no X server, so no pixels may follow. What this checks: the
+    //    connection sequence with credentials completes and the session ends cleanly. That xrdp accepted the
+    //    password is checked by the CI job in xrdp's log ("login successful for user ...").
+    let (c, rx) = start(request(&e, NlaPolicy::Prefer, Some(pin)));
+    // The helper asks only after the pinned certificate is verified; the password goes out only now.
+    let nonce = wait_for_tls_password_request(&c, &rx);
     c.send(&Command::Password {
         nonce,
         secret: SecretText(e.password.clone()),
@@ -261,7 +280,7 @@ fn xrdp_end_to_end() {
     drop(c);
 
     // 3. A wrong pin is a hard stop.
-    let (c, rx) = start(request(&e, Security::TlsOnly, Some([0x5A; 32]), false));
+    let (c, rx) = start(request(&e, NlaPolicy::Prefer, Some([0x5A; 32])));
     let seen = wait(&c, &rx, 30, |u| matches!(u, Update::Exited(_)));
     assert!(
         seen.iter()
@@ -270,8 +289,9 @@ fn xrdp_end_to_end() {
     );
     drop(c);
 
-    // 4. NLA required: xrdp doesn't offer it, so the session is refused (no fallback to TLS-only).
-    let (c, rx) = start(request(&e, Security::Nla, Some(pin), false));
+    // 4. NLA required: xrdp doesn't offer it, so the session is refused (no fallback to TLS-only). xrdp selects
+    //    Standard RDP Security for an NLA-only request (or answers with a negotiation failure).
+    let (c, rx) = start(request(&e, NlaPolicy::Require, Some(pin)));
     let seen = wait(&c, &rx, 30, |u| {
         matches!(
             u,
@@ -279,11 +299,135 @@ fn xrdp_end_to_end() {
         )
     });
     let failed = seen.iter().find_map(|u| match u {
-        Update::Event(Event::Failed { kind, message }) => Some((*kind, message.clone())),
+        Update::Event(Event::Failed { kind, message, .. }) => Some((*kind, message.clone())),
         _ => None,
     });
     match failed {
         Some((FailKind::NlaNotOffered, _)) | Some((FailKind::StandardSecurityOnly, _)) => {}
         other => panic!("an NLA session against xrdp must be refused, got {other:?} / {seen:?}"),
     }
+}
+
+/// A manual probe of any server, without a password: `MYXTERM_RDP_PROBE=host:port` (optionally
+/// `MYXTERM_RDP_PROBE_USER`, `MYXTERM_RDP_PROBE_SHOT=/path/shot.ppm`, `MYXTERM_RDP_PROBE_REQUIRE_NLA=1`,
+/// `MYXTERM_RDP_PROBE_LEGACY=1`). Prefers NLA by default. Trusts the certificate for this run only, then: on an NLA
+/// sign-in it stops at the password request (nothing secret is ever sent); on TLS without NLA it answers with no
+/// password, waits for the server's own sign-in screen, writes it as a PPM and disconnects. Prints what happened.
+#[test]
+#[ignore = "manual: MYXTERM_RDP_PROBE=host:port"]
+fn probe_without_password() {
+    let Ok(target) = std::env::var("MYXTERM_RDP_PROBE") else {
+        return;
+    };
+    let (host, port) = target.rsplit_once(':').expect("host:port");
+    let e = Env {
+        host: host.trim_matches(|c| c == '[' || c == ']').to_string(),
+        port: port.parse().expect("port"),
+        user: std::env::var("MYXTERM_RDP_PROBE_USER").unwrap_or_default(),
+        password: Zeroizing::new(String::new()),
+    };
+    let policy = if std::env::var("MYXTERM_RDP_PROBE_REQUIRE_NLA").is_ok() {
+        NlaPolicy::Require
+    } else {
+        NlaPolicy::Prefer
+    };
+    let legacy = std::env::var("MYXTERM_RDP_PROBE_LEGACY").is_ok();
+    let with = |pin| {
+        let mut r = request(&e, policy, pin);
+        r.legacy_graphics = legacy;
+        r
+    };
+    // First attempt: an OS-trusted certificate goes straight on; an untrusted one is pinned for the second.
+    let (c, rx) = start(with(None));
+    let seen = wait(&c, &rx, 30, |u| {
+        matches!(
+            u,
+            Update::Exited(_)
+                | Update::Event(Event::CertUntrusted(_))
+                | Update::Event(Event::Failed { .. })
+                | Update::Event(Event::NeedPassword { .. })
+        )
+    });
+    let (c, rx, seen) = match seen.iter().find_map(|u| match u {
+        Update::Event(Event::CertUntrusted(i)) => Some(i.sha256),
+        _ => None,
+    }) {
+        Some(pin) => {
+            eprintln!(
+                "probe: certificate not trusted by the OS, sha256 {}; pinned for this run",
+                myxterm_tlstrust::fingerprint_hex(&pin)
+            );
+            drop(c);
+            let (c, rx) = start(with(Some(pin)));
+            let seen = wait(&c, &rx, 30, |u| {
+                matches!(
+                    u,
+                    Update::Exited(_)
+                        | Update::Event(Event::Failed { .. })
+                        | Update::Event(Event::NeedPassword { .. })
+                )
+            });
+            (c, rx, seen)
+        }
+        None => (c, rx, seen),
+    };
+    for u in &seen {
+        if let Update::Event(Event::Failed {
+            kind,
+            phase,
+            message,
+        }) = u
+        {
+            let card = myxterm_rdp::failure_card(
+                *kind,
+                *phase,
+                message,
+                myxterm_rdp::CardContext {
+                    policy,
+                    legacy_graphics: legacy,
+                },
+            );
+            eprintln!(
+                "probe: FAILED\n  card: {}\n  details: {}",
+                card.summary, card.details
+            );
+            return;
+        }
+    }
+    let Some((nonce, nla)) = seen.iter().find_map(|u| match u {
+        Update::Event(Event::NeedPassword { nonce, nla }) => Some((*nonce, *nla)),
+        _ => None,
+    }) else {
+        eprintln!("probe: no password request: {seen:?}");
+        return;
+    };
+    if nla {
+        eprintln!(
+            "probe: X.224 selected NLA, TLS verified, the helper asks for the NLA password: stopping here (no \
+             password is sent by this probe)"
+        );
+        c.disconnect();
+        return;
+    }
+    eprintln!("probe: X.224 selected TLS without NLA, TLS verified; answering with no password");
+    c.send(&Command::Password {
+        nonce,
+        secret: SecretText(Zeroizing::new(String::new())),
+    });
+    let size = wait_for_frame(&c, &rx);
+    // Let the sign-in screen finish drawing.
+    let _ = wait(&c, &rx, 3, |u| matches!(u, Update::Exited(_)));
+    eprintln!("probe: connected without NLA, {}x{}", size.0, size.1);
+    if let Ok(path) = std::env::var("MYXTERM_RDP_PROBE_SHOT") {
+        let ppm = c.with_framebuffer(|fb| {
+            let mut out = format!("P6\n{} {}\n255\n", fb.width(), fb.height()).into_bytes();
+            for p in fb.data().as_chunks::<4>().0 {
+                out.extend_from_slice(&[p[2], p[1], p[0]]);
+            }
+            out
+        });
+        std::fs::write(&path, ppm).expect("write the shot");
+        eprintln!("probe: wrote {path}");
+    }
+    send_input_and_disconnect(&c, &rx, size);
 }

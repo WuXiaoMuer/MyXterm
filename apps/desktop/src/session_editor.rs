@@ -124,8 +124,10 @@ pub struct SessionEditor {
     cert_tofu: bool,
     /// RDP: open in a MyXterm tab (Some(true)), the system client (Some(false)) or as Settings says (None).
     embed: Option<bool>,
-    /// RDP in a tab: TLS without NLA allowed (insecure, explicit).
-    tls_without_nla: bool,
+    /// RDP in a tab: NLA required (otherwise NLA and TLS are offered, TLS only with the user's consent per host).
+    require_nla: bool,
+    /// RDP in a tab: no graphics pipeline (bitmap updates only).
+    legacy_graphics: bool,
     tunnel_via: Option<String>,
     /// Saved SSH sessions (id, name) offered as tunnel carriers.
     tunnel_hosts: Vec<(String, String)>,
@@ -554,7 +556,8 @@ impl SessionEditor {
             fullscreen: base.desktop.fullscreen,
             cert_tofu: base.desktop.cert_tofu,
             embed: base.desktop.embed,
-            tls_without_nla: base.desktop.tls_without_nla,
+            require_nla: base.desktop.nla == myxterm_sessions::RdpNla::Require,
+            legacy_graphics: base.desktop.legacy_graphics,
             tunnel_via: base.desktop.tunnel_via.clone(),
             tunnel_hosts: Vec::new(),
             via_query,
@@ -840,7 +843,12 @@ impl SessionEditor {
                     fullscreen: rdp && self.fullscreen,
                     cert_tofu: rdp && self.cert_tofu,
                     embed: if rdp { self.embed } else { None },
-                    tls_without_nla: rdp && self.tls_without_nla,
+                    nla: if rdp && self.require_nla {
+                        myxterm_sessions::RdpNla::Require
+                    } else {
+                        myxterm_sessions::RdpNla::Prefer
+                    },
+                    legacy_graphics: rdp && self.legacy_graphics,
                 };
                 let t = crate::remote_desktop::target(&e)?;
                 e.name = none_if_empty(self.text(&self.name, cx))
@@ -2389,11 +2397,19 @@ impl SessionEditor {
                         )),
                 )
                 .child(Self::checkbox(
-                    "o-tls-only",
-                    self.tls_without_nla,
-                    "In a tab: allow TLS without NLA (insecure)",
-                    Some("for servers without Network Level Authentication; the remote logon screen asks for the password, MyXterm sends none"),
-                    |t| t.tls_without_nla = !t.tls_without_nla,
+                    "o-require-nla",
+                    self.require_nla,
+                    myxterm_rdp::REQUIRE_NLA_SETTING,
+                    Some("servers without NLA (xrdp, for example) are refused; off, MyXterm asks once per host before TLS without NLA"),
+                    |t| t.require_nla = !t.require_nla,
+                    cx,
+                ))
+                .child(Self::checkbox(
+                    "o-legacy-graphics",
+                    self.legacy_graphics,
+                    myxterm_rdp::LEGACY_GRAPHICS_SETTING,
+                    Some("uses less memory and CPU in the RDP engine but more network traffic (on xrdp: 4-6x less memory, a third less CPU, 1.5x the bytes for scrolling text); GNOME Remote Desktop has no other graphics and refuses the connection"),
+                    |t| t.legacy_graphics = !t.legacy_graphics,
                     cx,
                 ))
         });

@@ -235,9 +235,13 @@ jobs:
           MYXTERM_RDP_TEST=1 MYXTERM_RDP_TEST_USER=rdptest MYXTERM_RDP_TEST_PASSWORD="$pw" \
             cargo test --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --locked \
             --test xrdp -- --ignored --nocapture
-      - name: xrdp accepted the password sent on the explicit TLS-only opt-in
+      - name: xrdp negotiated TLS without NLA and accepted the Client Info password
         run: |
-          sudo journalctl -u xrdp -u xrdp-sesman --no-pager | grep -E "login successful for user rdptest|created session \(access granted\): username rdptest"
+          # The session prefers NLA and offered SSL too (xrdp has no CredSSP): xrdp must have chosen TLS, and the
+          # password the helper put in the Client Info PDU (after the pinned certificate) must have signed in.
+          logs="$(sudo journalctl -u xrdp -u xrdp-sesman --no-pager; sudo cat /var/log/xrdp.log /var/log/xrdp-sesman.log 2>/dev/null || true)"
+          echo "$logs" | grep -E "TLS connection established"
+          echo "$logs" | grep -E "login successful for user rdptest|created session \(access granted\): username rdptest"
       - name: xrdp logs (on failure)
         if: failure()
         run: sudo journalctl -u xrdp -u xrdp-sesman --no-pager | tail -150 || true

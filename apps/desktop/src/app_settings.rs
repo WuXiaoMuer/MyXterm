@@ -56,8 +56,8 @@ pub struct Settings {
     /// "Lock arrangement" (SESSION_TREE_R1 §2.3): no drag, cut/paste, rename or delete in the Sessions tree.
     #[serde(default)]
     pub lock_arrangement: bool,
-    /// "Open RDP sessions in a tab (experimental)" (PROTO-003). Off: RDP opens in the system client as before. A
-    /// session's own "Open in" choice wins over this.
+    /// "Open RDP sessions in a tab (experimental)" (PROTO-003). Off: RDP opens in the system client as before, or in
+    /// a tab when no system client is installed and the helper is. A session's own "Open in" choice wins over this.
     #[serde(default)]
     pub rdp_in_tab: bool,
     /// Workspaces (WS-001): reopen the tabs of the last run as cold tabs (nothing connects). Off by default; turning it

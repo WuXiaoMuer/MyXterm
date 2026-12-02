@@ -7,16 +7,17 @@
 //! The app treats the helper as untrusted (it relays server data): [`Event::decode`] rejects anything malformed,
 //! and every rect and size is checked again against the framebuffer before use ([`crate::Framebuffer`]).
 //! The password is never in [`Command::Connect`] (never argv or environment either): the helper asks for it with
-//! [`Event::NeedPassword`] only after the TLS handshake verified the server's certificate (OS trust or pin), and the
-//! app answers once with [`Command::Password`]. So nothing reads a password, typed or from the keychain, before the
-//! certificate decision. The encoded message is a zeroizing buffer.
+//! [`Event::NeedPassword`] only after the TLS handshake verified the server's certificate (OS trust or pin), on the
+//! NLA and the TLS-only path alike, and the app answers once with [`Command::Password`] (possibly empty: sign in on
+//! the server's own screen). So nothing reads a password, typed or from the keychain, before the certificate
+//! decision. The encoded message is a zeroizing buffer.
 
 use myxterm_tlstrust::CertInfo;
 use std::io::{self, Read, Write};
 use zeroize::Zeroizing;
 
 /// Bumped on any layout change; the helper refuses a different version.
-pub const VERSION: u16 = 4;
+pub const VERSION: u16 = 6;
 /// Largest message in either direction (type byte included). A rect bigger than this arrives in strips.
 pub const MAX_MESSAGE: usize = 4 << 20;
 pub const MAX_STRING: usize = 4096;
@@ -30,15 +31,7 @@ pub const MAX_PIXELS: usize = 8192 * 4320;
 /// shown scaled).
 pub const MIN_SIZE: u16 = 200;
 
-/// How the session is protected. There is no Standard RDP Security value at all (refused outright, Q3.2).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum Security {
-    /// TLS + NLA (CredSSP). The server must select HYBRID; anything else is a typed error, never a fallback.
-    #[default]
-    Nla,
-    /// TLS without NLA: an explicit, per-session "insecure" choice. The server's logon screen asks for the password.
-    TlsOnly,
-}
+pub use crate::negotiation::NlaPolicy;
 
 /// Connection stages for the Connecting card.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +40,9 @@ pub enum Stage {
     Tls,
     Authenticating,
     Negotiating,
+    /// The server handed the session over (Server Redirection + RDSTLS, e.g. GNOME's remote login): the helper
+    /// reconnects to the same address. Only while connected.
+    Redirecting,
 }
 
 /// Typed failures the UI turns into cards.
@@ -67,9 +63,89 @@ pub enum FailKind {
     /// The helper itself failed (version mismatch, bad request).
     Engine,
     /// The server ended the connection during setup, after sign-in, when it was told the client has no graphics
-    /// pipeline (MS-RDPEGFX): GNOME Remote Desktop closes with a Disconnect Provider Ultimatum then. Inferred from
-    /// where the ultimatum arrives (the client never advertises GFX), so the card keeps the raw error as details.
+    /// pipeline (MS-RDPEGFX): GNOME Remote Desktop closes with a Disconnect Provider Ultimatum then. Only with
+    /// legacy graphics chosen for the session (GFX is advertised otherwise); inferred from where the ultimatum
+    /// arrives, so the card keeps the raw error as details.
     GraphicsPipelineRequired,
+    /// The server selected a security protocol that wasn't requested or isn't usable (several at once, RDSTLS,
+    /// RDSAAD, an unknown bit). Ends before TLS.
+    UnsupportedSecurity,
+    /// The graphics pipeline broke a rule: capabilities never offered were confirmed, H.264 arrived although it was
+    /// disabled, the output was reset too often or to a size beyond the limits.
+    GraphicsPipeline,
+    /// The helper reached its memory ceiling (a hostile or broken server, or a desktop too large for it).
+    MemoryLimit,
+    /// A server redirection MyXterm doesn't follow: to another computer, of a kind it doesn't support, too many,
+    /// or after a sign-in without NLA.
+    RedirectRefused,
+}
+
+/// Where in the connection a failure happened (the card's first words).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FailPhase {
+    /// TCP connect (or a timeout before the server answered).
+    Connect,
+    /// X.224 security negotiation (cleartext, before TLS).
+    X224,
+    Tls,
+    /// NLA (CredSSP) sign-in.
+    CredSsp,
+    /// MCS, licensing and the capability exchange (after TLS / CredSSP, before the desktop).
+    Capabilities,
+    /// The graphics pipeline, connected.
+    Gfx,
+    /// The connected session, anything but graphics.
+    Session,
+    /// The helper itself (version, request, memory).
+    Engine,
+    /// Following a server redirection (reconnect with RDSTLS).
+    Redirection,
+}
+
+impl FailPhase {
+    fn code(self) -> u8 {
+        match self {
+            FailPhase::Connect => 0,
+            FailPhase::X224 => 1,
+            FailPhase::Tls => 2,
+            FailPhase::CredSsp => 3,
+            FailPhase::Capabilities => 4,
+            FailPhase::Gfx => 5,
+            FailPhase::Session => 6,
+            FailPhase::Engine => 7,
+            FailPhase::Redirection => 8,
+        }
+    }
+
+    fn from_code(c: u8) -> Option<FailPhase> {
+        Some(match c {
+            0 => FailPhase::Connect,
+            1 => FailPhase::X224,
+            2 => FailPhase::Tls,
+            3 => FailPhase::CredSsp,
+            4 => FailPhase::Capabilities,
+            5 => FailPhase::Gfx,
+            6 => FailPhase::Session,
+            7 => FailPhase::Engine,
+            8 => FailPhase::Redirection,
+            _ => return None,
+        })
+    }
+
+    /// The name a card starts with.
+    pub fn label(self) -> &'static str {
+        match self {
+            FailPhase::Connect => "Connection",
+            FailPhase::X224 => "Security negotiation (X.224)",
+            FailPhase::Tls => "TLS",
+            FailPhase::CredSsp => "NLA sign-in (CredSSP)",
+            FailPhase::Capabilities => "Session setup (capabilities)",
+            FailPhase::Gfx => "Graphics pipeline (GFX)",
+            FailPhase::Session => "Session",
+            FailPhase::Engine => "RDP engine",
+            FailPhase::Redirection => "Server redirection (RDSTLS)",
+        }
+    }
 }
 
 impl FailKind {
@@ -83,6 +159,10 @@ impl FailKind {
             FailKind::Protocol => 5,
             FailKind::Engine => 6,
             FailKind::GraphicsPipelineRequired => 7,
+            FailKind::UnsupportedSecurity => 8,
+            FailKind::GraphicsPipeline => 9,
+            FailKind::MemoryLimit => 10,
+            FailKind::RedirectRefused => 11,
         }
     }
 
@@ -96,6 +176,10 @@ impl FailKind {
             5 => FailKind::Protocol,
             6 => FailKind::Engine,
             7 => FailKind::GraphicsPipelineRequired,
+            8 => FailKind::UnsupportedSecurity,
+            9 => FailKind::GraphicsPipeline,
+            10 => FailKind::MemoryLimit,
+            11 => FailKind::RedirectRefused,
             _ => return None,
         })
     }
@@ -113,14 +197,14 @@ pub struct ConnectRequest {
     pub height: u16,
     /// Desktop scale percent (100 = none).
     pub scale: u16,
-    pub security: Security,
+    /// Require NLA, or offer NLA and TLS and let the server pick ([`crate::negotiation`]).
+    pub policy: NlaPolicy,
     pub pin: Option<[u8; 32]>,
     pub username: String,
     pub domain: String,
-    /// TLS-only sessions only: ask for a password after TLS and put it in the Client Info PDU. Off unless a caller
-    /// sets it explicitly; the app never does (the user signs in on the remote logon screen, RDP_EMBED_R1 Q3.2). A
-    /// TLS-only connect with this off never asks for a password and sends an empty one.
-    pub send_password_without_nla: bool,
+    /// Don't advertise the graphics pipeline (MS-RDPEGFX): bitmap updates only. A per-session escape hatch; servers
+    /// without another graphics path (GNOME Remote Desktop) then end the connection.
+    pub legacy_graphics: bool,
 }
 
 impl std::fmt::Debug for ConnectRequest {
@@ -129,8 +213,9 @@ impl std::fmt::Debug for ConnectRequest {
             .field("address", &(&self.address_host, self.address_port))
             .field("server_name", &self.server_name)
             .field("size", &(self.width, self.height, self.scale))
-            .field("security", &self.security)
+            .field("policy", &self.policy)
             .field("pinned", &self.pin.is_some())
+            .field("legacy_graphics", &self.legacy_graphics)
             .field("username", &self.username)
             .finish()
     }
@@ -191,7 +276,8 @@ pub enum Command {
     /// Hidden tab: ask the server to stop sending graphics; shown again: resume and repaint.
     Visible(bool),
     /// The answer to [`Event::NeedPassword`]: sent once per connection, only after the helper asked, carrying the
-    /// helper's nonce. The helper discards a password that arrived before it asked or carries another nonce.
+    /// helper's nonce. The helper discards a password that arrived before it asked or carries another nonce. Empty
+    /// on the TLS-only path = no autologon: the server shows its own sign-in screen.
     Password {
         nonce: u64,
         secret: SecretText,
@@ -233,6 +319,7 @@ pub enum Event {
     },
     Failed {
         kind: FailKind,
+        phase: FailPhase,
         message: String,
     },
     Closed {
@@ -240,10 +327,20 @@ pub enum Event {
     },
     /// Dynamic resize is not available on this server: the pane scales locally.
     ResizeUnavailable,
-    /// The certificate is verified (OS trust or the pin): the helper now needs the password for NLA (or for the
-    /// explicit TLS-only opt-in). The app answers with [`Command::Password`]; no password exists in the helper before.
+    /// The certificate is verified (OS trust or the pin): the helper now needs the password, for CredSSP (`nla`) or
+    /// for the Client Info PDU (TLS without NLA, the server selected PROTOCOL_SSL). Sent on both paths. The app
+    /// answers with [`Command::Password`]; no password exists in the helper before. `nla` is relayed from the
+    /// cleartext X.224 selection: it picks which card the app shows, never whether a secret is released (that rests
+    /// on the session's policy and the app's host record).
     NeedPassword {
         nonce: u64,
+        nla: bool,
+    },
+    /// The handover finished (after `Stage(Redirecting)`): connected again, on the same address, with a new desktop
+    /// of this size (black until drawn). No password was asked for.
+    Redirected {
+        width: u16,
+        height: u16,
     },
 }
 
@@ -274,6 +371,7 @@ pub mod tag {
     pub const CLOSED: u8 = 0x8A;
     pub const RESIZE_UNAVAILABLE: u8 = 0x8B;
     pub const NEED_PASSWORD: u8 = 0x8C;
+    pub const REDIRECTED: u8 = 0x8D;
 }
 
 #[derive(Debug)]
@@ -468,10 +566,10 @@ impl<'a> Reader<'a> {
     }
 }
 
-fn security_code(s: Security) -> u8 {
-    match s {
-        Security::Nla => 0,
-        Security::TlsOnly => 1,
+fn policy_code(p: NlaPolicy) -> u8 {
+    match p {
+        NlaPolicy::Require => 0,
+        NlaPolicy::Prefer => 1,
     }
 }
 
@@ -481,6 +579,7 @@ fn stage_code(s: Stage) -> u8 {
         Stage::Tls => 1,
         Stage::Authenticating => 2,
         Stage::Negotiating => 3,
+        Stage::Redirecting => 4,
     }
 }
 
@@ -501,12 +600,12 @@ impl Command {
                     .u16(r.width)
                     .u16(r.height)
                     .u16(r.scale)
-                    .u8(security_code(r.security))
+                    .u8(policy_code(r.policy))
                     .bool(r.pin.is_some())
                     .bytes(&r.pin.unwrap_or([0; 32]))
                     .str(&r.username)
                     .str(&r.domain)
-                    .bool(r.send_password_without_nla);
+                    .bool(r.legacy_graphics);
                 w.finish()
             }
             Command::Key { scancode, down } => {
@@ -575,16 +674,16 @@ impl Command {
                 let width = r.u16()?;
                 let height = r.u16()?;
                 let scale = r.u16()?;
-                let security = match r.u8()? {
-                    0 => Security::Nla,
-                    1 => Security::TlsOnly,
-                    _ => return Err(DecodeError("bad security")),
+                let policy = match r.u8()? {
+                    0 => NlaPolicy::Require,
+                    1 => NlaPolicy::Prefer,
+                    _ => return Err(DecodeError("bad policy")),
                 };
                 let has_pin = r.bool()?;
                 let pin = r.fp()?;
                 let username = r.str()?;
                 let domain = r.str()?;
-                let send_password_without_nla = r.bool()?;
+                let legacy_graphics = r.bool()?;
                 Command::Connect(Box::new(ConnectRequest {
                     address_host,
                     address_port,
@@ -592,11 +691,11 @@ impl Command {
                     width,
                     height,
                     scale,
-                    security,
+                    policy,
                     pin: has_pin.then_some(pin),
                     username,
                     domain,
-                    send_password_without_nla,
+                    legacy_graphics,
                 }))
             }
             tag::KEY => Command::Key {
@@ -693,9 +792,13 @@ impl Event {
                 w.bytes(pinned).cert(presented);
                 w.finish()
             }
-            Event::Failed { kind, message } => {
+            Event::Failed {
+                kind,
+                phase,
+                message,
+            } => {
                 let mut w = Writer::new(FAILED);
-                w.u8(kind.code()).str(message);
+                w.u8(kind.code()).u8(phase.code()).str(message);
                 w.finish()
             }
             Event::Closed { reason } => {
@@ -704,9 +807,14 @@ impl Event {
                 w.finish()
             }
             Event::ResizeUnavailable => Writer::new(RESIZE_UNAVAILABLE).finish(),
-            Event::NeedPassword { nonce } => {
+            Event::NeedPassword { nonce, nla } => {
                 let mut w = Writer::new(NEED_PASSWORD);
-                w.u64(*nonce);
+                w.u64(*nonce).bool(*nla);
+                w.finish()
+            }
+            Event::Redirected { width, height } => {
+                let mut w = Writer::new(REDIRECTED);
+                w.u16(*width).u16(*height);
                 w.finish()
             }
         }
@@ -722,6 +830,7 @@ impl Event {
                 1 => Stage::Tls,
                 2 => Stage::Authenticating,
                 3 => Stage::Negotiating,
+                4 => Stage::Redirecting,
                 _ => return Err(DecodeError("bad stage")),
             }),
             tag::CONNECTED => Event::Connected {
@@ -744,11 +853,19 @@ impl Event {
             }
             tag::FAILED => Event::Failed {
                 kind: FailKind::from_code(r.u8()?).ok_or(DecodeError("bad failure kind"))?,
+                phase: FailPhase::from_code(r.u8()?).ok_or(DecodeError("bad failure phase"))?,
                 message: r.str()?,
             },
             tag::CLOSED => Event::Closed { reason: r.str()? },
             tag::RESIZE_UNAVAILABLE => Event::ResizeUnavailable,
-            tag::NEED_PASSWORD => Event::NeedPassword { nonce: r.u64()? },
+            tag::NEED_PASSWORD => Event::NeedPassword {
+                nonce: r.u64()?,
+                nla: r.bool()?,
+            },
+            tag::REDIRECTED => Event::Redirected {
+                width: r.u16()?,
+                height: r.u16()?,
+            },
             _ => return Err(DecodeError("unknown event")),
         };
         r.end()?;
@@ -851,11 +968,11 @@ mod tests {
             width: 1280,
             height: 800,
             scale: 100,
-            security: Security::Nla,
+            policy: NlaPolicy::Require,
             pin: Some([9; 32]),
             username: "alice".into(),
             domain: "LAB".into(),
-            send_password_without_nla: false,
+            legacy_graphics: true,
         };
         let all = [
             Command::Hello { version: VERSION },
@@ -926,11 +1043,11 @@ mod tests {
             width: 800,
             height: 600,
             scale: 100,
-            security: Security::TlsOnly,
+            policy: NlaPolicy::Prefer,
             pin: None,
             username: "u".into(),
             domain: String::new(),
-            send_password_without_nla: false,
+            legacy_graphics: false,
         };
         let text = format!("{:?}", Command::Connect(Box::new(req)));
         assert!(!text.contains("password"), "{text}");
@@ -963,11 +1080,31 @@ mod tests {
             FailKind::Protocol,
             FailKind::Engine,
             FailKind::GraphicsPipelineRequired,
+            FailKind::UnsupportedSecurity,
+            FailKind::GraphicsPipeline,
+            FailKind::MemoryLimit,
+            FailKind::RedirectRefused,
         ];
         for k in all {
             assert_eq!(FailKind::from_code(k.code()), Some(k));
         }
         assert_eq!(FailKind::from_code(all.len() as u8), None);
+        let phases = [
+            FailPhase::Connect,
+            FailPhase::X224,
+            FailPhase::Tls,
+            FailPhase::CredSsp,
+            FailPhase::Capabilities,
+            FailPhase::Gfx,
+            FailPhase::Session,
+            FailPhase::Engine,
+            FailPhase::Redirection,
+        ];
+        for p in phases {
+            assert_eq!(FailPhase::from_code(p.code()), Some(p));
+            assert!(!p.label().is_empty());
+        }
+        assert_eq!(FailPhase::from_code(phases.len() as u8), None);
     }
 
     #[test]
@@ -1001,13 +1138,26 @@ mod tests {
             },
             Event::Failed {
                 kind: FailKind::NlaNotOffered,
+                phase: FailPhase::X224,
                 message: "no NLA".into(),
             },
             Event::Closed {
                 reason: "bye".into(),
             },
             Event::ResizeUnavailable,
-            Event::NeedPassword { nonce: u64::MAX },
+            Event::NeedPassword {
+                nonce: u64::MAX,
+                nla: true,
+            },
+            Event::NeedPassword {
+                nonce: 1,
+                nla: false,
+            },
+            Event::Stage(Stage::Redirecting),
+            Event::Redirected {
+                width: 1920,
+                height: 1080,
+            },
         ];
         for e in all {
             let bytes = e.encode();
@@ -1023,7 +1173,16 @@ mod tests {
         assert!(Event::decode(tag::CONNECTED, &[1, 0]).is_err());
         assert!(Event::decode(tag::FRAME_END, &[0]).is_err());
         assert!(Event::decode(tag::STAGE, &[9]).is_err());
-        assert!(Event::decode(tag::FAILED, &[99, 0, 0]).is_err());
+        assert!(Event::decode(tag::FAILED, &[99, 0, 0, 0]).is_err());
+        assert!(
+            Event::decode(tag::FAILED, &[0, 99, 0, 0]).is_err(),
+            "bad phase"
+        );
+        assert!(
+            Event::decode(tag::NEED_PASSWORD, &[0; 8]).is_err(),
+            "nla flag missing"
+        );
+        assert!(Event::decode(tag::NEED_PASSWORD, &[0, 0, 0, 0, 0, 0, 0, 0, 2]).is_err());
         assert!(Command::decode(tag::MOUSE_BUTTON, &[7, 1]).is_err());
         assert!(Command::decode(tag::UNICODE, &[0, 0xD8, 0, 0, 1]).is_err());
         let mut big = (MAX_MESSAGE as u32 + 1).to_le_bytes().to_vec();

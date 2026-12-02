@@ -99,6 +99,8 @@ depends = "$auto, libfontconfig1, libfreetype6, libvulkan1"
 recommends = "mesa-vulkan-drivers | vulkan-icd"
 assets = [
     ["target/release/myxterm", "usr/bin/", "755"],
+    # The RDP helper (PROTO-003): the app looks for it beside its own executable (crates/rdp/src/client.rs).
+    ["target/release/myxterm-rdp-engine", "usr/bin/", "755"],
     ["../../packaging/linux/org.myxterm.MyXterm.desktop", "usr/share/applications/", "644"],
     ["../../packaging/linux/org.myxterm.MyXterm.metainfo.xml", "usr/share/metainfo/", "644"],
     ["../../NOTICE", "usr/share/doc/myxterm/", "644"],
@@ -115,6 +117,7 @@ release = "1"
 # Paths are relative to the workspace root (the workflow runs `cargo generate-rpm -p apps/desktop` there).
 assets = [
     { source = "target/release/myxterm", dest = "/usr/bin/myxterm", mode = "755" },
+    { source = "target/release/myxterm-rdp-engine", dest = "/usr/bin/myxterm-rdp-engine", mode = "755" },
     { source = "packaging/linux/org.myxterm.MyXterm.desktop", dest = "/usr/share/applications/org.myxterm.MyXterm.desktop", mode = "644" },
     { source = "packaging/linux/org.myxterm.MyXterm.metainfo.xml", dest = "/usr/share/metainfo/org.myxterm.MyXterm.metainfo.xml", mode = "644" },
     { source = "LICENSE", dest = "/usr/share/licenses/myxterm/LICENSE", mode = "644", doc = true },
