@@ -239,6 +239,7 @@ pub fn new_staging_dir() -> std::io::Result<PathBuf> {
     sweep_staging();
     let root = checked_root()?;
     let dir = root.join(random_hex());
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut b = std::fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
@@ -873,6 +874,7 @@ mod tests {
         std::fs::create_dir(dir.join("sub")).unwrap();
         #[cfg(unix)]
         std::os::unix::fs::symlink(&a, dir.join("link")).unwrap();
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut paths = vec![a.clone(), dir.join("sub"), dir.join("missing")];
         #[cfg(unix)]
         paths.push(dir.join("link"));
