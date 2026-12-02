@@ -333,6 +333,7 @@ pub struct Workspace {
     desktops: Option<Entity<crate::remote_desktop::Launcher>>,
     /// "Open RDP sessions in a tab (experimental)" (PROTO-003), default off; a session can override it.
     rdp_in_tab: bool,
+    rdp_clipboard: bool,
     /// Saved session id of each RDP tab (by view entity).
     rdp_ids: std::collections::HashMap<gpui::EntityId, String>,
     /// The pending close is a quit (⌘Q / Ctrl+Shift+Q with live sessions).
@@ -631,6 +632,10 @@ impl Workspace {
             tunnels: None,
             desktops: None,
             rdp_in_tab: settings.rdp_in_tab,
+            rdp_clipboard: {
+                crate::rdp_view::set_clipboard_allowed(settings.rdp_clipboard);
+                settings.rdp_clipboard
+            },
             rdp_ids: std::collections::HashMap::new(),
             palette: None,
             home_list: None,
@@ -725,7 +730,15 @@ impl Workspace {
                 );
             }
             ws.upd.apply_at_quit();
+            // Remote files staged for the clipboard don't outlive the app (RDP_LAND_R1 C-1).
+            crate::rdp_files::sweep_staging();
             async {}
+        });
+        // ...nor a run that ended without a clean quit: swept once per start, off the UI thread.
+        static SWEPT: std::sync::Once = std::sync::Once::new();
+        SWEPT.call_once(|| {
+            cx.background_spawn(async { crate::rdp_files::sweep_staging() })
+                .detach();
         });
         ws._subs.push(quit);
         apply_theme(ws.theme_choice, window);
@@ -5635,6 +5648,7 @@ impl Workspace {
             collapsed_folders: self.tree.collapsed_for_settings(),
             lock_arrangement: self.tree.locked,
             rdp_in_tab: self.rdp_in_tab,
+            rdp_clipboard: self.rdp_clipboard,
             restore_last_session: self.restore_last,
             connect_restored: self.connect_restored,
             open_many_cold: self.open_many_cold,

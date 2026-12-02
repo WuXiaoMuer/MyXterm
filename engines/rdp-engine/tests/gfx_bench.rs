@@ -466,6 +466,7 @@ fn request(
         username: user.to_string(),
         domain: String::new(),
         legacy_graphics: legacy,
+        clipboard: myxterm_rdp::proto::ClipboardMode::Off,
     }
 }
 
