@@ -76,45 +76,53 @@
 <nav class="on-this-page" aria-label="На этой странице"><strong>На этой странице</strong><ul><li><a href="#numbers">Цифры</a></li><li><a href="#today">Что работает уже сейчас</a></li><li><a href="#all">Все отслеживаемые функции</a></li></ul></nav>
       <h1>Функции и состояние</h1>
       
-      <p data-i18n="fact" class="doc-meta">Источники: <a href="https://github.com/adramelech/MyXterm/blob/main/README.md">README.md</a> (что работает сегодня), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/PROJECT_STATUS.md">docs/PROJECT_STATUS.md</a> (сгенерированные цифры) и <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a> (каждая функция с критериями приёмки), на коммите <code>cb364c8</code>. Репозиторий всегда актуальнее этой страницы.</p>
+      <p data-i18n="fact" class="doc-meta">Источники: <a href="https://github.com/adramelech/MyXterm/blob/main/README.md">README.md</a> (что работает сегодня), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/PROJECT_STATUS.md">docs/PROJECT_STATUS.md</a> (сгенерированные цифры) и <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a> (каждая функция с критериями приёмки), на коммите <code>d3c5c87</code>. Репозиторий всегда актуальнее этой страницы.</p>
 
-      <p data-i18n="fact" class="lede">MyXterm отслеживает 200 функций с критериями приёмки. На указанном выше коммите 1 реализована (портативный режим для архивов Windows и Linux), 66 реализованы частично (работают в приложении на macOS, но ещё не соответствуют полной спецификации), 1 в работе и 132 в планах; ни одна пока не проверена.</p>
+      <p data-i18n="fact" class="lede">MyXterm отслеживает 210 функций с критериями приёмки. На указанном выше коммите 1 реализована (портативный режим для архивов Windows и Linux), 73 реализованы частично (работают в приложении на macOS, но ещё не соответствуют полной спецификации), 1 в работе и 135 в планах; ни одна пока не проверена.</p>
 
       <h2 id="numbers">Цифры</h2>
-      <p data-i18n="fact">Генерируются командой <code>cargo xtask status</code> из <code>features.toml</code>; CI не проходит, если они устарели. <q>Проверена</q> значит: реализована, и её тесты проходят на всех платформах, к которым она относится, поэтому 0&nbsp;% проверенных&nbsp;— честное состояние пре-альфы, в которой на Windows и Linux вручную ещё ничего не тестировалось.</p>
+      <p data-i18n="fact">Генерируются командой <code>cargo xtask status</code> из <code>features.toml</code>; CI не проходит, если они устарели. <q>Проверена</q> значит: реализована, и её тесты проходят на всех платформах, к которым она относится, поэтому 0&nbsp;% проверенных&nbsp;— честное состояние пре-альфы, в которой на Windows были только первые ручные проверки, а на Linux их ещё не было.</p>
       <div data-i18n="fact" class="table-wrap" role="region" aria-label="Число функций по уровням" tabindex="0">
         <table>
           <thead><tr><th scope="col">Уровень</th><th scope="col" class="num">Всего</th><th scope="col" class="num">В планах</th><th scope="col" class="num">В работе</th><th scope="col" class="num">Частично</th><th scope="col" class="num">Реализовано</th><th scope="col" class="num">Проверено</th></tr></thead>
           <tbody>
-            <tr><th scope="row">P0 (v1.0)</th><td class="num">94</td><td class="num">36</td><td class="num">1</td><td class="num">57</td><td class="num">0</td><td class="num">0</td></tr>
-            <tr><th scope="row">P1</th><td class="num">67</td><td class="num">58</td><td class="num">0</td><td class="num">8</td><td class="num">1</td><td class="num">0</td></tr>
-            <tr><th scope="row">P2</th><td class="num">39</td><td class="num">38</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
-            <tr><th scope="row">Все</th><td class="num">200</td><td class="num">132</td><td class="num">1</td><td class="num">66</td><td class="num">1</td><td class="num">0</td></tr>
+            <tr><th scope="row">P0 (v1.0)</th><td class="num">95</td><td class="num">34</td><td class="num">1</td><td class="num">60</td><td class="num">0</td><td class="num">0</td></tr>
+            <tr><th scope="row">P1</th><td class="num">72</td><td class="num">60</td><td class="num">0</td><td class="num">11</td><td class="num">1</td><td class="num">0</td></tr>
+            <tr><th scope="row">P2</th><td class="num">43</td><td class="num">41</td><td class="num">0</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr>
+            <tr><th scope="row">Все</th><td class="num">210</td><td class="num">135</td><td class="num">1</td><td class="num">73</td><td class="num">1</td><td class="num">0</td></tr>
           </tbody>
         </table>
       </div>
-      <p data-i18n="fact" class="small muted">Требования регрессии (<code>bugs.toml</code>): отслеживается 60, из них 56 не реализованы, 2 реализованы, 2 проходят. Дефекты: дефектов MyXterm (BUG-*) не зарегистрировано.</p>
+      <p data-i18n="fact" class="small muted">Требования регрессии (<code>bugs.toml</code>): отслеживается 63, из них 57 не реализованы, 2 реализованы, 4 проходят. Дефекты: зарегистрирован 1 дефект MyXterm (BUG-*), и он исправлен.</p>
 
       <h2 id="today">Что работает уже сейчас</h2>
       <p data-i18n="fact">Каждый пункт работает на macOS уже сегодня, кроме портативного режима, предназначенного для архивов Windows и Linux. Большинство реализовано частично по сравнению с полной спецификацией.</p>
       <div data-i18n="fact" class="grid">
         <div class="card"><h3>Терминал</h3><ul>
           <li>Терминал с отрисовкой на GPU, локальные оболочки (zsh, bash, fish, PowerShell, определение WSL), вкладки и разделение на панели.</li>
+          <li>Меню вкладки (переименовать, дублировать, отключиться с сохранением вкладки, закрыть другие вкладки, скопировать SSH-команду); перестановка вкладок перетаскиванием или клавишами.</li>
           <li>Поиск по буферу прокрутки, защита вставки (для PROD включена всегда), отслеживание рабочего каталога, масштаб шрифта для каждой панели.</li>
+          <li>Ссылки, которые выводят программы (OSC 8), показывают настоящий адрес, прежде чем что-либо откроется; отметки команд (OSC 133) позволяют переходить между приглашениями и копировать вывод последней команды.</li>
           <li>Программы на сервере могут копировать в ваш буфер обмена (OSC 52) только сразу после того, как вы печатали в этой панели; ⌘-щелчок или Ctrl-щелчок открывает веб-адреса.</li>
+          <li>Журнал сессии с настройками для каждой сессии (папка, шаблон имени файла, дописывание или новый файл, метки времени) и сохранение вывода в текстовый или HTML-файл.</li>
+          <li>Подсветка вывода: ошибки, предупреждения, смены состояния и адреса.</li>
         </ul></div>
         <div class="card"><h3>SSH</h3><ul>
           <li>Системный OpenSSH или встроенный движок (russh) со входом прямо в панели: пароль, keyboard-interactive/MFA, ключи, агент.</li>
           <li>Карточка ключа хоста с отпечатком; изменившийся ключ&nbsp;— жёсткая остановка.</li>
           <li>Цепочки ProxyJump, импорт <code>~/.ssh/config</code>.</li>
           <li>Прокси SOCKS5, HTTP CONNECT и команда-прокси перед первым переходом; при сбое прокси прямое подключение никогда не используется.</li>
+          <li>Проброс X11 в обоих SSH-движках, по умолчанию недоверенный; MyXterm находит локальный X-сервер (XQuartz, Xorg или XWayland, WSLg, VcXsrv).</li>
+          <li>Вкладка SSH-ключей: ваши ключи с отпечатками, генерация ключей Ed25519, ECDSA и RSA, ключи агента, менеджер известных хостов и установка открытого ключа на хост (как <code>ssh-copy-id</code>).</li>
+          <li>Remember this password: пароль сохраняется в хранилище ключей ОС только после того, как сервер его принял, со встроенным движком, а в macOS и Linux&nbsp;— и с системным ssh.</li>
           <li>Панель переподключения: та же панель, буфер прокрутки сохраняется, честно сообщает о потерянном процессе.</li>
         </ul></div>
         <div class="card"><h3>Файлы (SFTP)</h3><ul>
           <li>Панель Files сама открывается на вкладках SSH, привязана к подключению своей вкладки и никогда не угадывает хост по тексту приглашения.</li>
           <li>Двухпанельный Commander (локальная и удалённая стороны, в стиле Total Commander).</li>
-          <li>Проверяемые передачи: временный файл и атомарное переименование, проверка SHA-256, успех только после проверки. Карточки конфликтов с «применить ко всем».</li>
+          <li>Проверяемые передачи: временный файл и атомарное переименование, проверка SHA-256, успех только после проверки. Карточки конфликтов с «применить ко всем». При загрузке на удалённые серверы в пути держится больше данных, а медленные каналы больше не приводят к сбою по тайм-ауту (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/performance/SFTP_SCALE_2026-11-30.md">результаты в сравнении с OpenSSH</a>).</li>
           <li>Режим SCP для устройств без SFTP: по одному файлу по введённому пути, без просмотра папок.</li>
+          <li>ZMODEM в терминале: <code>sz</code> и <code>rz</code> во вкладках SSH, Telnet и serial, без SFTP (XMODEM и YMODEM пока нет).</li>
         </ul></div>
         <div class="card"><h3>Сессии</h3><ul>
           <li>Хранилище сессий рассчитано на 10&nbsp;000+ хостов: папки, окружения (PROD / STG / LAB / свои), избранное, недавние (<a href="https://github.com/adramelech/MyXterm/blob/main/benchmarks/results/2026-11-28-session-tree-index/README.md">индекс боковой панели измерен на 10&nbsp;000 сессий</a>; кадр внутри приложения пока не измерялся).</li>
@@ -137,8 +145,8 @@
           <li>Тёмная, светлая и высококонтрастная темы.</li>
           <li>Панель команд, которую можно закрепить или скрыть, меню из единой таблицы команд, палитра команд.</li>
           <li>Настройки с поиском, всплывающие уведомления, встроенный шрифт JetBrains Mono.</li>
+          <li>Проверка обновлений, выключенная, пока вы не согласитесь; предварительные сборки никогда не предлагаются как обновления.</li>
           <li>Портативный режим для <code>.zip</code> под Windows и <code>.tar.gz</code> под Linux: данные в папке рядом с программой (проверено в CI, не вручную).</li>
-          <li>Журналирование сессий и подсветка вывода (первые части, см. <a href="/ru/docs/changelog">список изменений</a>).</li>
         </ul></div>
       </div>
 
@@ -186,13 +194,14 @@
 </table>
 </div>
 </details>
-<details class="area" id="area-automation"><summary><h3>automation <span class="muted small">(7: 2 частично, 5 в планах)</span></h3></summary>
+<details class="area" id="area-automation"><summary><h3>automation <span class="muted small">(8: 2 частично, 6 в планах)</span></h3></summary>
 <div data-i18n="fact" class="table-wrap" role="region" aria-label="Функции области automation" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Функция</th><th scope="col">Уровень</th><th scope="col">Статус</th></tr></thead>
 <tbody>
 <tr><td class="id">AUTO-002</td><td>Запуск на N хостах (предпросмотр, пробный запуск, результаты по каждому хосту с diff)</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">AUTO-003</td><td>Рассылка ввода в реальном времени с защитами (выйдет после AUTO-002)</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
+<tr><td class="id">AUTO-108</td><td>Состав рассылки ввода: переключатель включения/исключения для каждой панели, рассылка по вкладкам или по выбранному набору сессий, переопределение «вставлять только в панель в фокусе»</td><td>P0</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">AUTO-001</td><td>Сниппеты и макросы (переменные, распознавание приглашения, без записи учётных данных)</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">AUTO-101</td><td>Триггеры по выводу: regex по выводу → подсветка / уведомление / отметка; «отправить текст» только по явному согласию, никогда на PROD, никогда учётные данные</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">AUTO-102</td><td>Поле составления: явно открываемый инструмент для подготовки многострочного ввода, отправляется через защиту вставки или Run-on-N; никогда не стоит на пути нажатий клавиш</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
@@ -232,7 +241,7 @@
 </table>
 </div>
 </details>
-<details class="area" id="area-files"><summary><h3>files <span class="muted small">(15: 7 частично, 8 в планах)</span></h3></summary>
+<details class="area" id="area-files"><summary><h3>files <span class="muted small">(15: 8 частично, 7 в планах)</span></h3></summary>
 <div data-i18n="fact" class="table-wrap" role="region" aria-label="Функции области files" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Функция</th><th scope="col">Уровень</th><th scope="col">Статус</th></tr></thead>
@@ -249,7 +258,7 @@
 <tr><td class="id">SFTP-101</td><td>Привилегированный просмотр: подсистема SFTP с повышением через sudo (sudo -n sftp-server) с заметным индикатором «elevated»</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">SFTP-102</td><td>Локальная история версий удалённо редактируемых файлов (последние N сохранений, восстановление, diff; зашифровано при хранении)</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">SFTP-103</td><td>Сравнение и синхронизация каталогов с пробным предпросмотром (одно- и двусторонняя, удаление только по согласию, на PROD подтверждаются хост и путь)</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
-<tr><td class="id">XFER-101</td><td>Передачи ZMODEM/XMODEM/YMODEM внутри сеанса (rz/sz) в терминалах SSH, telnet и serial</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">XFER-101</td><td>Передачи ZMODEM/XMODEM/YMODEM внутри сеанса (rz/sz) в терминалах SSH, telnet и serial</td><td>P1</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">SFTP-104</td><td>Подключение удалённого SFTP как локального диска (нужны macFUSE/WinFsp: системная установка по решению владельца)</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">XFER-103</td><td>Режим передачи ASCII/текста с преобразованием переводов строк (FTP TYPE A; для SFTP по согласию)</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
 </tbody>
@@ -276,7 +285,7 @@
 </table>
 </div>
 </details>
-<details class="area" id="area-protocols"><summary><h3>protocols <span class="muted small">(12: 3 частично, 9 в планах)</span></h3></summary>
+<details class="area" id="area-protocols"><summary><h3>protocols <span class="muted small">(16: 4 частично, 12 в планах)</span></h3></summary>
 <div data-i18n="fact" class="table-wrap" role="region" aria-label="Функции области protocols" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Функция</th><th scope="col">Уровень</th><th scope="col">Статус</th></tr></thead>
@@ -285,14 +294,18 @@
 <tr><td class="id">PROTO-002</td><td>Mosh через внешний mosh-client</td><td>P1</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">PROTO-003</td><td>Встроенные сессии RDP</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">PROTO-104</td><td>Сессии exec в контейнерах и Kubernetes (docker/podman exec, kubectl exec; цепочка переходов показывает хост › контейнер/пространство имён)</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">PROTO-105</td><td>Отображение RDP: динамическое разрешение при изменении размера, масштабирование DPI, «все мониторы» / выбранные мониторы, полноэкранный режим на каждом мониторе</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">PROTO-106</td><td>RD Gateway (MS-TSGU) и RDP через SSH jump-хост во вкладке</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">PROTO-004</td><td>Встроенные сессии VNC</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
-<tr><td class="id">PROTO-005</td><td>Обнаружение X11-сервера и его состояние (XQuartz, WSLg, VcXsrv, нативный)</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">PROTO-005</td><td>Обнаружение X11-сервера и его состояние (XQuartz, WSLg, VcXsrv, нативный)</td><td>P2</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">PROTO-006</td><td>FTP/FTPS как источник для Files</td><td>P2</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">PROTO-007</td><td>S3 / S3-совместимое хранилище как источник для Files</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">PROTO-008</td><td>Сессии браузера (только если ADR одобрит границу безопасности)</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">PROTO-101</td><td>Сессии rlogin/rsh (устаревший открытый текст; выключены, пока их не включат; предупреждение на PROD; блокируются политикой)</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">PROTO-102</td><td>Запуск XDMCP через системный X-сервер (Xephyr/XQuartz/VcXsrv -query/-broadcast), без встроенного X-сервера</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">PROTO-103</td><td>Аутентификация веб-аккаунтом Azure Virtual Desktop / Entra ID для RDP</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">PROTO-107</td><td>Перенаправление устройств RDP: папки дисков, воспроизведение и запись звука, файлы через буфер обмена (USB позже, если вообще)</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">PROTO-108</td><td>Сессии SPICE и X2Go через внешние клиенты (структурированные аргументы)</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
 </tbody>
 </table>
 </div>
@@ -331,13 +344,14 @@
 </table>
 </div>
 </details>
-<details class="area" id="area-serial"><summary><h3>serial <span class="muted small">(2: 1 частично, 1 в планах)</span></h3></summary>
+<details class="area" id="area-serial"><summary><h3>serial <span class="muted small">(3: 1 частично, 2 в планах)</span></h3></summary>
 <div data-i18n="fact" class="table-wrap" role="region" aria-label="Функции области serial" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Функция</th><th scope="col">Уровень</th><th scope="col">Статус</th></tr></thead>
 <tbody>
 <tr><td class="id">SER-001</td><td>Serial-консоль: обнаружение, горячее подключение, параметры линии, BREAK, профили производителей</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">SER-101</td><td>Serial через именованный канал / Unix-сокет / pty (консоли ВМ: Hyper-V, VMware, QEMU, виртуальный COM)</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">SER-102</td><td>Построчный режим serial и линии модема: локальное редактирование строки с историей, нестандартные скорости передачи, ручное переключение RTS/DTR и живые индикаторы CTS/DSR/DCD</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
 </tbody>
 </table>
 </div>
@@ -353,7 +367,7 @@
 </table>
 </div>
 </details>
-<details class="area" id="area-sessions"><summary><h3>sessions <span class="muted small">(28: 8 частично, 20 в планах)</span></h3></summary>
+<details class="area" id="area-sessions"><summary><h3>sessions <span class="muted small">(29: 8 частично, 21 в планах)</span></h3></summary>
 <div data-i18n="fact" class="table-wrap" role="region" aria-label="Функции области sessions" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Функция</th><th scope="col">Уровень</th><th scope="col">Статус</th></tr></thead>
@@ -386,6 +400,7 @@
 <tr><td class="id">SESS-110</td><td>Динамические папки инвентаря: папка только для чтения, генерируемая по запросу из команды или файла (CMDB/NetBox/Ansible), с проверкой по схеме</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">SESS-114</td><td>Локальные задачи до и после подключения для сессии или папки (например, поднять/опустить VPN) со структурированными аргументами и видимым шагом в хронологии диагностики</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">SESS-120</td><td>Импорт RDCMan (.rdg), профилей iTerm2 и файлов .rdp / .vnc / .vncloc как сессий с сохранением групп</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">SESS-121</td><td>Импорт профилей Windows Terminal (settings.json) и сессий Xshell (.xsh)</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
 </tbody>
 </table>
 </div>
@@ -400,7 +415,7 @@
 </table>
 </div>
 </details>
-<details class="area" id="area-ssh"><summary><h3>ssh <span class="muted small">(30: 14 частично, 16 в планах)</span></h3></summary>
+<details class="area" id="area-ssh"><summary><h3>ssh <span class="muted small">(30: 17 частично, 13 в планах)</span></h3></summary>
 <div data-i18n="fact" class="table-wrap" role="region" aria-label="Функции области ssh" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Функция</th><th scope="col">Уровень</th><th scope="col">Статус</th></tr></thead>
@@ -418,14 +433,14 @@
 <tr><td class="id">SSH-011</td><td>Импорт конфигурации OpenSSH (Include, шаблоны, IdentityFile), связывание только для чтения</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">SSH-012</td><td>Переподключение с нарастающей задержкой, обработка сна/пробуждения и смены сети, честный интерфейс</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">SSH-013</td><td>Брокер аутентификации: один запрос на учётные данные на подключение, общий транспорт</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
-<tr><td class="id">SSH-014</td><td>Интерфейс управления ключами, агентом и known_hosts</td><td>P0</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">SSH-014</td><td>Интерфейс управления ключами, агентом и known_hosts</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">SSH-015</td><td>Устаревшие алгоритмы для отдельного хоста только по согласию (никогда молча)</td><td>P0</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">SSH-017</td><td>Проброс агента с предупреждением для каждого хоста</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">SSH-101</td><td>Удалённая стартовая команда / режим exec для сессии с параметром «не закрывать сессию после команды» и безопасной подстановкой переменных</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">SSH-106</td><td>Порядок предпочтения алгоритмов для сессии (KEX, ключ хоста, шифр, MAC), включая постквантовые гибриды (mlkem768x25519-sha256, sntrup761x25519) и «не объявлять известные алгоритмы ключей хоста»</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">SSH-107</td><td>Совместимость с PAM-шлюзами и бастионами: составные имена пользователей CyberArk PSMP, Teleport tsh, BeyondTrust; переопределение для сессии «только SCP» / без SFTP-браузера</td><td>P0</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">SSH-016</td><td>Запасной транспорт через процесс OpenSSH (GSSAPI и методы, которых нет во встроенной библиотеке)</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
-<tr><td class="id">SSH-018</td><td>Проброс X11 (trusted/untrusted, Xauthority)</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">SSH-018</td><td>Проброс X11 (trusted/untrusted, Xauthority)</td><td>P1</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">SSH-102</td><td>Переключатель сжатия SSH для сессии (zlib@openssh.com)</td><td>P1</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">SSH-103</td><td>Проброс локали и окружения (SendEnv LANG/LC_*, свои переменные окружения) для сессии</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">SSH-104</td><td>Встроенный агент ключей: загрузка выбранных ключей при запуске, подтверждение каждого использования, срок жизни, возможность проброса; работает рядом с агентами ОС</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
@@ -433,13 +448,13 @@
 <tr><td class="id">SSH-108</td><td>Автоматическое переподключение к именованной удалённой сессии tmux/screen при переподключении, по согласию (никогда автоматически для PROD)</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">SSH-109</td><td>Ротация ключей хоста (hostkeys-00@openssh.com): объявленные сервером ключи принимаются только по уже проверенной сессии</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">SSH-110</td><td>Аутентификация Kerberos/GSSAPI через встроенную SSH-библиотеку</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
-<tr><td class="id">SSH-111</td><td>Генерация ключей (Ed25519/ECDSA/RSA, парольная фраза в хранилище ключей, экспорт OpenSSH + PPK) и размещение открытого ключа на хосте (аналог ssh-copy-id, только дописывание, показывается отпечаток)</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">SSH-111</td><td>Генерация ключей (Ed25519/ECDSA/RSA, парольная фраза в хранилище ключей, экспорт OpenSSH + PPK) и размещение открытого ключа на хосте (аналог ssh-copy-id, только дописывание, показывается отпечаток)</td><td>P1</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">SSH-112</td><td>Резерв jump-хостов: упорядоченные альтернативные бастионы для сессии или папки, пробуются по порядку, каждый переход проверяется; полоса идентификации показывает реально использованный бастион</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
 </tbody>
 </table>
 </div>
 </details>
-<details class="area" id="area-terminal"><summary><h3>terminal <span class="muted small">(40: 14 частично, 26 в планах)</span></h3></summary>
+<details class="area" id="area-terminal"><summary><h3>terminal <span class="muted small">(43: 16 частично, 27 в планах)</span></h3></summary>
 <div data-i18n="fact" class="table-wrap" role="region" aria-label="Функции области terminal" tabindex="0">
 <table>
 <thead><tr><th scope="col">ID</th><th scope="col">Функция</th><th scope="col">Уровень</th><th scope="col">Статус</th></tr></thead>
@@ -451,9 +466,9 @@
 <tr><td class="id">TERM-005</td><td>Ограниченный буфер прокрутки: горячее кольцо + сжатый холодный уровень, по желанию зашифрованный сброс на диск</td><td>P0</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">TERM-006</td><td>Поиск по буферу прокрутки (текст/regex) с подсветкой</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">TERM-007</td><td>Выделение (слово/строка/прямоугольник), буфер обмена, OSC 52 по умолчанию выключен</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
-<tr><td class="id">TERM-008</td><td>Гиперссылки OSC 8 с показом URL и подтверждением схемы</td><td>P0</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">TERM-008</td><td>Гиперссылки OSC 8 с показом URL и подтверждением схемы</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">TERM-009</td><td>Защита многострочной / bracketed-вставки (для PROD включена всегда)</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
-<tr><td class="id">TERM-010</td><td>Отметки команд (OSC 133) и, по желанию, блоки команд; по умолчанию классический режим</td><td>P0</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">TERM-010</td><td>Отметки команд (OSC 133) и, по желанию, блоки команд; по умолчанию классический режим</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">TERM-011</td><td>Отслеживание рабочего каталога через OSC 7</td><td>P0</td><td><span class="st st-partial">частично</span></td></tr>
 <tr><td class="id">TERM-012</td><td>Композиция IME/CJK, мёртвые клавиши, Option как Meta, AltGr</td><td>P0</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">TERM-013</td><td>Поддержка экранных дикторов для вывода терминала (объём по решению владельца)</td><td>P0</td><td><span class="st st-planned">в планах</span></td></tr>
@@ -478,12 +493,15 @@
 <tr><td class="id">TERM-106</td><td>Сохранение/экспорт буфера прокрутки или выделения в файл (текст, ANSI, HTML) и печать</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">TERM-108</td><td>Переопределения на лету для панели (шрифт, кодировка, цвета, подсветка, только чтение) из контекстного меню панели без переподключения</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">TERM-110</td><td>Правила заголовка вкладки: имя сессии или удалённый заголовок OSC, блокировка заголовка, ограничение частоты обновлений</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">TERM-113</td><td>Интеграция с control mode tmux: окна и панели tmux как нативные вкладки и разделения с идентификацией каждой панели</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">TERM-115</td><td>Протокол клавиатуры kitty (постепенное улучшение); привязки приложения по-прежнему следуют модели клавиатуры</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">TERM-121</td><td>Ввод содержимого буфера обмена как нажатий клавиш в RDP/VNC/терминал (в заданном темпе, с предпросмотром и проверкой набора символов)</td><td>P1</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">REC-001</td><td>Запись и воспроизведение сессий</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">TERM-112</td><td>Запуск локальной оболочки с повышенными правами (Windows UAC «Запуск от имени администратора»; с учётом sudo на macOS/Linux) с отдельным состоянием полосы идентификации</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
-<tr><td class="id">TERM-113</td><td>Интеграция с control mode tmux: окна и панели tmux как нативные вкладки и разделения с идентификацией каждой панели</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">TERM-116</td><td>Встроенные изображения (sixel / kitty graphics) с ограничением объёма; по умолчанию выключены для PROD</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
 <tr><td class="id">TERM-118</td><td>История вставок (ограниченная, в памяти, без записей, помеченных защитой вставки как секрет, очищается при блокировке и выходе)</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">TERM-122</td><td>Восстановление буфера прокрутки после перезапуска приложения по желанию (зашифрован при хранении, для каждой сессии, для PROD никогда не по умолчанию)</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
+<tr><td class="id">TERM-123</td><td>Необязательная колонка меток времени (время получения каждой строки, местное/UTC, точность до мс) в окне терминала, по запросу копируется вместе с выделением</td><td>P2</td><td><span class="st st-planned">в планах</span></td></tr>
 </tbody>
 </table>
 </div>
@@ -598,7 +616,7 @@
       <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
-      <p class="updated footer-updated">Обновлено <time datetime="2026-11-30">30.11.2026</time></p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-12-02">02.12.2026</time></p>
     </div>
   </footer>
 </body>

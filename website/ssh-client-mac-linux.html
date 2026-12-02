@@ -76,6 +76,9 @@
         <li>Use your system OpenSSH (your <code>~/.ssh/config</code>, agent and keys work as they do in a terminal), or the built-in SSH engine with sign-in inside the pane: password, keyboard-interactive and MFA, keys, agent.</li>
         <li>Host-key card with the fingerprint on first connection; a changed host key is a hard stop.</li>
         <li>Jump hosts (ProxyJump chains), shown as a hop chain on host cards and in the status bar.</li>
+        <li>SOCKS5, HTTP CONNECT and proxy-command proxies in front of the first hop.</li>
+        <li>X11 forwarding, untrusted by default; MyXterm finds XQuartz on the Mac and Xorg or XWayland on Linux.</li>
+        <li>An SSH keys tab: generate Ed25519, ECDSA or RSA keys, see the agent's keys, clean up known hosts and deploy a public key to a host.</li>
         <li>Reconnect in the same pane after a drop, with the scrollback kept.</li>
         <li>A saved-session store designed for 10,000+ hosts, with folders, environments (PROD, staging, lab), favourites, search and import from <code>~/.ssh/config</code>, PuTTY, SecureCRT and MobaXterm (Royal&nbsp;TS planned).</li>
       </ul>
@@ -85,14 +88,16 @@
         <li>The Files dock opens on SSH tabs over the same connection: no second sign-in, and it always shows the host it is bound to.</li>
         <li>A two-panel Commander (this computer and the server) with Total Commander keys.</li>
         <li>Verified transfers: a temporary file, an atomic rename and an optional SHA-256 check before a transfer counts as done; an existing file is never overwritten silently.</li>
+        <li>SCP for routers and appliances without SFTP, and ZMODEM (<code>sz</code>, <code>rz</code>) inside SSH, Telnet and serial terminals.</li>
       </ul>
 
       <h2 id="more">Terminal and tools</h2>
       <ul data-i18n="fact">
         <li>GPU-rendered terminal with tabs and split panes, your own shells (zsh, bash, fish, nushell, pwsh), scrollback search and a paste guard.</li>
+        <li>Session logging per session, Save output to a file, terminal links that show their real address, and command marks to jump between prompts.</li>
         <li>SSH tunnels (local, remote, SOCKS) that listen on loopback by default.</li>
         <li>Serial consoles with vendor presets for network gear, Telnet (marked unencrypted) and mosh.</li>
-        <li>RDP and VNC sessions open in the system client (on Linux: Remmina, FreeRDP or <code>vncviewer</code>).</li>
+        <li>RDP and VNC sessions open in the system client (on Linux: Remmina, FreeRDP or <code>vncviewer</code>); RDP in a MyXterm tab is experimental and off by default.</li>
         <li>Network toolbox: ping, traceroute, DNS lookup, TCP port check, Wake-on-LAN.</li>
       </ul>
       <p>Setting up a large inventory? Read <a href="/docs/guides/manage-many-ssh-sessions">how to manage hundreds of SSH and RDP sessions</a>, or, for routers and switches, <a href="/docs/guides/network-engineer-ssh-serial-telnet">SSH, serial and Telnet for network engineers</a>.</p>
@@ -153,7 +158,7 @@
       <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
-      <p class="updated footer-updated">Last updated <time datetime="2026-12-01">2026-12-01</time></p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-12-02">2026-12-02</time></p>
     </div>
   </footer>
 </body>

@@ -76,7 +76,7 @@
 <nav class="on-this-page" aria-label="Nesta página"><strong>Nesta página</strong><ul><li><a href="#priorities">Prioridades</a></li><li><a href="#rules">Regras de engenharia</a></li><li><a href="#production">Segurança em produção (especificação)</a></li><li><a href="#today">No aplicativo hoje</a></li><li><a href="#process">Como é verificado</a></li><li><a href="#report">Relatar uma vulnerabilidade</a></li></ul></nav>
       <h1>Modelo de segurança</h1>
       
-      <p data-i18n="fact" class="doc-meta">Fontes: o guia de engenharia do projeto (seções 2, 3 e 5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> seções 3 e 5, o <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> e o <a href="/pt-br/docs/changelog">changelog</a>, gerado no commit <code>6fb53aa</code>.</p>
+      <p data-i18n="fact" class="doc-meta">Fontes: o guia de engenharia do projeto (seções 2, 3 e 5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> seções 3 e 5, o <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> e o <a href="/pt-br/docs/changelog">changelog</a>, gerado no commit <code>d3c5c87</code>.</p>
       <p data-i18n="fact" class="lede">O MyXterm guarda segredos somente no chaveiro do sistema, nunca aceita em silêncio uma chave de host alterada, usa loopback por padrão nos listeners e marca hosts de produção com palavras. Está em pré-alfa e não passou por nenhuma auditoria de segurança humana ou de terceiros.</p>
       <p data-i18n="fact" class="callout" role="note">O MyXterm está em pré-alfa e ainda não passou por auditoria de segurança (planejada para o marco M13). Esta página separa as <strong>regras</strong> que todo recurso precisa seguir do que está <strong>no aplicativo hoje</strong>. A segurança em produção é especificada como uma suíte de testes que condiciona o release; essa suíte está planejada (<span class="id">SAFE-001</span>), por isso as proteções atuais são parciais.</p>
 
@@ -122,6 +122,12 @@
         <li>Os túneis escutam em loopback por padrão; ligar a uma interface da LAN exige consentimento explícito.</li>
         <li>As aberturas de RDP e VNC nunca colocam senha na linha de comando.</li>
         <li>Os logs de sessão são privados (0600), nunca gravados através de um link, e só a saída recebida é registrada.</li>
+        <li>Uma senha que você pede ao MyXterm para lembrar é guardada no chaveiro do sistema só depois que o servidor a aceitou, exatamente para aquele host, e nunca é enviada a um jump host; sessões PROD nunca recebem uma credencial que vale para qualquer host.</li>
+        <li>As gravações no arquivo de hosts conhecidos se revezam por um arquivo de bloqueio separado e nunca bloqueiam o próprio arquivo, e remover um host coloca um arquivo novo no lugar em um único passo, de modo que uma conexão aberta no mesmo instante nunca lê um arquivo gravado pela metade.</li>
+        <li>O motor SSH integrado recusa canais que o servidor abre, a menos que o MyXterm os tenha pedido. O encaminhamento X11 é não confiável por padrão, e o motor integrado verifica um cookie aleatório em cada conexão X antes que ela chegue ao seu servidor X.</li>
+        <li>Os links no terminal mostram o endereço real antes de abrir; links cujo texto cita outro host, ou cujo endereço esconde o host, exigem confirmação, e links <code>javascript:</code>, <code>data:</code> e similares nunca abrem.</li>
+        <li>As transferências ZMODEM só começam depois que você as aceita (um segundo clique em PROD); os arquivos recebidos nunca substituem um arquivo existente, nunca recebem o bit de execução e são marcados como baixados.</li>
+        <li>Instalar uma chave pública mostra a linha exata e a conta para onde ela vai, e uma aba PROD exige um segundo clique separado.</li>
       </ul>
 
       <h2 id="process">Como é verificado</h2>
@@ -181,7 +187,7 @@
       <p>© 2026 Pavel Stegnii e colaboradores do MyXterm · Licenciado sob <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desenvolvido por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">O MyXterm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Este site usa o Google Analytics, que define cookies, para contar visitas (<a href="/pt-br/privacy#analytics">privacidade e desativação</a>); as páginas de download e de releases também consultam a API pública do GitHub para obter a lista de releases.</p>
       <p>Apple e macOS são marcas registradas da Apple Inc. Windows é uma marca registrada da Microsoft Corporation. Linux é uma marca registrada de Linus Torvalds. Ícones da Apple e do Linux do <a href="https://simpleicons.org/">Simple Icons</a> (CC0); o ícone do Windows é uma janela genérica desenhada para este site.</p>
-      <p class="updated footer-updated">Última atualização: <time datetime="2026-11-28">28/11/2026</time></p>
+      <p class="updated footer-updated">Última atualização: <time datetime="2026-12-02">02/12/2026</time></p>
     </div>
   </footer>
 </body>

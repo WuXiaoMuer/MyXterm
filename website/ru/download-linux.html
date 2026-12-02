@@ -151,6 +151,7 @@ cd myxterm-linux-x86_64-&lt;tag&gt;
       <h2 id="data">Где хранятся настройки и данные</h2>
       <ul data-i18n="fact">
         <li><strong>Сессии, настройки, туннели и журналы сессий:</strong> для .tar.gz — папка <code>data</code> рядом с программой; иначе <code>$XDG_CONFIG_HOME/myxterm</code>, по умолчанию это <code>~/.config/myxterm</code> (например, <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> и папка <code>logs</code>).</li>
+        <li><strong>Доверенные SSH-хосты:</strong> <code>~/.ssh/known_hosts</code>, тот же файл, что у OpenSSH; .tar.gz хранит свой в <code>data/ssh/known_hosts</code>.</li>
         <li><strong>Пароли и другие секреты:</strong> Secret Service через D-Bus, в коллекции по умолчанию, с меткой <code>MyXterm credential &lt;id&gt;</code> и атрибутом <code>application</code> = <code>org.myxterm.MyXterm</code>. В метках никогда нет имён хостов или пользователей. Если Secret Service нет (сервер без графики, нет сессионной шины), MyXterm сообщает об этом и не сохраняет секрет; запасного хранения в файле нет и не будет.</li>
       </ul>
 
@@ -175,17 +176,17 @@ cargo run --release -p myxterm-desktop</code></pre>
       <ul data-i18n="fact">
         <li><strong>Сочетания клавиш:</strong> обычные <kbd>Ctrl</kbd>+буква принадлежат оболочке, поэтому сочетания приложения используют <kbd>Ctrl+Shift</kbd>, как в GNOME Terminal: <kbd>Ctrl+Shift+T</kbd>&nbsp;— новая вкладка, <kbd>Ctrl+Shift+W</kbd>&nbsp;— закрыть вкладку, <kbd>Ctrl+Shift+K</kbd>&nbsp;— палитра команд, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd>&nbsp;— копировать и вставить (а также <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd>&nbsp;— переключить вкладку.</li>
         <li><strong>SSH:</strong> новые SSH-сессии по умолчанию используют системный OpenSSH, поэтому <code>~/.ssh/config</code>, ваш агент и ключи работают так же, как в терминале. Встроенный SSH-движок можно выбрать для отдельной сессии.</li>
-        <li><strong>RDP и VNC:</strong> встроенного просмотрщика удалённого рабочего стола в MyXterm пока нет. Сессии RDP открываются в Remmina, а если Remmina не установлена&nbsp;— во FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>); сессии VNC открываются в <code>vncviewer</code> или Remmina. MyXterm никогда не передаёт им пароль: его спрашивает сам клиент.</li>
+        <li><strong>RDP и VNC:</strong> сессии RDP открываются в Remmina, а если Remmina не установлена&nbsp;— в FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>); сессии VNC открываются в <code>vncviewer</code> или Remmina. MyXterm никогда не передаёт им пароль; его спрашивает клиент. RDP во вкладке MyXterm&nbsp;— экспериментальная функция, по умолчанию выключена, и нужный ей вспомогательный процесс пока есть только в .tar.gz.</li>
         <li><strong>Секреты:</strong> Secret Service (см. <a href="#data">Данные и настройки</a>).</li>
         <li><strong>Идентификация окна:</strong> идентификатор приложения <code>org.myxterm.MyXterm</code> используется как app_id в Wayland и WM_CLASS в X11&nbsp;— для правил окон.</li>
       </ul>
 
       <h2 id="status">Честный статус на Linux</h2>
-      <p data-i18n="fact">По состоянию на 28&nbsp;ноября 2026&nbsp;г.:</p>
+      <p data-i18n="fact">По состоянию на 2&nbsp;декабря 2026&nbsp;г.:</p>
       <ul data-i18n="fact">
         <li>Каждый push в <code>main</code> и каждый pull request собирается и тестируется в CI на Ubuntu 24.04. Workflow релиза собирает четыре пакета, проверяет desktop-файл и метаданные AppStream, исследует .deb и .rpm и запускает AppImage с <code>--version</code>.</li>
         <li>Вручную MyXterm на рабочем столе Linux ещё никто не запускал. Wayland и X11, драйверы GPU и дистрибутивы, кроме Ubuntu из CI, не проверялись.</li>
-        <li>Начиная с <code>preview-3c63417</code> (28&nbsp;ноября 2026&nbsp;г.) предварительные сборки на GitHub Releases включают .deb, .rpm, AppImage и .tar.gz, все без подписи; карточка выше показывает текущее состояние.</li>
+        <li>Каждая предварительная сборка на GitHub Releases включает .deb, .rpm, AppImage и .tar.gz, все без подписи; карточка выше всегда предлагает самую новую.</li>
       </ul>
       <p data-i18n="fact">Отчёты с настоящих машин на Linux очень нужны: пожалуйста, <a href="https://github.com/adramelech/MyXterm/issues">откройте задачу</a>.</p>
 
@@ -264,7 +265,7 @@ cargo run --release -p myxterm-desktop</code></pre>
       <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
-      <p class="updated footer-updated">Обновлено <time datetime="2026-11-28">28.11.2026</time></p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-12-02">02.12.2026</time></p>
     </div>
   </footer>
 </body>

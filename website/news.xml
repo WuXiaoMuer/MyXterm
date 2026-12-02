@@ -5,7 +5,7 @@
   <id>tag:myxterm.org,2026:devlog</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/news"/>
-  <updated>2026-12-01T12:35:22Z</updated>
+  <updated>2026-12-01T13:15:42Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
@@ -254,8 +254,8 @@
     <title>MyXterm devlog, 2026-12-01</title>
     <id>tag:myxterm.org,2026-12-01:devlog</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/news#d-2026-12-01"/>
-    <updated>2026-12-01T12:35:22Z</updated>
-    <summary>A tab menu with Duplicate, Rename, Disconnect and closing other tabs, and tabs that reorder by drag or by keys; per-session logging settings and Save output to a file or as HTML; terminal links that show their real address and command marks for jumping between prompts; ZMODEM sz and rz in the terminal; remembered SSH passwords with the system ssh; X11 with a running XQuartz without logging out; a Windows fix for connections made while known_hosts was being saved; and an Articles section and four more comparison pages on the website. (9 commits)</summary>
+    <updated>2026-12-01T13:15:42Z</updated>
+    <summary>A tab menu with Duplicate, Rename, Disconnect and closing other tabs, and tabs that reorder by drag or by keys; per-session logging settings and Save output to a file or as HTML; terminal links that show their real address and command marks for jumping between prompts; ZMODEM sz and rz in the terminal; remembered SSH passwords with the system ssh; X11 with a running XQuartz without logging out; a Windows fix for connections made while known_hosts was being saved; and an Articles section and four more comparison pages on the website. (10 commits)</summary>
   </entry>
   <entry>
     <title>MyXterm devlog, 2026-11-30</title>
