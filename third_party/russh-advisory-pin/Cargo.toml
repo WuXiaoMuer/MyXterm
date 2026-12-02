@@ -1,0 +1,17 @@
+# Advisory pin for the vendored russh (FLOW_CONTROL_R1 M6). cargo-deny and cargo-audit match RustSec advisories only
+# against registry packages, and the [patch] in the root Cargo.toml turns russh into a path package, so the main
+# lockfile no longer shows it to them (verified 2026-12-02 with a fake advisory: both tools reported it for the
+# registry lockfile and stayed silent for the patched one). This crate is never built: its Cargo.lock names the
+# registry russh at the vendored base version, and CI runs `cargo deny check advisories` on it
+# (.github/workflows/security.yml). The version below must equal RUSSH_VERSION in scripts/vendor/russh.env (CI checks).
+[package]
+name = "russh-advisory-pin"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+
+[dependencies]
+russh = { version = "=0.65.4", default-features = false }
+
+[workspace]
