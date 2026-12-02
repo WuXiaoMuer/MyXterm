@@ -12,7 +12,9 @@
 //!   (the file is reported damaged and left untouched), never silently dropped on the next save.
 //! - A file over a cap ([`MAX_WORKSPACES`], [`MAX_TABS`], [`MAX_PANES`]) opens read-only; it is never truncated.
 //! - Session ids that no longer exist are kept: only an explicit save by the user rewrites a workspace.
-//! - Writes are atomic: temp file, fsync, rename; the previous file is kept as `.bak`.
+//! - Writes are atomic: temp file, fsync, rename; the previous file is kept as `.bak` (`myxterm_paths::store`, 0600).
+//! - Two MyXterm windows (two processes) never silently overwrite each other's workspaces: a save merges by id with
+//!   what the other wrote meanwhile, and refuses a clash (the same workspace changed in both) with a message.
 //!
 //! The last session lives in its own file so a quit never rewrites the curated workspaces (R1 M10).
 
@@ -438,26 +440,6 @@ pub fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
-/// Atomic write: temp file in the same directory, fsync, then rename; the previous file is kept as `.bak`.
-fn write_atomic(path: &Path, header: &str, body: &str) -> Result<(), Error> {
-    use std::io::Write;
-    let io = |e| Error::Io(path.to_path_buf(), e);
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(io)?;
-    }
-    let tmp = path.with_extension("toml.tmp");
-    {
-        let mut f = std::fs::File::create(&tmp).map_err(io)?;
-        f.write_all(header.as_bytes()).map_err(io)?;
-        f.write_all(body.as_bytes()).map_err(io)?;
-        f.sync_all().map_err(io)?;
-    }
-    if path.exists() {
-        let _ = std::fs::copy(path, path.with_extension("toml.bak"));
-    }
-    std::fs::rename(&tmp, path).map_err(io)
-}
-
 /// What a template keeps of a workspace (R1 Q6): sessions and plain local shells, tab order, splits and the user's
 /// tab titles. Left out: folders, the active tab and focused pane, and unsaved SSH destinations (a template is
 /// sessions only and is the thing people share). Returns the template and how many panes were left out; a tab left
@@ -508,6 +490,15 @@ pub struct Workspaces {
     templates: Vec<SavedWorkspace>,
     /// Why the file is never written here (newer version, over a cap, locked data folder).
     read_only: Option<String>,
+    /// The file as last read or written here, and the lists it held (the base of a merge, F-SEC-1).
+    disk: myxterm_paths::store::Fingerprint,
+    base: (Vec<SavedWorkspace>, Vec<SavedWorkspace>),
+    /// After a refused save: the file as it is now, taken over once the refused change is rolled back.
+    on_disk: Option<(
+        Vec<SavedWorkspace>,
+        Vec<SavedWorkspace>,
+        myxterm_paths::store::Fingerprint,
+    )>,
 }
 
 impl Workspaces {
@@ -518,25 +509,35 @@ impl Workspaces {
             workspaces: Vec::new(),
             templates: Vec::new(),
             read_only: None,
+            disk: myxterm_paths::store::Fingerprint::MISSING,
+            base: Default::default(),
+            on_disk: None,
         }
     }
 
     /// Loads `path`; a missing file is an empty set. A damaged file is an error and is never overwritten.
     pub fn load(path: impl Into<PathBuf>) -> Result<Workspaces, Error> {
         let path = path.into();
-        let text = match std::fs::read_to_string(&path) {
-            Ok(t) => t,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(Workspaces::empty(path));
-            }
+        let bytes = match myxterm_paths::store::read_for_load(&path) {
+            Ok(Some(b)) => b,
+            Ok(None) => return Ok(Workspaces::empty(path)),
             Err(e) => return Err(Error::Io(path, e)),
         };
-        let version = toml::from_str::<VersionOnly>(&text)
+        let mut w = Self::parse(path, &bytes)?;
+        w.disk = myxterm_paths::store::Fingerprint::of(Some(&bytes));
+        w.base = (w.workspaces.clone(), w.templates.clone());
+        Ok(w)
+    }
+
+    fn parse(path: PathBuf, bytes: &[u8]) -> Result<Workspaces, Error> {
+        let text =
+            std::str::from_utf8(bytes).map_err(|e| Error::Parse(path.clone(), e.to_string()))?;
+        let version = toml::from_str::<VersionOnly>(text)
             .map_err(|e| Error::Parse(path.clone(), e.to_string()))?
             .version;
         let (mut workspaces, mut templates, mut read_only) = if version > WORKSPACES_VERSION {
             let f: lenient::File =
-                toml::from_str(&text).map_err(|e| Error::Parse(path.clone(), e.to_string()))?;
+                toml::from_str(text).map_err(|e| Error::Parse(path.clone(), e.to_string()))?;
             (
                 f.workspaces.into_iter().map(from_lenient).collect(),
                 f.templates.into_iter().map(from_lenient).collect(),
@@ -544,7 +545,7 @@ impl Workspaces {
             )
         } else {
             let f: File =
-                toml::from_str(&text).map_err(|e| Error::Parse(path.clone(), e.to_string()))?;
+                toml::from_str(text).map_err(|e| Error::Parse(path.clone(), e.to_string()))?;
             (f.workspaces, f.templates, None)
         };
         let all: Vec<&mut SavedWorkspace> =
@@ -574,6 +575,9 @@ impl Workspaces {
             workspaces,
             templates,
             read_only,
+            disk: myxterm_paths::store::Fingerprint::MISSING,
+            base: Default::default(),
+            on_disk: None,
         })
     }
 
@@ -637,6 +641,7 @@ impl Workspaces {
         active: usize,
     ) -> Result<String, Error> {
         self.writable()?;
+        let snap = self.snapshot();
         let name = validate_name(name, self.workspaces.iter().map(|w| w.name.as_str()))
             .map_err(Error::Invalid)?;
         if self.workspaces.len() >= MAX_WORKSPACES {
@@ -655,13 +660,14 @@ impl Workspaces {
         Self::check(&w)?;
         let id = w.id.clone();
         self.workspaces.push(w);
-        self.save()?;
+        self.commit(snap)?;
         Ok(id)
     }
 
     /// Replaces the tabs of workspace `id` (an explicit Save by the user); the name stays.
     pub fn replace(&mut self, id: &str, tabs: Vec<SavedTab>, active: usize) -> Result<(), Error> {
         self.writable()?;
+        let snap = self.snapshot();
         let i = self
             .workspaces
             .iter()
@@ -677,12 +683,13 @@ impl Workspaces {
         sanitize(&mut w);
         Self::check(&w)?;
         self.workspaces[i] = w;
-        self.save()
+        self.commit(snap)
     }
 
     /// Renames workspace (or template) `id`.
     pub fn rename(&mut self, id: &str, name: &str) -> Result<(), Error> {
         self.writable()?;
+        let snap = self.snapshot();
         let template = self.templates.iter().any(|w| w.id == id);
         let list = if template {
             &self.templates
@@ -704,18 +711,19 @@ impl Workspaces {
             .find(|w| w.id == id)
             .ok_or_else(|| Error::Invalid("That workspace no longer exists.".into()))?;
         w.name = name;
-        self.save()
+        self.commit(snap)
     }
 
     /// Deletes workspace or template `id`. True if it existed.
     pub fn delete(&mut self, id: &str) -> Result<bool, Error> {
         self.writable()?;
+        let snap = self.snapshot();
         let before = self.workspaces.len() + self.templates.len();
         self.workspaces.retain(|w| w.id != id);
         self.templates.retain(|w| w.id != id);
         let gone = self.workspaces.len() + self.templates.len() != before;
         if gone {
-            self.save()?;
+            self.commit(snap)?;
         }
         Ok(gone)
     }
@@ -756,6 +764,7 @@ impl Workspaces {
         name: &str,
     ) -> Result<(String, usize), Error> {
         self.writable()?;
+        let snap = self.snapshot();
         let name = validate_name(name, self.templates.iter().map(|w| w.name.as_str()))
             .map_err(Error::Invalid)?;
         if self.templates.len() >= MAX_WORKSPACES {
@@ -772,25 +781,120 @@ impl Workspaces {
         Self::check(&t)?;
         let id = t.id.clone();
         self.templates.push(t);
-        self.save()?;
+        self.commit(snap)?;
         Ok((id, left_out))
     }
 
-    /// Writes the file.
-    pub fn save(&self) -> Result<(), Error> {
+    fn snapshot(&self) -> (Vec<SavedWorkspace>, Vec<SavedWorkspace>) {
+        (self.workspaces.clone(), self.templates.clone())
+    }
+
+    /// Saves; on failure the lists go back to `snap` (nothing half-applied).
+    fn commit(&mut self, snap: (Vec<SavedWorkspace>, Vec<SavedWorkspace>)) -> Result<(), Error> {
+        let r = self.save();
+        if r.is_err() {
+            (self.workspaces, self.templates) = snap;
+            // A clash: show the file as it is now, so the next attempt starts from the other window's version.
+            if let Some((w, t, disk)) = self.on_disk.take() {
+                self.base = (w.clone(), t.clone());
+                (self.workspaces, self.templates) = (w, t);
+                self.disk = disk;
+            }
+        }
+        r
+    }
+
+    /// Writes the file. If another MyXterm changed it since it was read or written here, both are merged by id
+    /// (this set then holds the merged lists); the same workspace changed in both is refused and nothing is written.
+    pub fn save(&mut self) -> Result<(), Error> {
         self.writable()?;
-        let file = File {
-            version: WORKSPACES_VERSION,
-            workspaces: self.workspaces.clone(),
-            templates: self.templates.clone(),
+        let path = self.path.clone();
+        let mut merged = None;
+        let mut clash_state = None;
+        let disk = myxterm_paths::store::save_checked(&self.path, self.disk, true, |on_disk| {
+            use myxterm_paths::store::{OnDisk, merge_keyed};
+            let (workspaces, templates) = match on_disk {
+                OnDisk::Unchanged | OnDisk::Changed(None) => self.snapshot(),
+                OnDisk::Changed(Some(b)) => {
+                    let theirs = Self::parse(path.clone(), &b).map_err(|e| {
+                        Error::Invalid(format!(
+                            "Workspaces were changed outside this window and can't be read now ({e}); nothing was saved."
+                        ))
+                    })?;
+                    if let Some(why) = theirs.read_only.clone() {
+                        return Err(Error::ReadOnly(why));
+                    }
+                    let fp = myxterm_paths::store::Fingerprint::of(Some(&b));
+                    let clash = |ids: Vec<String>| {
+                        let names: Vec<String> = ids
+                            .iter()
+                            .filter_map(|id| {
+                                self.workspaces
+                                    .iter()
+                                    .chain(&self.templates)
+                                    .chain(&self.base.0)
+                                    .chain(&self.base.1)
+                                    .find(|w| &w.id == id)
+                                    .map(|w| format!("\u{201c}{}\u{201d}", w.name))
+                            })
+                            .collect();
+                        Error::Invalid(format!(
+                            "Not saved: {} was also changed in another MyXterm window at the same time. That version was kept.",
+                            if names.is_empty() { "a workspace".to_string() } else { names.join(", ") }
+                        ))
+                    };
+                    fn id(w: &SavedWorkspace) -> &str {
+                        w.id.as_str()
+                    }
+                    let both = merge_keyed(&self.base.0, &self.workspaces, &theirs.workspaces, id)
+                        .map_err(clash)
+                        .and_then(|w| {
+                            merge_keyed(&self.base.1, &self.templates, &theirs.templates, id)
+                                .map_err(clash)
+                                .map(|t| (w, t))
+                        });
+                    if both.is_err() {
+                        clash_state = Some((theirs.workspaces, theirs.templates, fp));
+                    }
+                    both?
+                }
+            };
+            let file = File {
+                version: WORKSPACES_VERSION,
+                workspaces: workspaces.clone(),
+                templates: templates.clone(),
+            };
+            let text = toml::to_string_pretty(&file)
+                .map_err(|e| Error::Parse(path.clone(), e.to_string()))?;
+            merged = Some((workspaces, templates));
+            Ok(format!(
+                "# MyXterm workspaces: tabs and the saved sessions they open. No passwords, keys or terminal output.\n\n{text}"
+            )
+            .into_bytes())
+        })
+        .map_err(|e| match e {
+            Error::Io(_, e) => Error::Io(path.clone(), e),
+            e => e,
+        });
+        let disk = match disk {
+            Ok(d) => d,
+            Err(e) => {
+                self.on_disk = clash_state;
+                return Err(e);
+            }
         };
-        let text = toml::to_string_pretty(&file)
-            .map_err(|e| Error::Parse(self.path.clone(), e.to_string()))?;
-        write_atomic(
-            &self.path,
-            "# MyXterm workspaces: tabs and the saved sessions they open. No passwords, keys or terminal output.\n\n",
-            &text,
-        )
+        let (workspaces, templates) = merged.unwrap_or_default();
+        self.workspaces = workspaces.clone();
+        self.templates = templates.clone();
+        self.base = (workspaces, templates);
+        self.disk = disk;
+        Ok(())
+    }
+}
+
+impl From<std::io::Error> for Error {
+    fn from(e: std::io::Error) -> Error {
+        Error::Io(PathBuf::new(), e)
     }
 }
 
@@ -838,11 +942,12 @@ pub fn save_last(path: &Path, w: &SavedWorkspace) -> Result<(), Error> {
     };
     let text = toml::to_string_pretty(&file)
         .map_err(|e| Error::Parse(path.to_path_buf(), e.to_string()))?;
-    write_atomic(
-        path,
-        "# MyXterm: the tabs open when the app last ran (Settings → Restore last session). Hosts and folders, no secrets.\n\n",
-        &text,
-    )
+    let text = format!(
+        "# MyXterm: the tabs open when the app last ran (Settings → Restore last session). Hosts and folders, no secrets.\n\n{text}"
+    );
+    // Only ever replaced (the last window to quit wins, by design): no change check.
+    myxterm_paths::store::write_atomic(path, text.as_bytes(), true)
+        .map_err(|e| Error::Io(path.to_path_buf(), e))
 }
 
 /// Deletes the last session and its backup (the setting was turned off: the list of hosts goes too, R1 S2).
@@ -1029,7 +1134,7 @@ mod tests {
             text.push_str("\n[[workspace.tab]]\n[[workspace.tab.pane]]\nkind = \"local\"\n");
         }
         std::fs::write(&p, &text).unwrap();
-        let ws = Workspaces::load(&p).unwrap();
+        let mut ws = Workspaces::load(&p).unwrap();
         assert!(ws.read_only().is_some());
         assert_eq!(ws.workspaces()[0].tabs.len(), MAX_TABS + 1, "not truncated");
         assert!(ws.save().is_err());
@@ -1116,5 +1221,31 @@ mod tests {
         assert!(!e.is_prod());
         e.environment = Some("production".into());
         assert!(e.is_prod());
+    }
+
+    /// F-SEC-1: two MyXterm windows saving workspaces lose nothing, and a clash is refused, not overwritten.
+    #[test]
+    fn two_windows_merge_and_a_clash_is_refused() {
+        let d = dir();
+        let p = d.join("workspaces.toml");
+        let mut a = Workspaces::load(&p).unwrap();
+        let shared = a.create("Shared", sample(), 0).unwrap();
+        let mut b = Workspaces::load(&p).unwrap();
+        a.create("From A", sample(), 0).unwrap();
+        b.create("From B", sample(), 0).unwrap();
+        let disk = Workspaces::load(&p).unwrap();
+        for n in ["Shared", "From A", "From B"] {
+            assert!(disk.by_name(n).is_some(), "{n} lost");
+        }
+        a.rename(&shared, "Renamed in A").unwrap();
+        let e = b.rename(&shared, "Renamed in B").unwrap_err();
+        assert!(e.to_string().contains("another MyXterm window"), "{e}");
+        assert_eq!(
+            b.get(&shared).unwrap().name,
+            "Renamed in A",
+            "b shows a's version now"
+        );
+        let disk = Workspaces::load(&p).unwrap();
+        assert_eq!(disk.get(&shared).unwrap().name, "Renamed in A");
     }
 }

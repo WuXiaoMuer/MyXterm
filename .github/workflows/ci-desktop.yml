@@ -1,8 +1,10 @@
-# CI on macOS + Windows. Private repo: macOS minutes count x10 and Windows x2 (maintainer decision), so this runs
-# only when Rust code changes on main or a ci/** branch, on PRs labelled `full-ci`, or on demand.
-# Minutes trade-off (decision 13): macOS runs the full gate (clippy, every test, the app bundle). Windows runs
-# clippy for the whole workspace and the tests of every crate except the GPUI app (whose tests are platform-neutral
-# logic, run on Linux and macOS), then builds the app and launch-checks it.
+# CI on macOS + Windows, on every pull request and push that touches Rust or Cargo files (F-CI-1). The repository
+# is public since 2026-11-28, so GitHub-hosted standard runners cost nothing; the first time a change meets Windows
+# or macOS is its pull request, never `main`.
+# Both run the full gate: fmt, clippy, every test of the workspace (the app crate's tests included: updates,
+# platform, shells, connect and remote-desktop logic differ on Windows), the RDP engine, and a build + launch check
+# of the app. The unsigned preview packages are uploaded only on main/ci/** pushes, on demand, or on PRs labelled
+# `full-ci` (they are 7-day artifacts nobody needs from every PR).
 # Builds use the `fast` profile (no LTO, 16 CGUs); the shipping `release` profile runs only in release.yml.
 name: ci-desktop
 
@@ -11,7 +13,8 @@ on:
     branches: [main, "ci/**"]
     paths: ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml", ".github/workflows/ci-desktop.yml"]
   pull_request:
-    types: [labeled, synchronize]
+    types: [opened, synchronize, reopened, labeled]
+    paths: ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml", ".github/workflows/ci-desktop.yml"]
   workflow_dispatch:
 
 permissions:
@@ -34,20 +37,21 @@ defaults:
 jobs:
   desktop:
     name: ${{ matrix.os }}
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')
+    # Adding a label re-runs only for `full-ci` (packages); other labels change nothing here.
+    if: github.event.action != 'labeled' || github.event.label.name == 'full-ci'
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: macos-15 # arm64 (macos-14 is retired: "configuration not supported")
-            test-scope: --workspace
           - os: windows-latest # x86_64
-            test-scope: --workspace --exclude myxterm-desktop
     runs-on: ${{ matrix.os }}
     env:
       # Windows: static C runtime (no VCRUNTIME140.dll needed on the user's machine); mirrors .cargo/config.toml,
       # which RUSTFLAGS would otherwise override.
       RUSTFLAGS: ${{ startsWith(matrix.os, 'windows') && '-D warnings -C target-feature=+crt-static' || '-D warnings' }}
+      # Preview packages: not on every PR (see the header).
+      PACKAGE: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -65,7 +69,7 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
-        run: cargo nextest run ${{ matrix.test-scope }} --locked --no-fail-fast
+        run: cargo nextest run --workspace --locked --no-fail-fast
       - name: Credential Manager round trip (Windows)
         # The opt-in vault tests against the real Windows Credential Manager (`.dev` service, cleaned up). macOS runs
         # the same tests on a developer machine (a runner's login keychain may be locked).
@@ -98,7 +102,7 @@ jobs:
           target/fast/MyXterm.app/Contents/MacOS/MyXterm --version
           ls -l target/fast/MyXterm.app/Contents/MacOS/MyXterm target/fast/MyXterm.app/Contents/MacOS/myxterm-rdp-engine
       - name: Package (macOS, unsigned)
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && env.PACKAGE == 'true'
         run: |
           dir="myxterm-macos-arm64-${MYXTERM_COMMIT}"
           mkdir "$dir"
@@ -130,7 +134,7 @@ jobs:
             fi
           done
       - name: Package (Windows, unsigned)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && env.PACKAGE == 'true'
         run: |
           dir="myxterm-windows-x86_64-${MYXTERM_COMMIT}"
           mkdir "$dir"
@@ -144,6 +148,7 @@ jobs:
           echo "PKG=$dir.zip" >> "$GITHUB_ENV"
 
       - name: Upload artifact
+        if: env.PACKAGE == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: ${{ env.PKG }}

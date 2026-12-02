@@ -960,3 +960,67 @@ fn appending_to_a_file_others_can_read_says_so_once_and_keeps_its_mode() {
     let mode = std::fs::metadata(&target).expect("m").permissions().mode();
     assert_eq!(mode & 0o777, 0o644, "never chmod");
 }
+
+/// F-SEC-3: `close` returns only after everything received is in the file (raw: byte for byte) and flushed.
+#[test]
+fn close_waits_until_a_flood_is_on_disk() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let cfg = config(dir.path(), Format::Raw);
+    let (on, rx) = events();
+    let opener = file::RealOpener::new(&cfg.root, &cfg.template, names())
+        .expect("template")
+        .with(cfg.if_exists, cfg.resume.clone());
+    let logger = start_with(Box::new(opener), &cfg, on, header_label(&names())).expect("start");
+    let mut tap = logger.tap();
+    let (first, _) = wait_for(&rx, |e| matches!(e, Event::Opened { .. }));
+    let Event::Opened { path } = first else {
+        unreachable!()
+    };
+    let mut sent = Vec::new();
+    for i in 0..20_000u32 {
+        let line = format!("line {i} {}\n", "x".repeat(100));
+        tap.observe(line.as_bytes());
+        sent.extend_from_slice(line.as_bytes());
+    }
+    assert!(logger.close(WAIT), "the writer finished in time");
+    // No waiting for an event: the file is complete the moment `close` returns.
+    assert_eq!(std::fs::read(&path).expect("read"), sent);
+    let (stopped, _) = wait_for(&rx, |e| matches!(e, Event::Stopped { .. }));
+    assert_eq!(
+        stopped,
+        Event::Stopped {
+            bytes: sent.len() as u64
+        }
+    );
+}
+
+/// F-SEC-3: a plain log closed in the middle of a line still ends with that line and the footer.
+#[test]
+fn close_writes_the_partial_line_and_the_footer() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let mut cfg = config(dir.path(), Format::Plain);
+    cfg.header = true;
+    let (on, rx) = events();
+    let opener = file::RealOpener::new(&cfg.root, &cfg.template, names())
+        .expect("template")
+        .with(cfg.if_exists, cfg.resume.clone());
+    let logger = start_with(Box::new(opener), &cfg, on, header_label(&names())).expect("start");
+    let mut tap = logger.tap();
+    let (first, _) = wait_for(&rx, |e| matches!(e, Event::Opened { .. }));
+    let Event::Opened { path } = first else {
+        unreachable!()
+    };
+    tap.observe(b"router# show version\r\nlast words without a newline");
+    assert!(logger.close(WAIT));
+    let text = String::from_utf8(std::fs::read(&path).expect("read")).expect("utf8");
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(
+        lines[lines.len() - 2],
+        "last words without a newline",
+        "{text}"
+    );
+    assert!(
+        lines[lines.len() - 1].starts_with("=== MyXterm log · ended "),
+        "{text}"
+    );
+}

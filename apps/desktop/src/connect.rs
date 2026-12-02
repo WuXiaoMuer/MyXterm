@@ -1333,6 +1333,13 @@ mod tests {
             .chain(hostile)
             .map(String::from)
             .collect();
+        // Windows: a proxy command with the system engine is refused before anything runs (the built-in engine
+        // takes it there); the argv checks below are the Unix path.
+        if cfg!(windows) {
+            let why = from_entry(&e).expect_err("refused on Windows");
+            assert!(why.contains("isn't supported on Windows yet"), "{why}");
+            return;
+        }
         let t = from_entry(&e).expect("valid");
         let v = t.proxy_option().unwrap().unwrap();
         let exe = quote_program(&std::env::current_exe().unwrap()).unwrap();

@@ -29,7 +29,6 @@ use crate::external::{
 use crate::{Error, Result, Secret, SecretStore, check_id};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use zeroize::Zeroizing;
@@ -610,6 +609,12 @@ pub struct CredentialStore<S: SecretStore> {
     trust_loaded: Mutex<[bool; 3]>,
     /// Bumped by every change; a release whose credential changed during the fetch is re-checked.
     generation: u64,
+    /// The index file as last read or written here, and the rows it held: a save merges with another MyXterm's
+    /// changes since then instead of overwriting them (F-SEC-1).
+    disk: myxterm_paths::store::Fingerprint,
+    base: Vec<IndexEntry>,
+    /// After a refused save: the index file as it is now, taken over once the refused change is rolled back.
+    on_disk: Option<(Vec<IndexEntry>, myxterm_paths::store::Fingerprint)>,
 }
 
 impl<S: SecretStore> std::fmt::Debug for CredentialStore<S> {
@@ -636,60 +641,24 @@ impl<S: SecretStore> CredentialStore<S> {
     /// and is never overwritten.
     pub fn load(path: impl Into<PathBuf>, secrets: S) -> Result<CredentialStore<S>> {
         let path = path.into();
-        let index = match std::fs::File::open(&path) {
-            Ok(f) => {
-                let mut text = String::new();
-                f.take(MAX_FILE_BYTES + 1)
-                    .read_to_string(&mut text)
-                    .map_err(|e| Error::Io(path.clone(), e))?;
-                if text.len() as u64 > MAX_FILE_BYTES {
-                    return Err(Error::Parse(
-                        path,
-                        format!("file is larger than {MAX_FILE_BYTES} bytes"),
-                    ));
-                }
-                let file: File =
-                    toml::from_str(&text).map_err(|e| Error::Parse(path.clone(), e.to_string()))?;
-                if file.version > FILE_VERSION {
-                    return Err(Error::Parse(
-                        path,
-                        format!(
-                            "file version {} is newer than this MyXterm supports ({FILE_VERSION})",
-                            file.version
-                        ),
-                    ));
-                }
-                if file.credentials.len() > MAX_CREDENTIALS {
-                    return Err(Error::Parse(
-                        path,
-                        format!("more than {MAX_CREDENTIALS} credentials"),
-                    ));
-                }
-                let mut seen = HashSet::new();
-                for c in &file.credentials {
-                    c.validate()
-                        .map_err(|e| Error::Parse(path.clone(), e.to_string()))?;
-                    if !seen.insert(c.id.as_str()) {
-                        return Err(Error::Parse(
-                            path,
-                            format!("duplicate credential id `{}`", c.id),
-                        ));
-                    }
-                }
-                file.credentials
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-            Err(e) => return Err(Error::Io(path, e)),
+        let bytes =
+            myxterm_paths::store::read_for_load(&path).map_err(|e| Error::Io(path.clone(), e))?;
+        let index = match &bytes {
+            Some(b) => parse_index(&path, b)?,
+            None => Vec::new(),
         };
         Ok(CredentialStore {
             path,
-            index,
+            index: index.clone(),
             secrets,
             rejected: HashSet::new(),
             providers: Arc::new(Providers::system()),
             queue: OnceLock::new(),
             trust_loaded: Mutex::new([false; 3]),
             generation: 0,
+            disk: myxterm_paths::store::Fingerprint::of(bytes.as_deref()),
+            base: index.clone(),
+            on_disk: None,
         })
     }
 
@@ -1107,6 +1076,7 @@ impl<S: SecretStore> CredentialStore<S> {
         if let Err(e) = self.save() {
             self.index.pop();
             let _ = self.secrets.delete(&id);
+            self.adopt_disk();
             return Err(e);
         }
         Ok(id)
@@ -1144,6 +1114,7 @@ impl<S: SecretStore> CredentialStore<S> {
         let old = std::mem::replace(&mut self.index[pos], entry);
         if let Err(e) = self.save() {
             self.index[pos] = old;
+            self.adopt_disk();
             return Err(e);
         }
         Ok(())
@@ -1187,6 +1158,7 @@ impl<S: SecretStore> CredentialStore<S> {
         if let Err(e) = self.save() {
             self.index[pos] = old;
             let _ = self.secrets.set(id, &old_rec.encode());
+            self.adopt_disk();
             return Err(e);
         }
         Ok(())
@@ -1199,50 +1171,141 @@ impl<S: SecretStore> CredentialStore<S> {
         let Some(pos) = self.index.iter().position(|c| c.id == id) else {
             return Ok(false);
         };
-        self.secrets.delete(id)?;
-        self.rejected.remove(id);
+        // The index first (Group B R1 H3): a save refused because another window changed this credential must not
+        // have destroyed its secret already.
         let old = self.index.remove(pos);
         if let Err(e) = self.save() {
-            // The secret is already gone; keep the row so the UI shows "missing secret" rather than losing it.
-            self.index.insert(pos, old);
+            self.index.insert(pos.min(self.index.len()), old);
+            self.adopt_disk();
             return Err(e);
         }
+        if let Err(e) = self.secrets.delete(id) {
+            // The keychain refused: the row comes back, so nothing changed (best effort if this save fails too).
+            let at = pos.min(self.index.len());
+            self.index.insert(at, old);
+            let _ = self.save();
+            return Err(e);
+        }
+        self.rejected.remove(id);
         Ok(true)
     }
 
-    /// Atomic write: a 0600 temp file in the same directory, fsync, then rename; the previous file is kept as `.bak`.
-    pub fn save(&self) -> Result<()> {
-        let io = |e| Error::Io(self.path.clone(), e);
-        if let Some(dir) = self.path.parent() {
-            std::fs::create_dir_all(dir).map_err(io)?;
-        }
-        let file = File {
-            version: FILE_VERSION,
-            credentials: self.index.clone(),
-        };
-        let text = toml::to_string_pretty(&file)
-            .map_err(|e| Error::Parse(self.path.clone(), e.to_string()))?;
-        let header = "# MyXterm credentials index. Not authoritative: secrets, user names and host scopes are kept in the OS keychain; labels are display text only.\n\n";
-        let tmp = self.path.with_extension("toml.tmp");
-        {
-            use std::io::Write;
-            let mut opts = std::fs::OpenOptions::new();
-            opts.write(true).create(true).truncate(true);
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::OpenOptionsExt;
-                opts.mode(0o600);
+    /// Atomic, durable write (`myxterm_paths::store`: unique 0600 temp file, fsync, rename, folder fsync; the previous
+    /// file is kept as `.bak`). If another MyXterm changed the index since it was read or written here, both are
+    /// merged by credential id (this store then holds the merged rows); the same credential changed on both sides is
+    /// refused and nothing is written.
+    pub fn save(&mut self) -> Result<()> {
+        let path = self.path.clone();
+        let mut merged = None;
+        let mut clash = None;
+        let disk = myxterm_paths::store::save_checked(&self.path, self.disk, true, |on_disk| {
+            use myxterm_paths::store::OnDisk;
+            let index = match on_disk {
+                OnDisk::Unchanged | OnDisk::Changed(None) => self.index.clone(),
+                OnDisk::Changed(Some(b)) => {
+                    let theirs = parse_index(&path, &b).map_err(|e| {
+                        Error::Invalid(format!(
+                            "the credentials index was changed outside this window and can't be read now ({e}); nothing was saved"
+                        ))
+                    })?;
+                    let fp = myxterm_paths::store::Fingerprint::of(Some(&b));
+                    myxterm_paths::store::merge_keyed(&self.base, &self.index, &theirs, |c| {
+                        c.id.as_str()
+                    })
+                    .map_err(|_| {
+                        clash = Some((theirs.clone(), fp));
+                        Error::Invalid(
+                            "this credential was also changed in another MyXterm window at the same time; that version was kept and nothing was saved here"
+                                .into(),
+                        )
+                    })?
+                }
+            };
+            let file = File {
+                version: FILE_VERSION,
+                credentials: index.clone(),
+            };
+            let text = toml::to_string_pretty(&file)
+                .map_err(|e| Error::Parse(path.clone(), e.to_string()))?;
+            merged = Some(index);
+            let header = "# MyXterm credentials index. Not authoritative: secrets, user names and host scopes are kept in the OS keychain; labels are display text only.\n\n";
+            Ok(format!("{header}{text}").into_bytes())
+        })
+        .map_err(|e| match e {
+            Error::Io(_, e) => Error::Io(path.clone(), e),
+            e => e,
+        });
+        let disk = match disk {
+            Ok(d) => d,
+            Err(e) => {
+                self.on_disk = clash;
+                return Err(e);
             }
-            let mut f = opts.open(&tmp).map_err(io)?;
-            f.write_all(header.as_bytes()).map_err(io)?;
-            f.write_all(text.as_bytes()).map_err(io)?;
-            f.sync_all().map_err(io)?;
-        }
-        if self.path.exists() {
-            let _ = std::fs::copy(&self.path, self.path.with_extension("toml.bak"));
-        }
-        std::fs::rename(&tmp, &self.path).map_err(io)
+        };
+        let index = merged.unwrap_or_default();
+        self.index = index.clone();
+        self.base = index;
+        self.disk = disk;
+        Ok(())
     }
+}
+
+impl<S: SecretStore> CredentialStore<S> {
+    /// After a refused save and its rollback: takes over the index file as it is now.
+    fn adopt_disk(&mut self) {
+        if let Some((index, disk)) = self.on_disk.take() {
+            self.base = index.clone();
+            self.index = index;
+            self.disk = disk;
+        }
+    }
+}
+
+impl From<std::io::Error> for Error {
+    fn from(e: std::io::Error) -> Error {
+        Error::Io(PathBuf::new(), e)
+    }
+}
+
+/// Parses and checks an index file (size cap, version, row count, every row valid, ids unique).
+fn parse_index(path: &Path, bytes: &[u8]) -> Result<Vec<IndexEntry>> {
+    if bytes.len() as u64 > MAX_FILE_BYTES {
+        return Err(Error::Parse(
+            path.to_path_buf(),
+            format!("file is larger than {MAX_FILE_BYTES} bytes"),
+        ));
+    }
+    let text =
+        std::str::from_utf8(bytes).map_err(|e| Error::Parse(path.to_path_buf(), e.to_string()))?;
+    let file: File =
+        toml::from_str(text).map_err(|e| Error::Parse(path.to_path_buf(), e.to_string()))?;
+    if file.version > FILE_VERSION {
+        return Err(Error::Parse(
+            path.to_path_buf(),
+            format!(
+                "file version {} is newer than this MyXterm supports ({FILE_VERSION})",
+                file.version
+            ),
+        ));
+    }
+    if file.credentials.len() > MAX_CREDENTIALS {
+        return Err(Error::Parse(
+            path.to_path_buf(),
+            format!("more than {MAX_CREDENTIALS} credentials"),
+        ));
+    }
+    let mut seen = HashSet::new();
+    for c in &file.credentials {
+        c.validate()
+            .map_err(|e| Error::Parse(path.to_path_buf(), e.to_string()))?;
+        if !seen.insert(c.id.as_str()) {
+            return Err(Error::Parse(
+                path.to_path_buf(),
+                format!("duplicate credential id `{}`", c.id),
+            ));
+        }
+    }
+    Ok(file.credentials)
 }
 
 #[cfg(test)]
@@ -1465,6 +1528,43 @@ mod tests {
             "the keychain item must be rolled back"
         );
         let _ = std::fs::remove_file(&parent);
+    }
+
+    /// F-SEC-1: two MyXterm windows on one index: the other window's credential survives a save here, and renaming
+    /// the same credential in both is refused, not overwritten.
+    #[test]
+    fn two_windows_merge_the_index_and_a_clash_is_refused() {
+        let p = tmp("two-windows");
+        // One keychain, as for two processes of one user.
+        let keychain = Arc::new(MemoryStore::new());
+        let mut a = CredentialStore::load(&p, keychain.clone()).expect("load");
+        let id = a.add(sample(), &Secret::from_slice(b"one")).expect("add");
+        let mut b = CredentialStore::load(&p, keychain.clone()).expect("second window");
+        let other = a
+            .add(sample(), &Secret::from_slice(b"two"))
+            .expect("a adds");
+        b.rename(&id, "Renamed in B")
+            .expect("b renames, merging a's row");
+        assert!(b.get(&other).is_some());
+        let disk = CredentialStore::load(&p, MemoryStore::new()).expect("reload");
+        assert_eq!(disk.list().len(), 2);
+        assert_eq!(disk.get(&id).unwrap().label, "Renamed in B");
+        a.rename(&other, "Renamed in A").expect("a, unrelated row");
+        b.rename(&other, "Clash in B")
+            .expect_err("same row in both");
+        let disk = CredentialStore::load(&p, MemoryStore::new()).expect("reload");
+        assert_eq!(disk.get(&other).unwrap().label, "Renamed in A");
+        assert_eq!(disk.get(&id).unwrap().label, "Renamed in B");
+        // B now shows A's label. A renames `id` again; B deleting it is refused and its secret is still there.
+        assert_eq!(b.get(&other).unwrap().label, "Renamed in A");
+        a.rename(&id, "Renamed in A too").expect("a");
+        b.delete(&id)
+            .expect_err("delete of a row changed in the other window");
+        assert!(
+            b.secrets.get(&id).expect("keychain").is_some(),
+            "the secret survived the refused delete"
+        );
+        assert_eq!(b.get(&id).unwrap().label, "Renamed in A too");
     }
 
     #[test]
