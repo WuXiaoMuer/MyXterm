@@ -24,6 +24,40 @@ jobs:
         run: cargo deny --locked check
       - name: Same for the RDP engine helper (own workspace and lockfile)
         run: cargo deny --manifest-path engines/rdp-engine/Cargo.toml --config engines/rdp-engine/deny.toml --locked check
+      # The vendored russh is a path package, which RustSec matching skips (verified with a fake advisory). The script
+      # audits a copy of Cargo.lock in which russh has its crates.io source back (FLOW_CONTROL_R1 M6, R3 S4).
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-audit
+      - name: RustSec advisories for the vendored russh
+        run: scripts/vendor/russh-advisories.sh
+      # A notice on pushes and pull requests; the weekly run fails, so a new upstream release is never missed (R3 S5).
+      - name: Newer upstream russh release
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          source scripts/vendor/russh.env
+          latest=$(curl -sSf --retry 3 -A "myxterm-ci" https://index.crates.io/ru/ss/russh | jq -r 'select(.yanked == false) | .vers' | grep -vE -- '-(alpha|beta|rc)' | sort -V | tail -1 || true)
+          if [ -n "$latest" ] && [ "$latest" != "$RUSSH_VERSION" ]; then
+            echo "::warning title=russh $latest is out::third_party/russh is $RUSSH_VERSION. Re-vendor with scripts/vendor/russh.sh update (ADR-0004 point 5: within 14 days of a security release)."
+            if [ "$EVENT" = schedule ]; then exit 1; fi
+          fi
+
+  # third_party/russh = the crates.io tarball + myxterm.patch, byte for byte; and russh's own test suite (the patch's
+  # flag is off by default, so this is "flag off behaves as upstream", plus the patch's unit tests; doctests excluded).
+  vendored-russh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The vendored copy is the published crate plus myxterm.patch
+        run: scripts/vendor/russh.sh check
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      # Unit and integration tests only: one upstream doctest (keys::load_public_key) reads ../files/, which is in the
+      # upstream repository but not in the published crate.
+      - name: russh's own tests against the vendored copy (its own lockfile)
+        run: cargo test --manifest-path third_party/russh/Cargo.toml --locked --target-dir target/russh --lib --tests
 
   secrets:
     runs-on: ubuntu-24.04

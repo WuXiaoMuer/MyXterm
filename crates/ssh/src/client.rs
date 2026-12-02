@@ -549,6 +549,16 @@ fn kex_preference() -> Vec<russh::kex::Name> {
     kex
 }
 
+#[cfg(feature = "test-fixture")]
+fn consumer_window(cfg: &ConnectConfig) -> bool {
+    !cfg.test_receipt_window
+}
+
+#[cfg(not(feature = "test-fixture"))]
+fn consumer_window(_: &ConnectConfig) -> bool {
+    true
+}
+
 fn russh_config(cfg: &ConnectConfig, known_algs: &[Algorithm]) -> Arc<client::Config> {
     let preferred = Preferred {
         kex: Cow::Owned(kex_preference()),
@@ -565,6 +575,9 @@ fn russh_config(cfg: &ConnectConfig, known_algs: &[Algorithm]) -> Arc<client::Co
         keepalive_max: cfg.keepalive.map(|k| k.max_missed).unwrap_or(3),
         channel_buffer_size: cfg.channel_buffer.max(1),
         nodelay: true,
+        // F-COR-1: every channel's window re-opens only when our consumer takes the data (crate::channel).
+        window_size: crate::channel::WINDOW,
+        consumer_window_adjust: consumer_window(cfg),
         ..Default::default()
     })
 }
@@ -762,7 +775,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
                 reason: e.to_string(),
             })?;
             // Pumped, so a slow inner hop can never stall the outer transport (B1).
-            let stream = ChannelStream::new(ch, cfg.channel_byte_cap, rt);
+            let stream = ChannelStream::new(ch, crate::channel::Limits::of(cfg), rt);
             phase(ConnectPhase::KeyExchange);
             gate.timeout(cfg.timeout, client::connect_stream(rcfg, stream, handler))
                 .await

@@ -2237,6 +2237,13 @@ severity = "low"
 status = "fixed"
 regression = "REG-072"
 
+[[regression]]
+id = "REG-073"
+title = "An honest fast SSH server never gets a channel closed by a slow consumer"
+expected = "Built-in engine: a consumer that stops reading pauses only its channel through the SSH window: the server stays at exactly one 2 MiB window, the queue holds at most one window plus bookkeeping (also with 1- and 32-byte packets), the shell beside it keeps echoing, and after resuming every byte arrives in order (128 MiB in CI). Every channel kind (shell, exec, exec stream, SFTP, direct-tcpip, X11, jump hop) moves more than three windows. A reader dropped with a full queue lets the server finish; credit after close is harmless; rekeys mid-flood change nothing; no WINDOW_ADJUST while idle; taking data and crediting allocates nothing. A peer past its window is closed with WindowViolation and gets no more window; the memory cap is a separate Overflow backstop; X11 to a stalled X server stalls the X client."
+status = "passing"
+test = "myxterm-ssh: tests/flow_control.rs (8 tests), tests/credit_alloc.rs, tests/x11.rs authenticated_channel_to_a_stalled_x_server_stalls_the_client, tests/review_r1.rs b1_stalled_consumer_does_not_stall_the_transport, tests/fixtures.rs stalled_channel_does_not_freeze_the_shell (Docker OpenSSH, manual); russh: session::tests::consumer_mode_* (vendored-russh CI job)"
+
 [[bug]]
 id = "BUG-010"
 title = "Built-in SSH closes the channel when an honest fast server outruns a slow consumer (shell 16 MiB, X11 4 MiB behind), because russh re-opens the window on receipt"
@@ -2244,6 +2251,33 @@ source = "Full review FULL_REVIEW_2026-12-02 F-COR-1 (code reading); design FLOW
 report_date = "2026-12-02"
 verification = "confirmed"
 severity = "high"
+status = "fixed"
+regression = "REG-073"
+
+[[regression]]
+id = "REG-074"
+title = "A session channel whose request fails is closed, never left open on the server"
+expected = "Built-in engine: when a pty, shell, exec, x11 or subsystem request is refused, times out or its future is dropped before the channel reaches its pump, the channel is closed (CLOSE sent) instead of staying open on the server with nobody reading it."
+status = "passing"
+test = "myxterm-ssh: tests/flow_control.rs a_refused_request_closes_its_channel"
+
+[[bug]]
+id = "BUG-011"
+title = "A session channel whose request failed was dropped without CLOSE; with consumer-driven windows its remote command would block after 2 MiB until the connection ended"
+source = "Review FLOW_CONTROL_R1 S7 and R3 S1 (code reading)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-074"
+
+[[bug]]
+id = "BUG-012"
+title = "After we close a channel first, russh keeps its channel handle until the connection ends, so the engine's pump task for it stays parked (one task per channel we closed, e.g. each finished forwarded connection)"
+source = "Review FLOW_CONTROL_R3 S8 (code reading of russh 0.65.4 client CHANNEL_CLOSE handling: a CLOSE for a channel no longer in enc.channels is ignored without removing its ChannelRef); pre-existing, upstream"
+report_date = "2026-12-02"
+verification = "unverified"
+severity = "low"
 status = "open"
 
 # ---------- Found by fuzzing (crates/zmodem/fuzz, target `name`) ----------
