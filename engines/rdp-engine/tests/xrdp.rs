@@ -56,6 +56,7 @@ fn request(e: &Env, policy: NlaPolicy, pin: Option<[u8; 32]>) -> ConnectRequest 
         username: e.user.clone(),
         domain: String::new(),
         legacy_graphics: false,
+        clipboard: myxterm_rdp::proto::ClipboardMode::Text,
     }
 }
 

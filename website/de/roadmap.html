@@ -89,6 +89,7 @@
           <li><strong>Builds:</strong> nach jedem Merge ein frischer unsignierter Vorschau-Build, nur veröffentlicht, wenn alle acht Pakete ihre Prüfungen bestehen; Downloads, die auf einem frischen Windows starten und sich unter macOS ohne die Meldung „beschädigt“ öffnen; ein Paket für den Microsoft Store, noch nicht eingereicht <span class="st st-partial">teilweise</span> <span class="id">APP-102</span></li>
           <li><strong>Gelandet am 30. November:</strong> X11-Weiterleitung in beiden SSH-Engines, standardmäßig nicht vertrauenswürdig <span class="st st-partial">teilweise</span> <span class="id">SSH-018</span>, und das Finden des lokalen X-Servers <span class="st st-partial">teilweise</span> <span class="id">PROTO-005</span>; ein Tab für SSH-Schlüssel mit Schlüsselerzeugung, den Schlüsseln des Agents, bekannten Hosts und dem Verteilen eines öffentlichen Schlüssels auf einen Host <span class="st st-partial">teilweise</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>; SFTP-Übertragungen, die auf langsamen Leitungen nicht mehr in ein Timeout laufen, sich sofort abbrechen lassen und bei hoher Latenz schneller hochladen <span class="st st-partial">teilweise</span> <span class="id">SFTP-001</span></li>
           <li><strong>Gelandet am 1. Dezember:</strong> ein Tab-Menü (duplizieren, umbenennen, trennen und den Tab behalten, andere Tabs schließen) und Tabs, die sich per Ziehen oder per Tastatur umsortieren lassen <span class="st st-partial">teilweise</span> <span class="id">TERM-003</span>; Logging-Einstellungen pro Session und das Speichern der Ausgabe in eine Datei oder als HTML <span class="st st-partial">teilweise</span> <span class="id">TERM-014</span>; Links im Terminal, die ihre echte Adresse zeigen, und Befehlsmarken zum Springen zwischen Prompts <span class="st st-partial">teilweise</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; ZMODEM-Übertragungen im Terminal <span class="st st-partial">teilweise</span> <span class="id">XFER-101</span>; gemerkte Passwörter für SSH, jetzt auch mit dem System-ssh unter macOS und Linux <span class="st st-partial">teilweise</span> <span class="id">VAULT-101</span>; X11 direkt nach der Installation von XQuartz, ohne Abmelden <span class="st st-partial">teilweise</span> <span class="id">PROTO-005</span>; das Speichern eines Host-Keys bricht keine Verbindung mehr ab, die im selben Moment geöffnet wird</li>
+          <li><strong>Gelandet am 2. Dezember:</strong> RDP in einem Tab, experimentell und standardmäßig aus, jetzt mit TLS ohne NLA, der Grafik-Pipeline und GNOME-Servern <span class="st st-partial">teilweise</span> <span class="id">PROTO-003</span>; benannte Arbeitsbereiche, die Tabs und Teilungen speichern und als kalte Tabs wiederherstellen, die sich erst auf Ihren Wunsch verbinden <span class="st st-partial">teilweise</span> <span class="id">WS-001</span></li>
         </ul>
       </section>
 
@@ -96,7 +97,6 @@
         <h2 id="review">Gerade im Review</h2>
         <p>Geschrieben und im Test; jeder Punkt kommt in die Vorschau-Builds, sobald sein Review abgeschlossen ist.</p>
         <ul>
-          <li data-status-of="PROTO-003=planned">RDP in einem Tab: TLS ohne NLA, die Grafik-Pipeline, GNOME-Server und Linux-Pakete, die den RDP-Helfer mitbringen und sich auch auf älteren Systemen installieren lassen (<a href="https://github.com/adramelech/MyXterm/pull/28">#28</a>)</li>
           <li>Kopieren und Einfügen von Text und Dateien in RDP-Tabs (beschrieben in den <a href="/de/news">News</a>)</li>
           <li>Teilungen mit veränderbarer Größe (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)</li>
         </ul>
@@ -106,7 +106,6 @@
         <h2 id="next">Als Nächstes</h2>
         <p>Was die meisten am Umstieg auf MyXterm hindert. Nichts davon ist begonnen.</p>
         <ul>
-          <li>Workspaces: ein Layout aus Tabs speichern und beim Start wiederherstellen <span class="st st-planned">geplant</span> <span class="id">WS-001</span></li>
           <li>FIDO2-Hardwareschlüssel, SSH-Zertifikate und Smartcards <span class="st st-planned">geplant</span> <span class="id">SSH-007</span> <span class="id">SSH-006</span> <span class="id">SSH-105</span></li>
           <li>Massenbearbeitung, CSV-Import und -Export, automatische Backups <span class="st st-planned">geplant</span> <span class="id">SESS-007</span> <span class="id">APP-104</span></li>
           <li>Vollständiger MobaXterm-Import: jeder Session-Typ, gespeicherte Passwörter nur mit Ihrer Zustimmung <span class="st st-planned">geplant</span> <span class="id">VAULT-103</span></li>

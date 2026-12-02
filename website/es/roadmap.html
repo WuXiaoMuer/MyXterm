@@ -89,6 +89,7 @@
           <li><strong>Compilaciones:</strong> una versión preliminar sin firmar nueva tras cada fusión, publicada solo si los ocho paquetes pasan sus comprobaciones; descargas que arrancan en un Windows limpio y se abren en macOS sin el mensaje de «dañada»; un paquete para Microsoft Store, aún sin enviar <span class="st st-partial">parcial</span> <span class="id">APP-102</span></li>
           <li><strong>Llegado el 30 de noviembre:</strong> reenvío X11 en los dos motores SSH, no confiable por defecto <span class="st st-partial">parcial</span> <span class="id">SSH-018</span>, y la detección del servidor X local <span class="st st-partial">parcial</span> <span class="id">PROTO-005</span>; una pestaña de claves SSH con generación de claves, las claves del agente, hosts conocidos e instalación de una clave pública en un host <span class="st st-partial">parcial</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>; transferencias SFTP que ya no caducan en enlaces lentos, se cancelan al momento y suben más rápido con latencia alta <span class="st st-partial">parcial</span> <span class="id">SFTP-001</span></li>
           <li><strong>Llegado el 1 de diciembre:</strong> un menú de pestaña (duplicar, renombrar, desconectar conservando la pestaña, cerrar las demás pestañas) y pestañas que se reordenan arrastrando o con el teclado <span class="st st-partial">parcial</span> <span class="id">TERM-003</span>; ajustes de registro por sesión y guardar la salida en un archivo o como HTML <span class="st st-partial">parcial</span> <span class="id">TERM-014</span>; enlaces en el terminal que muestran su dirección real y marcas de comandos para saltar entre prompts <span class="st st-partial">parcial</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; transferencias ZMODEM en el terminal <span class="st st-partial">parcial</span> <span class="id">XFER-101</span>; contraseñas SSH recordadas, ahora también con el ssh del sistema en macOS y Linux <span class="st st-partial">parcial</span> <span class="id">VAULT-101</span>; X11 justo después de instalar XQuartz, sin cerrar la sesión <span class="st st-partial">parcial</span> <span class="id">PROTO-005</span>; guardar una clave de host ya no interrumpe una conexión que se abre en ese mismo momento</li>
+          <li><strong>Llegó el 2 de diciembre:</strong> RDP en una pestaña, experimental y desactivado por defecto, ahora con TLS sin NLA, el pipeline gráfico y servidores GNOME <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; espacios de trabajo con nombre que guardan pestañas y paneles divididos y los restauran como pestañas en frío, que solo se conectan cuando se pide <span class="st st-partial">parcial</span> <span class="id">WS-001</span></li>
         </ul>
       </section>
 
@@ -96,7 +97,6 @@
         <h2 id="review">En revisión ahora</h2>
         <p>Escrito y en pruebas; cada punto llega a las versiones preliminares cuando termina su revisión.</p>
         <ul>
-          <li data-status-of="PROTO-003=planned">RDP en una pestaña: TLS sin NLA, la canalización gráfica, servidores GNOME y paquetes de Linux que incluyen el asistente de RDP y se instalan en sistemas más antiguos (<a href="https://github.com/adramelech/MyXterm/pull/28">#28</a>)</li>
           <li>Copiar y pegar texto y archivos en pestañas RDP (descrito en las <a href="/es/news">noticias</a>)</li>
           <li>Paneles divididos redimensionables (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)</li>
         </ul>
@@ -106,7 +106,6 @@
         <h2 id="next">Próximo</h2>
         <p>Lo que impide a la mayoría pasarse a MyXterm. Nada de esto ha empezado.</p>
         <ul>
-          <li>Espacios de trabajo: guardar una disposición de pestañas y restaurarla al iniciar <span class="st st-planned">previsto</span> <span class="id">WS-001</span></li>
           <li>Llaves de hardware FIDO2, certificados SSH y tarjetas inteligentes <span class="st st-planned">previsto</span> <span class="id">SSH-007</span> <span class="id">SSH-006</span> <span class="id">SSH-105</span></li>
           <li>Edición masiva, importación y exportación CSV, copias de seguridad automáticas <span class="st st-planned">previsto</span> <span class="id">SESS-007</span> <span class="id">APP-104</span></li>
           <li>Importación completa de MobaXterm: todos los tipos de sesión, y las contraseñas guardadas solo si usted lo acepta <span class="st st-planned">previsto</span> <span class="id">VAULT-103</span></li>

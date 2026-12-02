@@ -128,6 +128,8 @@ fn leg(port: u16) -> Leg {
         legacy_graphics: false,
         nla: true,
         handovers: 0,
+        clipboard: myxterm_rdp::proto::ClipboardMode::Text,
+        clip: Default::default(),
     }
 }
 
@@ -144,6 +146,7 @@ fn config() -> ironrdp_connector::Config {
         username: "first-leg-user".into(),
         domain: String::new(),
         legacy_graphics: false,
+        clipboard: myxterm_rdp::proto::ClipboardMode::Text,
     })
     .unwrap()
 }

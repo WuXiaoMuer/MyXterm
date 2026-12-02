@@ -37,6 +37,7 @@ fn request(port: u16, policy: NlaPolicy, pin: Option<[u8; 32]>) -> ConnectReques
         username: "tester".into(),
         domain: String::new(),
         legacy_graphics: false,
+        clipboard: myxterm_rdp::proto::ClipboardMode::Text,
     }
 }
 

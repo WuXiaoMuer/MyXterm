@@ -31,6 +31,7 @@
 #![deny(unsafe_code)]
 
 mod alloc_cap;
+mod clipboard;
 mod gfx;
 #[cfg(test)]
 mod gfx_tests;
@@ -348,6 +349,25 @@ struct Leg {
     nla: bool,
     /// Handovers followed so far.
     handovers: u8,
+    /// What the session's clipboard may carry (Off: the channel isn't registered at all).
+    clipboard: myxterm_rdp::proto::ClipboardMode,
+    /// The clipboard bridge's state for this connection (a handover gets a fresh one).
+    clip: std::sync::Arc<std::sync::Mutex<clipboard::Shared>>,
+}
+
+/// Registers the clipboard channel unless the session's clipboard is Off (RDP_CLIPBOARD_R1 B7).
+fn with_clipboard(
+    connector: ClientConnector,
+    mode: myxterm_rdp::proto::ClipboardMode,
+    clip: &std::sync::Arc<std::sync::Mutex<clipboard::Shared>>,
+) -> ClientConnector {
+    if mode == myxterm_rdp::proto::ClipboardMode::Off {
+        return connector;
+    }
+    let files = mode == myxterm_rdp::proto::ClipboardMode::TextAndFiles;
+    connector.with_static_channel(ironrdp_cliprdr::CliprdrClient::new(Box::new(
+        clipboard::Bridge::new(clip.clone(), files),
+    )))
 }
 
 /// A typed failure: kind, phase, raw text for Details.
@@ -492,7 +512,12 @@ async fn connect(
 
     let config = connector_config(req)?;
     let (drdynvc, gfx_diag) = dynamic_channels(req.legacy_graphics);
-    let mut connector = ClientConnector::new(config, client_addr).with_static_channel(drdynvc);
+    let clip = std::sync::Arc::new(std::sync::Mutex::new(clipboard::Shared::default()));
+    let mut connector = with_clipboard(
+        ClientConnector::new(config, client_addr).with_static_channel(drdynvc),
+        req.clipboard,
+        &clip,
+    );
 
     phase.set(FailPhase::X224);
     let mut framed = ironrdp_tokio::TokioFramed::new(tcp);
@@ -639,6 +664,8 @@ async fn connect(
         legacy_graphics: req.legacy_graphics,
         nla,
         handovers: 0,
+        clipboard: req.clipboard,
+        clip,
     };
     let session = session_from(
         result,
@@ -872,14 +899,19 @@ async fn follow_handover(
     cfg.autologon = false;
     let activation_config = password_free(&cfg);
     let (drdynvc, gfx_diag) = dynamic_channels(leg.legacy_graphics);
-    let mut connector = ClientConnector::new(cfg, client_addr)
-        .with_static_channel(drdynvc)
-        .with_cluster_data(ironrdp_pdu::gcc::ClientClusterData {
-            flags: ironrdp_pdu::gcc::RedirectionFlags::REDIRECTION_SUPPORTED
-                | ironrdp_pdu::gcc::RedirectionFlags::REDIRECTED_SESSION_FIELD_VALID,
-            redirection_version: ironrdp_pdu::gcc::RedirectionVersion::V4,
-            redirected_session_id: h.session_id,
-        });
+    let next_clip = std::sync::Arc::new(std::sync::Mutex::new(clipboard::Shared::default()));
+    let mut connector = with_clipboard(
+        ClientConnector::new(cfg, client_addr),
+        leg.clipboard,
+        &next_clip,
+    )
+    .with_static_channel(drdynvc)
+    .with_cluster_data(ironrdp_pdu::gcc::ClientClusterData {
+        flags: ironrdp_pdu::gcc::RedirectionFlags::REDIRECTION_SUPPORTED
+            | ironrdp_pdu::gcc::RedirectionFlags::REDIRECTED_SESSION_FIELD_VALID,
+        redirection_version: ironrdp_pdu::gcc::RedirectionVersion::V4,
+        redirected_session_id: h.session_id,
+    });
     // Hand the server's Connection Confirm to IronRDP as if it had sent the request itself (it can't request RDSTLS):
     // it then knows the server's negotiation flags, so it asks for the MCS message channel when the server supports
     // extended client data, and connect-time auto-detection runs on that channel as the server expects.
@@ -906,6 +938,7 @@ async fn follow_handover(
     let _ = (upgraded, server_public_key);
     let next = Leg {
         handovers: leg.handovers + 1,
+        clip: next_clip,
         ..leg.clone()
     };
     let result = match finalize_handover(connector, &mut framed, leg.legacy_graphics).await? {
@@ -1359,6 +1392,7 @@ async fn session_loop(mut s: Session, rx: &mut mpsc::Receiver<Command>, out: &mu
     let mut closing: Option<Instant> = None;
     loop {
         let deadline = closing.map(|t| t + Duration::from_secs(2));
+        let clip_deadline = lock_clip(&s).deadline();
         tokio::select! {
             pdu = s.framed.read_pdu() => {
                 let (action, payload) = match pdu {
@@ -1378,7 +1412,11 @@ async fn session_loop(mut s: Session, rx: &mut mpsc::Receiver<Command>, out: &mu
                     }
                 };
                 match process(&mut s, action, &payload, visible, &mut stale, out).await {
-                    Ok(Flow::Continue) => {}
+                    Ok(Flow::Continue) => {
+                        if let Err(f) = clip_flush(&mut s, out).await {
+                            return out.fail(f);
+                        }
+                    }
                     Ok(Flow::Closed(reason)) => {
                         let _ = out.event(&Event::Closed { reason });
                         let _ = out.flush();
@@ -1450,9 +1488,39 @@ async fn session_loop(mut s: Session, rx: &mut mpsc::Receiver<Command>, out: &mu
                         }
                     }
                     Command::Visible(v) => set_visible(&mut s, v, &mut visible, &mut stale, out).await,
+                    Command::ClipboardAvailable => {
+                        lock_clip(&s).offer_text();
+                        clip_flush(&mut s, out).await
+                    }
+                                        Command::ClipboardText { id, text } => {
+                        lock_clip(&s).answer_text(id, text);
+                        clip_flush(&mut s, out).await
+                    }
+                    Command::FetchChunk { list, index, offset, len } => {
+                        lock_clip(&s).fetch_chunk(list, index, offset, len, Instant::now());
+                        clip_flush(&mut s, out).await
+                    }
+                    Command::OfferFiles { generation, files } => {
+                        lock_clip(&s).offer_files(generation, files);
+                        clip_flush(&mut s, out).await
+                    }
+                    Command::WithdrawFiles => {
+                        lock_clip(&s).withdraw_files();
+                        clip_flush(&mut s, out).await
+                    }
+                    Command::FileChunk { stream, data } => {
+                        lock_clip(&s).answer_chunk(stream, data);
+                        clip_flush(&mut s, out).await
+                    }
                     other => input(&mut s, &mut db, other, out).await,
                 };
                 if let Err(f) = r {
+                    return out.fail(f);
+                }
+            }
+            _ = sleep_until(clip_deadline), if closing.is_none() => {
+                lock_clip(&s).expire(Instant::now());
+                if let Err(f) = clip_flush(&mut s, out).await {
                     return out.fail(f);
                 }
             }
@@ -1572,6 +1640,62 @@ async fn wait_for_disconnect(rx: &mut mpsc::Receiver<Command>) {
             Some(_) => {}
         }
     }
+}
+
+fn lock_clip(s: &Session) -> std::sync::MutexGuard<'_, clipboard::Shared> {
+    s.leg.clip.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Sends what the clipboard bridge queued: events to the app, PDUs to the server. A clipboard PDU that can't be built
+/// is dropped (the clipboard must never end the session); a write failure is a network failure like any other.
+async fn clip_flush(s: &mut Session, out: &mut Out) -> Result<(), Fail> {
+    use clipboard::Action;
+    // The crate's lock and transfer timeouts only advance when driven (R1 B3); this runs at every clipboard event
+    // and deadline, never on a timer of its own.
+    if let Some(c) = s
+        .stage
+        .get_svc_processor_mut::<ironrdp_cliprdr::CliprdrClient>()
+        && let Ok(messages) = c.drive_timeouts()
+        && let Ok(frame) = s.stage.process_svc_processor_messages(messages)
+        && !frame.is_empty()
+    {
+        s.framed
+            .write_all(&frame)
+            .await
+            .map_err(|e| (FailKind::Network, FailPhase::Session, e.to_string()))?;
+    }
+    let (actions, events) = lock_clip(s).take();
+    for e in &events {
+        let _ = out.event(e);
+    }
+    if !events.is_empty() {
+        let _ = out.flush();
+    }
+    for a in actions {
+        let Some(c) = s
+            .stage
+            .get_svc_processor_mut::<ironrdp_cliprdr::CliprdrClient>()
+        else {
+            break;
+        };
+        let messages = match a {
+            Action::Advertise(f) => c.initiate_copy(&f),
+            Action::Fetch(id) => c.initiate_paste(id),
+            Action::Answer(r) => c.submit_format_data(r),
+            Action::RequestContents(r) => c.request_file_contents(r),
+            Action::SubmitContents(r) => c.submit_file_contents(r),
+            Action::OfferFiles(f) => c.initiate_file_copy(f),
+        };
+        let Ok(messages) = messages else { continue };
+        let Ok(frame) = s.stage.process_svc_processor_messages(messages) else {
+            continue;
+        };
+        s.framed
+            .write_all(&frame)
+            .await
+            .map_err(|e| (FailKind::Network, FailPhase::Session, e.to_string()))?;
+    }
+    Ok(())
 }
 
 async fn sleep_until(deadline: Option<Instant>) {
@@ -1996,6 +2120,7 @@ mod tests {
             username: "LAB\\alice".into(),
             domain: String::new(),
             legacy_graphics: false,
+            clipboard: myxterm_rdp::proto::ClipboardMode::Text,
         }
     }
 

@@ -60,6 +60,9 @@ pub struct Settings {
     /// a tab when no system client is installed and the helper is. A session's own "Open in" choice wins over this.
     #[serde(default)]
     pub rdp_in_tab: bool,
+    /// "Clipboard in RDP tabs" (docs/design/RDP_CLIPBOARD.md §6). Off: the clipboard channel isn't registered.
+    #[serde(default = "yes")]
+    pub rdp_clipboard: bool,
     /// Workspaces (WS-001): reopen the tabs of the last run as cold tabs (nothing connects). Off by default; turning it
     /// off deletes `last-session.toml`.
     #[serde(default)]
@@ -265,6 +268,7 @@ impl Default for Settings {
             collapsed_folders: None,
             lock_arrangement: false,
             rdp_in_tab: false,
+            rdp_clipboard: true,
             restore_last_session: false,
             connect_restored: false,
             open_many_cold: false,

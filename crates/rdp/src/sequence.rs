@@ -157,6 +157,34 @@ impl Sequence {
             (_, Event::DesktopSize { .. } | Event::FrameEnd | Event::ResizeUnavailable) => {
                 return Err(OutOfOrder("desktop update before connecting"));
             }
+            // Clipboard traffic only exists in a connected session: a server can't push text into the local
+            // clipboard during sign-in or a handover.
+            (
+                Connected(_),
+                Event::ClipboardReady
+                | Event::RemoteText(_)
+                | Event::RemoteTextTooLarge
+                | Event::NeedText { .. }
+                | Event::RemoteFiles { .. }
+                | Event::RemoteFilesRefused { .. }
+                | Event::RemoteChunk { .. }
+                | Event::ChunkFailed
+                | Event::NeedChunk { .. },
+            ) => self.step,
+            (
+                _,
+                Event::ClipboardReady
+                | Event::RemoteText(_)
+                | Event::RemoteTextTooLarge
+                | Event::NeedText { .. }
+                | Event::RemoteFiles { .. }
+                | Event::RemoteFilesRefused { .. }
+                | Event::RemoteChunk { .. }
+                | Event::ChunkFailed
+                | Event::NeedChunk { .. },
+            ) => {
+                return Err(OutOfOrder("clipboard before connecting"));
+            }
             (_, Event::Rect { .. }) => return Err(OutOfOrder("rect as an event")),
         };
         self.step = next;
@@ -503,6 +531,21 @@ mod tests {
         assert!(s.check(&redirected).is_err());
         let mut s = nla_connected();
         assert!(s.check(&failed(FailPhase::Redirection)).is_err());
+    }
+
+    #[test]
+    fn clipboard_only_in_a_connected_session() {
+        let mut s = Sequence::new(REQUIRE, None);
+        assert!(s.check(&Event::RemoteText("x".into())).is_err());
+        let mut s = Sequence::new(REQUIRE, None);
+        assert!(s.check(&Event::ClipboardReady).is_err());
+        let mut s = nla_connected();
+        s.check(&Event::ClipboardReady).unwrap();
+        s.check(&Event::RemoteText("x".into())).unwrap();
+        s.check(&Event::RemoteTextTooLarge).unwrap();
+        s.check(&Event::NeedText { id: 1 }).unwrap();
+        let mut s = Sequence::new(REQUIRE, None);
+        assert!(s.check(&Event::NeedText { id: 1 }).is_err());
     }
 
     #[test]

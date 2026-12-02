@@ -89,6 +89,7 @@
           <li><strong>Сборки:</strong> свежая неподписанная предварительная сборка после каждого слияния, публикуется, только если все восемь пакетов прошли проверки; загрузки, которые запускаются на чистой Windows и открываются в macOS без сообщения о «повреждённом» приложении; пакет для Microsoft Store, ещё не отправлен <span class="st st-partial">частично</span> <span class="id">APP-102</span></li>
           <li><strong>Вышло 30&nbsp;ноября:</strong> проброс X11 в обоих SSH-движках, по умолчанию недоверенный <span class="st st-partial">частично</span> <span class="id">SSH-018</span>, и поиск локального X-сервера <span class="st st-partial">частично</span> <span class="id">PROTO-005</span>; вкладка SSH-ключей: генерация ключей, ключи агента, известные хосты и установка открытого ключа на хост <span class="st st-partial">частично</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>; передачи SFTP, которые больше не обрываются по тайм-ауту на медленных каналах, быстро отменяются и быстрее отправляют данные при большой задержке <span class="st st-partial">частично</span> <span class="id">SFTP-001</span></li>
           <li><strong>Вышло 1&nbsp;декабря:</strong> меню вкладки (дублировать, переименовать, отключиться с сохранением вкладки, закрыть другие вкладки) и перестановка вкладок перетаскиванием или клавишами <span class="st st-partial">частично</span> <span class="id">TERM-003</span>; настройки журнала для каждой сессии и сохранение вывода в файл или как HTML <span class="st st-partial">частично</span> <span class="id">TERM-014</span>; ссылки в терминале, которые показывают настоящий адрес, и отметки команд для переходов между приглашениями <span class="st st-partial">частично</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; передача файлов по ZMODEM в терминале <span class="st st-partial">частично</span> <span class="id">XFER-101</span>; запоминание паролей SSH, теперь и с системным ssh в macOS и Linux <span class="st st-partial">частично</span> <span class="id">VAULT-101</span>; X11 сразу после установки XQuartz, без выхода из системы <span class="st st-partial">частично</span> <span class="id">PROTO-005</span>; сохранение ключа хоста больше не ломает подключение, которое открывается в тот же момент</li>
+          <li><strong>Появилось 2&nbsp;декабря:</strong> RDP во вкладке, экспериментально и по умолчанию выключено, теперь с TLS без NLA, графическим конвейером и серверами GNOME <span class="st st-partial">частично</span> <span class="id">PROTO-003</span>; именованные рабочие пространства, которые сохраняют вкладки и разделения и восстанавливают их «холодными» вкладками, подключающимися только по вашей команде <span class="st st-partial">частично</span> <span class="id">WS-001</span></li>
         </ul>
       </section>
 
@@ -96,7 +97,6 @@
         <h2 id="review">Сейчас на ревью</h2>
         <p>Написано и проходит тесты; каждый пункт попадёт в предварительные сборки, когда его ревью закончится.</p>
         <ul>
-          <li data-status-of="PROTO-003=planned">RDP во вкладке: TLS без NLA, графический конвейер, серверы GNOME и пакеты для Linux со вспомогательной программой RDP, которые ставятся и на более старых системах (<a href="https://github.com/adramelech/MyXterm/pull/28">#28</a>)</li>
           <li>Копирование и вставка текста и файлов во вкладках RDP (подробнее в <a href="/ru/news">новостях</a>)</li>
           <li>Панели с изменяемым размером (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)</li>
         </ul>
@@ -106,7 +106,6 @@
         <h2 id="next">Дальше</h2>
         <p>То, что мешает большинству перейти на MyXterm. Ничего из этого ещё не начато.</p>
         <ul>
-          <li>Рабочие пространства: сохранить раскладку вкладок и восстановить её при запуске <span class="st st-planned">в планах</span> <span class="id">WS-001</span></li>
           <li>Аппаратные ключи FIDO2, SSH-сертификаты и смарт-карты <span class="st st-planned">в планах</span> <span class="id">SSH-007</span> <span class="id">SSH-006</span> <span class="id">SSH-105</span></li>
           <li>Массовое редактирование, импорт и экспорт CSV, автоматические резервные копии <span class="st st-planned">в планах</span> <span class="id">SESS-007</span> <span class="id">APP-104</span></li>
           <li>Полный импорт из MobaXterm: все типы сессий, а сохранённые пароли&nbsp;— только с вашего согласия <span class="st st-planned">в планах</span> <span class="id">VAULT-103</span></li>
