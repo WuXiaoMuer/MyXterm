@@ -693,7 +693,15 @@ impl Workspace {
         // A staged update installs when the app quits (Unix: renames; Windows: the helper after exit).
         let quit = cx.on_app_quit(|ws, _cx| {
             ws.upd.apply_at_quit();
+            // Remote files staged for the clipboard don't outlive the app (RDP_LAND_R1 C-1).
+            crate::rdp_files::sweep_staging();
             async {}
+        });
+        // ...nor a run that ended without a clean quit: swept once per start, off the UI thread.
+        static SWEPT: std::sync::Once = std::sync::Once::new();
+        SWEPT.call_once(|| {
+            cx.background_spawn(async { crate::rdp_files::sweep_staging() })
+                .detach();
         });
         ws._subs.push(quit);
         apply_theme(ws.theme_choice, window);

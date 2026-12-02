@@ -717,12 +717,6 @@ impl Focusable for RdpView {
 
 impl RdpView {
     pub fn new(entry: &Entry, saved: bool, window: &mut Window, cx: &mut Context<Self>) -> RdpView {
-        // Copies staged for the clipboard by an earlier run don't outlive it (RDP_CLIPBOARD_R2 B5).
-        static SWEPT: std::sync::Once = std::sync::Once::new();
-        SWEPT.call_once(|| {
-            cx.background_spawn(async { crate::rdp_files::sweep_staging() })
-                .detach();
-        });
         let host = entry.host.trim().to_string();
         let port = entry.port.unwrap_or(RDP_PORT);
         let prod = entry
@@ -2031,6 +2025,9 @@ impl RdpView {
                     if let Some(cl) = &self.client {
                         cl.with_framebuffer(|fb| fb.damage_all());
                     }
+                    // The new desktop gets a fresh clipboard channel: nothing the old one announced or was offered
+                    // carries over, and a download from it stops (RDP_LAND_R1 C-3). ClipboardReady offers again.
+                    self.forget_clipboard();
                     self.phase = Phase::Connecting(Stage::Redirecting);
                 }
                 Update::Event(Event::Stage(s)) => self.phase = Phase::Connecting(s),
@@ -2190,15 +2187,8 @@ impl RdpView {
                     }
                     self.client = None;
                     self.captured = false;
-                    self.clip_ready = false;
-                    self.remote_held = None;
                     self.prod_paste = None;
-                    self.remote_files = None;
-                    self.offer = None;
-                    self.staged_ready = None;
-                    if let Some(mut d) = self.download.take() {
-                        d.cancel();
-                    }
+                    self.forget_clipboard();
                     self.saving = None;
                     // A keychain read still running belongs to this finished attempt: drop it.
                     self.vault_task = None;
@@ -2208,6 +2198,20 @@ impl RdpView {
             }
         }
         cx.notify();
+    }
+
+    /// Clipboard state that belongs to one remote desktop's clipboard channel (the helper ended, or handed over).
+    fn forget_clipboard(&mut self) {
+        self.clip_ready = false;
+        self.copy_gesture = None;
+        self.clip_offered = None;
+        self.remote_held = None;
+        self.remote_files = None;
+        self.offer = None;
+        self.staged_ready = None;
+        if let Some(mut d) = self.download.take() {
+            d.cancel();
+        }
     }
 
     fn pane_resized(&mut self, cx: &mut Context<Self>) {

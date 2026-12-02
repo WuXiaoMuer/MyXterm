@@ -288,13 +288,15 @@ pub fn put_files_on_clipboard(paths: &[PathBuf]) -> Result<(), String> {
         std::fs::write(&list, text).map_err(|e| e.to_string())?;
         // The system copy by its full path, never one found through the search path or the program's own folder
         // (removable media in portable mode), and without a console window (R2 B6).
-        let ps = crate::platform::system32()
+        let home = crate::platform::system32()
             .ok_or("no Windows system folder")?
             .join("WindowsPowerShell")
-            .join("v1.0")
-            .join("powershell.exe");
-        let mut cmd = std::process::Command::new(ps);
+            .join("v1.0");
+        let mut cmd = std::process::Command::new(home.join("powershell.exe"));
         std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000); // CREATE_NO_WINDOW
+        // Modules only from PowerShell's own folder (Set-Clipboard is in Microsoft.PowerShell.Management there),
+        // never from an inherited search path (RDP_LAND_R1 C-2).
+        cmd.env("PSModulePath", home.join("Modules"));
         let status = cmd
             .args([
                 "-NoProfile",

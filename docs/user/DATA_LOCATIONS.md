@@ -10,9 +10,13 @@ MyXterm never writes a password to a file. Everything else lives in one folder p
 |---|---|---|---|
 | Settings, saved sessions, tunnels, credential list (`settings.toml`, `sessions.toml`, `tunnels.toml`, `credentials.toml`) | `~/Library/Application Support/MyXterm` | `%APPDATA%\MyXterm` | `$XDG_CONFIG_HOME/myxterm` (`~/.config/myxterm`) |
 | Session logs (default folder) | `…/MyXterm/logs` | `%APPDATA%\MyXterm\logs` | `~/.config/myxterm/logs` |
-| Temporary files (RDP launch files) | `~/Library/Caches/MyXterm` | `%LOCALAPPDATA%\MyXterm` | `$XDG_CACHE_HOME/myxterm` (`~/.cache/myxterm`) |
+| Temporary files (RDP launch files; files copied in an RDP tab, in `rdp-clipboard`) | `~/Library/Caches/MyXterm` | `%LOCALAPPDATA%\MyXterm` | `$XDG_CACHE_HOME/myxterm` (`~/.cache/myxterm`) |
 | Known SSH hosts | `~/.ssh/known_hosts` | `%USERPROFILE%\.ssh\known_hosts` | `~/.ssh/known_hosts` |
 | Saved passwords | macOS Keychain | Windows Credential Manager | Secret Service (GNOME Keyring, KWallet, KeePassXC) |
+
+Files you copy in an RDP tab and paste on this computer are first downloaded into `rdp-clipboard` in the
+temporary folder. They stay there while MyXterm runs (so a paste in Finder or Explorer can still find them) and
+are deleted when MyXterm quits, or at its next start if it did not quit cleanly. Paste them somewhere else to keep them.
 
 Uninstalling never removes these. To remove your settings as well, delete the first and third folders and the
 `org.myxterm.MyXterm` entries in your keychain after uninstalling.
