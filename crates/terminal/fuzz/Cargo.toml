@@ -1,0 +1,40 @@
+# cargo-fuzz targets for what remote output reaches first: the OSC filter (TERM-008 / TERM-010) and the feeder (filter
+# + VT parser + marks on a real grid). Its own workspace (the `[workspace]` table below), so normal builds, tests and
+# `cargo deny` never see libfuzzer-sys. Seeds (committed): `seeds/`. Working corpora go to `corpus/<target>`
+# (git-ignored).
+#
+# Short run of every target on the stable toolchain, no sanitizer (from the repository root):
+#   scripts/ci/fuzz-smoke.sh crates/terminal/fuzz 30
+# With cargo-fuzz and a nightly toolchain (from this directory):
+#   cargo +nightly fuzz run osc_filter corpus/osc_filter seeds -- -max_total_time=300 -rss_limit_mb=1024
+[package]
+name = "myxterm-terminal-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+myxterm-terminal = { path = ".." }
+# The grid the feeder parses into (same pinned version as myxterm-terminal).
+alacritty_terminal = "=0.26.0"
+
+[[bin]]
+name = "osc_filter"
+path = "fuzz_targets/osc_filter.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "feed"
+path = "fuzz_targets/feed.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
