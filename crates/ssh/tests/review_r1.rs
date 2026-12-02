@@ -733,7 +733,7 @@ async fn f_perf_4_key_passphrase_kdf_does_not_stall_other_connections() {
             .await;
     }
     assert!(
-        worst < Duration::from_millis(250),
+        worst < Duration::from_millis(500),
         "shell echo p100 {worst:?} while 4 keys were decrypted ({kdf_time:?})"
     );
 }

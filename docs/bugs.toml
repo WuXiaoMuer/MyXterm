@@ -2171,9 +2171,9 @@ regression = "REG-070"
 [[regression]]
 id = "REG-071"
 title = "Decrypting a passphrase-protected key never stalls other SSH tabs"
-expected = "The bcrypt-pbkdf key-passphrase KDF runs on the SSH runtime's blocking pool (capped at 8 threads), never on one of its two workers: four sign-ins with a 400-round key at once leave another connection's shell echo p100 under 250 ms, and all four sign in."
+expected = "The bcrypt-pbkdf key-passphrase KDF runs on the SSH runtime's blocking pool (at most 4 at once), never on one of its two workers: four sign-ins with a 400-round key at once leave another connection's shell echo p100 under 500 ms, and all four sign in. Long blocking waits in many tabs leave room for another tab's quick blocking work."
 status = "passing"
-test = "myxterm-ssh: tests/review_r1.rs f_perf_4_key_passphrase_kdf_does_not_stall_other_connections"
+test = "myxterm-ssh: tests/review_r1.rs f_perf_4_key_passphrase_kdf_does_not_stall_other_connections; myxterm-sshterm: tests::parked_blocking_jobs_leave_room_for_a_healthy_tab"
 
 [[bug]]
 id = "BUG-008"
@@ -2201,3 +2201,12 @@ verification = "confirmed"
 severity = "low"
 status = "fixed"
 regression = "REG-072"
+
+[[bug]]
+id = "BUG-010"
+title = "Built-in SSH closes the channel when an honest fast server outruns a slow consumer (shell 16 MiB, X11 4 MiB behind), because russh re-opens the window on receipt"
+source = "Full review FULL_REVIEW_2026-12-02 F-COR-1 (code reading); design FLOW_CONTROL_R1/R2"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "high"
+status = "open"

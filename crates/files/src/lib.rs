@@ -851,6 +851,9 @@ pub(crate) const SFTP_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// fixed 30 s failed such transfers with "Timeout". The long limit keeps links down to about 7 KB/s working with 16 MiB
 /// queued; a peer that really stopped is caught by the transfer's own stall check (`STALL_TIMEOUT`) instead.
 pub(crate) const SFTP_TRANSFER_REQUEST_TIMEOUT: Duration = Duration::from_secs(2400);
+/// How long an upload may wait for the server to confirm its last writes. Writes in flight are still 64 x 32 KiB
+/// (2 MiB), so this keeps the limit the request timeout had before reads went to 64 (FLOW_CONTROL_R2 S2).
+const SFTP_DRAIN_TIMEOUT: Duration = Duration::from_secs(600);
 /// A transfer fails when one read or write of its data moves no byte for this long (an SFTP read completes per data
 /// packet of up to 255 KiB, so links below about 2 KB/s read as stalled; [`Files::set_stall_timeout`]).
 /// How long removing an upload's temporary file after a failure or cancel may take before the queue moves on.
@@ -2424,7 +2427,7 @@ async fn drain<F: RemoteFs, W: tokio::io::AsyncWrite + Unpin>(
     watched(
         ctx,
         id,
-        SFTP_TRANSFER_REQUEST_TIMEOUT,
+        SFTP_DRAIN_TIMEOUT,
         dst.flush(),
         "waiting for the server to confirm the written data",
     )

@@ -1338,6 +1338,43 @@ fn read_key_file(path: &Path) -> std::io::Result<Zeroizing<String>> {
         .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidData, "not UTF-8"))
 }
 
+/// Key-passphrase KDFs (bcrypt-pbkdf) running at once on the blocking pool.
+const KDF_PERMITS: usize = 4;
+
+/// A counting semaphore for blocking threads (tokio's is async; the KDF runs on a blocking-pool thread).
+struct KdfPermits {
+    free: std::sync::Mutex<usize>,
+    freed: std::sync::Condvar,
+}
+
+struct KdfPermit(&'static KdfPermits);
+
+impl KdfPermits {
+    fn lock_blocking(&'static self) -> KdfPermit {
+        let mut free = self.free.lock().unwrap_or_else(|p| p.into_inner());
+        while *free == 0 {
+            free = self.freed.wait(free).unwrap_or_else(|p| p.into_inner());
+        }
+        *free -= 1;
+        KdfPermit(self)
+    }
+}
+
+impl Drop for KdfPermit {
+    fn drop(&mut self) {
+        *self.0.free.lock().unwrap_or_else(|p| p.into_inner()) += 1;
+        self.0.freed.notify_one();
+    }
+}
+
+fn kdf_permits() -> &'static KdfPermits {
+    static P: std::sync::OnceLock<KdfPermits> = std::sync::OnceLock::new();
+    P.get_or_init(|| KdfPermits {
+        free: std::sync::Mutex::new(KDF_PERMITS),
+        freed: std::sync::Condvar::new(),
+    })
+}
+
 fn display_name(path: &Path) -> String {
     path.file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -1386,12 +1423,22 @@ async fn auth_key_file(
                 // runtime is built.
                 let (t, p) = (text.clone(), pass);
                 let decoded = tokio::task::spawn_blocking(move || {
+                    // At most KDF_PERMITS at once, so a burst of sign-ins can't take the whole blocking pool
+                    // (FLOW_CONTROL_R2 M1). The permit is held for the KDF only.
+                    let _permit = kdf_permits().lock_blocking();
                     let r = russh::keys::decode_secret_key(&t, Some(p.expose()));
                     drop(p);
                     r
                 })
                 .await;
-                match decoded.unwrap_or(Err(russh::keys::Error::KeyIsEncrypted)) {
+                let Ok(decoded) = decoded else {
+                    // The decrypting thread panicked: not a wrong passphrase, so nothing is reported as rejected.
+                    return Err(Error::Protocol {
+                        hop: asker.label.clone().into(),
+                        message: format!("couldn't decrypt the key {}", display_name(path)),
+                    });
+                };
+                match decoded {
                     Ok(k) => {
                         asker.outcome(PromptKindTag::KeyPassphrase, AuthOutcome::Accepted);
                         break k;
