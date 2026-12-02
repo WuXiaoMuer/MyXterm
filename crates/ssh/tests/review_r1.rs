@@ -671,3 +671,71 @@ async fn f13_keepalive_zero_rejected() {
         Err(Error::Config(_))
     ));
 }
+
+/// F-PERF-4 (FULL_REVIEW_2026-12-02): decrypting passphrase-protected keys (bcrypt-pbkdf) for several connections at
+/// once must not stall another connection's shell on the same two-worker runtime.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn f_perf_4_key_passphrase_kdf_does_not_stall_other_connections() {
+    use russh::keys::ssh_key::{Cipher, Kdf, LineEnding};
+    const ROUNDS: u32 = 400; // several hundred milliseconds per decrypt, like `ssh-keygen -a 400`
+    const PASS: &str = "correct horse";
+    let (server, conn, d) = key_conn(60, None).await;
+    let mut shell = conn.open_shell(Pty::new("xterm", 80, 24)).await.unwrap();
+    echo_round_trip(&mut shell, b"warm-up\n").await;
+
+    // The key `key_conn` trusts, encrypted with an expensive KDF.
+    let key = ed25519(160)
+        .encrypt_with(
+            Cipher::Aes256Ctr,
+            Kdf::Bcrypt {
+                salt: vec![7u8; 16],
+                rounds: ROUNDS,
+            },
+            0x1234_5678,
+            PASS.as_bytes(),
+        )
+        .unwrap();
+    let path = d.path().join("id_enc");
+    std::fs::write(&path, key.to_openssh(LineEnding::LF).unwrap().as_bytes()).unwrap();
+    let kh = d.path().join("known_hosts");
+
+    let t = Instant::now();
+    let mut signing_in = Vec::new();
+    for _ in 0..4 {
+        let mut c = cfg(&server, &kh, "tester");
+        c.target = c.target.with_identity_file(path.clone());
+        // The KDF counts against the authentication timeout; slow CI runners need more than the fixture's 5 s.
+        c.timeout = Duration::from_secs(60);
+        let broker = ScriptBroker::new(vec![(
+            PromptKindTag::KeyPassphrase,
+            Answer::Secret(Secret::new(PASS)),
+        )]);
+        signing_in.push(tokio::spawn(connect(c, broker)));
+    }
+    let mut worst = Duration::ZERO;
+    let mut rounds = 0;
+    // Each round: a 10 ms pause, then an echo. Its wall time minus the pause is how long this connection waited for a
+    // runtime worker plus the round trip.
+    while signing_in.iter().any(|h| !h.is_finished()) {
+        let round = Instant::now();
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        echo_round_trip(&mut shell, format!("p{rounds}\n").as_bytes()).await;
+        worst = worst.max(round.elapsed().saturating_sub(Duration::from_millis(10)));
+        rounds += 1;
+    }
+    let kdf_time = t.elapsed();
+    eprintln!(
+        "F-PERF-4: 4 sign-ins with a {ROUNDS}-round key took {kdf_time:?}; shell echo p100 {worst:?} over {rounds} round trips"
+    );
+    for h in signing_in {
+        h.await
+            .unwrap()
+            .expect("signed in with the decrypted key")
+            .disconnect()
+            .await;
+    }
+    assert!(
+        worst < Duration::from_millis(500),
+        "shell echo p100 {worst:?} while 4 keys were decrypted ({kdf_time:?})"
+    );
+}

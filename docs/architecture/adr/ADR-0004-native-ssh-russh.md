@@ -48,6 +48,28 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
    interim**: their inbound volume is chosen by the far end, so a legitimate bulk transfer to a slow local reader can be
    cut. The real fix is consumer-driven window adjustment in russh (send `WINDOW_ADJUST` when the consumer takes data);
    to be proposed upstream and carried as a pinned patch if needed, before TUN-001 uses the engine.
+   **Status 2026-12-02 (F-COR-1): direction approved by the design review, not ready to code, not implemented.**
+   The interim also carries X11 forwarding (4 MiB cap), and the shell cap is reachable by an honest fast server with
+   a slow consumer. Planned fix: (a) russh carried as a vendored, verifiable patch now (pristine crates.io import + one
+   `.patch`, a CI check that the tarball plus the patch equals the vendored copy, licence text, per-file change
+   notices, THIRD_PARTY_LICENSES and About updated), proposed upstream; a public fork is the owner's decision and
+   not a precondition. A per-connection `Config` flag makes every channel's window consumer-driven (no automatic
+   `WINDOW_ADJUST` on receipt); a synchronous `window_consumed(bytes)` returns credit, clamped to the window (a
+   truncation is logged), and is a no-op for an unknown or closed channel. (b) The engine returns credit when the
+   consumer takes data, batched at a quarter window with no timer, never awaited by the pump, also for data it drops
+   or that is still queued when a reader is dropped; no credit after a violation. (c) The pump coalesces small data
+   events so the byte cap bounds memory, not packet count; `channel_byte_cap >= 2 x window` is validated; a peer that
+   sends more than the window it was given is detected in payload bytes and closed with its own reason, separate from
+   the memory cap and the X11 pre-authentication limit. Entry conditions before coding (FLOW_CONTROL_R1 M4-M7): the
+   verifiable vendoring above; confirm whether cargo-deny/cargo-audit match RustSec advisories for a path crate
+   (believed not, unverified; a git fork would have the same gap) and add a compensating check plus an exit plan;
+   before/after benchmarks (shell and SFTP throughput, echo during a flood, RSS during a paused flood). Release-gate
+   tests (FLOW_CONTROL_R1 Q6): a wire-level proof that the server never sends more than granted; a 128 MiB flood with
+   the consumer paused 5 s keeps the channel, stays within one window and arrives byte-exact (hash); every channel kind
+   moves more than three windows; an X11 channel to a stalled X server stalls the X client instead of closing; a
+   forward with a stalled local peer stalls; reader drop with a full queue, credit after close, rekey mid-flood, a
+   tiny-packet flood and credit starvation do not close or wedge anything; flag off behaves as upstream; no idle
+   wake-ups.
 6. **Cleanup without an ambient runtime (R1 B4).** `connect` captures the tokio runtime handle; `Connection`, channel
    writers, streams and forwards use it in `Drop`, so a tab closed on the UI thread still sends DISCONNECT/CLOSE (with
    timeouts). Dropping the `connect()` future cancels a pending host-key prompt inside russh's session task.

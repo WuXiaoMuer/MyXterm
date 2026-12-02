@@ -2167,3 +2167,46 @@ verification = "confirmed"
 severity = "medium"
 status = "fixed"
 regression = "REG-070"
+
+[[regression]]
+id = "REG-071"
+title = "Decrypting a passphrase-protected key never stalls other SSH tabs"
+expected = "The bcrypt-pbkdf key-passphrase KDF runs on the SSH runtime's blocking pool (at most 4 at once), never on one of its two workers: four sign-ins with a 400-round key at once leave another connection's shell echo p100 under 500 ms, and all four sign in. Long blocking waits in many tabs leave room for another tab's quick blocking work."
+status = "passing"
+test = "myxterm-ssh: tests/review_r1.rs f_perf_4_key_passphrase_kdf_does_not_stall_other_connections; myxterm-sshterm: tests::parked_blocking_jobs_leave_room_for_a_healthy_tab"
+
+[[bug]]
+id = "BUG-008"
+title = "Signing in with a passphrase-protected key froze every built-in SSH tab for the KDF time (measured 6 s for four 400-round keys; two of the four sign-ins then timed out)"
+source = "Full review FULL_REVIEW_2026-12-02 F-PERF-4 (code reading, confirmed by test)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-071"
+
+[[regression]]
+id = "REG-072"
+title = "The control-socket directory is never chmodded through a planted link"
+expected = "A name in shared /tmp that is a symlink, a file or another user's directory is refused before anything is changed (the link's target keeps its mode); a new directory is created 0700; only a real directory we own is tightened."
+status = "passing"
+test = "myxterm-desktop: connect::tests::control_dir_never_chmods_through_a_planted_link"
+
+[[bug]]
+id = "BUG-009"
+title = "chmod 0700 of the control-socket directory followed a symlink another local user planted in /tmp"
+source = "Full review FULL_REVIEW_2026-12-02 F-SEC-5 (code reading)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-072"
+
+[[bug]]
+id = "BUG-010"
+title = "Built-in SSH closes the channel when an honest fast server outruns a slow consumer (shell 16 MiB, X11 4 MiB behind), because russh re-opens the window on receipt"
+source = "Full review FULL_REVIEW_2026-12-02 F-COR-1 (code reading); design FLOW_CONTROL_R1/R2"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "high"
+status = "open"
