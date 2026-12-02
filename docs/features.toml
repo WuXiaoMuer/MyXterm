@@ -284,8 +284,8 @@ id = "TERM-002"
 name = "GPU renderer with damage tracking, frame pacing, software-render fallback"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M05 T5.2; PERFORMANCE_BUDGET"
 acceptance = '''
@@ -296,6 +296,7 @@ acceptance = '''
 5. NOGPU VM (WARP / llvmpipe): app starts on all 3 OSes in software-render fallback, typing frames <= 16 ms p99 (fail > 33 ms), idle <= 0.2 % core. [all]
 Regression requirements: REG-009, REG-021, REG-038
 '''
+notes = "v0.1 (2026-12-02, FULL_REVIEW F-PERF-1/F-PERF-3/F-COR-2; Fable RENDERER_DAMAGE R1/R2): Session::snapshot_into keeps one Snapshot up to date row by row (alacritty damage + own invalidation for marks, selection, hovered link, find, view offset, alternate screen, palette; row versions kept in the session); the view paints unchanged rows from a per-row cache keyed by row version (no content-hash cache yet, so scrolling output rebuilds every row); notices are edge-triggered (one Damage per drawn frame, a tab that isn't drawn wakes the UI once), titles latest-only and capped at 256 characters. Measured, terminal side only (mxbench frame, in process, 120x40, M1 Pro, fast profile, median of 7 runs, load ~1.5): idle or one changed row 48-100 us and 241-361 allocations per frame before, 0.7-1.6 us and 0 after; full screen or one-line scroll 49-100 us before, 24-58 us and 0 allocations after. Acc. 4 met for the terminal side and the row-cache hit path only (tests/frame_alloc.rs); GPUI shaping and scene building not measured; frames with an active find excluded. Acc. 1-3 and 5 not measured (MYXTERM_FRAME_TRACE=1 prints in-app frame times; no numbers yet). Frame pacing and software-render fallback not started. UI not verified on screen; Windows and Linux not verified."
 wave = 1
 
 [[feature]]
