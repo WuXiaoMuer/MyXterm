@@ -169,6 +169,8 @@ pub(crate) struct OutputSide {
     pub filter: crate::filter::FilterReader,
     pub tee: crate::tee::TeeReader,
     pub links: Arc<LinkTable>,
+    /// Set when an OSC 133 mark is written (the frame refreshes on it).
+    pub marks_written: Arc<AtomicBool>,
 }
 
 pub(crate) fn start(
@@ -240,9 +242,11 @@ fn reader(
         mut filter,
         mut tee,
         links,
+        marks_written,
     } = out;
     // Filter + parser + OSC 133 marks (TERM-008, TERM-010).
     let mut parser = Feeder::new(links);
+    parser.share_marks_flag(marks_written);
     if let Some(msg) = &spec.connecting {
         local_line(&mut parser, &term, &listener, "\x1b[2m", msg);
     }

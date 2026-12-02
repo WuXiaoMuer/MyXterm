@@ -17,6 +17,7 @@ pub mod marks;
 mod osc7;
 pub mod osc_filter;
 mod palette;
+mod rowcache;
 mod search;
 mod stream;
 mod tee;
@@ -30,6 +31,7 @@ pub use osc7::{
     same_host,
 };
 pub use palette::{Palette, contrast_ratio, relative_luminance};
+pub use rowcache::RowCache;
 pub use search::{
     FindStatus, GridPoint, MAX_MATCHES, MAX_QUERY_LEN, SearchError, SearchMatch, SearchOptions,
     SearchResults, build_pattern,
@@ -41,17 +43,19 @@ use alacritty_terminal::event::{Event, EventListener, WindowSize};
 use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
 use alacritty_terminal::grid::{Dimensions, Scroll};
 use alacritty_terminal::index::{Column, Line, Point, Side};
-use alacritty_terminal::selection::{Selection, SelectionType};
+use alacritty_terminal::selection::{Selection, SelectionRange, SelectionType};
 use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::cell::{Flags, Hyperlink};
-use alacritty_terminal::term::{Config, Term, TermMode};
+use alacritty_terminal::term::color::Colors;
+use alacritty_terminal::term::search::Match;
+use alacritty_terminal::term::{Config, Term, TermDamage, TermMode};
 use alacritty_terminal::tty;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// What to run in the session. Arguments are passed as a vector, never through a shell (ENGINEERING_RULES §5).
 #[derive(Debug, Clone, Default)]
@@ -97,15 +101,26 @@ impl Dimensions for Size {
 
 /// Notifications from the session's I/O thread. Delivered through the callback given to [`Session::spawn`];
 /// the callback must be cheap and non-blocking (it runs on the PTY thread).
+///
+/// Every kind is edge-triggered (F-PERF-3, F-COR-2): after one is sent, no other of the same kind follows until the
+/// UI took it ([`Session::snapshot_into`] for `Damage`, [`Session::take_title`], [`Session::take_bell`],
+/// [`Session::take_clipboard_request`], [`Session::take_cwd`]). So however fast a remote program floods titles or
+/// output, at most one notice of each kind is in flight: an unbounded channel behind the callback stays bounded.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Notice {
-    /// New output arrived; the UI should redraw (coalesce these).
+    /// New output arrived; the UI should redraw. Not sent again until the UI took a frame
+    /// ([`Session::snapshot_into`]), so a tab that isn't drawn wakes the UI once, not per chunk.
     Damage,
-    Title(String),
+    /// The window title changed (OSC 0/2); read the latest with [`Session::take_title`]. Intermediate titles of a
+    /// burst are dropped.
+    Title,
+    /// A remote program asked to set the clipboard (OSC 52); read it with [`Session::take_clipboard_request`].
+    Clipboard,
     /// The shell reported a new working directory with OSC 7; read it with [`Session::take_cwd`] (validated: see
     /// [`parse_osc7`]). Reports are coalesced: at most one of these is pending until it is taken. The host is what the
     /// shell claims; whoever acts on it must check it against the bound host ([`same_host`]). PTY sessions on Unix only.
     Cwd,
+    /// BEL; coalesced until [`Session::take_bell`].
     Bell,
     /// The child exited (or the PTY closed); for a stream backend, the stream ended or failed to open
     /// ([`Session::exit_reason`] says why).
@@ -120,11 +135,49 @@ enum ReplySink {
     Stream(std::sync::mpsc::SyncSender<stream::Out>),
 }
 
+/// Longest window title kept, in characters: a remote program can't make the tab strip carry megabytes (F-COR-2).
+pub const MAX_TITLE_CHARS: usize = 256;
+
+/// A remote program's OSC 52 clipboard write, held for the UI to judge ([`Session::take_clipboard_request`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClipboardRequest {
+    pub text: String,
+    /// When the terminal received it (so the UI can check it came right after typing, not long before).
+    pub at: Instant,
+}
+
+/// Latest-only slots and edge flags behind [`Notice`]s. Writers fill the slot, then set the flag and send a notice
+/// only on its false → true edge; readers clear the flag first, then take the slot (RENDERER_DAMAGE_R1 S7).
+#[derive(Default)]
+struct Pending {
+    damage: AtomicBool,
+    title: AtomicBool,
+    title_text: Mutex<Option<String>>,
+    bell: AtomicBool,
+    clipboard: AtomicBool,
+    clipboard_request: Mutex<Option<ClipboardRequest>>,
+}
+
+impl Pending {
+    /// Sets `flag`; true on the false → true edge (send the notice).
+    fn raise(flag: &AtomicBool) -> bool {
+        !flag.swap(true, Ordering::AcqRel)
+    }
+}
+
+/// Cuts `t` to [`MAX_TITLE_CHARS`] characters.
+fn clip_title(mut t: String) -> String {
+    if let Some((i, _)) = t.char_indices().nth(MAX_TITLE_CHARS) {
+        t.truncate(i);
+    }
+    t
+}
+
 #[derive(Clone)]
 struct Listener {
     notify: Notify,
     sender: Arc<OnceLock<ReplySink>>,
-    clipboard: Arc<Mutex<Option<String>>>,
+    pending: Arc<Pending>,
     /// Set on every output wakeup; tells an active find that its match count may be stale.
     output: Arc<AtomicBool>,
     /// How the child exited (PTY sessions): "exit code 255", "killed by signal 9".
@@ -150,16 +203,35 @@ fn describe_exit(status: std::process::ExitStatus) -> String {
     "exited".into()
 }
 
+impl Listener {
+    fn title(&self, t: String) {
+        *self
+            .pending
+            .title_text
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Some(t);
+        if Pending::raise(&self.pending.title) {
+            (self.notify)(Notice::Title)
+        }
+    }
+}
+
 impl EventListener for Listener {
     fn send_event(&self, event: Event) {
         match event {
             Event::Wakeup => {
                 self.output.store(true, Ordering::Relaxed);
-                (self.notify)(Notice::Damage)
+                if Pending::raise(&self.pending.damage) {
+                    (self.notify)(Notice::Damage)
+                }
             }
-            Event::Title(t) => (self.notify)(Notice::Title(t)),
-            Event::ResetTitle => (self.notify)(Notice::Title(String::new())),
-            Event::Bell => (self.notify)(Notice::Bell),
+            Event::Title(t) => self.title(clip_title(t)),
+            Event::ResetTitle => self.title(String::new()),
+            Event::Bell => {
+                if Pending::raise(&self.pending.bell) {
+                    (self.notify)(Notice::Bell)
+                }
+            }
             Event::ChildExit(status) => {
                 if let Ok(mut e) = self.exit.lock() {
                     *e = Some(describe_exit(status));
@@ -179,9 +251,19 @@ impl EventListener for Listener {
                 None => {}
             },
             // OSC 52 clipboard *writes* from remote programs are held for the UI to confirm; they're never applied silently.
+            // Its own notice, not gated by Damage: a tab that isn't drawn still has its request judged at once
+            // (RENDERER_DAMAGE_R1 M1).
             Event::ClipboardStore(_, text) => {
-                if let Ok(mut c) = self.clipboard.lock() {
-                    *c = Some(text);
+                *self
+                    .pending
+                    .clipboard_request
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = Some(ClipboardRequest {
+                    text,
+                    at: Instant::now(),
+                });
+                if Pending::raise(&self.pending.clipboard) {
+                    (self.notify)(Notice::Clipboard)
                 }
             }
             // OSC 52 *reads*, colour queries and size queries are deliberately not answered (REG-014: no data leaks to remote output).
@@ -213,6 +295,16 @@ pub struct SnapshotLine {
     pub runs: Vec<Run>,
     /// OSC 133 marks on this row (TERM-010): prompt row, recorded exit status.
     pub mark: RowMark,
+    /// Version of this row's content ([`Session::snapshot_into`]): the same `version` means the same text, runs and mark,
+    /// so a renderer may keep what it drew for it. Unique across sessions; 0 = never filled.
+    pub version: u64,
+}
+
+impl SnapshotLine {
+    /// Same text, runs and mark (the version is not compared).
+    pub fn same_content(&self, other: &SnapshotLine) -> bool {
+        self.text == other.text && self.runs == other.runs && self.mark == other.mark
+    }
 }
 
 /// Identifies one OSC 8 link (same `id` + target = same link) for hover highlighting.
@@ -252,6 +344,10 @@ pub struct Snapshot {
     pub app_cursor: bool,
     pub bracketed_paste: bool,
     pub alt_screen: bool,
+    /// The palette `lines` were resolved with ([`Session::snapshot_into`]).
+    palette: Option<Palette>,
+    /// A spare row for "did this damaged row really change?"; keeps its buffers.
+    scratch: SnapshotLine,
 }
 
 /// See [`Session::capture_source`].
@@ -357,7 +453,13 @@ pub struct Session {
     term: Arc<FairMutex<Term<Listener>>>,
     io: Io,
     size: Size,
-    clipboard: Arc<Mutex<Option<String>>>,
+    /// Edge flags and latest-only slots behind the notices (title, bell, clipboard, damage).
+    pending: Arc<Pending>,
+    /// Row versions shared by every [`Snapshot`] taken with [`Session::snapshot_into`] (RENDERER_DAMAGE_R1 M4).
+    /// Lock order: `term`, then `frame`, then `find`.
+    frame: Mutex<FrameState>,
+    /// Set by the feeder when an OSC 133 mark is written into a cell (outside alacritty's damage tracking).
+    marks_written: Arc<AtomicBool>,
     /// Find-bar search state (TERM-006). Lock order: `term`, then `find`.
     find: Mutex<Option<search::Find>>,
     output_since_find: Arc<AtomicBool>,
@@ -406,7 +508,8 @@ impl Session {
     ) -> std::io::Result<Session> {
         let notify: Notify = Arc::new(notify);
         let sender_cell = Arc::new(OnceLock::new());
-        let clipboard = Arc::new(Mutex::new(None));
+        let pending = Arc::new(Pending::default());
+        let marks_written = Arc::new(AtomicBool::new(false));
         let output_since_find = Arc::new(AtomicBool::new(false));
         let exit = Arc::new(Mutex::new(None));
         let input_lock = InputLock::default();
@@ -414,7 +517,7 @@ impl Session {
         let listener = Listener {
             notify,
             sender: sender_cell.clone(),
-            clipboard: clipboard.clone(),
+            pending: pending.clone(),
             output: output_since_find.clone(),
             exit: exit.clone(),
             input_lock: input_lock.clone(),
@@ -464,10 +567,9 @@ impl Session {
         #[cfg(unix)]
         let (feeder, links) = if own_pty_parser() {
             let links = Arc::new(LinkTable::new());
-            (
-                Some(Arc::new(Mutex::new(Feeder::new(links.clone())))),
-                Some(links),
-            )
+            let mut feeder = Feeder::new(links.clone());
+            feeder.share_marks_flag(marks_written.clone());
+            (Some(Arc::new(Mutex::new(feeder))), Some(links))
         } else {
             (None, None)
         };
@@ -506,7 +608,9 @@ impl Session {
                 io: Mutex::new(Some(io)),
             },
             size,
-            clipboard,
+            pending,
+            frame: Mutex::new(FrameState::default()),
+            marks_written,
             find: Mutex::new(None),
             output_since_find,
             cwd,
@@ -542,7 +646,8 @@ impl Session {
     ) -> std::io::Result<Session> {
         let notify: Notify = Arc::new(notify);
         let sender_cell = Arc::new(OnceLock::new());
-        let clipboard = Arc::new(Mutex::new(None));
+        let pending = Arc::new(Pending::default());
+        let marks_written = Arc::new(AtomicBool::new(false));
         let output_since_find = Arc::new(AtomicBool::new(false));
         let exit = Arc::new(Mutex::new(None));
         let input_lock = InputLock::default();
@@ -550,7 +655,7 @@ impl Session {
         let listener = Listener {
             notify,
             sender: sender_cell.clone(),
-            clipboard: clipboard.clone(),
+            pending: pending.clone(),
             output: output_since_find.clone(),
             exit: exit.clone(),
             input_lock: input_lock.clone(),
@@ -581,13 +686,16 @@ impl Session {
                 filter: reader_filter,
                 tee: reader_tee,
                 links: links.clone(),
+                marks_written: marks_written.clone(),
             },
         )?;
         Ok(Session {
             term,
             io: Io::Stream(handle),
             size,
-            clipboard,
+            pending,
+            frame: Mutex::new(FrameState::default()),
+            marks_written,
             find: Mutex::new(None),
             output_since_find,
             cwd: CwdSlot::new(),
@@ -846,143 +954,178 @@ impl Session {
             .filter(|s| !s.is_empty())
     }
 
-    /// Text a remote program asked to put on the clipboard (OSC 52), if any; the UI decides whether to apply it.
-    pub fn take_clipboard_request(&self) -> Option<String> {
-        self.clipboard.lock().ok().and_then(|mut c| c.take())
+    /// Text a remote program asked to put on the clipboard (OSC 52), if any, and when it arrived; the UI decides
+    /// whether to apply it (after a [`Notice::Clipboard`]).
+    pub fn take_clipboard_request(&self) -> Option<ClipboardRequest> {
+        self.pending.clipboard.store(false, Ordering::Release);
+        self.pending
+            .clipboard_request
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
     }
 
-    /// Visible screen as styled lines, resolved against `palette`. While a find is active, its matches near the view are
-    /// painted with `palette.search_match` and the current one with `palette.search_current` (selection wins over both).
+    /// The latest window title since the last call (after a [`Notice::Title`]); an empty title means "reset to the
+    /// default". At most [`MAX_TITLE_CHARS`] characters.
+    pub fn take_title(&self) -> Option<String> {
+        self.pending.title.store(false, Ordering::Release);
+        self.pending
+            .title_text
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+    }
+
+    /// Whether a bell rang since the last call (after a [`Notice::Bell`]).
+    pub fn take_bell(&self) -> bool {
+        self.pending.bell.swap(false, Ordering::AcqRel)
+    }
+
+    /// Visible screen as styled lines, resolved against `palette`, in a new [`Snapshot`]. While a find is active, its
+    /// matches near the view are painted with `palette.search_match` and the current one with `palette.search_current`
+    /// (selection wins over both). Builds every row and allocates; it doesn't take the session's damage, so it can be
+    /// called beside a renderer that uses [`Session::snapshot_into`]. Renderers use that instead.
     pub fn snapshot(&self, palette: &Palette) -> Snapshot {
-        let t = self.term.lock();
+        let mut snap = Snapshot::default();
+        let mut t = self.term.lock();
+        feed::clamp_display_offset(&mut t);
+        let hover = self.hover.lock().unwrap_or_else(|e| e.into_inner());
         let mut find_slot = self.find.lock().unwrap_or_else(|e| e.into_inner());
         let find = find_slot.as_mut().map(|f| {
             f.refresh_visible(&t);
+            &*f
+        });
+        let ctx = RowCtx::new(&t, palette, find, hover.as_ref());
+        let rows = t.screen_lines();
+        snap.lines.resize_with(rows, SnapshotLine::default);
+        for (row, line) in snap.lines.iter_mut().enumerate() {
+            ctx.fill(&t, row, line);
+        }
+        snap.fill_header(&t);
+        snap
+    }
+
+    /// Brings `snap` up to date with the visible screen, refilling only the rows that changed since `snap` was last
+    /// brought up to date, and reusing its buffers: no heap allocation once the buffers have their working size
+    /// (F-PERF-1; asserted by `tests/frame_alloc.rs`, except while a find is active). Returns how many rows got new
+    /// content (their [`SnapshotLine::version`] changed).
+    ///
+    /// Which rows changed comes from alacritty's damage plus what it doesn't track: OSC 133 marks, the selection, the
+    /// hovered link, find matches, the display offset, the alternate screen, the palette. Row versions are kept in the
+    /// session, so several snapshots can be kept up to date from one session (RENDERER_DAMAGE_R1 M4); a new or
+    /// resized `snap` is filled completely. Also re-arms [`Notice::Damage`].
+    pub fn snapshot_into(&self, palette: &Palette, snap: &mut Snapshot) -> usize {
+        // Before the lock: output parsed from here on raises a new Damage notice (no lost wake-up).
+        self.pending.damage.store(false, Ordering::Release);
+        let mut t = self.term.lock();
+        feed::clamp_display_offset(&mut t);
+        let mut fs = self.frame.lock().unwrap_or_else(|e| e.into_inner());
+        let fs = &mut *fs;
+        let rows = t.screen_lines();
+        let cols = t.columns();
+        if fs.row_gen.len() != rows || fs.cols != cols {
+            fs.row_gen.clear();
+            fs.row_gen.resize(rows, next_gen());
+            fs.cols = cols;
+            fs.suspect.clear();
+            fs.suspect.resize(rows, true);
+        }
+        match t.damage() {
+            TermDamage::Full => fs.suspect.fill(true),
+            TermDamage::Partial(lines) => {
+                for d in lines {
+                    if let Some(s) = fs.suspect.get_mut(d.line) {
+                        *s = true;
+                    }
+                }
+            }
+        }
+        t.reset_damage();
+        let t = &*t;
+        if self.marks_written.swap(false, Ordering::Relaxed) {
+            fs.suspect.fill(true);
+        }
+        let display_offset = t.grid().display_offset();
+        let alt_screen = t.mode().contains(TermMode::ALT_SCREEN);
+        if display_offset != fs.display_offset || alt_screen != fs.alt_screen {
+            fs.display_offset = display_offset;
+            fs.alt_screen = alt_screen;
+            fs.suspect.fill(true);
+        }
+        // The selection changes without damage too (erase, resize, region scrolls, RIS): compare ranges (M2).
+        let selection = t.selection.as_ref().and_then(|s| s.to_range(t));
+        if selection != fs.selection {
+            for range in [fs.selection, selection].into_iter().flatten() {
+                fs.suspect_rows(range.start.line, range.end.line, display_offset);
+            }
+            fs.selection = selection;
+        }
+        let hover = self.hover.lock().unwrap_or_else(|e| e.into_inner());
+        if *hover != fs.hover {
+            fs.hover.clone_from(&hover);
+            fs.suspect.fill(true);
+        }
+        let mut find_slot = self.find.lock().unwrap_or_else(|e| e.into_inner());
+        let find = find_slot.as_mut().map(|f| {
+            f.refresh_visible(t);
             &*f
         });
         let (visible, current) = match find {
             Some(f) => (f.visible.as_slice(), f.current.as_ref()),
             None => (&[][..], None),
         };
-        let mut match_idx = 0usize;
-        let hover = self.hover.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        let content = t.renderable_content();
-        let cols = t.columns();
-        let rows = t.screen_lines();
-        let display_offset = content.display_offset;
-        let selection = content.selection;
-        let mut lines: Vec<SnapshotLine> = (0..rows).map(|_| SnapshotLine::default()).collect();
-        for indexed in content.display_iter {
-            let Some(vp) =
-                alacritty_terminal::term::point_to_viewport(display_offset, indexed.point)
-            else {
-                continue;
-            };
-            let cell = indexed.cell;
-            if cell.flags.contains(Flags::WIDE_CHAR_SPACER)
-                || cell.flags.contains(Flags::LEADING_WIDE_CHAR_SPACER)
-            {
-                continue;
-            }
-            let Some(line) = lines.get_mut(vp.line) else {
-                continue;
-            };
-            let selected = selection.is_some_and(|s| s.contains(indexed.point));
-            let inverse = cell.flags.contains(Flags::INVERSE);
-            let mut fg = palette.resolve(
-                cell.fg,
-                content.colors,
-                true,
-                cell.flags.contains(Flags::BOLD),
-            );
-            let mut bg = palette.resolve_bg(cell.bg, content.colors);
-            if inverse {
-                let b = bg.unwrap_or(palette.background);
-                bg = Some(fg);
-                fg = b;
-            }
-            if cell.flags.contains(Flags::DIM) {
-                fg = palette::dim(fg);
-            }
-            if cell.flags.contains(Flags::HIDDEN) {
-                fg = bg.unwrap_or(palette.background);
-            }
-            if !selected {
-                match search_highlight(visible, current, indexed.point, &mut match_idx) {
-                    Highlight::None => {}
-                    Highlight::Match => bg = Some(palette.search_match),
-                    Highlight::Current => {
-                        bg = Some(palette.search_current);
-                        fg = palette.search_current_text;
-                    }
-                }
-            }
-            let ch = if cell.c == '\0' { ' ' } else { cell.c };
-            let start = line.text.len();
-            line.text.push(ch);
-            if let Some(extra) = cell.zerowidth() {
-                if indexed.point.column.0 == 0 {
-                    line.mark = marks::cell_mark(cell);
-                }
-                // Mark sentinels are never drawn (TERM-010).
-                for z in extra.iter().filter(|z| !marks::is_sentinel(**z)) {
-                    line.text.push(*z);
-                }
-            }
-            let link = cell.hyperlink();
-            let link_hover = match (&link, &hover) {
-                (Some(l), Some(h)) => *l == h.0,
-                _ => false,
-            };
-            let len = line.text.len() - start;
-            let run = Run {
-                len,
-                fg,
-                bg,
-                bold: cell.flags.contains(Flags::BOLD),
-                italic: cell.flags.contains(Flags::ITALIC),
-                underline: cell.flags.intersects(Flags::ALL_UNDERLINES),
-                selected,
-                link: link.is_some(),
-                link_hover,
-            };
-            match line.runs.last_mut() {
-                Some(last)
-                    if last.fg == run.fg
-                        && last.bg == run.bg
-                        && last.bold == run.bold
-                        && last.italic == run.italic
-                        && last.underline == run.underline
-                        && last.selected == run.selected
-                        && last.link == run.link
-                        && last.link_hover == run.link_hover =>
-                {
-                    last.len += run.len
-                }
-                _ => line.runs.push(run),
-            }
+        if visible != fs.find_visible.as_slice() || current != fs.find_current.as_ref() {
+            fs.find_visible.clear();
+            fs.find_visible.extend(visible.iter().cloned());
+            fs.find_current = current.cloned();
+            fs.suspect.fill(true);
         }
-        let mode = content.mode;
-        let cursor_point = content.cursor.point;
-        let cursor =
-            alacritty_terminal::term::point_to_viewport(display_offset, cursor_point).map(|p| {
-                Cursor {
-                    col: u16::try_from(p.column.0).unwrap_or(u16::MAX),
-                    row: u16::try_from(p.line).unwrap_or(u16::MAX),
-                    visible: mode.contains(TermMode::SHOW_CURSOR),
-                }
-            });
-        Snapshot {
-            lines,
-            cursor,
-            cols: u16::try_from(cols).unwrap_or(u16::MAX),
-            rows: u16::try_from(rows).unwrap_or(u16::MAX),
-            display_offset,
-            history: t.grid().history_size(),
-            app_cursor: mode.contains(TermMode::APP_CURSOR),
-            bracketed_paste: mode.contains(TermMode::BRACKETED_PASTE),
-            alt_screen: mode.contains(TermMode::ALT_SCREEN),
+        // This snapshot: new, resized or repainted in other colours → every row is filled again.
+        if snap.palette.as_ref() != Some(palette) {
+            match &mut snap.palette {
+                Some(p) => p.clone_from(palette),
+                None => snap.palette = Some(palette.clone()),
+            }
+            fs.suspect.fill(true);
+            snap.lines.iter_mut().for_each(|l| l.version = 0);
         }
+        if snap.lines.len() != rows || usize::from(snap.cols) != cols {
+            snap.lines.resize_with(rows, SnapshotLine::default);
+            snap.lines.iter_mut().for_each(|l| l.version = 0);
+        }
+        let ctx = RowCtx::new(t, palette, find, hover.as_ref());
+        let mut changed = 0;
+        for (row, line) in snap.lines.iter_mut().enumerate() {
+            let (current_gen, suspect) = (fs.row_gen[row], fs.suspect[row]);
+            if line.version == current_gen {
+                if !suspect {
+                    continue;
+                }
+                // Damaged (alacritty damages the cursor row every frame): refill aside, keep the version if equal.
+                ctx.fill(t, row, &mut snap.scratch);
+                if snap.scratch.same_content(line) {
+                    continue;
+                }
+                std::mem::swap(line, &mut snap.scratch);
+                let g = next_gen();
+                fs.row_gen[row] = g;
+                line.version = g;
+            } else {
+                // This snapshot is behind: an undamaged row is still the version the session knows.
+                ctx.fill(t, row, line);
+                line.version = if suspect {
+                    let g = next_gen();
+                    fs.row_gen[row] = g;
+                    g
+                } else {
+                    current_gen
+                };
+            }
+            changed += 1;
+        }
+        fs.suspect.fill(false);
+        snap.fill_header(t);
+        changed
     }
 
     /// Scrolls the view so the previous (`older`) or next OSC 133 prompt row is at the top (TERM-010). Returns
@@ -1136,6 +1279,206 @@ fn search_highlight(
     }
 }
 
+/// Row versions for [`Session::snapshot_into`]: unique across sessions, never 0 (0 = "never filled").
+static NEXT_GEN: AtomicU64 = AtomicU64::new(1);
+
+fn next_gen() -> u64 {
+    NEXT_GEN.fetch_add(1, Ordering::Relaxed)
+}
+
+/// What the session knows about the rows it last handed out (RENDERER_DAMAGE_R1 M4): the current version of each
+/// visible row, and the inputs to a row's look that alacritty's damage doesn't cover.
+#[derive(Default)]
+struct FrameState {
+    /// Current content version of each visible row.
+    row_gen: Vec<u64>,
+    /// Rows that may have changed since the versions were set (scratch for one frame).
+    suspect: Vec<bool>,
+    cols: usize,
+    display_offset: usize,
+    alt_screen: bool,
+    selection: Option<SelectionRange>,
+    hover: Option<LinkKey>,
+    find_visible: Vec<Match>,
+    find_current: Option<Match>,
+}
+
+impl FrameState {
+    /// Marks the visible rows between grid lines `top` and `bottom` (inclusive).
+    fn suspect_rows(&mut self, top: Line, bottom: Line, display_offset: usize) {
+        let offset = i64::try_from(display_offset).unwrap_or(i64::MAX);
+        let rows = i64::try_from(self.suspect.len()).unwrap_or(0);
+        let first = (i64::from(top.0) + offset).max(0);
+        let last = (i64::from(bottom.0) + offset).min(rows - 1);
+        for r in first..=last {
+            if let Some(s) = usize::try_from(r)
+                .ok()
+                .and_then(|r| self.suspect.get_mut(r))
+            {
+                *s = true;
+            }
+        }
+    }
+}
+
+/// Everything a row's look depends on besides its cells.
+struct RowCtx<'a> {
+    palette: &'a Palette,
+    colors: &'a Colors,
+    selection: Option<SelectionRange>,
+    visible: &'a [Match],
+    current: Option<&'a Match>,
+    hover: Option<&'a LinkKey>,
+    display_offset: usize,
+    cols: usize,
+}
+
+impl<'a> RowCtx<'a> {
+    fn new(
+        t: &'a Term<Listener>,
+        palette: &'a Palette,
+        find: Option<&'a search::Find>,
+        hover: Option<&'a LinkKey>,
+    ) -> RowCtx<'a> {
+        let (visible, current) = match find {
+            Some(f) => (f.visible.as_slice(), f.current.as_ref()),
+            None => (&[][..], None),
+        };
+        RowCtx {
+            palette,
+            colors: t.colors(),
+            selection: t.selection.as_ref().and_then(|s| s.to_range(t)),
+            visible,
+            current,
+            hover,
+            display_offset: t.grid().display_offset(),
+            cols: t.columns(),
+        }
+    }
+
+    /// Fills `line` with visible row `row` (0 = top of the view). Reuses the line's buffers.
+    fn fill(&self, t: &Term<Listener>, row: usize, line: &mut SnapshotLine) {
+        line.text.clear();
+        line.runs.clear();
+        line.mark = RowMark::default();
+        let palette = self.palette;
+        let grid_line = Line(
+            i32::try_from(row).unwrap_or(i32::MAX)
+                - i32::try_from(self.display_offset).unwrap_or(0),
+        );
+        let cells = &t.grid()[grid_line];
+        // Matches are in grid order: start at the first one that doesn't end before this row.
+        let row_start = Point::new(grid_line, Column(0));
+        let mut match_idx = self.visible.partition_point(|m| *m.end() < row_start);
+        for col in 0..self.cols {
+            let cell = &cells[Column(col)];
+            // The right half of a wide character is drawn by the character. A leading spacer (the last column, when
+            // a wide character wrapped) is kept as the blank it shows: alacritty clears that flag from the next row
+            // without damaging this one, so the row must not depend on it.
+            if cell.flags.contains(Flags::WIDE_CHAR_SPACER) {
+                continue;
+            }
+            let point = Point::new(grid_line, Column(col));
+            let selected = self.selection.is_some_and(|s| s.contains(point));
+            let inverse = cell.flags.contains(Flags::INVERSE);
+            let mut fg =
+                palette.resolve(cell.fg, self.colors, true, cell.flags.contains(Flags::BOLD));
+            let mut bg = palette.resolve_bg(cell.bg, self.colors);
+            if inverse {
+                let b = bg.unwrap_or(palette.background);
+                bg = Some(fg);
+                fg = b;
+            }
+            if cell.flags.contains(Flags::DIM) {
+                fg = palette::dim(fg);
+            }
+            if cell.flags.contains(Flags::HIDDEN) {
+                fg = bg.unwrap_or(palette.background);
+            }
+            if !selected {
+                match search_highlight(self.visible, self.current, point, &mut match_idx) {
+                    Highlight::None => {}
+                    Highlight::Match => bg = Some(palette.search_match),
+                    Highlight::Current => {
+                        bg = Some(palette.search_current);
+                        fg = palette.search_current_text;
+                    }
+                }
+            }
+            let ch = if cell.c == '\0' { ' ' } else { cell.c };
+            let start = line.text.len();
+            line.text.push(ch);
+            if let Some(extra) = cell.zerowidth() {
+                if col == 0 {
+                    line.mark = marks::cell_mark(cell);
+                }
+                // Mark sentinels are never drawn (TERM-010).
+                for z in extra.iter().filter(|z| !marks::is_sentinel(**z)) {
+                    line.text.push(*z);
+                }
+            }
+            let link = cell.hyperlink();
+            let link_hover = match (&link, self.hover) {
+                (Some(l), Some(h)) => *l == h.0,
+                _ => false,
+            };
+            let len = line.text.len() - start;
+            let run = Run {
+                len,
+                fg,
+                bg,
+                bold: cell.flags.contains(Flags::BOLD),
+                italic: cell.flags.contains(Flags::ITALIC),
+                underline: cell.flags.intersects(Flags::ALL_UNDERLINES),
+                selected,
+                link: link.is_some(),
+                link_hover,
+            };
+            match line.runs.last_mut() {
+                Some(last) if last.same_style(&run) => last.len += run.len,
+                _ => line.runs.push(run),
+            }
+        }
+    }
+}
+
+impl Run {
+    fn same_style(&self, o: &Run) -> bool {
+        self.fg == o.fg
+            && self.bg == o.bg
+            && self.bold == o.bold
+            && self.italic == o.italic
+            && self.underline == o.underline
+            && self.selected == o.selected
+            && self.link == o.link
+            && self.link_hover == o.link_hover
+    }
+}
+
+impl Snapshot {
+    /// Cursor, size and modes (cheap; every frame).
+    fn fill_header(&mut self, t: &Term<Listener>) {
+        let content = t.renderable_content();
+        let mode = content.mode;
+        let display_offset = content.display_offset;
+        self.cursor =
+            alacritty_terminal::term::point_to_viewport(display_offset, content.cursor.point).map(
+                |p| Cursor {
+                    col: u16::try_from(p.column.0).unwrap_or(u16::MAX),
+                    row: u16::try_from(p.line).unwrap_or(u16::MAX),
+                    visible: mode.contains(TermMode::SHOW_CURSOR),
+                },
+            );
+        self.cols = u16::try_from(t.columns()).unwrap_or(u16::MAX);
+        self.rows = u16::try_from(t.screen_lines()).unwrap_or(u16::MAX);
+        self.display_offset = display_offset;
+        self.history = t.grid().history_size();
+        self.app_cursor = mode.contains(TermMode::APP_CURSOR);
+        self.bracketed_paste = mode.contains(TermMode::BRACKETED_PASTE);
+        self.alt_screen = mode.contains(TermMode::ALT_SCREEN);
+    }
+}
+
 impl Session {
     /// Ends the session now, as dropping it would (a user's Disconnect): the PTY's child is hung up, a stream is
     /// closed. The screen and scrollback stay readable; nothing more is read or written. Safe to call twice.
@@ -1214,7 +1557,8 @@ fn viewport_point(t: &Term<Listener>, col: u16, row: u16) -> Point {
         Column(usize::from(col).min(max_col)),
     );
     let line = Line(i32::try_from(vp.line).unwrap_or(0) - i32::try_from(offset).unwrap_or(0));
-    Point::new(line, vp.column)
+    // Never above the oldest line, even if output pushed the offset past the history (see feed::clamp_display_offset).
+    Point::new(line.max(t.topmost_line()), vp.column)
 }
 
 #[cfg(all(test, unix))]

@@ -313,7 +313,18 @@ impl Session {
         let mut t = self.term.lock();
         let mut slot = self.find.lock().unwrap_or_else(|e| e.into_inner());
         let find = slot.as_mut()?;
-        let next = match find.current.clone() {
+        // A resize (reflow) or trimmed scrollback can leave the current match outside the grid: start over from the
+        // bottom rather than index outside it (found by tests/frame_diff.rs).
+        let in_grid = |p: &Point| {
+            p.line >= t.topmost_line()
+                && p.line <= t.bottommost_line()
+                && p.column <= t.last_column()
+        };
+        let current = find
+            .current
+            .clone()
+            .filter(|c| in_grid(c.start()) && in_grid(c.end()));
+        let next = match current {
             Some(cur) => {
                 let (origin, direction) = if older {
                     (

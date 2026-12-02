@@ -1,0 +1,269 @@
+//! Differential test for damage-tracked frames (F-PERF-1, RENDERER_DAMAGE_R1 S4): after random output and random
+//! UI operations, a snapshot kept up to date with `Session::snapshot_into` must show exactly what a freshly built
+//! `Session::snapshot` shows, and a row whose version did not change must not have changed. Two snapshots are kept on
+//! one session (one of them often several operations behind). Fixed seeds; a failure prints its seed and step.
+//!
+//! Covers: plain, colour and wide text (also at the right margin), cursor moves, erases, insert mode, scroll regions,
+//! reverse index and scroll up/down, insert/delete lines and characters, RIS, the alternate screen, synchronized
+//! updates, OSC 133 marks, OSC 8 links and link hover, selection (also erased by output), find, scrolling back while
+//! output arrives, clearing the scrollback while scrolled back, resizes (reflow) and palette changes.
+//! `MYXTERM_FRAME_DIFF_SEEDS` raises the number of seeds (default 30); see the test for replaying one seed.
+
+mod support;
+
+use myxterm_terminal::{Palette, SearchOptions, SelectKind, Size, Snapshot, SnapshotLine};
+use support::Mem;
+
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> u64 {
+        let mut x = self.0;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.0 = x;
+        x
+    }
+    fn below(&mut self, n: u64) -> u64 {
+        self.next() % n.max(1)
+    }
+    fn chance(&mut self, percent: u64) -> bool {
+        self.below(100) < percent
+    }
+}
+
+fn piece(r: &mut Rng, cols: u16, rows: u16) -> String {
+    let words = ["alpha", "beta ", "gamma", "δέλτα", "x", "  ", "README.md"];
+    match r.below(26) {
+        0..=5 => (0..1 + r.below(4))
+            .map(|_| words[r.below(words.len() as u64) as usize])
+            .collect(),
+        6 => "漢字かな".into(),
+        7 => format!("\x1b[{};{}H漢", 1 + r.below(u64::from(rows)), cols),
+        8 => format!("\x1b[38;5;{}m", r.below(256)),
+        9 => format!(
+            "\x1b[48;2;{};{};{}m",
+            r.below(256),
+            r.below(256),
+            r.below(256)
+        ),
+        10 => "\x1b[0m".into(),
+        11 => "\r\n".into(),
+        12 => format!(
+            "\x1b[{};{}H",
+            1 + r.below(u64::from(rows)),
+            1 + r.below(u64::from(cols))
+        ),
+        13 => ["\x1b[2J", "\x1b[J", "\x1b[1J", "\x1b[K", "\x1b[2K"][r.below(5) as usize].into(),
+        14 => ["\x1b[4h", "\x1b[4l"][r.below(2) as usize].into(),
+        15 => {
+            let top = 1 + r.below(u64::from(rows));
+            let bottom = top + r.below(u64::from(rows));
+            format!("\x1b[{top};{bottom}r")
+        }
+        16 => "\x1b[r".into(),
+        17 => ["\x1bM", "\x1b[2S", "\x1b[T", "\x1bD"][r.below(4) as usize].into(),
+        18 => ["\x1b[3@", "\x1b[2P", "\x1b[2L", "\x1b[M", "\x1b[5X"][r.below(5) as usize].into(),
+        19 => {
+            if r.chance(10) {
+                "\x1bc".into()
+            } else {
+                "\x1b[1m\x1b[3m\x1b[4m".into()
+            }
+        }
+        20 => ["\x1b[?1049h", "\x1b[?1049l"][r.below(2) as usize].into(),
+        // A synchronized update, complete within one piece (the stream reader flushes an open one on a timer).
+        21 => format!(
+            "\x1b[?2026h\x1b[{}Hsync{}\x1b[?2026l",
+            1 + r.below(u64::from(rows)),
+            r.below(9)
+        ),
+        22 => match r.below(4) {
+            0 => "\x1b]133;A\x07$ ".into(),
+            1 => "\x1b]133;B\x07".into(),
+            2 => "\x1b]133;C\x07\r\n".into(),
+            _ => format!("\x1b]133;D;{}\x07", r.below(3)),
+        },
+        23 => format!(
+            "\x1b]8;;https://example.com/{}\x07link{}\x1b]8;;\x07",
+            r.below(3),
+            r.below(3)
+        ),
+        24 => "\x07".into(),
+        _ => "\x1b[7mrev\x1b[27m\x1b[2mdim\x1b[22m".into(),
+    }
+}
+
+/// What one consumer saw last frame, to check "same version ⇒ same content".
+struct Consumer {
+    snap: Snapshot,
+    seen: Vec<(u64, SnapshotLine)>,
+}
+
+impl Consumer {
+    fn new() -> Consumer {
+        Consumer {
+            snap: Snapshot::default(),
+            seen: Vec::new(),
+        }
+    }
+
+    fn frame(&mut self, m: &Mem, palette: &Palette, ctx: &str) {
+        m.session.snapshot_into(palette, &mut self.snap);
+        let fresh = m.session.snapshot(palette);
+        let s = &self.snap;
+        assert_eq!(s.lines.len(), fresh.lines.len(), "{ctx}: rows");
+        assert_eq!(s.cursor, fresh.cursor, "{ctx}: cursor");
+        assert_eq!(
+            (s.cols, s.rows, s.display_offset, s.history, s.alt_screen),
+            (
+                fresh.cols,
+                fresh.rows,
+                fresh.display_offset,
+                fresh.history,
+                fresh.alt_screen
+            ),
+            "{ctx}: header"
+        );
+        for (row, (a, b)) in s.lines.iter().zip(&fresh.lines).enumerate() {
+            assert!(
+                a.same_content(b),
+                "{ctx}: row {row} differs\n kept:  {:?}\n fresh: {:?}",
+                a.text,
+                b.text
+            );
+            assert_ne!(a.version, 0, "{ctx}: row {row} has no version");
+        }
+        if self.seen.len() == s.lines.len() {
+            for (row, (a, (v, old))) in s.lines.iter().zip(&self.seen).enumerate() {
+                if a.version == *v {
+                    assert!(
+                        a.same_content(old),
+                        "{ctx}: row {row} changed but kept its version {v}"
+                    );
+                }
+            }
+        }
+        self.seen.clear();
+        self.seen
+            .extend(s.lines.iter().map(|l| (l.version, l.clone())));
+    }
+}
+
+fn trace() -> bool {
+    std::env::var_os("MYXTERM_FRAME_DIFF_TRACE").is_some()
+}
+
+fn run(seed: u64, steps: usize) {
+    let mut r = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+    let (mut cols, mut rows) = (60u16, 16u16);
+    let mut m = Mem::open(cols, rows);
+    let palettes = [Palette::dark(), Palette::light(), Palette::high_contrast()];
+    let mut palette = 0usize;
+    let (mut a, mut b) = (Consumer::new(), Consumer::new());
+    for step in 0..steps {
+        let ctx = format!("seed {seed} step {step}");
+        let op = r.below(100);
+        if trace() {
+            eprintln!("{ctx}: op {op}, {cols}x{rows}");
+        }
+        match op {
+            0..=54 => {
+                let mut bytes = String::new();
+                for _ in 0..1 + r.below(6) {
+                    bytes.push_str(&piece(&mut r, cols, rows));
+                }
+                // Split at random byte offsets: sequences may arrive in pieces.
+                let bytes = bytes.into_bytes();
+                let mut at = 0;
+                while at < bytes.len() {
+                    let n = 1 + r.below(bytes.len() as u64) as usize;
+                    let end = (at + n).min(bytes.len());
+                    if trace() {
+                        eprintln!("  write {:?}", String::from_utf8_lossy(&bytes[at..end]));
+                    }
+                    m.write(&bytes[at..end]);
+                    at = end;
+                }
+            }
+            55..=58 => {
+                cols = 20 + r.below(100) as u16;
+                rows = 4 + r.below(40) as u16;
+                m.session.resize(Size {
+                    cols,
+                    rows,
+                    cell_width: 8,
+                    cell_height: 16,
+                });
+            }
+            59..=64 => {
+                let kind = [
+                    SelectKind::Simple,
+                    SelectKind::Word,
+                    SelectKind::Line,
+                    SelectKind::Block,
+                ][r.below(4) as usize];
+                m.session.selection_start(
+                    r.below(u64::from(cols)) as u16,
+                    r.below(u64::from(rows)) as u16,
+                    kind,
+                );
+                m.session.selection_update(
+                    r.below(u64::from(cols)) as u16,
+                    r.below(u64::from(rows)) as u16,
+                );
+            }
+            65..=66 => m.session.selection_clear(),
+            67..=71 => m.session.scroll(r.below(9) as i32 - 3),
+            72 => m.session.scroll_to_bottom(),
+            73 => m.session.clear_scrollback(),
+            74..=77 => {
+                let links = m.session.visible_links();
+                let key = if links.is_empty() || r.chance(30) {
+                    None
+                } else {
+                    Some(links[r.below(links.len() as u64) as usize].key.clone())
+                };
+                m.session.set_link_hover(key);
+            }
+            78..=80 => {
+                let q = ["a", "beta", "漢", "link"][r.below(4) as usize];
+                let _ = m.session.find(q, SearchOptions::default());
+            }
+            81 => {
+                let _ = m.session.find_step(r.chance(50));
+            }
+            82 => m.session.find_clear(),
+            83 => palette = (palette + 1) % palettes.len(),
+            _ => {}
+        }
+        // Frames are taken at random: often several operations happen between two frames.
+        if r.chance(45) {
+            a.frame(&m, &palettes[palette], &format!("{ctx} (A)"));
+        }
+        if r.chance(12) {
+            b.frame(&m, &palettes[palette], &format!("{ctx} (B)"));
+        }
+    }
+    a.frame(&m, &palettes[palette], &format!("seed {seed} end (A)"));
+    b.frame(&m, &palettes[palette], &format!("seed {seed} end (B)"));
+}
+
+#[test]
+fn kept_snapshots_always_equal_fresh_ones() {
+    let seeds: u64 = std::env::var("MYXTERM_FRAME_DIFF_SEEDS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(30);
+    // `MYXTERM_FRAME_DIFF_ONLY=<seed>` replays one seed (with `MYXTERM_FRAME_DIFF_TRACE=1`: every operation).
+    if let Some(only) = std::env::var("MYXTERM_FRAME_DIFF_ONLY")
+        .ok()
+        .and_then(|v| v.parse().ok())
+    {
+        return run(only, 400);
+    }
+    for seed in 1..=seeds {
+        run(seed, 400);
+    }
+}

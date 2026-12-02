@@ -30,7 +30,7 @@ USAGE
                      [--commit SHA] [--notes TEXT] [--json FILE]
   mxbench sample     --pid <PID> --subject <NAME> [--seconds S] [--interval-ms MS] [--tree]
                      [--commit SHA] [--notes TEXT] [--json FILE]
-  mxbench frame      --subject <NAME> [--mode rebuild] [--cols 120] [--rows 40] [--frames N] [--warmup N]
+  mxbench frame      --subject <NAME> [--mode rebuild|damage] [--cols 120] [--rows 40] [--frames N] [--warmup N]
                      [--runs N] [--commit SHA] [--notes TEXT] [--json FILE]
   mxbench compare    <BASE.json> <HEAD.json> [--threshold PCT]
   mxbench show       <RESULT.json>

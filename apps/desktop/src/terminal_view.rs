@@ -274,6 +274,9 @@ pub struct TerminalView {
     /// Notes for this pane (engine notes, X11 status): a bar under the identity strip that pushes the terminal down,
     /// never drawn over its lines (PR #50 live test). Oldest dropped beyond [`MAX_NOTES`].
     notes: Vec<Note>,
+    /// The screen as last drawn, kept between frames and brought up to date row by row
+    /// ([`Session::snapshot_into`], F-PERF-1). Also what a ⌘-click reads: what opens is what was painted.
+    frame: Snapshot,
 }
 
 /// Pane notes kept at most.
@@ -427,17 +430,19 @@ impl TerminalView {
         Ok(cx.new(|cx| TerminalView::from_parts(session, rx, identity, cx)))
     }
 
-    /// Delivers a session's notices to the view, a burst at a time.
+    /// Delivers a session's notices to the view, a burst at a time. The session sends each kind once until the view
+    /// takes it (see [`Notice`]), so the channel holds a handful of entries at most, whatever the remote sends.
     fn pump(
         mut rx: futures::channel::mpsc::UnboundedReceiver<Notice>,
         cx: &mut Context<Self>,
     ) -> Task<()> {
         cx.spawn(async move |this, cx| {
             while let Some(first) = rx.next().await {
-                // Coalesce a burst of notices into one redraw.
-                let mut batch = vec![first];
+                // Coalesce a burst of notices into one redraw (no allocation per wake-up).
+                let mut batch = Batch::default();
+                batch.add(first);
                 while let Ok(n) = rx.try_recv() {
-                    batch.push(n);
+                    batch.add(n);
                 }
                 if this.update(cx, |view, cx| view.handle(batch, cx)).is_err() {
                     break;
@@ -498,6 +503,7 @@ impl TerminalView {
             _system: None,
             zm: None,
             notes,
+            frame: Snapshot::default(),
         };
         view.attach_zmodem(cx);
         view
@@ -972,47 +978,56 @@ impl TerminalView {
         (s.cols, s.rows)
     }
 
-    fn handle(&mut self, batch: Vec<Notice>, cx: &mut Context<Self>) {
-        for n in batch {
-            match n {
-                Notice::Damage | Notice::Bell => {}
-                // OSC 7 (TERM-011): kept for the Files panel, which checks the host before acting on it.
-                // Coalesced on the PTY side: one notice per batch of reports; take the latest.
-                Notice::Cwd => {
-                    if let Some(wd) = self.session.take_cwd()
-                        && self.cwd.as_ref() != Some(&wd)
-                    {
-                        self.cwd = Some(wd);
-                        cx.emit(TerminalEvent::CwdChanged);
-                    }
-                }
-                Notice::Title(t) => {
-                    self.title = if t.trim().is_empty() {
-                        self.identity.default_title()
-                    } else {
-                        t
-                    };
-                    cx.emit(TerminalEvent::TitleChanged);
-                }
-                Notice::Exited => {
-                    self.exited = true;
-                    self.zmodem_session_ended();
-                    self.link.dropped(self.session.exit_reason());
-                    cx.emit(TerminalEvent::Exited);
-                }
-            }
+    fn handle(&mut self, batch: Batch, cx: &mut Context<Self>) {
+        if batch.bell {
+            // Coalesced until taken; the bell itself isn't signalled yet.
+            self.session.take_bell();
         }
-        // OSC 52 clipboard writes (tmux, vim, neovim "yank to system clipboard"): applied only right after you typed
-        // in this pane, and only up to 1 MB, so a remote program can't replace your clipboard on its own. Reads are
-        // never answered (REG-014).
-        if let Some(text) = self.session.take_clipboard_request()
-            && osc52_allowed(self.typed_at.map(|t| t.elapsed()), text.len())
+        // OSC 7 (TERM-011): kept for the Files panel, which checks the host before acting on it.
+        // Coalesced on the PTY side: one notice per batch of reports; take the latest.
+        if batch.cwd
+            && let Some(wd) = self.session.take_cwd()
+            && self.cwd.as_ref() != Some(&wd)
         {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+            self.cwd = Some(wd);
+            cx.emit(TerminalEvent::CwdChanged);
         }
-        self.arm_sync_timer(cx);
-        self.refresh_links(cx);
-        cx.notify();
+        // Latest title only, at most MAX_TITLE_CHARS: a title flood is one event per batch (F-COR-2).
+        if batch.title
+            && let Some(t) = self.session.take_title()
+        {
+            self.title = if t.trim().is_empty() {
+                self.identity.default_title()
+            } else {
+                t
+            };
+            cx.emit(TerminalEvent::TitleChanged);
+        }
+        // OSC 52 clipboard writes (tmux, vim, neovim "yank to system clipboard"): applied only when the request
+        // arrived within 3 s after you typed in this pane, and only up to 1 MB, so a remote program can't replace
+        // your clipboard on its own. Its own notice, so a tab that isn't drawn is judged at once too
+        // (RENDERER_DAMAGE_R1 M1). Reads are never answered (REG-014).
+        if batch.clipboard
+            && let Some(req) = self.session.take_clipboard_request()
+            && osc52_allowed(self.typed_at, req.at, req.text.len())
+        {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(req.text));
+        }
+        if batch.exited {
+            self.exited = true;
+            self.zmodem_session_ended();
+            self.link.dropped(self.session.exit_reason());
+            cx.emit(TerminalEvent::Exited);
+        }
+        if batch.damage {
+            // Once per frame at most for a shown tab (the session re-arms Damage when render takes the frame); once
+            // in all for a tab that isn't drawn.
+            self.arm_sync_timer(cx);
+            self.refresh_links(cx);
+            cx.notify();
+        } else if batch.exited || batch.title {
+            cx.notify();
+        }
     }
 
     /// Output may have redrawn the cells under the pointer or the focused link with another target: re-read them so
@@ -1248,8 +1263,8 @@ impl TerminalView {
                 }
                 return;
             }
-            let snap = self.session.snapshot(&self.palette);
-            if let Some(url) = snap
+            if let Some(url) = self
+                .frame
                 .lines
                 .get(usize::from(row))
                 .and_then(|l| url_at(&l.text, usize::from(col)))
@@ -2382,7 +2397,20 @@ impl Render for TerminalView {
             .unwrap_or(px(8.0));
         let scale = window.scale_factor();
         let line_h = px(snap((self.font_size * size::LINE_HEIGHT).round(), scale));
-        let snapshot = self.session.snapshot(&self.palette);
+        // A synchronized update whose deadline passed while this tab wasn't drawn is applied before the frame, and
+        // the flush timer is armed from here (not from paint, where notify doesn't schedule a frame; R1 M6a).
+        if self
+            .session
+            .sync_deadline()
+            .is_some_and(|d| d <= std::time::Instant::now())
+        {
+            self.session.flush_sync();
+        }
+        // Taking the frame re-arms the session's Damage notice. Keep this unconditional in render: a shown pane that
+        // got a Damage notice must reach it, or it stops updating.
+        self.session.snapshot_into(&self.palette, &mut self.frame);
+        self.arm_sync_timer(cx);
+        let snapshot = self.frame.clone();
         let palette = self.palette.clone();
         let focused = self.focus.is_focused(window);
         let entity = cx.entity();
@@ -3258,10 +3286,41 @@ fn url_at(text: &str, col: usize) -> Option<String> {
     Some(word.to_string())
 }
 
-/// Whether a remote program's clipboard write (OSC 52) may reach the OS clipboard: only within 3 s of your own
-/// typing in that pane, and at most 1 MB.
-fn osc52_allowed(since_typed: Option<std::time::Duration>, len: usize) -> bool {
-    since_typed.is_some_and(|d| d <= std::time::Duration::from_secs(3)) && len <= 1 << 20
+/// Whether a remote program's clipboard write (OSC 52) may reach the OS clipboard: only if it arrived within 3 s
+/// after your own typing in that pane (not before it), and at most 1 MB.
+fn osc52_allowed(
+    typed_at: Option<std::time::Instant>,
+    requested_at: std::time::Instant,
+    len: usize,
+) -> bool {
+    typed_at
+        .and_then(|t| requested_at.checked_duration_since(t))
+        .is_some_and(|d| d <= std::time::Duration::from_secs(3))
+        && len <= 1 << 20
+}
+
+/// The notices of one wake-up, coalesced (no allocation per wake-up).
+#[derive(Default, Clone, Copy)]
+struct Batch {
+    damage: bool,
+    title: bool,
+    cwd: bool,
+    bell: bool,
+    clipboard: bool,
+    exited: bool,
+}
+
+impl Batch {
+    fn add(&mut self, n: Notice) {
+        match n {
+            Notice::Damage => self.damage = true,
+            Notice::Title => self.title = true,
+            Notice::Cwd => self.cwd = true,
+            Notice::Bell => self.bell = true,
+            Notice::Clipboard => self.clipboard = true,
+            Notice::Exited => self.exited = true,
+        }
+    }
 }
 
 /// The file a save writes: the chosen name with a `.html` / `.txt` (or `.log`) extension. When the extension had to
@@ -3333,19 +3392,34 @@ mod tests {
     #[test]
     fn remote_clipboard_writes_need_recent_typing_and_a_size_cap() {
         use super::osc52_allowed;
-        use std::time::Duration;
+        use std::time::{Duration, Instant};
+        let typed = Instant::now();
         assert!(
-            osc52_allowed(Some(Duration::from_millis(200)), 10),
+            osc52_allowed(Some(typed), typed + Duration::from_millis(200), 10),
             "a yank right after a keystroke"
         );
-        assert!(!osc52_allowed(None, 10), "nothing typed in this pane");
         assert!(
-            !osc52_allowed(Some(Duration::from_secs(30)), 10),
+            !osc52_allowed(None, typed, 10),
+            "nothing typed in this pane"
+        );
+        assert!(
+            !osc52_allowed(Some(typed), typed + Duration::from_secs(30), 10),
             "a program writing on its own"
         );
         assert!(
-            !osc52_allowed(Some(Duration::from_millis(200)), (1 << 20) + 1),
+            !osc52_allowed(
+                Some(typed),
+                typed + Duration::from_millis(200),
+                (1 << 20) + 1
+            ),
             "over 1 MB"
+        );
+        // RENDERER_DAMAGE_R1 M1: a request parked in a tab that wasn't drawn, judged after you typed later, is refused.
+        let parked = Instant::now();
+        let typed_later = parked + Duration::from_secs(10);
+        assert!(
+            !osc52_allowed(Some(typed_later), parked, 10),
+            "a request older than the typing"
         );
     }
 

@@ -20,7 +20,7 @@
 
 use crate::result::{BenchResult, Meta, Metric};
 use crate::stats::{Direction, summarize};
-use myxterm_terminal::{NoControl, Palette, Session, Size, Stream, StreamSpec};
+use myxterm_terminal::{NoControl, Palette, Session, Size, Snapshot, Stream, StreamSpec};
 use std::collections::BTreeMap;
 use std::io::{self, Read};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -42,18 +42,21 @@ pub struct Options {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Rebuild,
+    Damage,
 }
 
 impl Mode {
     pub fn parse(s: &str) -> Option<Mode> {
         match s {
             "rebuild" => Some(Mode::Rebuild),
+            "damage" => Some(Mode::Damage),
             _ => None,
         }
     }
     fn name(self) -> &'static str {
         match self {
             Mode::Rebuild => "rebuild",
+            Mode::Damage => "damage",
         }
     }
 }
@@ -333,10 +336,14 @@ fn run_one(opts: &Options, s: Scenario, text: Text) -> Result<Samples, String> {
     let inputs: Vec<Vec<u8>> = (0..total)
         .map(|f| frame_input(s, text, opts.cols, opts.rows, f))
         .collect();
-    let frame = || match opts.mode {
+    let mut kept = Snapshot::default();
+    let mut frame = || match opts.mode {
         Mode::Rebuild => {
             let snap = session.snapshot(&palette);
             std::hint::black_box(&snap);
+        }
+        Mode::Damage => {
+            std::hint::black_box(session.snapshot_into(&palette, &mut kept));
         }
     };
     frame();
@@ -452,7 +459,7 @@ mod tests {
                 }
                 cells += if c.is_ascii() { 1 } else { 2 };
             }
-            assert!(cells <= 119 && cells >= 117, "{}: {cells}", text.name());
+            assert!((117..=119).contains(&cells), "{}: {cells}", text.name());
         }
     }
 }

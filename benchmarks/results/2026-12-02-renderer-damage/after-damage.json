@@ -1,0 +1,529 @@
+{
+  "schema": 1,
+  "tool": "mxbench 0.1.0",
+  "benchmark": "frame/damage",
+  "meta": {
+    "subject": "perf/renderer-damage (after, damage)",
+    "os": "Darwin",
+    "os_version": "26.6.2",
+    "arch": "aarch64",
+    "cpu": "Apple M1 Pro",
+    "unix_time": 1796171446,
+    "commit": null,
+    "notes": null,
+    "params": {
+      "frames": "300",
+      "grid": "120x40",
+      "method": "in-process stream session; each metric's samples are per-run medians",
+      "mode": "damage",
+      "runs": "5",
+      "warmup": "30"
+    }
+  },
+  "metrics": {
+    "full-cjk-allocs": {
+      "unit": "allocs",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "stdev": 0.0
+      },
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "full-cjk-us": {
+      "unit": "us",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 24.3545,
+        "median": 24.75,
+        "p95": 26.917,
+        "p99": 26.917,
+        "max": 26.917,
+        "mean": 25.4877,
+        "stdev": 1.2932702540459204
+      },
+      "samples": [
+        24.75,
+        24.542,
+        26.917,
+        26.875,
+        24.3545
+      ]
+    },
+    "full-colour-allocs": {
+      "unit": "allocs",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "stdev": 0.0
+      },
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "full-colour-us": {
+      "unit": "us",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 55.1875,
+        "median": 57.0625,
+        "p95": 57.541,
+        "p99": 57.541,
+        "max": 57.541,
+        "mean": 56.799800000000005,
+        "stdev": 0.94205324955652
+      },
+      "samples": [
+        57.0625,
+        57.375,
+        57.541,
+        56.833000000000006,
+        55.1875
+      ]
+    },
+    "full-plain-allocs": {
+      "unit": "allocs",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "stdev": 0.0
+      },
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "full-plain-us": {
+      "unit": "us",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 40.666,
+        "median": 40.75,
+        "p95": 42.875,
+        "p99": 42.875,
+        "max": 42.875,
+        "mean": 41.2832,
+        "stdev": 0.9343172373450043
+      },
+      "samples": [
+        40.666,
+        40.75,
+        41.375,
+        40.75,
+        42.875
+      ]
+    },
+    "idle-cjk-allocs": {
+      "unit": "allocs",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "stdev": 0.0
+      },
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "idle-cjk-us": {
+      "unit": "us",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 0.7080000000000001,
+        "median": 0.7080000000000001,
+        "p95": 0.7080000000000001,
+        "p99": 0.7080000000000001,
+        "max": 0.7080000000000001,
+        "mean": 0.7080000000000001,
+        "stdev": 0.0
+      },
+      "samples": [
+        0.7080000000000001,
+        0.7080000000000001,
+        0.7080000000000001,
+        0.7080000000000001,
+        0.7080000000000001
+      ]
+    },
+    "idle-colour-allocs": {
+      "unit": "allocs",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "stdev": 0.0
+      },
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "idle-colour-us": {
+      "unit": "us",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 1.541,
+        "median": 1.542,
+        "p95": 1.584,
+        "p99": 1.584,
+        "max": 1.584,
+        "mean": 1.5582,
+        "stdev": 0.02310194796981418
+      },
+      "samples": [
+        1.583,
+        1.542,
+        1.541,
+        1.584,
+        1.541
+      ]
+    },
+    "idle-plain-allocs": {
+      "unit": "allocs",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "stdev": 0.0
+      },
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "idle-plain-us": {
+      "unit": "us",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 1.0839999999999999,
+        "median": 1.166,
+        "p95": 1.167,
+        "p99": 1.167,
+        "max": 1.167,
+        "mean": 1.1416,
+        "stdev": 0.03684155262743419
+      },
+      "samples": [
+        1.166,
+        1.167,
+        1.0839999999999999,
+        1.166,
+        1.125
+      ]
+    },
+    "row-cjk-allocs": {
+      "unit": "allocs",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "stdev": 0.0
+      },
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "row-cjk-us": {
+      "unit": "us",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 0.709,
+        "median": 0.75,
+        "p95": 0.792,
+        "p99": 0.792,
+        "max": 0.792,
+        "mean": 0.7502000000000001,
+        "stdev": 0.029346209295239505
+      },
+      "samples": [
+        0.75,
+        0.75,
+        0.792,
+        0.709,
+        0.75
+      ]
+    },
+    "row-colour-allocs": {
+      "unit": "allocs",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "stdev": 0.0
+      },
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "row-colour-us": {
+      "unit": "us",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 1.542,
+        "median": 1.584,
+        "p95": 1.625,
+        "p99": 1.625,
+        "max": 1.625,
+        "mean": 1.5917999999999999,
+        "stdev": 0.03472319109759353
+      },
+      "samples": [
+        1.584,
+        1.583,
+        1.625,
+        1.542,
+        1.625
+      ]
+    },
+    "row-plain-allocs": {
+      "unit": "allocs",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "stdev": 0.0
+      },
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "row-plain-us": {
+      "unit": "us",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 1.125,
+        "median": 1.167,
+        "p95": 1.167,
+        "p99": 1.167,
+        "max": 1.167,
+        "mean": 1.1585999999999999,
+        "stdev": 0.01878297101099825
+      },
+      "samples": [
+        1.167,
+        1.167,
+        1.167,
+        1.125,
+        1.167
+      ]
+    },
+    "scroll-cjk-allocs": {
+      "unit": "allocs",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "stdev": 0.0
+      },
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "scroll-cjk-us": {
+      "unit": "us",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 24.167,
+        "median": 24.208,
+        "p95": 24.5,
+        "p99": 24.5,
+        "max": 24.5,
+        "mean": 24.2666,
+        "stdev": 0.13373406447124836
+      },
+      "samples": [
+        24.208,
+        24.25,
+        24.5,
+        24.208,
+        24.167
+      ]
+    },
+    "scroll-colour-allocs": {
+      "unit": "allocs",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "stdev": 0.0
+      },
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "scroll-colour-us": {
+      "unit": "us",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 54.875,
+        "median": 54.875,
+        "p95": 57.041,
+        "p99": 57.041,
+        "max": 57.041,
+        "mean": 55.40409999999999,
+        "stdev": 0.9383152721766802
+      },
+      "samples": [
+        54.875,
+        55.3545,
+        57.041,
+        54.875,
+        54.875
+      ]
+    },
+    "scroll-plain-allocs": {
+      "unit": "allocs",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "stdev": 0.0
+      },
+      "samples": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "scroll-plain-us": {
+      "unit": "us",
+      "direction": "lower_is_better",
+      "summary": {
+        "n": 5,
+        "min": 38.791999999999994,
+        "median": 39.333,
+        "p95": 41.125,
+        "p99": 41.125,
+        "max": 41.125,
+        "mean": 39.733399999999996,
+        "stdev": 1.0798482763796058
+      },
+      "samples": [
+        38.791999999999994,
+        40.625,
+        39.333,
+        38.791999999999994,
+        41.125
+      ]
+    }
+  }
+}
