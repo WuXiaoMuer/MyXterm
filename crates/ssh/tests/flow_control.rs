@@ -315,7 +315,7 @@ async fn window_violation_closes_only_that_channel_and_stops_credit() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn memory_cap_is_a_separate_backstop() {
     let cap = 1024 * 1024;
-    let (server, conn, _d) = setup_with(
+    let (_server, conn, _d) = setup_with(
         44,
         |_| {},
         |c| {
@@ -329,9 +329,9 @@ async fn memory_cap_is_a_separate_backstop() {
         .exec_command(&format!("pattern {} 32768", 2 * W))
         .await
         .unwrap();
-    // Paused until the server has used up the window, which is more than the cap.
-    eventually("one window", Duration::from_secs(5), || {
-        server.sent.load(Ordering::SeqCst) >= W
+    // Paused (nothing read) until the queue passes the cap and the channel is cut.
+    eventually("the cut", Duration::from_secs(5), || {
+        flood.reader.close_reason().is_some()
     })
     .await;
     let got = read_pattern(&mut flood.reader).await;
@@ -343,11 +343,13 @@ async fn memory_cap_is_a_separate_backstop() {
     echo(&mut shell, b"shell unaffected\n").await;
 }
 
-/// Rekeys (server-initiated every 1 MiB) during a paused and then a resumed flood: credits wait out each key exchange,
-/// nothing closes or wedges, the stream is byte-exact.
+/// Rekeys during a paused and then a resumed flood, server-initiated (every 1 MiB) and client-initiated (asked for
+/// while paused and while reading): credits wait out each key exchange, nothing closes or wedges, the stream is
+/// byte-exact. (That a rekey really ran is not observable without a hook in russh; its byte limit forces them.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn rekey_during_paused_and_resumed_flood() {
     let (server, conn, _d) = setup_with(45, |o| o.rekey_bytes = Some(1024 * 1024), |_| {}).await;
+    let conn = std::sync::Arc::new(conn);
     let total = bytes();
     let mut flood = conn
         .exec_command(&format!("pattern {total} 32768"))
@@ -357,12 +359,21 @@ async fn rekey_during_paused_and_resumed_flood() {
         server.sent.load(Ordering::SeqCst) >= W
     })
     .await;
+    conn.test_rekey().await.unwrap();
     tokio::time::sleep(pause() / 2).await;
+    let c2 = conn.clone();
+    let rekeys = tokio::spawn(async move {
+        for _ in 0..5 {
+            tokio::time::sleep(Duration::from_millis(30)).await;
+            c2.test_rekey().await.unwrap();
+        }
+    });
     assert_eq!(read_pattern(&mut flood.reader).await, total);
     assert_eq!(
         flood.reader.close_reason(),
         Some(ChannelCloseReason::Closed)
     );
+    rekeys.await.unwrap();
     let mut shell = conn.open_shell(Pty::new("xterm", 80, 24)).await.unwrap();
     echo(&mut shell, b"after rekeys\n").await;
     no_clamp();
@@ -547,4 +558,19 @@ async fn every_channel_kind_moves_more_than_three_windows() {
     );
     drop(server);
     no_clamp();
+}
+
+/// FLOW_CONTROL_R1 S7 / R3 S1: a session channel whose request is refused (here SFTP on a server without it) is closed,
+/// not left open on the server with nobody reading it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refused_request_closes_its_channel() {
+    let (server, conn, _d) = setup(51).await;
+    assert!(conn.open_sftp().await.is_err());
+    eventually(
+        "the server to see the close",
+        Duration::from_secs(5),
+        || server.count("channel:close:") == 1,
+    )
+    .await;
+    assert_eq!(server.count("channel:session"), 1);
 }

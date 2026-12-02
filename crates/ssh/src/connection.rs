@@ -19,7 +19,8 @@ pub struct ExecFailure {
 }
 
 /// The SFTP subsystem as a byte stream, for an SFTP client of the caller's choice (e.g. `russh_sftp`'s `SftpSession`).
-/// Pumped like every channel: a stalled SFTP reader closes this channel, never the transport.
+/// Pumped like every channel: a stalled SFTP reader pauses only this channel's sender (consumer-driven window), never
+/// the transport.
 pub type SftpStream = ChannelStream;
 
 /// Aborts a spawned task when dropped (an early return must not leave an xauth run behind).
@@ -129,11 +130,23 @@ impl Connection {
         }
     }
 
-    async fn session_channel(&self) -> Result<russh::Channel<russh::client::Msg>> {
-        tokio::time::timeout(self.request_timeout, self.target().channel_open_session())
+    /// Test only: asks the target hop for a key re-exchange (FLOW_CONTROL_R3 S3).
+    #[cfg(feature = "test-fixture")]
+    #[doc(hidden)]
+    pub async fn test_rekey(&self) -> Result<()> {
+        self.target()
+            .rekey_soon()
+            .await
+            .map_err(|e| Error::Channel(e.to_string()))
+    }
+
+    /// A confirmed session channel, closed again if the caller drops it before handing it to a pump.
+    async fn session_channel(&self) -> Result<channel::Opening> {
+        let ch = tokio::time::timeout(self.request_timeout, self.target().channel_open_session())
             .await
             .map_err(|_| Error::Channel("session channel open timed out".into()))?
-            .map_err(|e| Error::Channel(e.to_string()))
+            .map_err(|e| Error::Channel(e.to_string()))?;
+        Ok(channel::Opening::new(ch, &self.rt))
     }
 
     /// Opens an interactive shell on a PTY.
@@ -148,7 +161,8 @@ impl Connection {
             .await
             .map_err(|e| Error::Channel(e.to_string()))?;
         channel::wait_reply(&mut ch, &mut pending, "shell", self.request_timeout).await?;
-        let (reader, writer) = channel::open_halves(ch, pending, self.limits, &self.rt);
+        let (reader, writer) =
+            channel::open_halves(ch.into_inner(), pending, self.limits, &self.rt);
         Ok(Shell { reader, writer })
     }
 
@@ -220,7 +234,8 @@ impl Connection {
             let hook = g.end_hook();
             (hook, Box::new(g) as Box<dyn Send + Sync>)
         });
-        let (reader, writer) = channel::open_halves_with(ch, pending, self.limits, end, &self.rt);
+        let (reader, writer) =
+            channel::open_halves_with(ch.into_inner(), pending, self.limits, end, &self.rt);
         Ok((Shell { reader, writer }, outcome))
     }
 
@@ -233,7 +248,8 @@ impl Connection {
             .await
             .map_err(|e| Error::Channel(e.to_string()))?;
         channel::wait_reply(&mut ch, &mut pending, "exec", self.request_timeout).await?;
-        let (reader, writer) = channel::open_halves(ch, pending, self.limits, &self.rt);
+        let (reader, writer) =
+            channel::open_halves(ch.into_inner(), pending, self.limits, &self.rt);
         Ok(Exec { reader, writer })
     }
 
@@ -251,7 +267,7 @@ impl Connection {
             .map_err(|e| Error::Channel(e.to_string()))?;
         channel::wait_reply(&mut ch, &mut pending, "exec", self.request_timeout).await?;
         Ok(ChannelStream::with_pending(
-            ch,
+            ch.into_inner(),
             pending,
             self.limits,
             &self.rt,
@@ -290,7 +306,8 @@ impl Connection {
             }
             Err(error) => return Err(ExecFailure { sent: true, error }),
         }
-        let (reader, writer) = channel::open_halves(ch, pending, self.limits, &self.rt);
+        let (reader, writer) =
+            channel::open_halves(ch.into_inner(), pending, self.limits, &self.rt);
         let _ = writer.eof().await;
         Ok(Exec { reader, writer })
     }
@@ -333,7 +350,7 @@ impl Connection {
                 "the server sent data before the SFTP handshake".into(),
             ));
         }
-        Ok(ChannelStream::new(ch, self.limits, &self.rt))
+        Ok(ChannelStream::new(ch.into_inner(), self.limits, &self.rt))
     }
 
     /// Opens SFTP and runs the protocol handshake with `russh_sftp`, bounded by the connection timeout.

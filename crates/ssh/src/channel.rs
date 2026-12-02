@@ -74,7 +74,12 @@ impl ChannelEvent {
         }
     }
     fn cost(&self) -> usize {
-        EVENT_OVERHEAD + self.payload()
+        let extra = match self {
+            // A hostile server picks the signal name's length (R3 S12).
+            ChannelEvent::ExitSignal { signal, .. } => signal.len(),
+            _ => 0,
+        };
+        EVENT_OVERHEAD + self.payload() + extra
     }
 }
 
@@ -207,7 +212,7 @@ impl Pending {
 /// Returns window to the peer for bytes the consumer is finished with, batched at a quarter window. Synchronous, never
 /// blocks, never allocates: russh adds to a counter and wakes its session loop.
 struct Flow {
-    credit: WindowCredit,
+    credit: Sink,
     threshold: u64,
     /// Taken or dropped, not credited yet.
     unsent: AtomicU64,
@@ -217,8 +222,27 @@ struct Flow {
     stopped: AtomicBool,
 }
 
+/// Where credit goes: russh, or a counter in unit tests.
+enum Sink {
+    Russh(WindowCredit),
+    #[cfg(test)]
+    Count(Arc<AtomicU64>),
+}
+
+impl Sink {
+    fn consumed(&self, n: u64) {
+        match self {
+            Sink::Russh(c) => c.consumed(usize::try_from(n).unwrap_or(usize::MAX)),
+            #[cfg(test)]
+            Sink::Count(c) => {
+                c.fetch_add(n, Ordering::AcqRel);
+            }
+        }
+    }
+}
+
 impl Flow {
-    fn new(credit: WindowCredit, credited: u64) -> Flow {
+    fn new(credit: Sink, credited: u64) -> Flow {
         Flow {
             credit,
             threshold: u64::from((WINDOW / 4).max(1)),
@@ -246,7 +270,7 @@ impl Flow {
         }
         // Counted before russh can send it, so the pump's violation check never sees a credit the peer has and we don't.
         self.credited.fetch_add(n, Ordering::AcqRel);
-        self.credit.consumed(n as usize);
+        self.credit.consumed(n);
     }
 
     fn stop(&self) {
@@ -325,7 +349,8 @@ impl Shared {
             ChannelEvent::Stderr(d) if d.len() < SMALL => Some((true, d)),
             _ => None,
         };
-        let Some((stderr, d)) = small else {
+        // An empty queue (a reader that keeps up) takes small data as is: no copy (R3 S11).
+        let Some((stderr, d)) = small.filter(|_| !st.q.is_empty()) else {
             return self.enqueue(st, Queued::Event(ev), cap);
         };
         if st.bytes + d.len() > cap {
@@ -490,7 +515,7 @@ fn pump_with(
     let write = Arc::new(write);
     let sh = Arc::new(Shared {
         st: Mutex::new(State::default()),
-        flow: Flow::new(credit, pending.credited),
+        flow: Flow::new(Sink::Russh(credit), pending.credited),
     });
     {
         let mut st = sh.lock();
@@ -566,6 +591,60 @@ fn pump_with(
     (Inbox { sh }, write)
 }
 
+/// A session channel between open and its pump (requests and their replies). Dropped on any error, or with a cancelled
+/// future, it closes the channel: with consumer-driven windows an orphan would otherwise stay open on the server, its
+/// command blocked after one window, until the connection ends (FLOW_CONTROL_R1 S7, R3 S1).
+pub(crate) struct Opening {
+    ch: Option<Channel<Msg>>,
+    rt: Runtime,
+}
+
+impl Opening {
+    pub(crate) fn new(ch: Channel<Msg>, rt: &Runtime) -> Opening {
+        Opening {
+            ch: Some(ch),
+            rt: rt.clone(),
+        }
+    }
+
+    /// The channel, for its pump; the guard no longer closes it.
+    pub(crate) fn into_inner(mut self) -> Channel<Msg> {
+        match self.ch.take() {
+            Some(ch) => ch,
+            None => unreachable!("Opening always holds its channel until into_inner or drop"),
+        }
+    }
+}
+
+impl std::ops::Deref for Opening {
+    type Target = Channel<Msg>;
+    fn deref(&self) -> &Channel<Msg> {
+        match &self.ch {
+            Some(ch) => ch,
+            None => unreachable!("Opening always holds its channel until into_inner or drop"),
+        }
+    }
+}
+
+impl std::ops::DerefMut for Opening {
+    fn deref_mut(&mut self) -> &mut Channel<Msg> {
+        match &mut self.ch {
+            Some(ch) => ch,
+            None => unreachable!("Opening always holds its channel until into_inner or drop"),
+        }
+    }
+}
+
+impl Drop for Opening {
+    fn drop(&mut self) {
+        if let Some(ch) = self.ch.take() {
+            self.rt.spawn(async move {
+                let _ = tokio::time::timeout(DROP_CLOSE_TIMEOUT, ch.close()).await;
+            });
+        }
+    }
+}
+
 fn spawn_close(rt: &Runtime, tx: Arc<ChannelWriteHalf<Msg>>) {
     rt.spawn(async move {
         let _ = tokio::time::timeout(DROP_CLOSE_TIMEOUT, tx.close()).await;
@@ -584,6 +663,10 @@ pub struct ChannelReader {
 
 impl ChannelReader {
     /// Next event, or `None` once the channel is closed. Taking data re-opens the peer's window for it.
+    ///
+    /// While the reader is behind, small `Data`/`Stderr` events are merged into larger ones, and stdout and stderr
+    /// data that arrived interleaved may come back regrouped (the order within each stream is kept; the two are
+    /// separate pipes on the server anyway). Other events keep their place relative to the data.
     pub async fn recv(&mut self) -> Option<ChannelEvent> {
         poll_fn(|cx| self.inbox.poll_next(cx)).await
     }
@@ -902,6 +985,7 @@ pub(crate) async fn wait_reply(
     timeout: Duration,
 ) -> Result<()> {
     let credit = ch.window_credit();
+    let mut dropped = 0usize;
     let fut = async {
         let mut bytes = pending.events.iter().map(ChannelEvent::cost).sum::<usize>();
         loop {
@@ -921,16 +1005,21 @@ pub(crate) async fn wait_reply(
                         }
                         pending.events.push_back(ev);
                     } else if n > 0 {
-                        pending.credited += n as u64;
-                        credit.consumed(n);
+                        dropped += n;
                     }
                 }
             }
         }
     };
-    tokio::time::timeout(timeout, fut)
+    let r = tokio::time::timeout(timeout, fut)
         .await
-        .map_err(|_| Error::Channel(format!("no reply to the {what} request within {timeout:?}")))?
+        .map_err(|_| Error::Channel(format!("no reply to the {what} request within {timeout:?}")));
+    // Data we did not keep (other extended-data types) frees its window, once per request (R3 S6).
+    if dropped > 0 {
+        pending.credited += dropped as u64;
+        credit.consumed(dropped);
+    }
+    r?
 }
 
 pub(crate) async fn collect(mut exec: Exec, max_bytes: usize) -> ExecOutput {
@@ -961,6 +1050,141 @@ pub(crate) async fn collect(mut exec: Exec, max_bytes: usize) -> ExecOutput {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn shared() -> (Arc<Shared>, Arc<AtomicU64>) {
+        let sent = Arc::new(AtomicU64::new(0));
+        let sh = Arc::new(Shared {
+            st: Mutex::new(State::default()),
+            flow: Flow::new(Sink::Count(sent.clone()), 0),
+        });
+        (sh, sent)
+    }
+
+    fn take(sh: &Arc<Shared>) -> Option<ChannelEvent> {
+        let inbox = Inbox { sh: sh.clone() };
+        let mut cx = Context::from_waker(Waker::noop());
+        let r = match inbox.poll_next(&mut cx) {
+            Poll::Ready(ev) => ev,
+            Poll::Pending => None,
+        };
+        // Not a real reader going away: keep `reader_gone` clear.
+        std::mem::forget(inbox);
+        r
+    }
+
+    #[test]
+    fn credit_goes_out_in_quarter_window_batches_and_flush_sends_the_rest() {
+        let (sh, sent) = shared();
+        let q = (WINDOW / 4) as usize;
+        sh.flow.give(q - 1);
+        assert_eq!(sent.load(Ordering::Acquire), 0);
+        sh.flow.give(1);
+        assert_eq!(sent.load(Ordering::Acquire), q as u64);
+        sh.flow.give(10);
+        sh.flow.flush();
+        assert_eq!(sent.load(Ordering::Acquire), q as u64 + 10);
+        assert_eq!(sh.flow.credited.load(Ordering::Acquire), q as u64 + 10);
+    }
+
+    /// R3 S2: after a violation or a cut, nothing is credited: neither batches nor a reader's drop flush.
+    #[test]
+    fn a_stopped_flow_credits_nothing() {
+        let (sh, sent) = shared();
+        sh.flow.give(100);
+        sh.flow.stop();
+        sh.flow.give(WINDOW as usize);
+        sh.flow.flush();
+        drop(Inbox { sh: sh.clone() });
+        assert_eq!(sent.load(Ordering::Acquire), 0);
+    }
+
+    /// M1: a reader dropped with data queued credits all of it at once, and the pump then credits what arrives.
+    #[test]
+    fn dropping_the_reader_credits_what_was_queued() {
+        let (sh, sent) = shared();
+        for _ in 0..3 {
+            assert!(matches!(
+                sh.push(
+                    ChannelEvent::Data(Bytes::from(vec![1u8; 10_000])),
+                    usize::MAX
+                ),
+                Pushed::Queued
+            ));
+        }
+        drop(Inbox { sh: sh.clone() });
+        assert_eq!(sent.load(Ordering::Acquire), 30_000);
+        assert!(matches!(
+            sh.push(ChannelEvent::Data(Bytes::from_static(b"x")), usize::MAX),
+            Pushed::ReaderGone
+        ));
+    }
+
+    /// M3.1 / R3 S11: small data into an empty queue is kept as is (no copy); behind a backlog it is coalesced, so a
+    /// whole window of 1-byte stdout/stderr events, interleaved, stays within one window plus little bookkeeping, and
+    /// each stream keeps its order.
+    #[test]
+    fn small_events_are_coalesced_behind_a_backlog_and_each_stream_keeps_its_order() {
+        let (sh, _) = shared();
+        let first = Bytes::from_static(b"a");
+        sh.push(ChannelEvent::Data(first.clone()), usize::MAX);
+        match take(&sh) {
+            Some(ChannelEvent::Data(d)) => assert_eq!(d.as_ptr(), first.as_ptr(), "copied"),
+            other => panic!("{other:?}"),
+        }
+        let n = WINDOW as usize;
+        for i in 0..n {
+            let b = Bytes::copy_from_slice(&[(i / 2) as u8]);
+            let ev = if i % 2 == 0 {
+                ChannelEvent::Data(b)
+            } else {
+                ChannelEvent::Stderr(b)
+            };
+            assert!(matches!(sh.push(ev, 2 * n), Pushed::Queued), "event {i}");
+        }
+        let (bytes, events) = {
+            let st = sh.lock();
+            (st.bytes, st.q.len())
+        };
+        assert!(
+            bytes <= n + 64 * 1024,
+            "{bytes} accounted for {n} payload bytes"
+        );
+        assert!(events <= 2 * n / CHUNK + 2, "{events} events");
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        while let Some(ev) = take(&sh) {
+            match ev {
+                ChannelEvent::Data(d) => out.extend_from_slice(&d),
+                ChannelEvent::Stderr(d) => err.extend_from_slice(&d),
+                other => panic!("{other:?}"),
+            }
+        }
+        let want: Vec<u8> = (0..n / 2).map(|i| i as u8).collect();
+        assert_eq!(out, want);
+        assert_eq!(err, want);
+        assert_eq!(sh.lock().bytes, 0);
+    }
+
+    #[test]
+    fn the_memory_cap_refuses_instead_of_growing() {
+        let (sh, _) = shared();
+        assert!(matches!(
+            sh.push(ChannelEvent::Data(Bytes::from(vec![0u8; 8192])), 10_000),
+            Pushed::Queued
+        ));
+        assert!(matches!(
+            sh.push(ChannelEvent::Data(Bytes::from(vec![0u8; 8192])), 10_000),
+            Pushed::OverCap
+        ));
+        assert!(matches!(
+            sh.push(ChannelEvent::Data(Bytes::from(vec![0u8; 3000])), 10_000),
+            Pushed::OverCap
+        ));
+        let long = ChannelEvent::ExitSignal {
+            signal: "x".repeat(20_000),
+            core_dumped: false,
+        };
+        assert!(matches!(sh.push(long, 10_000), Pushed::OverCap));
+    }
 
     #[test]
     fn quoting() {

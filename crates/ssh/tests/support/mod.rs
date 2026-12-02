@@ -442,6 +442,15 @@ impl server::Handler for Handler {
         Ok(())
     }
 
+    async fn channel_close(
+        &mut self,
+        channel: ChannelId,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log(format!("channel:close:{channel}"));
+        Ok(())
+    }
+
     async fn window_adjusted(
         &mut self,
         _channel: ChannelId,

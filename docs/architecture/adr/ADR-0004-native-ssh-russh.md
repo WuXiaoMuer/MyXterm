@@ -62,7 +62,8 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
      consumer). Window `WINDOW` = 2 MiB. Credit is returned when the consumer *takes* data, when the pump drops data
      (stderr types we don't deliver, a reader that is gone), for data dropped before the pump starts (`wait_reply`),
      and for everything still queued when a reader is dropped; batched at a quarter window, synchronous, never awaited
-     by the pump, no timer, no allocation (counting-allocator test). Small data events (< 4 KiB) are coalesced into
+     by the pump, no timer; taking queued data and crediting it allocates nothing (counting-allocator test; coalescing
+     small data does allocate, once per chunk). Small data events (< 4 KiB) are coalesced into
      chunks of up to 64 KiB (also across one chunk of the other stream: stdout/stderr order is only kept per stream).
      Three close reasons: `WindowViolation` (payload received minus credited exceeds the window: the peer broke RFC
      4254 section 5.2; no more credit after it), `Overflow` (memory backstop `channel_byte_cap`, payload + 64 B per
@@ -72,12 +73,12 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
      engine" restriction of the interim is lifted for flow control (TUN-001 still has its own open items).
    - **Supply chain**: cargo-deny and cargo-audit match RustSec advisories only for registry packages, so the path
      copy is invisible to them (verified 2026-12-02 with a fake advisory: reported for the registry lockfile, silent
-     for the patched one). Compensating control: `third_party/russh-advisory-pin`, a never-built crate whose lockfile
-     pins registry russh at the vendored version, checked by `cargo deny check advisories` on every push and weekly;
-     a CI step checks the base version is the same in `scripts/vendor/russh.env`, the pin, `Cargo.lock` and the copy,
-     and warns when crates.io has a newer russh. **Exit plan**: re-vendor (`russh.sh update`) within 14 days of any
-     upstream security release; drop the copy when upstream ships an equivalent client-side mechanism (a git fork would
-     have the same advisory gap, so it is not an exit).
+     for the patched one). Compensating control: `scripts/vendor/russh-advisories.sh` audits a copy of `Cargo.lock`
+     in which russh has its crates.io source back (the real dependency set, nothing frozen), with cargo-audit, on every
+     push and weekly; a vulnerability advisory fails CI. The weekly run also fails when crates.io has a newer russh
+     (a notice on pushes). **Exit plan**: re-vendor (`russh.sh update`) within 14 days of any upstream security
+     release; drop the copy when upstream ships an equivalent client-side mechanism (a git fork would have the same
+     advisory gap, so it is not an exit). Owner decision pending: a public fork and an upstream proposal.
    - **Gate tests** (the binding list is FLOW_CONTROL_R1 "Gate tests"; status): wire-level proof (the test server's
      window-aware writer stops at exactly one window while the consumer is paused) ✓; paused flood keeps the channel,
      stays within one window, arrives byte-exact (16 MiB locally, 128 MiB with a 5 s pause in CI) ✓; every channel
@@ -85,7 +86,8 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
      stalled X server stalls the client ✓; forward with a stalled local peer stalls ✓; reader dropped with a full
      queue, credit after close ✓; rekey every 1 MiB mid-flood ✓; 1- and 32-byte packet floods ✓; violation path via
      a fixture-only assumed window, memory cap as a separate backstop ✓; russh unit tests for debit, clamp, no-op
-     credit, no zero adjust, random interleavings ✓; flag off = upstream (russh's suite in CI) ✓; no idle
+     credit, no zero adjust, random interleavings ✓; flag off = upstream (russh's unit and
+     integration tests in CI; doctests excluded, one needs files outside the published crate) ✓; no idle
      `WINDOW_ADJUST` ✓; no allocation on the take-and-credit path ✓. Credit starvation by a blocked writer: not
      reproducible with russh's client (its writers reserve window before sending, so no pending data forms) and
      structurally excluded (the credit arm is ungated); no dedicated test. Benchmarks before/after:

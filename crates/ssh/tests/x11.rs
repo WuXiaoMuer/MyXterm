@@ -571,12 +571,15 @@ async fn flooded_x11_channels_stay_bounded() {
 async fn authenticated_channel_to_a_stalled_x_server_stalls_the_client() {
     let s = server(false);
     let dir = tempfile::tempdir().unwrap();
-    // An X server that accepts and does not read until told to.
+    // An X server that answers the connection setup, like a real one, then stops reading until told to.
     let sock = dir.path().join("stall:0");
     let listener = tokio::net::UnixListener::bind(&sock).unwrap();
     let (acc_tx, acc_rx) = tokio::sync::oneshot::channel();
     let _stall = tokio::spawn(async move {
-        if let Ok((c, _)) = listener.accept().await {
+        if let Ok((mut c, _)) = listener.accept().await {
+            let mut setup = [0u8; 48];
+            c.read_exact(&mut setup).await.unwrap();
+            c.write_all(b"X-OK").await.unwrap();
             let _ = acc_tx.send(c);
         }
     });
@@ -595,10 +598,17 @@ async fn authenticated_channel_to_a_stalled_x_server_stalls_the_client() {
     const TOTAL: usize = 16 * 1024 * 1024; // 8 windows
     let sent = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let sent2 = sent.clone();
+    // A real X client sends the setup and waits for the server's answer before anything else.
+    wr.write_all(&client_packet(b'l', NAME, &fake))
+        .await
+        .unwrap();
+    let mut ok = [0u8; 4];
+    tokio::time::timeout(Duration::from_secs(10), rd.read_exact(&mut ok))
+        .await
+        .expect("the X server's setup answer")
+        .unwrap();
+    assert_eq!(&ok, b"X-OK");
     let writer = tokio::spawn(async move {
-        wr.write_all(&client_packet(b'l', NAME, &fake))
-            .await
-            .unwrap();
         let mut at = 0usize;
         while at < TOTAL {
             let n = (TOTAL - at).min(32 * 1024);
@@ -615,8 +625,9 @@ async fn authenticated_channel_to_a_stalled_x_server_stalls_the_client() {
         .unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
     let stalled = sent.load(std::sync::atomic::Ordering::SeqCst);
+    // One window plus what the local socket and the copy loop hold.
     assert!(
-        stalled < TOTAL / 2,
+        stalled <= myxterm_ssh::CHANNEL_WINDOW as usize + 1024 * 1024,
         "the X client was not held back by the window ({stalled} bytes in)"
     );
     // Not closed: nothing to read and no end of stream from the client side.
@@ -629,9 +640,7 @@ async fn authenticated_channel_to_a_stalled_x_server_stalls_the_client() {
     );
     echo_works(&mut shell).await;
 
-    // The X server reads again: the 48-byte setup (with the real cookie), then every byte in order.
-    let mut setup = [0u8; 48];
-    x.read_exact(&mut setup).await.unwrap();
+    // The X server reads again: every byte in order.
     let mut got = 0usize;
     let mut chunk = vec![0u8; 64 * 1024];
     while got < TOTAL {

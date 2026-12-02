@@ -18,6 +18,6 @@ SFTP: median of 3 transfers).
 Reading: throughput and echo latency are unchanged within single-run noise; the paused channel is no longer cut, and
 the memory it holds drops from "up to the 16 MiB cap" to one 2 MiB window.
 
-Not measured here: a release build; a real OpenSSH server (CI `fixtures` job runs the 256 MiB paused-flood test
-against OpenSSH); WAN latency (F-PERF-6 netem numbers are still open); the "1 GB download on tab B" variant (large data
+Not measured here: a release build; a real OpenSSH server (`crates/ssh/tests/fixtures.rs` has a 256 MiB paused-flood
+test against the Docker OpenSSH fixtures; it runs only by hand, not in CI); WAN latency (F-PERF-6 netem numbers are still open); the "1 GB download on tab B" variant (large data
 runs only in CI).

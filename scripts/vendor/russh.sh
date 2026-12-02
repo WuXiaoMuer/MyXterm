@@ -98,8 +98,8 @@ case "${1:-}" in
       -e "s/^RUSSH_UPSTREAM_COMMIT=.*/RUSSH_UPSTREAM_COMMIT=$commit/" -e "s/^RUSSH_LICENSE_SHA256=.*/RUSSH_LICENSE_SHA256=$lic/" \
       "$root/scripts/vendor/russh.env"
     rm -f "$root/scripts/vendor/russh.env.bak"
-    echo "re-vendored russh $v (upstream $commit). Next: update the advisory pin (third_party/russh-advisory-pin),"
-    echo "Cargo.lock (cargo update -p russh), the per-file notices, and run the ssh test suite. Then: $0 check"
+    echo "re-vendored russh $v (upstream $commit). Next: Cargo.lock (cargo update -p russh), the per-file notices,"
+    echo "the ssh test suite, scripts/vendor/russh-advisories.sh, then: $0 check"
     ;;
   *)
     sed -n '2,12p' "$0"

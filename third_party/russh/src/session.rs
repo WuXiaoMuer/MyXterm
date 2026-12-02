@@ -322,7 +322,8 @@ impl Encrypted {
     }
 
     /// MyXterm: returns `bytes` of receive window to the peer with one `CHANNEL_WINDOW_ADJUST`, clamped so the window
-    /// never exceeds `target`. A no-op (never an error) for an unknown, unconfirmed or closing channel and for zero.
+    /// never exceeds `target`. A no-op (never an error) for an unknown or unconfirmed channel and for zero. A channel
+    /// whose close waits behind pending data is still open, so it is credited.
     /// Returns the bytes granted. With honest accounting the clamp never cuts: a credit refers to bytes debited on
     /// receipt. A cut is counted in [`crate::window_credit_clamped_bytes`] and logged.
     pub(crate) fn credit_window(
@@ -334,7 +335,7 @@ impl Encrypted {
         let Some(channel) = self.channels.get_mut(&channel) else {
             return Ok(0);
         };
-        if !channel.confirmed || channel.pending_close {
+        if !channel.confirmed {
             return Ok(0);
         }
         let grant = bytes.min(target.saturating_sub(channel.sender_window_size));
@@ -1681,7 +1682,7 @@ mod tests {
     }
 
     #[test]
-    fn consumer_mode_credit_is_a_no_op_for_unknown_unconfirmed_or_closing_channels() {
+    fn consumer_mode_credit_is_a_no_op_for_unknown_or_unconfirmed_channels() {
         let mut enc = test_encrypted();
         assert_eq!(enc.credit_window(ChannelId(99), 10, 1024).unwrap(), 0);
         let a = ChannelId(33);
@@ -1690,13 +1691,14 @@ mod tests {
         unconfirmed.sender_window_size = 0;
         enc.channels.insert(a, unconfirmed);
         assert_eq!(enc.credit_window(a, 10, 1024).unwrap(), 0);
+        assert!(enc.write.is_empty());
+        // A close queued behind pending data: the channel is still open and gets its credit.
         let b = ChannelId(34);
         let mut closing = test_ready_channel(b, 81);
         closing.pending_close = true;
         closing.sender_window_size = 0;
         enc.channels.insert(b, closing);
-        assert_eq!(enc.credit_window(b, 10, 1024).unwrap(), 0);
-        assert!(enc.write.is_empty());
+        assert_eq!(enc.credit_window(b, 10, 1024).unwrap(), 10);
     }
 
     /// Random interleavings of data (within and beyond the window) and credits never push the window above target,

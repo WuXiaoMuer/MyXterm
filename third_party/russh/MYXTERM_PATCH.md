@@ -15,8 +15,8 @@ This directory is **russh 0.65.4** (Apache-2.0, <https://github.com/Eugeny/russh
 
 `scripts/vendor/russh.sh check` downloads the crate, verifies its SHA-256 (`scripts/vendor/russh.env`, equal to the
 checksum Cargo.lock had for the registry crate), applies `myxterm.patch` and compares the result with this directory,
-file by file. CI runs it on every push (`security.yml`, job `vendored-russh`), together with russh's own test suite
-against this copy. Upstream has no NOTICE file at that commit. Every file the patch touches starts with a
+file by file. CI runs it on every push (`security.yml`, job `vendored-russh`), together with russh's own unit and
+integration tests against this copy (doctests excluded: one reads `../files/`, which the published crate lacks). Upstream has no NOTICE file at that commit. Every file the patch touches starts with a
 "Modified by the MyXterm project" line (Apache-2.0 section 4(b)); all upstream copyright lines are kept.
 
 ## The patch: consumer-driven window adjustment (client only, off by default)
@@ -39,7 +39,7 @@ Change: with the new `client::Config::consumer_window_adjust = true`:
   `WINDOW_ADJUST` per channel with credit (`Encrypted::credit_window`), clamped so the window never exceeds
   `Config::window_size`. The arm is not gated on key exchange or pending data: the message goes into `enc.write`,
   which `Encrypted::flush` already holds back during a key exchange.
-- A credit for an unknown, unconfirmed or closing channel, or of zero bytes, is a no-op, never an error. Each channel
+- A credit for an unknown or unconfirmed channel, or of zero bytes, is a no-op, never an error. Each channel
   has its own counter, so a stale handle of a closed channel cannot credit a later channel that reuses its id.
 - A clamp that cuts a credit (only possible with wrong accounting in the application) is logged and counted in
   `russh::window_credit_clamped_bytes()`; MyXterm's tests assert it stays zero.
@@ -67,10 +67,10 @@ consumption, closed unmerged), issue #829 (open). Nothing was filed from this pr
    `cargo update -p russh` on a scratch branch without the `[patch]`). It downloads and verifies the crate, re-applies
    `myxterm.patch` and **stops without touching anything** if the patch does not apply cleanly. Then resolve by hand:
    apply what applies, edit the copy, and regenerate the patch with `scripts/vendor/russh.sh diff`.
-2. Bump `russh = "=<version>"` in `third_party/russh-advisory-pin/Cargo.toml`, run `cargo generate-lockfile` there,
-   and `cargo update -p russh` at the root.
+2. `cargo update -p russh` at the root (the version in `Cargo.lock` must equal the copy's, or the `[patch]` is unused).
 3. `scripts/vendor/russh.sh check`, the russh test suite (`cargo test --manifest-path third_party/russh/Cargo.toml`
    from a checkout whose parent folders hold no other Cargo workspace), and `cargo nextest run -p myxterm-ssh`.
 
-Policy (ADR-0004): re-vendor within 14 days of any upstream security release (the advisory pin makes such a release
-fail the weekly `security` workflow); drop the copy when upstream ships an equivalent client-side mechanism.
+Policy (ADR-0004): re-vendor within 14 days of any upstream security release (an advisory against the vendored version
+fails the `security` workflow, also weekly, through `scripts/vendor/russh-advisories.sh`); drop the copy when upstream
+ships an equivalent client-side mechanism.

@@ -2218,3 +2218,30 @@ verification = "confirmed"
 severity = "high"
 status = "fixed"
 regression = "REG-073"
+
+[[regression]]
+id = "REG-074"
+title = "A session channel whose request fails is closed, never left open on the server"
+expected = "Built-in engine: when a pty, shell, exec, x11 or subsystem request is refused, times out or its future is dropped before the channel reaches its pump, the channel is closed (CLOSE sent) instead of staying open on the server with nobody reading it."
+status = "passing"
+test = "myxterm-ssh: tests/flow_control.rs a_refused_request_closes_its_channel"
+
+[[bug]]
+id = "BUG-011"
+title = "A session channel whose request failed was dropped without CLOSE; with consumer-driven windows its remote command would block after 2 MiB until the connection ended"
+source = "Review FLOW_CONTROL_R1 S7 and R3 S1 (code reading)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-074"
+
+[[bug]]
+id = "BUG-012"
+title = "After we close a channel first, russh keeps its channel handle until the connection ends, so the engine's pump task for it stays parked (one task per channel we closed, e.g. each finished forwarded connection)"
+source = "Review FLOW_CONTROL_R3 S8 (code reading of russh 0.65.4 client CHANNEL_CLOSE handling: a CLOSE for a channel no longer in enc.channels is ignored without removing its ChannelRef); pre-existing, upstream"
+report_date = "2026-12-02"
+verification = "unverified"
+severity = "low"
+status = "open"
+
