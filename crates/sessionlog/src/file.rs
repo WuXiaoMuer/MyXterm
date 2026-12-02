@@ -380,6 +380,10 @@ impl Write for RealFile {
 }
 
 impl LogFile for RealFile {
+    fn sync(&self) -> io::Result<()> {
+        self.file.sync_data()
+    }
+
     fn check(&self) -> io::Result<()> {
         let m = match std::fs::symlink_metadata(&self.path) {
             Ok(m) => m,
