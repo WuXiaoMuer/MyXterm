@@ -500,7 +500,7 @@ impl RdpView {
         let prod = entry
             .environment
             .as_deref()
-            .is_some_and(|e| e.eq_ignore_ascii_case("prod"));
+            .is_some_and(myxterm_sessions::is_prod_env);
         let credential = crate::ssh_tab::credential_label(entry);
         let user_value = entry
             .user

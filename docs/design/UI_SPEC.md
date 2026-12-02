@@ -33,7 +33,7 @@ Wireframes at 1440×900 and 1280×720: R1 §1.4–1.5.
 
 ## 3. The decisions everything else follows
 1. **Chrome is a dial, not a layout.**
-2. **Search first. One box** (Raycast-style; palette and Go-to merged, fixed result groups: open tabs, sessions, actions, tunnels, snippets, settings, tools) covers commands, open tabs, 10k saved sessions, ad-hoc `user@host` and **paste-to-connect** (§15). An already-open session is focused, never duplicated. The tree is for organizing and bulk edits.
+2. **Search first. One box** (Raycast-style; palette and Go-to merged, fixed result groups: open tabs, sessions, actions, tunnels, snippets, settings, tools, then workspaces, which rank last and are never preselected (WORKSPACES_R1 Q8)) covers commands, open tabs, 10k saved sessions, ad-hoc `user@host` and **paste-to-connect** (§15). An already-open session is focused, never duplicated. The tree is for organizing and bulk edits.
 3. **Open view** (vertical, filterable tab inventory) is the tab manager above ~20 tabs; no multi-row tab bars.
 4. **Identity strip** (20 px) on every remote pane: `user@host`, hop chain, environment tag, confidence **verified / reported / unknown**. Not hideable on remote panes. Local panes: §4.
 5. **Files is bound to a connection identity**, never to "the current tab"; after a nested hop it says so and does not follow silently.
@@ -125,7 +125,7 @@ Contrast: body ≥ 7:1, secondary ≥ 4.5:1, non-text ≥ 3:1, HC ≥ 10:1 (CI-c
 ## 10. Performance rules for UI (with `docs/performance/PERFORMANCE_BUDGET.md`)
 - The UI thread's own idle wakeups target is **zero**; the "≤ 2 wakeups/s" allowance is only for keepalives and OS housekeeping. No frames when nothing visible changes. Cursor blink off by default; relative times refresh on events; no status-bar clock; monitoring samples only while visible.
 - Every list virtualized; sort/filter off-thread with generation-checked results; Go-to results within one frame of the keystroke for the first screen.
-- Workspace restore uses **cold tabs** (layout and titles instantly; connect on focus or "connect all", never auto for PROD).
+- Workspace restore uses **cold tabs** (layout and titles instantly; amended by WORKSPACES_R1 S9: focusing a cold tab never connects a remote session, only local shells start when shown; a tab connects by its own Connect (one Enter, PROD: Tab then Enter) or through "Connect all eligible" / the opt-in auto-connect, which never include PROD, startup commands, unsaved hosts or missing sessions and run at most four sign-ins at once).
 - Keyword highlighting is a renderer decoration with its own budget, off in alternate-screen apps.
 - Every element gets a regression budget in the perf suite (risk R9).
 

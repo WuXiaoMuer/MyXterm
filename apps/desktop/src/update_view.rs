@@ -1094,11 +1094,7 @@ impl Workspace {
         let n = live.len();
         let prod_n = live
             .iter()
-            .filter(|p| {
-                p.env
-                    .as_deref()
-                    .is_some_and(|e| e.eq_ignore_ascii_case("prod"))
-            })
+            .filter(|p| p.env.as_deref().is_some_and(myxterm_sessions::is_prod_env))
             .count();
         let text = crate::close_sheet::sheet(&crate::close_sheet::Scope::Quit, &live);
         let unsaved = self.editor.is_some();

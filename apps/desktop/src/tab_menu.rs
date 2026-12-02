@@ -20,6 +20,8 @@ pub(crate) enum TabKind {
     Commander,
     /// Tunnels, Credentials, Settings, Updates, About, Network tools, Run on hosts.
     Tool,
+    /// A saved tab not connected yet (WS-001): Connect, rename, move, edit, close.
+    Cold,
 }
 
 /// What the menu needs to know about the tab (gathered by the workspace at render time).
@@ -65,6 +67,8 @@ pub(crate) enum Section {
 /// A row's action.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Action {
+    /// A cold tab: connect it (its own deliberate act; PROD included).
+    ConnectTab,
     Reconnect,
     Duplicate,
     Rename,
@@ -99,6 +103,7 @@ impl Action {
         matches!(
             self,
             Action::Reconnect
+                | Action::ConnectTab
                 | Action::Rename
                 | Action::EditSession
                 | Action::OpenFiles
@@ -199,6 +204,9 @@ pub(crate) fn rows(f: &Facts) -> Vec<Row> {
     if terminal && f.dropped {
         out.push(row(Action::Reconnect, "Reconnect", "r", 1));
     }
+    if f.kind == TabKind::Cold {
+        out.push(row(Action::ConnectTab, "Connect", "k", 1));
+    }
     // 2. The tab itself.
     if terminal {
         out.push(Row {
@@ -206,7 +214,10 @@ pub(crate) fn rows(f: &Facts) -> Vec<Row> {
             ..row(Action::Duplicate, "Duplicate tab", "d", 2)
         });
     }
-    if matches!(f.kind, TabKind::Local | TabKind::Remote | TabKind::Rdp) {
+    if matches!(
+        f.kind,
+        TabKind::Local | TabKind::Remote | TabKind::Rdp | TabKind::Cold
+    ) {
         out.push(Row {
             shortcut: shortcut(RENAME_SHORTCUT),
             ..row(Action::Rename, "Rename tab…", "n", 2)
@@ -215,7 +226,7 @@ pub(crate) fn rows(f: &Facts) -> Vec<Row> {
     if f.can_left || f.can_right {
         out.push(row(Action::MoveMore, "Move tab \u{203a}", "m", 2));
     }
-    if matches!(f.kind, TabKind::Remote | TabKind::Rdp) {
+    if matches!(f.kind, TabKind::Remote | TabKind::Rdp | TabKind::Cold) {
         out.push(Row {
             enabled: f.edit,
             ..row(Action::EditSession, "Edit session…", "e", 2)

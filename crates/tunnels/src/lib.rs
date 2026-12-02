@@ -140,7 +140,7 @@ impl Carrier {
     pub fn is_prod(&self) -> bool {
         self.environment
             .as_deref()
-            .is_some_and(|e| e.eq_ignore_ascii_case("prod"))
+            .is_some_and(myxterm_sessions::is_prod_env)
     }
 }
 

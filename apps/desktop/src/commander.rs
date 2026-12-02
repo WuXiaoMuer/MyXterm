@@ -142,7 +142,7 @@ impl Endpoint {
     pub(crate) fn prod(&self) -> bool {
         self.env
             .as_deref()
-            .is_some_and(|e| matches!(e.to_lowercase().as_str(), "prod" | "production"))
+            .is_some_and(myxterm_sessions::is_prod_env)
     }
 
     fn describe(&self) -> String {
@@ -548,7 +548,7 @@ impl CommanderView {
     fn is_prod(&self) -> bool {
         self.environment
             .as_deref()
-            .is_some_and(|e| matches!(e.to_lowercase().as_str(), "prod" | "production"))
+            .is_some_and(myxterm_sessions::is_prod_env)
     }
 
     fn source_alive(&self) -> bool {

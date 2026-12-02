@@ -638,7 +638,7 @@ impl Launcher {
         let prod = e
             .environment
             .as_deref()
-            .is_some_and(|v| v.eq_ignore_ascii_case("prod"));
+            .is_some_and(myxterm_sessions::is_prod_env);
         if prod && self.armed.as_deref() != Some(e.id.as_str()) {
             self.armed = Some(e.id.clone());
             return self.notice(
