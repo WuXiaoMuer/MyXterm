@@ -295,6 +295,7 @@ keywords in visible text. The facts stay as they are: no claim gets stronger to 
 | `/electerm-alternative` | electerm alternative | native alternative to electerm; SSH client not built on Electron |
 | `/docs/guides/` | SSH and connection manager guides | none |
 | `/articles/` | MyXterm engineering blog | none |
+| `/articles/terminals-and-ssh-clients-2026` | terminal emulators and SSH clients 2026 | terminal emulator comparison; GPU terminal vs SSH client; AI terminal |
 | `/articles/what-is-a-connection-manager` | what is a connection manager | SSH connection manager; remote connection manager; connection manager vs terminal emulator |
 | `/docs/guides/manage-many-ssh-sessions` | manage many SSH sessions | organise SSH connections; ssh config Include; ProxyJump jump host; remote host identification has changed |
 | `/docs/guides/network-engineer-ssh-serial-telnet` | terminal for network engineers | serial console settings (9600 8N1); no matching key exchange method found; run a command on many switches; SCP to a switch |
