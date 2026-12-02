@@ -246,7 +246,7 @@ pub(crate) fn sign_in(
 fn is_prod(entry: Option<&Entry>) -> bool {
     entry
         .and_then(|e| e.environment.as_deref())
-        .is_some_and(|e| e.eq_ignore_ascii_case("prod"))
+        .is_some_and(myxterm_sessions::is_prod_env)
 }
 
 /// The system-OpenSSH engine's sign-in for one pane (VAULT-101): the askpass socket made before `ssh` starts, and

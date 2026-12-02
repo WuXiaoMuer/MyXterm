@@ -11,6 +11,7 @@ mod assets;
 mod auth_card;
 mod backends;
 mod close_sheet;
+mod cold;
 mod commander;
 mod connect;
 mod credentials_view;
@@ -128,7 +129,11 @@ actions!(
         PrevPrompt,
         NextPrompt,
         CopyLastOutput,
-        FocusLinks
+        FocusLinks,
+        SaveWorkspace,
+        SaveTemplate,
+        OpenWorkspaces,
+        ConnectColdTabs
     ]
 );
 

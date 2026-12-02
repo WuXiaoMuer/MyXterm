@@ -2088,3 +2088,29 @@ verification = "confirmed"
 severity = "high"
 status = "fixed"
 regression = "REG-063"
+
+# ---------- Found by design review WORKSPACES_R1 (2026-12-02, branch feature/workspaces) ----------
+
+[[regression]]
+id = "REG-064"
+title = "PROD plate and PROD gates disagree"
+expected = "One test decides whether an environment tag is production (prod or production, any case, surrounding spaces ignored); every plate, band and gate (open all, reconnect, restore, bulk connect, close sheets, tunnels autostart, RDP/VNC confirmations, session editor warnings) uses it, so a session can never wear the PROD plate without its protections."
+status = "passing"
+test = "myxterm-sessions: workspaces::tests::prod_is_one_test; myxterm-desktop: workspace::tests::lists_draw_prod_as_a_plate_and_everything_else_quietly"
+
+[[regression]]
+id = "REG-065"
+title = "Restoring or opening many sessions connects without consent"
+expected = "Restored and bulk-opened tabs connect nothing until asked: focusing a cold tab never connects a remote session; PROD, sessions with a startup command, unsaved hosts and missing sessions never connect in bulk; bulk connect runs at most four sign-ins at once and pauses after a failed one; eligibility is checked when a tab starts."
+status = "passing"
+test = "myxterm-desktop: cold::tests::looking_at_a_cold_tab_never_connects_a_remote_session, prod_startup_commands_unsaved_and_missing_never_connect_in_bulk, at_most_four_start_and_busy_tabs_hold_their_slots, a_failed_sign_in_pauses_everything_until_resumed"
+
+[[bug]]
+id = "BUG-002"
+title = "Sessions tagged \"production\" showed the PROD plate but skipped PROD protections (only \"prod\" was checked)"
+source = "Design review WORKSPACES_R1 M1 (code reading)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-064"

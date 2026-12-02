@@ -160,6 +160,7 @@ impl Workspace {
         match tab {
             Tab::Terminal(t) => t.pane().session.clone(),
             Tab::Rdp(v) => self.rdp_ids.get(&v.entity_id()).cloned(),
+            Tab::Cold(t) => t.saved.panes.first().and_then(|p| p.session.clone()),
             _ => None,
         }
     }
@@ -242,6 +243,20 @@ impl Workspace {
                 f.live_remote = v.read(cx).is_live();
             }
             Tab::Commander(_) => f.kind = TabKind::Commander,
+            // R1 S12: a cold tab's menu has nothing that needs a live pane.
+            Tab::Cold(t) => {
+                f.kind = TabKind::Cold;
+                f.edit = match t.saved.panes.first().and_then(|p| p.session.as_deref()) {
+                    Some(id)
+                        if self
+                            .entry_by_id(id)
+                            .is_some_and(|e| e.origin == myxterm_sessions::Origin::Saved) =>
+                    {
+                        Ok(())
+                    }
+                    _ => Err("Not a saved session"),
+                };
+            }
             _ => {}
         }
         Some(f)
@@ -297,6 +312,10 @@ impl Workspace {
             self.activate(i, window, cx);
         }
         match (action, i) {
+            (Action::ConnectTab, Some(i)) => {
+                self.menu_return = None;
+                self.connect_cold(i, workspaces_view::Why::Asked, window, cx);
+            }
             (Action::Reconnect, Some(_)) => self.reconnect_dropped(cx),
             (Action::Duplicate, Some(i)) => {
                 self.menu_return = None;
@@ -755,6 +774,7 @@ impl Workspace {
             return;
         }
         self.active = tab_menu::move_item(&mut self.tabs, from, to, self.active);
+        self.tabs_changed(cx);
         cx.notify();
     }
 
@@ -792,7 +812,7 @@ impl Workspace {
         let Some(i) = self.tab_index(key) else {
             return;
         };
-        if !matches!(self.tabs[i], Tab::Terminal(_) | Tab::Rdp(_)) {
+        if !matches!(self.tabs[i], Tab::Terminal(_) | Tab::Rdp(_) | Tab::Cold(_)) {
             return;
         }
         if i != self.active {
@@ -851,6 +871,7 @@ impl Workspace {
         if refocus {
             self.refocus_active(window, cx);
         }
+        self.tabs_changed(cx);
         cx.notify();
     }
 

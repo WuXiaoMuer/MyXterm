@@ -9,8 +9,6 @@ use gpui::{ScrollStrategy, UniformListScrollHandle};
 use myxterm_sessions::Op;
 use std::collections::HashSet;
 
-/// "Open all" asks first above this many sessions (or with any PROD session in the set; R1 F7).
-pub(super) const OPEN_ALL_ASK_ABOVE: usize = 10;
 /// "Open all" never opens more than this at once.
 pub(super) const OPEN_ALL_MAX: usize = 50;
 /// First run with more sessions than this: top-level folders start collapsed (R1 §4 #1).
@@ -57,6 +55,8 @@ pub(super) type DragPayload = (Key, Vec<(String, Vec<String>)>, Vec<Vec<String>>
 pub(super) enum ConfirmAction {
     /// Open these sessions (ids), at most [`OPEN_ALL_MAX`].
     OpenAll(Vec<String>),
+    /// Delete a saved workspace or template (WS-001), by id. Open tabs stay.
+    DeleteWorkspace(String),
     /// Delete folders (with everything inside) and sessions, in one undoable write.
     Delete {
         sessions: Vec<String>,
@@ -554,6 +554,7 @@ impl Workspace {
                     let path = self.tree.index.folders[folder as usize].path.clone();
                     self.toggle_folder(&path, false, cx);
                 }
+                Some(_) if self.tree.sel.len() > 1 => self.open_tree_selection(window, cx),
                 Some(_) => self.open_selected(m.shift, window, cx),
                 None => return,
             },
@@ -704,6 +705,10 @@ impl Workspace {
             return false;
         };
         match key {
+            "o" if self.selection_size_with(id).is_some() => {
+                self.menu = None;
+                self.open_tree_selection(window, cx);
+            }
             "c" | "t" => {
                 self.menu = None;
                 self.open_entry(&e, key == "t", window, cx);
@@ -741,7 +746,8 @@ impl Workspace {
         true
     }
 
-    /// "Open all": asks first for PROD or more than ten sessions; default button Cancel (R1 F7).
+    /// "Open all" on a folder (SESS-102): every session inside it, sub-folders included, through the one bulk path
+    /// (asks above ten; PROD always opens without connecting: WORKSPACES_R1 Q4/S4).
     pub(super) fn open_folder_all(
         &mut self,
         path: &[String],
@@ -753,53 +759,22 @@ impl Workspace {
             .as_ref()
             .map(|s| s.in_folder(path))
             .unwrap_or_default();
-        let total = ids.len();
-        let ids: Vec<String> = ids.into_iter().take(OPEN_ALL_MAX).collect();
-        let prod = ids
-            .iter()
-            .filter(|id| self.session_is_prod(Some(id.as_str())))
-            .count();
-        if prod == 0 && ids.len() <= OPEN_ALL_ASK_ABOVE {
-            self.open_ids(&ids, window, cx);
-            return;
-        }
-        let n = ids.len();
-        let mut lines = Vec::new();
-        if prod > 0 {
-            lines.push(format!(
-                "{prod} {} PROD.",
-                if prod == 1 { "is" } else { "are" }
-            ));
-        }
-        if total > n {
-            lines.push(format!(
-                "The folder has {total}; only the first {n} open at once."
-            ));
-        }
-        lines.push(format!(
-            "Each opens in its own tab and connects right away. Folder: {}.",
-            path.join(" / ")
-        ));
-        self.ask(
-            Confirm {
-                title: format!("Open {n} session{}?", if n == 1 { "" } else { "s" }),
-                lines,
-                prod,
-                button: format!("Open {n}"),
-                action: ConfirmAction::OpenAll(ids),
-                on_confirm: false,
-            },
-            window,
-            cx,
-        );
+        self.request_open_many(ids, format!("Folder: {}.", path.join(" / ")), window, cx);
     }
 
-    fn open_ids(&mut self, ids: &[String], window: &mut Window, cx: &mut Context<Self>) {
-        for id in ids {
-            if let Some(e) = self.entry_by_id(id).cloned() {
-                self.open_entry(&e, false, window, cx);
+    /// "Open N selected" / Enter on a multi-selection: the selected sessions, and every session inside selected
+    /// folders, each once, in that order.
+    pub(super) fn open_tree_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (sessions, folders) = self.selection_payload();
+        let mut ids = sessions;
+        if let Some(store) = self.store.as_ref() {
+            for f in &folders {
+                ids.extend(store.in_folder(f));
             }
         }
+        let mut seen = HashSet::new();
+        ids.retain(|id| seen.insert(id.clone()));
+        self.request_open_many(ids, "From the selection.".into(), window, cx);
     }
 
     pub(super) fn ask(&mut self, confirm: Confirm, window: &mut Window, cx: &mut Context<Self>) {
@@ -816,7 +791,8 @@ impl Workspace {
         window.focus(&self.tree.focus, cx);
         if confirmed {
             match c.action {
-                ConfirmAction::OpenAll(ids) => self.open_ids(&ids, window, cx),
+                ConfirmAction::OpenAll(ids) => self.open_many(&ids, window, cx),
+                ConfirmAction::DeleteWorkspace(id) => self.delete_workspace(&id, window, cx),
                 a @ ConfirmAction::Delete { .. } => self.run_delete(a, cx),
             }
         }
@@ -1980,7 +1956,7 @@ impl Workspace {
                 by_id
                     .get(id.as_str())
                     .and_then(|e| e.environment.as_deref())
-                    .is_some_and(|v| v.eq_ignore_ascii_case("prod"))
+                    .is_some_and(myxterm_sessions::is_prod_env)
             })
             .count();
         let open = ids.iter().filter(|id| self.is_open(id)).count();

@@ -494,6 +494,39 @@ pub fn commands() -> Vec<Cmd> {
             key("⌘,", "Ctrl+Shift+,"),
             OpenSettings
         ),
+        // WS-001 (WORKSPACES_R1 Q8): Tools has room; the rest is palette only.
+        c!(
+            "a-save-ws",
+            "Tools",
+            "download",
+            "Save workspace…",
+            "",
+            SaveWorkspace
+        ),
+        c!(
+            "a-workspaces",
+            "Tools",
+            "grid",
+            "Workspaces…",
+            "",
+            OpenWorkspaces
+        ),
+        p!(
+            "a-save-template",
+            "Tools",
+            "copy",
+            "Save tabs as template…",
+            "",
+            SaveTemplate
+        ),
+        p!(
+            "a-connect-cold",
+            "Tools",
+            "plug",
+            "Connect all eligible tabs",
+            "",
+            ConnectColdTabs
+        ),
         // SFTP-005: the Session menu is at its 12-row cap, so this lives in Tools (and the palette, the dock header).
         c!(
             "a-commander",
@@ -560,6 +593,10 @@ pub enum Item {
     Command(usize),
     /// Connect to what was typed (`user@host`, an `ssh …` command or an `ssh://` URL).
     Connect(String),
+    /// A saved workspace, by id: opens its tabs as cold tabs after the open ones (WS-001; nothing connects).
+    Workspace(String),
+    /// A template, by id: a new set of cold tabs from it.
+    Template(String),
 }
 
 impl Item {
@@ -570,6 +607,7 @@ impl Item {
             Item::Host(_) if empty_query => Some("Recent hosts"),
             Item::Host(_) => Some("Hosts"),
             Item::Command(_) => Some("Commands"),
+            Item::Workspace(_) | Item::Template(_) => Some("Workspaces"),
             Item::Connect(_) => None,
         }
     }
@@ -597,6 +635,16 @@ pub struct Sources<'a> {
     pub cmds: &'a [Cmd],
     /// Commands that can't act right now: hidden (a row that silently does nothing teaches distrust, R3 P6).
     pub hidden: &'a dyn Fn(&str) -> bool,
+    /// Saved workspaces and templates (typed queries only; ranked after everything else, WORKSPACES_R1 Q8).
+    pub workspaces: &'a [WorkspaceRow],
+}
+
+/// A saved workspace or template as the palette sees it.
+#[derive(Clone, Debug, Default)]
+pub struct WorkspaceRow {
+    pub id: String,
+    pub name: String,
+    pub template: bool,
 }
 
 /// The curated commands of the empty state (design review R3 P1), in this order.
@@ -752,6 +800,33 @@ pub fn items(query: &str, src: &Sources) -> (Vec<Item>, usize) {
     }
     // Stable: on equal scores tabs stay before commands, commands before hosts.
     scored.sort_by_key(|a| std::cmp::Reverse(a.0));
+    // Workspaces after every tab, command and host, so typing a host name never puts "open a workspace" first.
+    let mut ws: Vec<(i32, Item)> = src
+        .workspaces
+        .iter()
+        .filter_map(|w| {
+            let words = if w.template {
+                "template workspace new"
+            } else {
+                "workspace open"
+            };
+            best([
+                fz(query, &w.name).map(|s| s + 2),
+                fz(query, &format!("{words} {}", w.name)),
+                None,
+            ])
+            .map(|sc| {
+                let item = if w.template {
+                    Item::Template(w.id.clone())
+                } else {
+                    Item::Workspace(w.id.clone())
+                };
+                (sc, item)
+            })
+        })
+        .collect();
+    ws.sort_by_key(|a| std::cmp::Reverse(a.0));
+    scored.extend(ws);
     let mut total = scored.len();
     let mut out: Vec<Item> = scored.into_iter().take(MAX_ROWS).map(|(_, i)| i).collect();
     if desktop_entry(query).is_some()
@@ -798,7 +873,7 @@ pub fn tab_inventory(query: &str, tabs: &[TabRow]) -> (Vec<Item>, usize) {
 /// first host can be PROD), so then nothing is selected and the footer says only "↓ Choose".
 pub fn preselect(items: &[Item]) -> Option<usize> {
     match items.first()? {
-        Item::Host(_) => None,
+        Item::Host(_) | Item::Workspace(_) | Item::Template(_) => None,
         Item::Tab(_) | Item::Command(_) | Item::Connect(_) => Some(0),
     }
 }
@@ -854,8 +929,59 @@ mod tests {
                 Item::Host(h) => format!("host:{h}"),
                 Item::Command(c) => cmds[*c].id.to_string(),
                 Item::Connect(t) => format!("connect:{t}"),
+                Item::Workspace(w) => format!("ws:{w}"),
+                Item::Template(w) => format!("tpl:{w}"),
             })
             .collect()
+    }
+
+    /// WORKSPACES_R1 Q8: a workspace never outranks a host or tab with the same words, and is never preselected.
+    #[test]
+    fn workspaces_rank_after_hosts_and_are_never_preselected() {
+        let hosts = [host("h1", "core-sw", None, false)];
+        let hosts: Vec<&myxterm_sessions::Entry> = hosts.iter().collect();
+        let ws = [
+            WorkspaceRow {
+                id: "w1".into(),
+                name: "core".into(),
+                template: false,
+            },
+            WorkspaceRow {
+                id: "t1".into(),
+                name: "core rack".into(),
+                template: true,
+            },
+        ];
+        let none = |_: &str| false;
+        let src = Sources {
+            tabs: &[],
+            hosts: &hosts,
+            recent: &[],
+            cmds: &[],
+            hidden: &none,
+            workspaces: &ws,
+        };
+        let (found, _) = items("core", &src);
+        assert_eq!(ids(&found, &[]), ["host:h1", "ws:w1", "tpl:t1"]);
+        let (only_ws, _) = items_for_workspace_only("rack", &src);
+        assert_eq!(preselect(&only_ws), None);
+        let (empty, _) = items("", &src);
+        assert!(
+            !empty
+                .iter()
+                .any(|i| matches!(i, Item::Workspace(_) | Item::Template(_))),
+            "not in the empty state"
+        );
+    }
+
+    fn items_for_workspace_only(q: &str, src: &Sources) -> (Vec<Item>, usize) {
+        let (v, n) = items(q, src);
+        (
+            v.into_iter()
+                .filter(|i| matches!(i, Item::Workspace(_) | Item::Template(_)))
+                .collect(),
+            n,
+        )
     }
 
     #[test]
@@ -936,6 +1062,7 @@ mod tests {
             recent: &recent,
             cmds: &cmds,
             hidden: &none,
+            workspaces: &[],
         };
         let (got, total) = items("", &src);
         assert_eq!(total, got.len());
@@ -980,6 +1107,7 @@ mod tests {
             recent: &[],
             cmds: &cmds,
             hidden: &hidden,
+            workspaces: &[],
         };
         let (got, _) = items("", &src);
         assert_eq!(
@@ -1005,6 +1133,7 @@ mod tests {
             recent: &[],
             cmds: &cmds,
             hidden: &none,
+            workspaces: &[],
         };
         let (got, _) = items("web07", &src);
         assert_eq!(got.first(), Some(&Item::Tab(1)));
@@ -1029,6 +1158,7 @@ mod tests {
             recent: &[],
             cmds: &cmds,
             hidden: &none,
+            workspaces: &[],
         };
         for q in [
             "admin@192.0.2.10",
@@ -1072,6 +1202,7 @@ mod tests {
             recent: &[],
             cmds: &cmds,
             hidden: &none,
+            workspaces: &[],
         };
         let (got, _) = items("conn", &src);
         let got = ids(&got, &cmds);
@@ -1095,6 +1226,7 @@ mod tests {
             recent: &[],
             cmds: &cmds,
             hidden: &none,
+            workspaces: &[],
         };
         let (got, _) = items("zzprod", &src);
         assert_eq!(got.first(), Some(&Item::Host("p".into())));

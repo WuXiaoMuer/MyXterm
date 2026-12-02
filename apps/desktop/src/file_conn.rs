@@ -504,7 +504,7 @@ impl FileConn {
     pub(crate) fn is_prod(&self) -> bool {
         self.environment
             .as_deref()
-            .is_some_and(|e| matches!(e.to_lowercase().as_str(), "prod" | "production"))
+            .is_some_and(myxterm_sessions::is_prod_env)
     }
 
     /// The engine, for views to send requests (listings, operations) with their own generations.

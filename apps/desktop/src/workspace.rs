@@ -48,6 +48,8 @@ mod tab_menu_view;
 pub(crate) mod toasts;
 #[path = "update_view.rs"]
 mod update_view;
+#[path = "workspaces_view.rs"]
+mod workspaces_view;
 
 /// The restart sheet's Cancel kind (for the contrast / opacity test in `updates.rs`).
 #[cfg(test)]
@@ -152,6 +154,10 @@ enum Tab {
     Rdp(Entity<crate::rdp_view::RdpView>),
     /// The Updates page (UPD-001/002), rendered by the workspace (it owns the updater).
     Updates,
+    /// A saved tab that has not connected yet (WS-001 cold tabs): identity and layout only, no process, no socket.
+    Cold(workspaces_view::ColdTab),
+    /// The Workspaces page (WS-001), rendered by the workspace (it owns the saved workspaces).
+    Workspaces,
 }
 
 /// The last component of a working directory for a tab title: `~` for the home directory, `/` for the root.
@@ -173,6 +179,8 @@ impl Tab {
             Tab::Home => 0,
             Tab::Settings => 1,
             Tab::Updates => 2,
+            Tab::Workspaces => 3,
+            Tab::Cold(t) => t.uid,
             Tab::Terminal(t) => t.uid,
             Tab::About(v) => v.entity_id().as_u64(),
             Tab::Credentials(v) => v.entity_id().as_u64(),
@@ -197,6 +205,8 @@ impl Tab {
             Tab::RunOn(_) => "Run on hosts".into(),
             Tab::Settings => "Settings".into(),
             Tab::Updates => "Updates".into(),
+            Tab::Workspaces => "Workspaces".into(),
+            Tab::Cold(_) => "Not connected".into(),
             Tab::Commander(v) => v.read(cx).title(),
             Tab::Rdp(v) => v.read(cx).title(),
             Tab::Home => "Hosts".into(),
@@ -211,7 +221,7 @@ impl Tab {
             Tab::NetTools(v) => Some(v.clone().into()),
             Tab::Keys(v) => Some(v.clone().into()),
             Tab::RunOn(v) => Some(v.clone().into()),
-            Tab::Settings | Tab::Updates => None,
+            Tab::Settings | Tab::Updates | Tab::Workspaces | Tab::Cold(_) => None,
             Tab::Commander(v) => Some(v.clone().into()),
             Tab::Rdp(v) => Some(v.clone().into()),
             Tab::Terminal(_) | Tab::Home => None,
@@ -229,6 +239,8 @@ impl Tab {
             Tab::RunOn(_) => "server",
             Tab::Settings => "gear",
             Tab::Updates => "arrow-down",
+            Tab::Workspaces => "grid",
+            Tab::Cold(t) => t.icon,
             Tab::Commander(_) => "columns",
             Tab::Rdp(_) => kind_icon(Kind::Rdp),
             Tab::Terminal(t) if t.panes.len() > 1 => "grid",
@@ -370,6 +382,12 @@ pub struct Workspace {
     tab_names: std::collections::HashMap<u64, String>,
     /// The tab being renamed inline in its pill.
     renaming: Option<TabRename>,
+    /// Workspaces, cold tabs and bulk connect (WS-001, SESS-102): workspaces_view.rs.
+    wsp: workspaces_view::WsState,
+    /// Settings → Workspaces (see `app_settings::Settings`).
+    restore_last: bool,
+    connect_restored: bool,
+    open_many_cold: bool,
     active: usize,
     /// A warning or error (stays until dismissed). Confirmations go to `info` and become toasts.
     banner: Option<String>,
@@ -633,6 +651,10 @@ impl Workspace {
             tab_bounds: Default::default(),
             tab_names: std::collections::HashMap::new(),
             renaming: None,
+            wsp: workspaces_view::WsState::new(cx),
+            restore_last: settings.restore_last_session,
+            connect_restored: settings.connect_restored,
+            open_many_cold: settings.open_many_cold,
             active: 0,
             banner,
             info: None,
@@ -719,6 +741,16 @@ impl Workspace {
         });
         ws.tabs.push(Tab::Home);
         ws.activate(0, window, cx);
+        // WS-001: the last session's tabs come back cold (nothing connects; local shells start when looked at).
+        if ws.restore_last && !demo {
+            ws.restore_last_session(window, cx);
+        }
+        // The last session is written when the app quits too (also coalesced on every tab change while it runs).
+        let quit_last = cx.on_app_quit(|ws, cx| {
+            ws.write_last_session_now(cx);
+            async {}
+        });
+        ws._subs.push(quit_last);
         // Layout checks (like MYXTERM_WINDOW): MYXTERM_OPEN=updates opens the Updates tab at start, and
         // MYXTERM_OPEN=updates-sheet also its restart sheet. UI only: nothing is checked, downloaded or installed.
         match std::env::var("MYXTERM_OPEN").as_deref() {
@@ -770,6 +802,17 @@ impl Workspace {
         {
             // An open session is focused, never duplicated (UI_SPEC §3); Shift+double-click opens another.
             self.activate(i, window, cx);
+            return;
+        }
+        if !force_new
+            && let Some(i) = self
+                .tabs
+                .iter()
+                .position(|t| matches!(t, Tab::Cold(c) if c.has_session(&entry.id)))
+        {
+            // R1 N1: opening that one session is consent for that host: its cold tab connects in place.
+            self.activate(i, window, cx);
+            self.connect_cold(i, workspaces_view::Why::Asked, window, cx);
             return;
         }
         if entry.kind == Kind::Local {
@@ -894,7 +937,7 @@ impl Workspace {
         let prod = entry
             .as_ref()
             .and_then(|e| e.environment.as_deref())
-            .is_some_and(|e| e.eq_ignore_ascii_case("prod"));
+            .is_some_and(myxterm_sessions::is_prod_env);
         if !target.is_builtin() {
             // System OpenSSH: ssh's password prompt comes to the pane's card (saved password, "Remember this
             // password"); everything else is asked in the terminal as before (VAULT-101).
@@ -1231,7 +1274,7 @@ impl Workspace {
             .as_deref()
             .and_then(|id| self.entry_by_id(id))
             .and_then(|e| e.environment.as_deref())
-            .is_some_and(|e| e.eq_ignore_ascii_case("prod"))
+            .is_some_and(myxterm_sessions::is_prod_env)
     }
 
     /// Whether pane `p` of tab `t` takes part in multi-input right now (PROD only when included).
@@ -1283,7 +1326,14 @@ impl Workspace {
     /// tab's authenticated connection through the control socket, so there is no second login).
     fn split(&mut self, layout: Layout, window: &mut Window, cx: &mut Context<Self>) {
         let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
-            self.banner = Some("Open a terminal tab first, then split it.".into());
+            // R1 S12: on a cold tab the reason is that it isn't connected, not that it isn't a terminal.
+            self.banner = Some(
+                if matches!(self.tabs.get(self.active), Some(Tab::Cold(_))) {
+                    "This tab is not connected: press Connect first, then split it.".into()
+                } else {
+                    "Open a terminal tab first, then split it.".into()
+                },
+            );
             cx.notify();
             return;
         };
@@ -1332,6 +1382,7 @@ impl Workspace {
                 }
                 // New pane follows the tab's multi-input state (PROD excluded unless included).
                 self.sync_broadcast(cx);
+                self.tabs_changed(cx);
                 window.focus(&focus, cx);
                 cx.notify();
             }
@@ -1822,6 +1873,8 @@ impl Workspace {
             Some(Tab::RunOn(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::Commander(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::Rdp(v)) => window.focus(&v.focus_handle(cx), cx),
+            Some(Tab::Cold(t)) => window.focus(&t.default_focus(), cx),
+            Some(Tab::Workspaces) => window.focus(&self.wsp.page_focus, cx),
             _ => window.focus(&self.focus, cx),
         }
     }
@@ -1835,6 +1888,8 @@ impl Workspace {
         self.palette = None;
         self.menu = None;
         self.active = i;
+        // A session edited to PROD since this cold tab was restored: the card starts on its body, not Connect.
+        self.refresh_cold_gate(i);
         let key = self.tabs[i].key();
         self.tab_mru.retain(|k| *k != key);
         self.tab_mru.insert(0, key);
@@ -1859,6 +1914,8 @@ impl Workspace {
             Tab::Commander(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Rdp(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Updates => window.focus(&self.focus, cx),
+            Tab::Workspaces => window.focus(&self.wsp.page_focus, cx),
+            Tab::Cold(t) => window.focus(&t.default_focus(), cx),
             Tab::Home => window.focus(&self.home_focus, cx),
         }
         // Hidden RDP tabs draw nothing and ask their server to stop sending (RDP_EMBED_R1 Q4, P-10).
@@ -1874,6 +1931,11 @@ impl Workspace {
         for (j, v) in rdp {
             v.update(cx, |v, cx| v.set_visible(j == i, window, cx));
         }
+        // R1 N4: a cold tab of local shells only starts when it is looked at (no network, no credentials).
+        if matches!(&self.tabs[i], Tab::Cold(t) if t.local_only) {
+            self.connect_cold(i, workspaces_view::Why::Looked, window, cx);
+        }
+        self.tabs_changed(cx);
         cx.notify();
     }
 
@@ -2162,7 +2224,7 @@ impl Workspace {
                         .as_deref()
                         .and_then(|id| self.entry_by_id(id))
                         .and_then(|e| e.environment.as_deref())
-                        .is_some_and(|e| e.eq_ignore_ascii_case("prod"))
+                        .is_some_and(myxterm_sessions::is_prod_env)
                 });
                 (live.len(), prod)
             }
@@ -2242,6 +2304,7 @@ impl Workspace {
 
     /// A closed tab's custom title, pill position, rename and menu go with it.
     fn forget_tab(&mut self, key: u64) {
+        self.wsp.queue.remove(key);
         self.tab_names.remove(&key);
         self.tab_bounds.borrow_mut().remove(&key);
         if self.renaming.as_ref().is_some_and(|r| r.key == key) {
@@ -2533,6 +2596,7 @@ impl Workspace {
         self.tabs.iter().any(|t| match t {
             Tab::Terminal(tt) => tt.panes.iter().any(|p| p.session.as_deref() == Some(id)),
             Tab::Rdp(v) => self.rdp_session_is(v, id),
+            Tab::Cold(t) => t.has_session(id),
             _ => false,
         })
     }
@@ -2622,6 +2686,7 @@ impl Workspace {
             ),
             Tab::Commander(v) => v.read(cx).environment(),
             Tab::Rdp(v) => v.read(cx).environment(),
+            Tab::Cold(t) => self.cold_env(t),
             _ => None,
         }
     }
@@ -2652,6 +2717,7 @@ impl Workspace {
     fn tab_title(&self, tab: &Tab, cx: &App) -> String {
         match tab {
             Tab::Terminal(t) => self.pane_title(&t.panes[0], cx),
+            Tab::Cold(t) => self.cold_title(t),
             _ => tab.tool_title(cx),
         }
     }
@@ -2681,6 +2747,7 @@ impl Workspace {
                 })
                 .collect::<Vec<_>>()
                 .join(" "),
+            Tab::Cold(t) => self.cold_hosts(t),
             _ => String::new(),
         }
     }
@@ -2955,7 +3022,10 @@ impl Workspace {
             let prod = env_style(env.as_deref()).is_some_and(|(col, _)| col == color::PROD);
             let key = tab.key();
             let custom = self.tab_names.get(&key).cloned();
+            let cold = matches!(tab, Tab::Cold(_));
             let (panes, tooltip) = match tab {
+                // A cold tab says it isn't connected in words and glyph, not only in colour (R1 Q9).
+                Tab::Cold(t) => (t.saved.panes.len(), Some(self.cold_tooltip(t))),
                 Tab::Terminal(t) if t.panes.len() > 1 => {
                     (t.panes.len(), Some(self.tab_tooltip(t, cx)))
                 }
@@ -3181,6 +3251,7 @@ impl Workspace {
                     .when(exited, |d| {
                         d.child(icon("disconnected", 14.0, color::TEXT_TERTIARY))
                     })
+                    .when(cold, |d| d.child(icon("plug", 12.0, color::TEXT_SECONDARY)))
                     .when(waiting, |d| d.child(icon("key", 12.0, color::WARN)))
                     .child(close)
                     .when_some(tooltip, |d, text| {
@@ -3355,9 +3426,18 @@ impl Workspace {
                 | Tab::RunOn(_)
                 | Tab::Settings
                 | Tab::Updates
+                | Tab::Workspaces
                 | Tab::Commander(_)
                 | Tab::Rdp(_),
             ) => {}
+            Some(Tab::Cold(t)) => {
+                if let Some(env) = self.cold_env(t) {
+                    left = left.child(env_plate(&env, true));
+                }
+                left = left
+                    .child(mono_fact(self.cold_hosts(t)))
+                    .child("Not connected");
+            }
             Some(Tab::Home) => {
                 // DES-007 R2 S1: the selected host's identity, drawn like an identity strip.
                 match self
@@ -3504,6 +3584,8 @@ impl Render for Workspace {
             Some(Tab::Settings) => Some(self.settings_page(cx)),
             Some(Tab::Updates) => Some(self.updates_page(cx)),
             Some(Tab::Terminal(t)) => Some(self.panes_view(t, cx)),
+            Some(Tab::Cold(t)) => Some(self.cold_card(t, window, cx)),
+            Some(Tab::Workspaces) => Some(self.workspaces_page(window, cx)),
             Some(t) => t.view().map(|v| v.into_any_element()),
             None => None,
         };
@@ -3617,6 +3699,20 @@ impl Render for Workspace {
                 window.focus_prev(cx)
             }))
             .on_action(cx.listener(|ws, _: &OpenTunnels, window, cx| ws.open_tunnels(window, cx)))
+            .on_action(cx.listener(|ws, _: &SaveWorkspace, window, cx| {
+                ws.open_name_sheet(workspaces_view::NameMode::SaveWorkspace, window, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &SaveTemplate, window, cx| {
+                ws.open_name_sheet(workspaces_view::NameMode::SaveTemplate, window, cx)
+            }))
+            .on_action(
+                cx.listener(|ws, _: &OpenWorkspaces, window, cx| {
+                    ws.open_workspaces_page(window, cx)
+                }),
+            )
+            .on_action(cx.listener(|ws, _: &ConnectColdTabs, window, cx| {
+                ws.connect_all_eligible(window, cx)
+            }))
             .on_action(cx.listener(|ws, _: &Quit, window, cx| {
                 if ws.request_quit(window, cx) {
                     cx.quit();
@@ -3761,6 +3857,7 @@ impl Render for Workspace {
                             .flex_col()
                             .child(self.tab_bar(window, cx))
                             .when_some(self.banner.clone(), |d, b| d.child(self.banner_bar(b, cx)))
+                            .children(self.restore_bar(cx))
                             .children(self.updates_strip(cx))
                             .child(
                                 div()
@@ -3789,6 +3886,7 @@ impl Render for Workspace {
             .when_some(self.close_box(cx), |d, b| d.child(b))
             .children(self.updates_sheet(cx))
             .children(self.tree_confirm_box(cx))
+            .children(self.name_sheet_box(cx))
             .children(self.move_picker_box(cx))
             .when_some(self.palette_box(window, cx), |d, b| d.child(b))
             .when_some(self.context_menu(cx), |d, m| d.child(m))
@@ -3818,8 +3916,11 @@ pub(crate) enum Pattern {
 
 /// Environment colour and band pattern. The pattern carries the meaning in greyscale too (UI_SPEC §5, §17).
 pub(crate) fn env_style(env: Option<&str>) -> Option<(u32, Pattern)> {
-    Some(match env?.to_lowercase().as_str() {
-        "prod" | "production" => (color::PROD, Pattern::Solid),
+    let env = env?;
+    if myxterm_sessions::is_prod_env(env) {
+        return Some((color::PROD, Pattern::Solid));
+    }
+    Some(match env.trim().to_lowercase().as_str() {
         "staging" | "stage" | "stg" => (color::STG, Pattern::Hatched),
         "lab" | "dev" | "test" => (color::LAB, Pattern::Dotted),
         _ => (color::TEXT_TERTIARY, Pattern::Dotted),
@@ -4347,7 +4448,7 @@ impl Workspace {
 
     /// The four button kinds (DES-007 §5.1). One primary per view.
     pub(crate) fn button_kind(
-        id: &'static str,
+        id: impl Into<gpui::ElementId>,
         icon_name: &'static str,
         label: impl Into<gpui::SharedString>,
         kind: ButtonKind,
@@ -5480,6 +5581,9 @@ impl Workspace {
             collapsed_folders: self.tree.collapsed_for_settings(),
             lock_arrangement: self.tree.locked,
             rdp_in_tab: self.rdp_in_tab,
+            restore_last_session: self.restore_last,
+            connect_restored: self.connect_restored,
+            open_many_cold: self.open_many_cold,
         };
         if let Err(e) = crate::app_settings::save(&s) {
             self.banner = Some(format!("Couldn't save preferences: {e}"));
@@ -5503,7 +5607,17 @@ impl Workspace {
             | "a-zoom-0" | "a-log" | "a-notes"
                 if term.is_none() =>
             {
-                Some("Needs a terminal tab")
+                if matches!(self.tabs.get(self.active), Some(Tab::Cold(_))) {
+                    Some("This tab is not connected")
+                } else {
+                    Some("Needs a terminal tab")
+                }
+            }
+            "a-connect-cold" if self.cold_summary(cx).eligible.is_empty() => {
+                Some("No tab waiting to connect can connect in bulk")
+            }
+            "a-save-template" if self.snapshot(false, cx).tabs.is_empty() => {
+                Some("No session tabs to save")
             }
             "a-xquartz" if !crate::platform::IS_MAC => Some("XQuartz is for macOS"),
             "a-xquartz" if term.is_none() => Some("Needs a terminal tab"),
@@ -5676,6 +5790,28 @@ impl Workspace {
                 let e = self.entry_by_id(id)?.clone();
                 let read_only = e.origin != myxterm_sessions::Origin::Saved;
                 let (e1, e2, e3) = (e.clone(), e.clone(), e.clone());
+                // SESS-102: right-click inside a multi-selection offers the whole selection first.
+                if let Some(n) = self.selection_size_with(id) {
+                    items = items
+                        .child(
+                            sidebar_tree::with_access_key(
+                                Self::menu_item(
+                                    "m-open-sel",
+                                    "",
+                                    format!("Open {n} selected"),
+                                    false,
+                                ),
+                                "o",
+                            )
+                            .on_click(cx.listener(
+                                move |ws, _, window, cx| {
+                                    ws.menu = None;
+                                    ws.open_tree_selection(window, cx);
+                                },
+                            )),
+                        )
+                        .child(sep());
+                }
                 items = items
                     .child(
                         sidebar_tree::with_access_key(
@@ -6233,6 +6369,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.menu = None;
+        // Saved workspaces are listed when typed (WS-001); a small file, read once, never while typing. An error
+        // shows on the Workspaces page, not here.
+        let _ = self.saved_workspaces();
         let input = cx.new(|cx| {
             TextInput::new(placeholder, text, cx)
                 .bare()
@@ -6276,6 +6415,7 @@ impl Workspace {
             .collect();
         let cmds = crate::palette::commands();
         let hidden = |id: &str| self.command_blocked(id, cx).is_some();
+        let workspaces = self.palette_workspaces();
         crate::palette::items(
             query,
             &crate::palette::Sources {
@@ -6284,6 +6424,7 @@ impl Workspace {
                 recent: &self.recent,
                 cmds: &cmds,
                 hidden: &hidden,
+                workspaces: &workspaces,
             },
         )
     }
@@ -6347,6 +6488,8 @@ impl Workspace {
                     self.open_ssh(target, session, window, cx);
                 }
             }
+            PaletteItem::Workspace(id) => self.open_saved_workspace(&id, window, cx),
+            PaletteItem::Template(id) => self.open_template(&id, window, cx),
             PaletteItem::Tab(_) => {}
         }
         cx.notify();
@@ -6492,6 +6635,15 @@ impl Workspace {
                     PaletteItem::Connect(t) => {
                         ("bolt", format!("Connect to {t}"), String::new(), None)
                     }
+                    // R1 Q8: the row says what Enter does and how much.
+                    PaletteItem::Workspace(id) | PaletteItem::Template(id) => {
+                        match self
+                            .palette_workspace_row(id, matches!(item, PaletteItem::Template(_)))
+                        {
+                            Some(r) => r,
+                            None => continue,
+                        }
+                    }
                 };
             let pane_count = match item {
                 PaletteItem::Tab(i) => match self.tabs.get(*i) {
@@ -6617,6 +6769,9 @@ impl Workspace {
                     PaletteItem::Host(_) | PaletteItem::Tab(_) => hints.child(hint(&["↩"], "Open")),
                     PaletteItem::Command(_) => hints.child(hint(&["↩"], "Run")),
                     PaletteItem::Connect(_) => hints.child(hint(&["↩"], "Connect")),
+                    PaletteItem::Workspace(_) | PaletteItem::Template(_) => {
+                        hints.child(hint(&["↩"], "Add its tabs, not connected"))
+                    }
                 };
                 hints = match it {
                     PaletteItem::Host(_) => hints.child(hint(&["⇧", "↩"], "New tab")),
@@ -6712,7 +6867,7 @@ impl Workspace {
         session
             .and_then(|id| self.entry_by_id(id))
             .and_then(|e| e.environment.as_deref())
-            .is_some_and(|e| e.eq_ignore_ascii_case("prod"))
+            .is_some_and(myxterm_sessions::is_prod_env)
     }
 
     /// Re-opens the pane's bound session into the same pane: resolved from the stored session id (an unsaved tab:
