@@ -562,16 +562,24 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           x="$RUNNER_TEMP/notices-check"
-          rm -rf "$x" && mkdir -p "$x/tar" "$x/deb" "$x/rpm"
+          rm -rf "$x" && mkdir -p "$x/tar" "$x/deb"
           tar -xzf "$PKG" -C "$x/tar"
           dpkg-deb -x "$PKG_DEB" "$x/deb"
-          (cd "$x/rpm" && rpm2cpio "$GITHUB_WORKSPACE/$PKG_RPM" | cpio -idm --quiet)
           for f in "$x/tar/$PKG_DIR/THIRD_PARTY_LICENSES.md" \
                    "$x/deb/usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md" \
-                   "$x/rpm/usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md" \
                    "$RUNNER_TEMP/squashfs-root/usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md"; do
             scripts/release/check-notices.sh "$f" "$NOTICES"
           done
+          # The .rpm records a digest of every file it carries: the one of its notices must be the generated file's.
+          # (package-install.yml installs the .rpm and checks the installed file's content.)
+          in_rpm=$(rpm -qp --dump "$PKG_RPM" | awk '$1 == "/usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md" { print $4 }')
+          case ${#in_rpm} in
+            64) have=$(sha256sum "$NOTICES" | cut -d' ' -f1) ;;
+            32) have=$(md5sum "$NOTICES" | cut -d' ' -f1) ;;
+            *) echo "::error::the .rpm lists no digest for its THIRD_PARTY_LICENSES.md ('$in_rpm')"; exit 1 ;;
+          esac
+          if [ "$in_rpm" != "$have" ]; then echo "::error::the .rpm carries a different THIRD_PARTY_LICENSES.md"; exit 1; fi
+          echo "notices ok: $PKG_RPM (digest $in_rpm)"
           # The bundled libraries' own licence files stay beside them too.
           ls -l "$x/tar/$PKG_DIR/lib/licenses" "$RUNNER_TEMP/squashfs-root/usr/lib/licenses"
       # A stock Ubuntu desktop has libxkbcommon, libxcb, fontconfig, freetype, Wayland and the Vulkan loader, but not
