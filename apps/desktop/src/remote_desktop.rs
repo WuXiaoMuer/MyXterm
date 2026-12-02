@@ -608,6 +608,20 @@ pub struct Launcher {
 
 impl EventEmitter<Notice> for Launcher {}
 
+/// No system RDP client could open this saved session (none is installed, or no app opens `.rdp` files): the
+/// workspace opens it in a MyXterm tab when the built-in engine can run, else shows `message`.
+pub struct NoSystemClient {
+    pub session: String,
+    pub message: String,
+}
+
+impl EventEmitter<NoSystemClient> for Launcher {}
+
+/// Whether a launch error is the "no client on this computer" one (the only failure the built-in tab can replace).
+pub fn is_no_client(os: Os, p: Protocol, error: &str) -> bool {
+    error == no_client(os, p)
+}
+
 fn clean_name(s: &str) -> String {
     s.chars()
         .map(|c| if c.is_control() { ' ' } else { c })
@@ -642,7 +656,16 @@ impl Launcher {
 
     /// Opens a saved RDP/VNC session. `via`: the saved session named by `desktop.tunnel_via`, resolved by the
     /// caller (`None` when it no longer exists).
-    pub fn open(&mut self, e: &Entry, via: Option<&Entry>, cx: &mut Context<Self>) {
+    ///
+    /// `tab_fallback`: when no system RDP client exists, emit [`NoSystemClient`] instead of the error notice (the
+    /// caller then opens the built-in tab). Off when the request came from an RDP tab itself.
+    pub fn open(
+        &mut self,
+        e: &Entry,
+        via: Option<&Entry>,
+        tab_fallback: bool,
+        cx: &mut Context<Self>,
+    ) {
         let name = clean_name(&e.name);
         let t = match target(e) {
             Ok(t) => t,
@@ -667,7 +690,8 @@ impl Launcher {
         }
         self.armed = None;
         if e.desktop.tunnel_via.is_none() {
-            return self.launch(t, name, None, cx);
+            let fallback = (tab_fallback && t.protocol == Protocol::Rdp).then(|| e.id.clone());
+            return self.launch(t, name, None, fallback, cx);
         }
         match via {
             None => self.notice(
@@ -705,7 +729,13 @@ impl Launcher {
         match runner.state(&id) {
             State::Up => {
                 if let Some(&port) = self.ports.get(&id) {
-                    return self.launch(t.through_local_port(port), name, Some((id, via_name)), cx);
+                    return self.launch(
+                        t.through_local_port(port),
+                        name,
+                        Some((id, via_name)),
+                        None,
+                        cx,
+                    );
                 }
             }
             State::Starting { .. } => {
@@ -775,7 +805,7 @@ impl Launcher {
             Msg::Tunnel(TunnelEvent::State { id, state }) => match state {
                 State::Up => {
                     if let Some(p) = self.pending.remove(&id) {
-                        self.launch(p.target, p.name, Some((id, p.via)), cx);
+                        self.launch(p.target, p.name, Some((id, p.via)), None, cx);
                     }
                 }
                 State::Failed { reason, .. } => {
@@ -817,17 +847,21 @@ impl Launcher {
     }
 
     /// Starts the client off the UI thread and reports the outcome. `tunnel`: (tunnel id, carrier name).
+    /// `fallback`: the saved session to hand back as [`NoSystemClient`] when no client exists (direct launches only:
+    /// the built-in tab can't use a tunnel yet).
     fn launch(
         &mut self,
         t: Target,
         name: String,
         tunnel: Option<(String, String)>,
+        fallback: Option<String>,
         cx: &mut Context<Self>,
     ) {
         let tx = self.tx.clone();
         let tunnel_id = tunnel.as_ref().map(|(id, _)| id.clone());
         cx.spawn(async move |this, cx| {
             let port = t.port;
+            let protocol = t.protocol;
             let id = tunnel_id.clone();
             let file_name = name.clone();
             let res = cx
@@ -847,7 +881,13 @@ impl Launcher {
                     if let Some(id) = &tunnel_id {
                         l.stop_tunnel(id);
                     }
-                    l.notice(format!("Couldn't open \"{name}\": {m}"), cx);
+                    let message = format!("Couldn't open \"{name}\": {m}");
+                    match fallback {
+                        Some(session) if is_no_client(Os::current(), protocol, &m) => {
+                            cx.emit(NoSystemClient { session, message })
+                        }
+                        _ => l.notice(message, cx),
+                    }
                 }
             });
         })
@@ -991,6 +1031,32 @@ fn tunnel_carrier(via: &myxterm_sessions::Entry) -> Result<SshVia, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Discussion #89: only the "no client on this computer" error hands an RDP session to the built-in tab.
+    #[test]
+    fn only_a_missing_client_is_a_no_client_error() {
+        let t = Target {
+            protocol: Protocol::Rdp,
+            host: "h".into(),
+            port: 3389,
+            user: None,
+            fullscreen: false,
+            cert_tofu: false,
+        };
+        let missing = open_failure("No application knows how to open URL file:///tmp/x.rdp", &t);
+        assert!(is_no_client(Os::Mac, Protocol::Rdp, &missing));
+        assert!(!is_no_client(Os::Mac, Protocol::Vnc, &missing));
+        assert!(!is_no_client(
+            Os::Mac,
+            Protocol::Rdp,
+            &open_failure("boom", &t)
+        ));
+        assert!(!is_no_client(
+            Os::Mac,
+            Protocol::Rdp,
+            "couldn't write the .rdp file: full"
+        ));
+    }
 
     #[test]
     fn a_proxied_session_is_never_a_direct_tunnel_carrier() {
