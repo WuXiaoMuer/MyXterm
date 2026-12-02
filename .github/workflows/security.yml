@@ -118,6 +118,40 @@ jobs:
           path: crates/vault-format/fuzz/artifacts/
           retention-days: 14
 
+  # What remote output reaches first: the terminal's OSC filter and feed path, and the ZMODEM header and file-name
+  # parsers. Every target of each fuzz crate runs for 60 s (scripts/ci/fuzz-smoke.sh: stable toolchain, libFuzzer
+  # coverage flags, no sanitizer, as vault-fuzz). A crash, a failed check or an out-of-memory report fails the job.
+  parser-fuzz:
+    name: fuzz (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: terminal, dir: crates/terminal/fuzz }
+          - { name: zmodem, dir: crates/zmodem/fuzz }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      # The working corpus accumulates across runs (inputs only; seeds stay in git).
+      - name: Restore the fuzz corpus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ matrix.dir }}/corpus
+          key: ${{ matrix.name }}-fuzz-corpus-${{ github.run_id }}
+          restore-keys: ${{ matrix.name }}-fuzz-corpus-
+      - name: Fuzz every target (60 s each)
+        run: scripts/ci/fuzz-smoke.sh "${{ matrix.dir }}" 60
+      - name: Upload reproducers
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.name }}-fuzz-artifacts
+          path: ${{ matrix.dir }}/artifacts/
+          retention-days: 14
+
   # The vault format's full-file vector, rebuilt and read back by the independent Python implementation
   # (argon2-cffi + libsodium via PyNaCl, hash-pinned wheels).
   vault-vector:
