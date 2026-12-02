@@ -23,6 +23,8 @@ use gpui::{
 use myxterm_sessions::{Entry, Kind, Store, ssh_config};
 use myxterm_terminal::{Command, StreamSpec};
 
+/// How long quitting waits for session logs to reach the disk (F-SEC-3).
+const LOG_FLUSH_AT_QUIT: std::time::Duration = std::time::Duration::from_secs(2);
 const SIDEBAR_W: f32 = 260.0;
 
 /// Sidebar width: 260 px, narrower in small windows (never below 200) so the content keeps room.
@@ -391,6 +393,9 @@ pub struct Workspace {
     active: usize,
     /// A warning or error (stays until dismissed). Confirmations go to `info` and become toasts.
     banner: Option<String>,
+    /// A problem with the app's own files found at start (damaged preferences, F-SEC-2): its own bar, which later
+    /// banners never replace; it stays until dismissed.
+    data_notice: Option<String>,
     /// A confirmation ("Moved to …"): shown as a toast, never as a banner.
     info: Option<String>,
     toasts: Vec<toasts::Toast>,
@@ -576,7 +581,7 @@ impl Workspace {
                 .first_line_paste()
                 .max_len(256)
         });
-        let settings = crate::app_settings::load();
+        let (settings, settings_notice) = crate::app_settings::load();
         let (store, banner) = match myxterm_sessions::data_dir()
             .map(|d| Store::load(d.join("sessions.toml")))
         {
@@ -657,6 +662,7 @@ impl Workspace {
             open_many_cold: settings.open_many_cold,
             active: 0,
             banner,
+            data_notice: settings_notice,
             info: None,
             toasts: Vec::new(),
             toast_seq: 0,
@@ -709,6 +715,15 @@ impl Workspace {
         }
         // A staged update installs when the app quits (Unix: renames; Windows: the helper after exit).
         let quit = cx.on_app_quit(|ws, _cx| {
+            // F-SEC-3: every session log gets what was received before the quit, its footer, and a flush, before the
+            // process ends (bounded: a stalled disk can't hold the quit for more than LOG_FLUSH_AT_QUIT). Before the
+            // update swap, which may replace the executable.
+            let pending = myxterm_sessionlog::flush_all(LOG_FLUSH_AT_QUIT);
+            if pending > 0 {
+                eprintln!(
+                    "myxterm: {pending} session log(s) still writing after {LOG_FLUSH_AT_QUIT:?} at quit; their end may be missing"
+                );
+            }
             ws.upd.apply_at_quit();
             async {}
         });
@@ -716,7 +731,7 @@ impl Workspace {
         apply_theme(ws.theme_choice, window);
         // "Follow system": re-apply when the OS switches between light and dark.
         let appearance = window.observe_window_appearance(|window, _cx| {
-            if crate::app_settings::load().theme == crate::app_settings::ThemeChoice::System {
+            if crate::app_settings::saved_theme() == crate::app_settings::ThemeChoice::System {
                 apply_theme(crate::app_settings::ThemeChoice::System, window);
                 window.refresh();
             }
@@ -3875,7 +3890,12 @@ impl Render for Workspace {
                             .flex()
                             .flex_col()
                             .child(self.tab_bar(window, cx))
-                            .when_some(self.banner.clone(), |d, b| d.child(self.banner_bar(b, cx)))
+                            .when_some(self.data_notice.clone(), |d, b| {
+                                d.child(self.banner_bar(b, true, cx))
+                            })
+                            .when_some(self.banner.clone(), |d, b| {
+                                d.child(self.banner_bar(b, false, cx))
+                            })
                             .children(self.restore_bar(cx))
                             .children(self.updates_strip(cx))
                             .child(
@@ -5445,11 +5465,19 @@ impl Workspace {
 
     /// The banner (DES-007 §5.10): Info is a quiet neutral bar; Warn ("couldn't…", "can't…", "failed…") is a
     /// tint with a glyph. Both can be dismissed; neither shouts.
-    fn banner_bar(&self, text: String, cx: &mut Context<Self>) -> impl IntoElement {
+    /// `data`: the start-up notice about the app's own files ([`Workspace::data_notice`]), else the banner.
+    fn banner_bar(&self, text: String, data: bool, cx: &mut Context<Self>) -> impl IntoElement {
         // Banners are warnings only; confirmations are toasts (typed at the call site, DES-007 R2).
         let warn = true;
         div()
-            .h(px(30.0))
+            // The data notice wraps (it names a file to look at); other banners are one line.
+            .map(|d| {
+                if data {
+                    d.min_h(px(30.0)).py_1()
+                } else {
+                    d.h(px(30.0))
+                }
+            })
             .flex_none()
             .px_3()
             .flex()
@@ -5478,27 +5506,34 @@ impl Workspace {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .overflow_hidden()
-                    .text_ellipsis()
+                    .when(!data, |d| d.overflow_hidden().text_ellipsis())
                     .child(text),
             )
             .child(
-                focusable(div().id("banner-close"))
-                    .size(px(22.0))
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(size::R_SM))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(c(color::HOVER)))
-                    .tooltip(crate::files_panel::tip("Dismiss", &[]))
-                    .on_click(cx.listener(|ws, _, window, cx| {
+                focusable(div().id(if data {
+                    "data-notice-close"
+                } else {
+                    "banner-close"
+                }))
+                .size(px(22.0))
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .rounded(px(size::R_SM))
+                .cursor_pointer()
+                .hover(|s| s.bg(c(color::HOVER)))
+                .tooltip(crate::files_panel::tip("Dismiss", &[]))
+                .on_click(cx.listener(move |ws, _, window, cx| {
+                    if data {
+                        ws.data_notice = None;
+                    } else {
                         ws.banner = None;
-                        ws.refocus_active(window, cx);
-                        cx.notify();
-                    }))
-                    .child(icon("close", 12.0, color::TEXT_TERTIARY)),
+                    }
+                    ws.refocus_active(window, cx);
+                    cx.notify();
+                }))
+                .child(icon("close", 12.0, color::TEXT_TERTIARY)),
             )
     }
 

@@ -30,10 +30,15 @@
 //! portable and is marked read-only ([`Layout::read_only`]): the app shows why, loads what is there, and refuses to
 //! save. It never falls back to the profile directories.
 //!
+//! Every MyXterm store file in these directories is written through [`store`] (atomic, durable, private, with a
+//! change check against a second running MyXterm; F-SEC-1).
+//!
 //! Secrets are never in any of these directories: they stay in the OS keychain, which is per computer, so saved
 //! passwords do not travel with a portable folder.
 
 #![forbid(unsafe_code)]
+
+pub mod store;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

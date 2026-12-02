@@ -12,6 +12,8 @@ serde = { version = "1", features = ["derive"] }
 toml = "0.9"
 zeroize = "1.9"
 getrandom = "0.3"
+# Atomic, durable, private writes of credentials.toml with a change check against a second instance (F-SEC-1).
+myxterm-paths = { path = "../paths" }
 
 [target.'cfg(unix)'.dependencies]
 subtle = "2.6"
@@ -28,6 +30,4 @@ keyring-core = "1.1"
 secret-service = { version = "6.0", features = ["crypto-rust"] }
 
 [dev-dependencies]
-# Portable-mode secret scan (APP-101): resolves a portable layout in a temporary folder.
-myxterm-paths = { path = "../paths" }
 tempfile = "3"
