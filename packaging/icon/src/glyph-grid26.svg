@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- MyXterm app icon: the ">_" prompt redrawn for a 26 px body: the 32 px Mac icon before macOS 26.
+       Drawn on a 26 x 26 pixel grid (one pixel = 39.385 units): the cursor bar's edges sit on pixel boundaries and the
+       chevron's bars are about 3 px wide. Raster sizes only, never in the layered .icon. -->
+  <path fill="#FFFFFF" d="M194.53 337.16 L411.15 553.78 A59.08 59.08 0 0 0 494.70 470.22 L278.08 253.61 A59.08 59.08 0 0 0 194.53 337.16 Z M278.08 770.39 L494.70 553.78 A59.08 59.08 0 0 0 411.15 470.22 L194.53 686.84 A59.08 59.08 0 0 0 278.08 770.39 Z"/>
+  <rect fill="#FFFFFF" x="551.38" y="669.54" width="275.69" height="118.15" rx="39.38"/>
+</svg>
