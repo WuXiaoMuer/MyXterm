@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Terminal emulators and SSH clients in 2026 | MyXterm</title>
+  <meta name="description" content="Fast GPU terminals, SSH clients, all-in-one workstations and AI terminals in late 2026: strengths, weak spots, the key events, and where MyXterm fits.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/articles/terminals-and-ssh-clients-2026">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/terminals-and-ssh-clients-2026">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/terminals-and-ssh-clients-2026">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/terminals-and-ssh-clients-2026">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/terminals-and-ssh-clients-2026">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/terminals-and-ssh-clients-2026">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/terminals-and-ssh-clients-2026">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/terminals-and-ssh-clients-2026">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/terminals-and-ssh-clients-2026">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:title" content="Terminal emulators and SSH clients in 2026 | MyXterm">
+  <meta property="og:description" content="Fast GPU terminals, SSH clients, all-in-one workstations and AI terminals in late 2026: strengths, weak spots, the key events, and where MyXterm fits.">
+  <meta property="og:url" content="https://myxterm.org/articles/terminals-and-ssh-clients-2026">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Terminal emulators and SSH clients in 2026 | MyXterm">
+  <meta name="twitter:description" content="Fast GPU terminals, SSH clients, all-in-one workstations and AI terminals in late 2026: strengths, weak spots, the key events, and where MyXterm fits.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="MyXterm articles" href="/articles.xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://myxterm.org/articles/"}, {"@type": "ListItem", "position": 3, "name": "Terminals and SSH clients in 2026", "item": "https://myxterm.org/articles/terminals-and-ssh-clients-2026"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Terminals and SSH clients in late 2026: who is good at what", "description": "Fast GPU terminals, SSH clients, all-in-one workstations and AI terminals in late 2026: strengths, weak spots, the key events, and where MyXterm fits.", "datePublished": "2026-12-02", "dateModified": "2026-12-02", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/terminals-and-ssh-clients-2026", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Which terminal emulator is the fastest in 2026?", "acceptedAnswer": {"@type": "Answer", "text": "There is no honest single answer. Ghostty, kitty, Alacritty and WezTerm all render on the GPU and are fast enough that the shell or the network is usually the bottleneck. Choose by platform and features: Ghostty and kitty don't run on Windows, Alacritty has no tabs, WezTerm has no recent tagged release."}}, {"@type": "Question", "name": "Do I need an SSH client if I already use Ghostty or Windows Terminal?", "acceptedAnswer": {"@type": "Answer", "text": "Not for a few dozen hosts: OpenSSH and a good ~/.ssh/config are enough. A connection manager starts paying off when you also need SFTP, serial, Telnet or RDP, want production marked on screen, or share an inventory with colleagues."}}, {"@type": "Question", "name": "Is there a free SSH client with SFTP and serial for Mac, Windows and Linux?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Tabby and electerm are free, MIT-licensed and released; WindTerm is free and partly open source. MyXterm is free and open source (Apache-2.0) but pre-alpha, with no signed release yet."}}, {"@type": "Question", "name": "Do AI terminals send my terminal output to the cloud?", "acceptedAnswer": {"@type": "Answer", "text": "It depends on the tool and its settings. Warp's agents run through its paid plans or your own model keys; Wave works with your own keys or a local model; iTerm2 keeps AI in a separate, optional plugin. Check which provider receives the text before you use AI on production hosts."}}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/">MyXterm</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="/docs/">Docs</a></li>
+          <li><a href="/articles/" aria-current="true">Articles</a></li>
+          <li><a href="/alternatives">Compare</a></li>
+          <li><a href="/faq">FAQ</a></li>
+          <li><a href="/roadmap">Roadmap</a></li>
+          <li><a href="/news">News</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English EN"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/articles/terminals-and-ssh-clients-2026" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/terminals-and-ssh-clients-2026" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/terminals-and-ssh-clients-2026" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/terminals-and-ssh-clients-2026" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/terminals-and-ssh-clients-2026" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/articles/terminals-and-ssh-clients-2026" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/download">Download</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="breadcrumbs"><a href="/">Home</a> / <a href="/articles/">Articles</a> / Terminals and SSH clients in 2026</p>
+      <article class="doc guide">
+      <h1>Terminals and SSH clients in late 2026: who is good at what</h1>
+      <p class="guide-meta">By Pavel Stegnii · Published <time datetime="2026-12-02">2026-12-02</time> · <a href="/articles/">All articles</a></p>
+      <div class="tldr">
+        <p><strong>Short answer.</strong> Terminal emulators and SSH clients now split into four camps. Fast GPU terminals (Ghostty, kitty, Alacritty, WezTerm, Windows Terminal) draw text superbly but leave your hosts to <code>~/.ssh/config</code>. Connection managers (SecureCRT, Termius, Royal TS, PuTTY) know your inventory. All-in-one workstations (MobaXterm, Tabby, electerm, WindTerm) put terminal, sessions and file transfer in one window. AI terminals (Warp, Wave) build around agents. No tool wins all four, and most people run two.</p>
+      </div>
+
+      <p>We read the release notes, security advisories and pricing pages of about twenty tools for this piece, on 2 December 2026. We build one of these tools, so read the MyXterm section with that in mind; everything said about the others links to their own pages.</p>
+      <p>The short version of the year: post-quantum key exchange became the default, Linux desktops finished moving to Wayland, two well-known terminals changed who owns or can read their code, and one popular Electron client had a run of serious security advisories. Meanwhile the oldest tools are still the ones a lot of people reach for at 2 am.</p>
+
+      <nav class="on-this-page" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#map">Four kinds of tool</a></li><li><a href="#gpu">Fast terminals</a></li><li><a href="#managers">SSH clients and managers</a></li><li><a href="#workstations">All-in-one workstations</a></li><li><a href="#agents">AI terminals</a></li><li><a href="#table">Comparison table</a></li><li><a href="#timeline">2025–2026 timeline</a></li><li><a href="#trends">Trends</a></li><li><a href="#myxterm">Where MyXterm fits</a></li><li><a href="#faq">FAQ</a></li><li><a href="#sources">Sources</a></li></ul></nav>
+
+      <h2 id="map">Four kinds of tool, and why people use two</h2>
+      <p>Two questions sort almost every product. How much does it know about your hosts? And how much does it do besides drawing text? A terminal emulator answers "nothing" to the first; a connection manager answers "everything". Our article <a href="/articles/what-is-a-connection-manager">What is a connection manager?</a> explains those layers in detail.</p>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="tm1-title tm1-desc" viewBox="0 0 720 420" xmlns="http://www.w3.org/2000/svg">
+          <title id="tm1-title">Four kinds of terminal and SSH tools</title>
+          <desc id="tm1-desc">A two-by-two map. Horizontal: how much the tool knows about your hosts. Vertical: how much it does besides drawing text. Bottom left, fast terminal emulators such as Ghostty, kitty, Alacritty, WezTerm, iTerm2 and Windows Terminal. Bottom right, SSH clients and connection managers such as PuTTY, SecureCRT, Termius, Royal TS and Remote Desktop Manager. Top right, all-in-one workstations such as MobaXterm, Tabby, electerm, WindTerm and MyXterm. Top left, AI and account-based terminals such as Warp and Wave.</desc>
+          <defs><marker id="tm1-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <rect class="dg-box" x="50" y="16" width="320" height="170" rx="8"/>
+          <text class="dg-head" x="68" y="44">AI and account-based terminals</text>
+          <text class="dg-mono" x="68" y="72" data-i18n="skip">Warp · Wave</text>
+          <text class="dg-small" x="68" y="104">Agents, command blocks, notebooks</text>
+          <text class="dg-small" x="68" y="126">Cloud features need an account or a key</text>
+          <rect class="dg-accent" x="386" y="16" width="320" height="170" rx="8"/>
+          <text class="dg-head" x="404" y="44">All-in-one workstations</text>
+          <text class="dg-mono" x="404" y="72" data-i18n="skip">MobaXterm · Tabby · electerm</text>
+          <text class="dg-mono" x="404" y="92" data-i18n="skip">WindTerm · MyXterm</text>
+          <text class="dg-small" x="404" y="122">Terminal, saved sessions, SFTP, serial</text>
+          <text class="dg-small" x="404" y="144">in one window</text>
+          <rect class="dg-box" x="50" y="202" width="320" height="170" rx="8"/>
+          <text class="dg-head" x="68" y="230">Fast terminal emulators</text>
+          <text class="dg-mono" x="68" y="258" data-i18n="skip">Ghostty · kitty · Alacritty · WezTerm</text>
+          <text class="dg-mono" x="68" y="278" data-i18n="skip">iTerm2 · Windows Terminal · Ptyxis</text>
+          <text class="dg-small" x="68" y="308">Draw text fast; hosts live in</text>
+          <text class="dg-small" x="68" y="330">your shell and ~/.ssh/config</text>
+          <rect class="dg-box" x="386" y="202" width="320" height="170" rx="8"/>
+          <text class="dg-head" x="404" y="230">SSH clients and connection managers</text>
+          <text class="dg-mono" x="404" y="258" data-i18n="skip">PuTTY · SecureCRT · Termius</text>
+          <text class="dg-mono" x="404" y="278" data-i18n="skip">Royal TS · RDM · mRemoteNG · Xshell</text>
+          <text class="dg-small" x="404" y="308">Inventory, credentials, protocols;</text>
+          <text class="dg-small" x="404" y="330">the terminal is one part of it</text>
+          <line class="dg-line" x1="50" y1="398" x2="706" y2="398" marker-end="url(#tm1-ah)"/>
+          <text class="dg-small" x="378" y="414" text-anchor="middle">Knows more about your hosts</text>
+          <line class="dg-line" x1="30" y1="372" x2="30" y2="20" marker-end="url(#tm1-ah)"/>
+          <text class="dg-small" x="22" y="196" text-anchor="middle" transform="rotate(-90 22 196)">Does more than draw text</text>
+        </svg>
+        <figcaption>Where the tools sit. The borders are fuzzy: Termius has AI autocomplete, iTerm2 has an AI plugin, Windows Terminal can build SSH profiles.</figcaption>
+      </figure>
+      <p>Most people we hear from combine a fast terminal for local work with a manager or workstation for the fleet. The trouble starts when the two inventories drift apart.</p>
+
+      <h2 id="gpu">Fast terminals: superb at text, silent about hosts</h2>
+      <p>This is the busiest corner. <strong>Ghostty</strong> shipped 1.2 in September 2025 (149 contributors, a command palette, FreeBSD), 1.3 in March 2026 with scrollback search and native scrollbars, and 1.4 in October 2026, which compresses idle scrollback and says it cuts memory for text-heavy history by 70 to 90 % <a class="src" href="#s-ghostty">[1]</a>. In December 2025 the project moved under Hack Club as fiscal sponsor, with the MIT licence unchanged <a class="src" href="#s-ghostty-np">[2]</a>. The same 1.4 notes drop any roadmap for a Windows version of the app, and the GTK build now needs GTK 4.18, which Ubuntu 24.04 LTS doesn't have <a class="src" href="#s-ghostty">[1]</a>.</p>
+      <p><strong>kitty</strong> (GPL-3.0) keeps a fast cadence, with 0.51.1 out on 23 November 2026, and ships binaries for macOS and Linux only <a class="src" href="#s-gh">[3]</a> <a class="src" href="#s-kitty">[4]</a>. <strong>Alacritty</strong> (0.17.0, April 2026) runs on Linux, BSD, macOS and Windows and deliberately leaves out tabs and splits <a class="src" href="#s-gh">[3]</a>. <strong>WezTerm</strong> is a Rust terminal and multiplexer for all three systems, but its last tagged release is from February 2024; development continues through nightly builds, and its README calls it a spare-time project <a class="src" href="#s-gh">[3]</a>.</p>
+      <p>On the big platforms the defaults got better. <strong>Windows Terminal</strong> 1.25 became stable in October 2026 with settings search, the kitty keyboard protocol and window persistence with or without scrollback <a class="src" href="#s-wt">[5]</a>; Preview 1.24 had already started generating SSH profiles from <code>ssh_config</code> <a class="src" href="#s-wt124">[6]</a>. Ubuntu 25.10 replaced GNOME Terminal with the GPU-accelerated Ptyxis and dropped the GNOME X11 session <a class="src" href="#s-ubuntu">[7]</a>. <strong>iTerm2</strong> 3.7 (September 2026) added tab groups, an iOS companion app and AI coding-agent integration <a class="src" href="#s-iterm">[8]</a>.</p>
+      <ul>
+        <li><strong>Good at:</strong> latency, Unicode and font rendering, modern protocols (kitty graphics and keyboard), scripting through config files, low cost of entry: all of them are free.</li>
+        <li><strong>Watch out for:</strong> no host inventory, no credential handling, no SFTP browser, no serial ports. Platform gaps matter too: no Ghostty or kitty on Windows, iTerm2 is macOS only, Windows Terminal is Windows only.</li>
+      </ul>
+
+      <h2 id="managers">SSH clients and connection managers: they know your fleet</h2>
+      <p>The tools that network and Windows teams standardise on change slowly, and that's partly the point. <strong>PuTTY</strong> 0.83 (February 2025) added ML-KEM post-quantum key exchange, and 0.84 (May 2026) fixed a remotely triggerable double-free in RSA key exchange plus two minor issues <a class="src" href="#s-putty">[9]</a>. <strong>SecureCRT</strong> 9.7 (December 2025) added snapshots, saved sets of sessions with their layout, and credentials without a username for Cisco enable passwords <a class="src" href="#s-crt">[10]</a>. <strong>Termius</strong> keeps a free Starter plan with a local vault and AI autocomplete; sync across devices starts at Pro, $10 a month billed yearly <a class="src" href="#s-termius">[11]</a>.</p>
+      <p>Royal TS, Remote Desktop Manager, mRemoteNG and Xshell complete the group; their platforms and prices are on our <a href="/alternatives">comparison page</a>. One maintenance note: mRemoteNG's last release marked stable on GitHub is from 2019, and its 2026 builds are published as pre-releases <a class="src" href="#s-gh">[3]</a>.</p>
+      <ul>
+        <li><strong>Good at:</strong> thousands of sessions, credentials, jump hosts, scripting, serial and Telnet for network gear, vendor support.</li>
+        <li><strong>Watch out for:</strong> per-seat prices, Windows-only tools in mixed teams, and sync or team features that live in a vendor cloud.</li>
+      </ul>
+
+      <h2 id="workstations">All-in-one workstations: one window for everything</h2>
+      <p><strong>MobaXterm</strong> is still the reference on Windows. Version 26.5 (September 2026) added WebAuthn redirection for RDP and a check that its bundled tools haven't been altered before unpacking; 26.6 (October 2026) brought a new 64-bit RDP engine <a class="src" href="#s-moba">[12]</a>. The free Home edition caps sessions and tunnels; Professional is paid per user <a class="src" href="#s-moba">[12]</a>.</p>
+      <p data-i18n="fact"><strong>Tabby</strong> (MIT, Electron) is the popular cross-platform choice and shipped v1.0.238 in October 2026. In May 2026 it published one critical and several high-severity advisories: a <code>tabby://</code> link could run commands, displayed output could trigger ZMODEM, and dropped file names could inject shell commands; fixes landed in 1.0.232 to 1.0.234. A Windows SFTP path traversal followed in July <a class="src" href="#s-tabby">[13]</a>. <strong>electerm</strong> (MIT) releases almost weekly, 6.0.6 on 1 December 2026 <a class="src" href="#s-gh">[3]</a>. <strong>WindTerm</strong> is free and partly open source; its last release, 2.7.0, is from March 2025 <a class="src" href="#s-gh">[3]</a>.</p>
+      <ul>
+        <li><strong>Good at:</strong> the daily mix of SSH, SFTP, serial, Telnet and a remote desktop or two, without switching apps. Our <a href="/docs/guides/network-engineer-ssh-serial-telnet">guide for network engineers</a> shows what that mix looks like.</li>
+        <li><strong>Watch out for:</strong> features are attack surface. URL handlers, link openers, drag and drop and file-transfer protocols all process data a remote host controls. Electron apps also carry a browser engine's memory and startup cost.</li>
+      </ul>
+
+      <h2 id="agents">AI terminals: agents first, terminal second</h2>
+      <p data-i18n="fact"><strong>Warp</strong> made its client open source on 28 April 2026 under AGPL-3.0, with its UI framework under MIT <a class="src" href="#s-warp-oss">[14]</a> <a class="src" href="#s-itsfoss">[15]</a>. The app has worked without login since November 2024 <a class="src" href="#s-warp-login">[16]</a>. Its pricing is now about agents: the Free plan includes no monthly agent usage but lets you bring your own model keys, and paid plans start at $20 a month, less when billed yearly <a class="src" href="#s-warp-price">[17]</a>. <strong>Wave</strong> (Apache-2.0) needs no account; its AI can read terminal output and edit files with your approval, using your own API keys or local models <a class="src" href="#s-wave">[18]</a>.</p>
+      <p>The interesting split is between AI as the product and AI as an option. iTerm2 keeps its AI in a separate plugin so that terminal data can't be sent over the network by accident <a class="src" href="#s-iterm-plugin">[19]</a>. Not everyone wants the help: an electerm user filed an issue titled "How to turn OFF the “Get AI suggestions” pop-up" <a class="src" href="#s-electerm-issue">[22]</a>.</p>
+      <ul>
+        <li><strong>Good at:</strong> explaining errors, writing commands, running multi-step tasks on a dev machine.</li>
+        <li><strong>Watch out for:</strong> where your output goes. On production hosts, scrollback holds addresses, usernames and sometimes secrets. Check which provider sees it, and whether you can switch the feature off completely.</li>
+      </ul>
+
+      <h2 id="table">The tools side by side</h2>
+      <p data-i18n="fact">Versions, licences and prices as published on the dates in the <a href="#sources">Sources</a>; prices for tools with their own comparison page come from that page. "Best at" and "Watch out for" are our reading of those facts.</p>
+      <div data-i18n="fact" class="table-wrap" role="region" aria-label="Terminal emulators and SSH clients compared" tabindex="0">
+        <table class="stack">
+          <thead><tr><th scope="col">Tool</th><th scope="col">Kind</th><th scope="col">Runs on</th><th scope="col">Licence and price</th><th scope="col">Best at</th><th scope="col">Watch out for</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Ghostty</th><td data-label="Kind">Terminal</td><td data-label="Runs on">macOS, Linux, FreeBSD</td><td data-label="Licence">Free, MIT</td><td data-label="Best at">Native feel, speed, kitty graphics</td><td data-label="Watch out for">No Windows app planned; new GTK needed on Linux</td></tr>
+            <tr><th scope="row">kitty</th><td data-label="Kind">Terminal</td><td data-label="Runs on">macOS, Linux</td><td data-label="Licence">Free, GPL-3.0</td><td data-label="Best at">Graphics and keyboard protocols, scripting</td><td data-label="Watch out for">No Windows</td></tr>
+            <tr><th scope="row">Alacritty</th><td data-label="Kind">Terminal</td><td data-label="Runs on">Windows, macOS, Linux, BSD</td><td data-label="Licence">Free, Apache-2.0</td><td data-label="Best at">Minimal and fast</td><td data-label="Watch out for">No tabs or splits by design</td></tr>
+            <tr><th scope="row">WezTerm</th><td data-label="Kind">Terminal and multiplexer</td><td data-label="Runs on">Windows, macOS, Linux</td><td data-label="Licence">Free, MIT</td><td data-label="Best at">Lua configuration, built-in multiplexing</td><td data-label="Watch out for">No tagged release since February 2024</td></tr>
+            <tr><th scope="row">Windows Terminal</th><td data-label="Kind">Terminal</td><td data-label="Runs on">Windows</td><td data-label="Licence">Free, MIT</td><td data-label="Best at">Default on Windows, PowerShell and WSL</td><td data-label="Watch out for">Profiles, not an inventory</td></tr>
+            <tr><th scope="row">iTerm2</th><td data-label="Kind">Terminal</td><td data-label="Runs on">macOS</td><td data-label="Licence">Free, GPL-2.0</td><td data-label="Best at">tmux integration, deep macOS features</td><td data-label="Watch out for">Mac only</td></tr>
+            <tr><th scope="row"><a href="/putty-alternative">PuTTY</a></th><td data-label="Kind">SSH client</td><td data-label="Runs on">Windows, Unix</td><td data-label="Licence">Free, MIT</td><td data-label="Best at">Small, proven, serial and Telnet</td><td data-label="Watch out for">No tabs, no saved passwords</td></tr>
+            <tr><th scope="row"><a href="/securecrt-alternative">SecureCRT</a></th><td data-label="Kind">Connection manager</td><td data-label="Runs on">Windows, macOS, Linux</td><td data-label="Licence">Paid, from $119</td><td data-label="Best at">Scripting on network gear, support</td><td data-label="Watch out for">Price per user</td></tr>
+            <tr><th scope="row"><a href="/termius-alternative">Termius</a></th><td data-label="Kind">SSH client</td><td data-label="Runs on">Desktop and mobile</td><td data-label="Licence">Free Starter; Pro $10/month</td><td data-label="Best at">Same hosts on phone and laptop</td><td data-label="Watch out for">Sync and team vaults are paid, in their cloud</td></tr>
+            <tr><th scope="row"><a href="/mobaxterm-alternative">MobaXterm</a></th><td data-label="Kind">Workstation</td><td data-label="Runs on">Windows</td><td data-label="Licence">Free Home with limits; Professional paid</td><td data-label="Best at">X11 server, RDP, SFTP and tools in one</td><td data-label="Watch out for">Windows only; Home edition caps</td></tr>
+            <tr><th scope="row"><a href="/tabby-alternative">Tabby</a></th><td data-label="Kind">Workstation</td><td data-label="Runs on">Windows, macOS, Linux, web</td><td data-label="Licence">Free, MIT</td><td data-label="Best at">Plugins, themes, serial</td><td data-label="Watch out for">Electron weight; 2026 advisories (update)</td></tr>
+            <tr><th scope="row"><a href="/electerm-alternative">electerm</a></th><td data-label="Kind">Workstation</td><td data-label="Runs on">Windows, macOS, Linux, mobile</td><td data-label="Licence">Free, MIT</td><td data-label="Best at">Many protocols, fast releases</td><td data-label="Watch out for">Electron weight</td></tr>
+            <tr><th scope="row"><a href="/windterm-alternative">WindTerm</a></th><td data-label="Kind">Workstation</td><td data-label="Runs on">Windows, macOS, Linux</td><td data-label="Licence">Free; partly open source</td><td data-label="Best at">Native speed, free for companies</td><td data-label="Watch out for">No release since March 2025</td></tr>
+            <tr><th scope="row">Warp</th><td data-label="Kind">AI terminal</td><td data-label="Runs on">macOS, Windows, Linux <a class="src" href="#s-warp-docs">[23]</a></td><td data-label="Licence">AGPL-3.0 client; paid agent plans</td><td data-label="Best at">Agents and command blocks</td><td data-label="Watch out for">Agent features run through a paid service or your own keys</td></tr>
+            <tr><th scope="row">Wave</th><td data-label="Kind">AI terminal</td><td data-label="Runs on">macOS, Windows, Linux</td><td data-label="Licence">Free, Apache-2.0</td><td data-label="Best at">AI with your own keys or local models</td><td data-label="Watch out for">Not built for large SSH inventories</td></tr>
+            <tr><th scope="row">MyXterm</th><td data-label="Kind">Workstation</td><td data-label="Runs on">macOS, Windows, Linux</td><td data-label="Licence">Free, Apache-2.0, no account</td><td data-label="Best at">Large SSH inventories, production marking</td><td data-label="Watch out for">Pre-alpha, unsigned preview builds</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p data-i18n="fact">Royal TS, Remote Desktop Manager, Xshell, mRemoteNG and Remmina are compared with prices on the <a href="/alternatives">alternatives page</a>.</p>
+
+      <h2 id="timeline">What happened in 2025 and 2026</h2>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="tm2-title tm2-desc" viewBox="0 0 720 500" xmlns="http://www.w3.org/2000/svg">
+          <title id="tm2-title">Timeline of terminal and SSH events, 2025 to 2026</title>
+          <desc id="tm2-desc">From February 2025 to October 2026: PuTTY 0.83 adds post-quantum key exchange; OpenSSH 10.0 makes it the default; Microsoft retires its Store Remote Desktop app; Ghostty 1.2; Ubuntu 25.10 switches to Ptyxis and Wayland only; Ghostty moves to a non-profit sponsor; SecureCRT 9.7; Ghostty 1.3; Warp opens its client; Tabby security advisories; PuTTY 0.84 security fixes; iTerm2 3.7; Windows Terminal 1.25; MobaXterm 26.6 with a new RDP engine; Ghostty 1.4 drops its Windows plans.</desc>
+          <line class="dg-line" x1="130" y1="20" x2="130" y2="484"/>
+          <text class="dg-head" x="20" y="26">2025</text>
+          <circle class="dg-ok" cx="130" cy="42" r="5"/><text class="dg-mono" x="118" y="46" text-anchor="end" data-i18n="skip">Feb</text><text x="146" y="46">PuTTY 0.83 adds ML-KEM post-quantum key exchange</text>
+          <circle class="dg-ok" cx="130" cy="70" r="5"/><text class="dg-mono" x="118" y="74" text-anchor="end" data-i18n="skip">Apr</text><text x="146" y="74">OpenSSH 10.0: hybrid post-quantum by default, DSA removed</text>
+          <circle class="dg-warn" cx="130" cy="98" r="5"/><text class="dg-mono" x="118" y="102" text-anchor="end" data-i18n="skip">May</text><text x="146" y="102">Microsoft retires the Store Remote Desktop app</text>
+          <circle class="dg-ok" cx="130" cy="126" r="5"/><text class="dg-mono" x="118" y="130" text-anchor="end" data-i18n="skip">Sep</text><text x="146" y="130">Ghostty 1.2: command palette, FreeBSD</text>
+          <circle class="dg-ok" cx="130" cy="154" r="5"/><text class="dg-mono" x="118" y="158" text-anchor="end" data-i18n="skip">Oct</text><text x="146" y="158">Ubuntu 25.10: Ptyxis by default, no GNOME X11 session</text>
+          <circle class="dg-ok" cx="130" cy="182" r="5"/><text class="dg-mono" x="118" y="186" text-anchor="end" data-i18n="skip">Oct</text><text x="146" y="186">OpenSSH 10.1 warns about non-post-quantum key exchange</text>
+          <circle class="dg-ok" cx="130" cy="210" r="5"/><text class="dg-mono" x="118" y="214" text-anchor="end" data-i18n="skip">Dec</text><text x="146" y="214">Ghostty moves under a non-profit fiscal sponsor</text>
+          <circle class="dg-ok" cx="130" cy="238" r="5"/><text class="dg-mono" x="118" y="242" text-anchor="end" data-i18n="skip">Dec</text><text x="146" y="242">SecureCRT 9.7: snapshots of sessions and layout</text>
+          <text class="dg-head" x="20" y="276">2026</text>
+          <circle class="dg-ok" cx="130" cy="292" r="5"/><text class="dg-mono" x="118" y="296" text-anchor="end" data-i18n="skip">Mar</text><text x="146" y="296">Ghostty 1.3: scrollback search</text>
+          <circle class="dg-ok" cx="130" cy="320" r="5"/><text class="dg-mono" x="118" y="324" text-anchor="end" data-i18n="skip">Apr</text><text x="146" y="324">Warp opens its client under AGPL-3.0</text>
+          <circle class="dg-warn" cx="130" cy="348" r="5"/><text class="dg-mono" x="118" y="352" text-anchor="end" data-i18n="skip">May</text><text x="146" y="352">Tabby: one critical and several high advisories</text>
+          <circle class="dg-warn" cx="130" cy="376" r="5"/><text class="dg-mono" x="118" y="380" text-anchor="end" data-i18n="skip">May</text><text x="146" y="380">PuTTY 0.84 fixes a double-free in RSA key exchange</text>
+          <circle class="dg-ok" cx="130" cy="404" r="5"/><text class="dg-mono" x="118" y="408" text-anchor="end" data-i18n="skip">Sep</text><text x="146" y="408">iTerm2 3.7: tab groups, iOS companion app</text>
+          <circle class="dg-ok" cx="130" cy="432" r="5"/><text class="dg-mono" x="118" y="436" text-anchor="end" data-i18n="skip">Oct</text><text x="146" y="436">Windows Terminal 1.25 stable; MobaXterm 26.6 RDP engine</text>
+          <circle class="dg-warn" cx="130" cy="460" r="5"/><text class="dg-mono" x="118" y="464" text-anchor="end" data-i18n="skip">Oct</text><text x="146" y="464">Ghostty 1.4 drops its Windows roadmap</text>
+        </svg>
+        <figcaption>Dashed circles mark security fixes or things that went away; solid circles mark new capabilities. Dates are from each project's own notes.</figcaption>
+      </figure>
+
+      <h2 id="trends">Five trends worth knowing</h2>
+      <ol>
+        <li><strong>Post-quantum key exchange is now normal.</strong> OpenSSH 10.0 (April 2025) uses <code>mlkem768x25519-sha256</code> by default and removed DSA; 10.1 warns when a connection falls back to a key exchange that isn't post-quantum <a class="src" href="#s-openssh">[20]</a>. If your client or old switch can't negotiate it, you'll start seeing that warning.</li>
+        <li><strong>Native code is winning on speed, Electron on reach.</strong> Ghostty (Zig), Alacritty and WezTerm (Rust) and Warp's Rust client set the speed bar. Tabby and electerm show what Electron gives you: one codebase on every platform, plugins and a web version, at the cost of memory and a larger attack surface.</li>
+        <li><strong>Terminal features are security features.</strong> Tabby's 2026 advisories came from URL handlers, link opening, drag and drop and ZMODEM, not from SSH itself <a class="src" href="#s-tabby">[13]</a>. Anything that turns remote output into an action deserves a confirmation.</li>
+        <li><strong>Who owns the code matters again.</strong> Ghostty chose a non-profit sponsor to rule out a future rug pull <a class="src" href="#s-ghostty-np">[2]</a>. Warp went the other way: open client, paid cloud agents. Both are honest models; know which one you're buying into.</li>
+        <li><strong>Wayland is the Linux default.</strong> Ubuntu 25.10 shipped GNOME without an X11 session <a class="src" href="#s-ubuntu">[7]</a>, and PuTTY 0.84 lists better Wayland support <a class="src" href="#s-putty">[9]</a>. Tools that rely on X11 tricks for global hotkeys or drop-down windows need another way.</li>
+      </ol>
+      <p>One more on Windows: Microsoft retired the Store "Remote Desktop" app on 27 May 2025 in favour of Windows App, and told people connecting to their own PCs to use <code>mstsc</code> in the meantime <a class="src" href="#s-msrdp">[21]</a>. Connection managers that launch RDP have to know which client is present.</p>
+
+      <h2 id="myxterm">Where MyXterm fits</h2>
+      <p data-i18n="fact">MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Windows and Linux, with no account and no telemetry. It is pre-alpha. <strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong></p>
+      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/hosts-dark.png" aria-label="View full window: MyXterm Hosts page with host cards grouped by folder and tagged PROD and STG."><img src="/assets/crops/hosts-detail.png" width="720" height="300" loading="lazy" decoding="async" alt="MyXterm Hosts page: host cards grouped by folder, each with its address, hop chain and a PROD or STG tag."></a><figcaption>MyXterm's Hosts page groups saved sessions by folder and marks the environment in words. Synthetic demo data. <span class="view-hint">View full window</span></figcaption></figure>
+      <p>It sits in the workstation corner, aimed at people with hundreds or thousands of hosts who also want a terminal that feels native. What works today, each item partial:</p>
+      <ul data-i18n="fact">
+        <li>A session tree built for 10,000+ entries with fast search <span class="st st-partial">partial</span> <span class="id">SESS-001</span>; imports from <code>~/.ssh/config</code>, MobaXterm, PuTTY and SecureCRT <span class="st st-partial">partial</span> <span class="id">SSH-011</span>.</li>
+        <li>A changed host key is a hard stop <span class="st st-partial">partial</span> <span class="id">SSH-008</span>; passwords go to the OS keychain <span class="st st-partial">partial</span> <span class="id">VAULT-001</span>.</li>
+        <li>SFTP beside the terminal <span class="st st-partial">partial</span> <span class="id">SFTP-001</span>; serial <span class="st st-partial">partial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">partial</span> <span class="id">PROTO-001</span> and mosh <span class="st st-partial">partial</span> <span class="id">PROTO-002</span>; typing into many sessions at once <span class="st st-partial">partial</span> <span class="id">AUTO-003</span>.</li>
+        <li>RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; an embedded RDP tab is experimental <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>.</li>
+      </ul>
+      <p data-i18n="fact">Where it's behind: the GPU renderer with damage tracking is still <span class="st st-planned">planned</span> <span class="id">TERM-002</span>, so the fast terminals above are ahead on raw drawing. There is no mobile app, no team sharing and no plugin system. Export and backup are <span class="st st-planned">planned</span> <span class="id">SESS-007</span>. An optional local AI assistant, off by default, is <span class="st st-planned">planned</span> <span class="id">AI-001</span>. No feature is verified on every platform yet, and Windows and Linux are mostly checked in CI.</p>
+      <p>If you need a mature tool today, pick from the table above. If you want to follow or test MyXterm, <a href="/download">download a preview build</a>, read <a href="/docs/guides/manage-many-ssh-sessions">how to manage hundreds of SSH sessions</a>, or see how it compares with <a href="/mobaxterm-alternative">MobaXterm</a>, <a href="/termius-alternative">Termius</a>, <a href="/securecrt-alternative">SecureCRT</a> and <a href="/tabby-alternative">Tabby</a>.</p>
+
+      <h2 id="faq">FAQ</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-tm-1">
+        <h3 id="faq-tm-1">Which terminal emulator is the fastest in 2026?</h3>
+        <p>There is no honest single answer. Ghostty, kitty, Alacritty and WezTerm all render on the GPU and are fast enough that the shell or the network is usually the bottleneck. Choose by platform and features: Ghostty and kitty don't run on Windows, Alacritty has no tabs, WezTerm has no recent tagged release.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-tm-2">
+        <h3 id="faq-tm-2">Do I need an SSH client if I already use Ghostty or Windows Terminal?</h3>
+        <p>Not for a few dozen hosts: OpenSSH and a good <code>~/.ssh/config</code> are enough. A connection manager starts paying off when you also need SFTP, serial, Telnet or RDP, want production marked on screen, or share an inventory with colleagues.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-tm-3">
+        <h3 id="faq-tm-3">Is there a free SSH client with SFTP and serial for Mac, Windows and Linux?</h3>
+        <p>Yes. Tabby and electerm are free, MIT-licensed and released; WindTerm is free and partly open source. MyXterm is free and open source (Apache-2.0) but pre-alpha, with no signed release yet.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-tm-4">
+        <h3 id="faq-tm-4">Do AI terminals send my terminal output to the cloud?</h3>
+        <p>It depends on the tool and its settings. Warp's agents run through its paid plans or your own model keys; Wave works with your own keys or a local model; iTerm2 keeps AI in a separate, optional plugin. Check which provider receives the text before you use AI on production hosts.</p>
+      </section>
+
+      <h2 id="sources">Sources</h2>
+      <p data-i18n="fact" class="small muted">All sources read on 2 December 2026. Projects change their pages, prices and licences; check the source before you decide. MyXterm statuses are from <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> on the same day; <q>partial</q> means it works in the app but does not meet its full acceptance criteria yet.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-ghostty">Ghostty release notes 1.2.0, 1.3.0 and 1.4.0: <a href="https://ghostty.org/docs/install/release-notes/1-2-0">ghostty.org/docs/install/release-notes/1-2-0</a>, <a href="https://ghostty.org/docs/install/release-notes/1-3-0">1-3-0</a>, <a href="https://ghostty.org/docs/install/release-notes/1-4-0">1-4-0</a></li>
+        <li id="s-ghostty-np">Mitchell Hashimoto, "Ghostty is now non-profit", 3 December 2025: <a href="https://mitchellh.com/writing/ghostty-non-profit">mitchellh.com/writing/ghostty-non-profit</a></li>
+        <li id="s-gh">GitHub repositories, licences and releases of kitty, Alacritty, WezTerm, electerm, WindTerm and mRemoteNG: <a href="https://github.com/kovidgoyal/kitty/releases">kovidgoyal/kitty</a>, <a href="https://github.com/alacritty/alacritty">alacritty/alacritty</a>, <a href="https://github.com/wezterm/wezterm">wezterm/wezterm</a>, <a href="https://github.com/electerm/electerm/releases">electerm/electerm</a>, <a href="https://github.com/kingToolbox/WindTerm/releases">kingToolbox/WindTerm</a>, <a href="https://github.com/mRemoteNG/mRemoteNG/releases">mRemoteNG/mRemoteNG</a></li>
+        <li id="s-kitty">kitty, installing the binary: <a href="https://sw.kovidgoyal.net/kitty/binary/">sw.kovidgoyal.net/kitty/binary</a></li>
+        <li id="s-wt">Windows Terminal 1.25 release notes: <a href="https://github.com/microsoft/terminal/releases/tag/v1.25.2733.0">github.com/microsoft/terminal/releases/tag/v1.25.2733.0</a></li>
+        <li id="s-wt124">Windows Terminal Preview 1.24 release, 26 August 2025: <a href="https://devblogs.microsoft.com/commandline/windows-terminal-preview-1-24-release/">devblogs.microsoft.com/commandline/windows-terminal-preview-1-24-release</a></li>
+        <li id="s-ubuntu">OMG! Ubuntu, Ubuntu 25.10 new features: <a href="https://www.omgubuntu.co.uk/2025/10/ubuntu-25-10-new-features">omgubuntu.co.uk/2025/10/ubuntu-25-10-new-features</a></li>
+        <li id="s-iterm">iTerm2 news: <a href="https://iterm2.com/news.html">iterm2.com/news.html</a></li>
+        <li id="s-putty">PuTTY change log (0.83, 0.84): <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/changes.html">chiark.greenend.org.uk/~sgtatham/putty/changes.html</a></li>
+        <li id="s-crt">VanDyke Software, SecureCRT 9.7 press release, 9 December 2025: <a href="https://www.vandyke.com/aboutus/news/pressreleases/securecrt/securecrt97.html">vandyke.com/aboutus/news/pressreleases/securecrt/securecrt97.html</a></li>
+        <li id="s-termius">Termius pricing: <a href="https://termius.com/pricing">termius.com/pricing</a></li>
+        <li id="s-moba">MobaXterm Home Edition download page and change log: <a href="https://mobaxterm.mobatek.net/download-home-edition.html">mobaxterm.mobatek.net/download-home-edition.html</a>; editions: <a href="https://mobaxterm.mobatek.net/download.html">mobaxterm.mobatek.net/download.html</a></li>
+        <li id="s-tabby">Tabby security advisories: <a href="https://github.com/Eugeny/tabby/security/advisories">github.com/Eugeny/tabby/security/advisories</a>; releases: <a href="https://github.com/Eugeny/tabby/releases">github.com/Eugeny/tabby/releases</a></li>
+        <li id="s-warp-oss">Warp, "Warp is now open-source", 28 April 2026: <a href="https://www.warp.dev/blog/warp-is-now-open-source">warp.dev/blog/warp-is-now-open-source</a></li>
+        <li id="s-itsfoss">It's FOSS, on Warp's licences: <a href="https://itsfoss.com/news/warp-goes-open-source/">itsfoss.com/news/warp-goes-open-source</a></li>
+        <li id="s-warp-login">Warp, "Lifting the login requirement", 22 November 2024: <a href="https://www.warp.dev/blog/lifting-login-requirement">warp.dev/blog/lifting-login-requirement</a></li>
+        <li id="s-warp-price">Warp pricing: <a href="https://www.warp.dev/pricing">warp.dev/pricing</a></li>
+        <li id="s-wave">Wave Terminal repository and README: <a href="https://github.com/wavetermdev/waveterm">github.com/wavetermdev/waveterm</a></li>
+        <li id="s-iterm-plugin" data-i18n="skip">iTerm2, the optional plugin page: <a href="https://iterm2.com/ai-plugin.html">iterm2.com</a></li>
+        <li id="s-openssh">OpenSSH release notes (10.0, 10.1): <a href="https://www.openssh.org/releasenotes.html">openssh.org/releasenotes.html</a></li>
+        <li id="s-msrdp">Microsoft, "Windows App to replace Remote Desktop app for Windows": <a href="https://techcommunity.microsoft.com/blog/windows-itpro-blog/windows-app-to-replace-remote-desktop-app-for-windows/4390893">techcommunity.microsoft.com/blog/windows-itpro-blog/windows-app-to-replace-remote-desktop-app-for-windows/4390893</a></li>
+        <li id="s-electerm-issue">electerm issue 3832, opened 9 March 2025: <a href="https://github.com/electerm/electerm/issues/3832">github.com/electerm/electerm/issues/3832</a></li>
+        <li id="s-warp-docs">Warp installation and system requirements: <a href="https://docs.warp.dev/getting-started/readme/installation-and-setup">docs.warp.dev/getting-started/readme/installation-and-setup</a></li>
+      </ol>
+      <p class="updated">Last updated <time datetime="2026-12-02">2026-12-02</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/download">Download</a></li>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/alternatives">Compare</a></li>
+            <li><a href="/mobaxterm-alternative">MobaXterm alternative</a></li>
+            <li><a href="/docs/guides/">Guides</a></li>
+            <li><a href="/articles/">Articles</a></li>
+            <li><a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/news">News</a></li>
+            <li><a href="/roadmap">Roadmap</a></li>
+            <li><a href="/docs/security">Security</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Language">
+          <h2 class="footer-h">Language</h2>
+          <ul><li><a href="/articles/terminals-and-ssh-clients-2026" hreflang="en" lang="en" aria-current="true">English</a></li><li><a href="/de/articles/terminals-and-ssh-clients-2026" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/articles/terminals-and-ssh-clients-2026" hreflang="es" lang="es">Español</a></li><li><a href="/fr/articles/terminals-and-ssh-clients-2026" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/articles/terminals-and-ssh-clients-2026" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/articles/terminals-and-ssh-clients-2026" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/articles/terminals-and-ssh-clients-2026" hreflang="uk" lang="uk">Українська</a></li></ul>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
+      <p>Ghostty, kitty, Alacritty, WezTerm, iTerm2, Windows Terminal, Ptyxis, Warp, Wave, PuTTY, SecureCRT, Termius, MobaXterm, Tabby, electerm, WindTerm, Royal TS, Remote Desktop Manager, mRemoteNG, Xshell, Remmina and Ubuntu are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility and differences.</p>
+      <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-12-02">2026-12-02</time></p>
+    </div>
+  </footer>
+</body>
+</html>
