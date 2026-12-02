@@ -3,6 +3,9 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+
+### Security
+- Update checks now trust the owner's release signing key (fingerprint `EFF1EAAB9C2FA7DF`; root key `753A77D291127F54`). Builds from this version on can find and verify signed updates; earlier builds need one manual download.
 ### Added
 - **Crash reports that stay on your computer (REG-015)**: if MyXterm hits an internal error, it now writes a small text report into `crash-reports` inside its logs folder: the version, the OS, where in the code it happened and a backtrace. No terminal output, host names, user names or passwords are written (messages built at run time have quoted text, paths, addresses and host-like words removed), the file is readable only by you, and at most 10 are kept. Nothing is ever sent anywhere. If the app itself closed, the next start shows a quiet bar, "MyXterm closed unexpectedly last time", with **Show report**. Crashes that are not Rust panics (the OS killing the app, a crash inside a system library) leave no report.
 - **Fuzz tests for what remote output reaches first**: `crates/terminal/fuzz` (the OSC 8 / OSC 133 filter: no panic, only valid link targets, the same result however the output is cut into chunks; and the whole feed path into a real grid with scrolling back and resizing in between) and `crates/zmodem/fuzz` (the transfer-header detector and the file-name rules). `scripts/ci/fuzz-smoke.sh <fuzz dir> [seconds]` runs every target for a short time on the stable toolchain. Run by hand so far (45 to 90 seconds per target on macOS arm64); not yet part of CI.

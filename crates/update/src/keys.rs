@@ -186,7 +186,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_committed_key_files_are_placeholders_until_the_owner_adds_keys() {
+    fn the_committed_key_files_are_the_owners_keys() {
         let has_key = |t: &str| Key::from_pub_file(t).ok().flatten().is_some();
         assert_eq!(
             compiled().is_ok(),
@@ -194,6 +194,23 @@ pub(crate) mod tests {
             "compiled() trusts exactly the committed keys"
         );
         assert_eq!(Key::from_pub_file("# placeholder\n\n"), Ok(None));
+        // The owner's keys (docs/release/UPDATE_KEYS.md): this build must trust them and nothing else.
+        let root = Key::from_pub_file(ROOT_PUB)
+            .expect("root.pub parses")
+            .expect("root key");
+        let release = Key::from_pub_file(RELEASE_PUB)
+            .expect("release.pub parses")
+            .expect("release key");
+        assert!(compiled().is_ok(), "updates are configured");
+        assert!(
+            ROOT_PUB.contains(&root.fingerprint())
+                && root.fingerprint().contains("753A77D291127F54")
+        );
+        assert!(
+            RELEASE_PUB.contains(&release.fingerprint())
+                && release.fingerprint().contains("EFF1EAAB9C2FA7DF")
+        );
+        assert_ne!(root, release);
     }
 
     #[test]
