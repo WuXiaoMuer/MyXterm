@@ -1,0 +1,45 @@
+# cargo-about configuration: the third-party notices that ship in every package (THIRD_PARTY_LICENSES.md).
+# Generated in CI by scripts/release/third_party_notices.py for both workspaces (the app and engines/rdp-engine);
+# the release build fails when generation fails. cargo-about is pinned in .github/workflows/release-build.yml.
+#
+# `accepted` must be the same list as `[licenses] allow` in deny.toml: the script compares them and fails on a
+# difference, so a licence is accepted in one place only together with the other.
+accepted = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "MIT-0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "0BSD",
+    "BSL-1.0",
+    "CC0-1.0",
+    "Unlicense",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "CDLA-Permissive-2.0",
+    "MPL-2.0",
+]
+
+# Every release target, as in deny.toml: one notices file covers all packages (a superset for each of them).
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "aarch64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+]
+
+# Test-only crates are never in a shipped binary. Build dependencies stay in: some generate code that is.
+ignore-dev-dependencies = true
+ignore-build-dependencies = false
+
+# Licence texts come from the crate sources in Cargo.lock only: no lookups at clearlydefined.io, so the same lockfile
+# gives the same file.
+no-clearly-defined = true
+
+# MyXterm's own crates (`publish = false`, Apache-2.0, the LICENSE file in every package) are not third-party code.
+private = { ignore = true }
