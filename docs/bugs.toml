@@ -2298,3 +2298,23 @@ verification = "confirmed"
 severity = "low"
 status = "fixed"
 regression = "REG-075"
+
+# ---------- RC1 manual testing (docs/release: MyXterm RC1 testing report) ----------
+
+[[regression]]
+id = "REG-076"
+title = "A remote desktop keeps drawing after its size changes, any number of times"
+expected = "Hiding the sidebar, resizing the window or any other pane size change resizes the remote desktop and the picture comes back at the new size: the server may close and reopen the graphics and Display Control channels (xrdp 0.10 does on every resize) and each reopen gets a working channel; the last picture stays on screen until the server repaints, and after a Deactivation-Reactivation the server is asked to repaint everything at once."
+status = "implemented"
+test = "myxterm-rdp-engine: gfx_tests::the_graphics_and_resize_channels_can_be_reopened; myxterm-rdp: client::tests::a_desktop_resize_keeps_the_picture_and_a_handover_clears_it, framebuffer::tests::a_desktop_resize_keeps_the_overlapping_picture; against xrdp 0.10: tests/gfx_bench.rs a_resized_desktop_keeps_drawing (CI workflow rdp-bench)"
+
+[[bug]]
+id = "BUG-014"
+title = "xrdp desktop stayed black after the RDP tab was resized (sidebar hidden with Cmd+B, window resized); showing the sidebar again didn't bring it back"
+source = "RC1 manual testing, S11.04"
+report_date = "2026-12-02"
+affected_version = "0.1.0-rc.1"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-076"

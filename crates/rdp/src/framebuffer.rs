@@ -200,6 +200,28 @@ impl Framebuffer {
         Ok(())
     }
 
+    /// A new size for the same desktop (the server resized it): the picture so far stays where the two sizes
+    /// overlap, from the top-left corner, and the rest is black, until the server repaints. Never a black pane while
+    /// waiting for that repaint (RC1 S11.04). Everything is damaged.
+    pub fn resize_keeping(&mut self, width: u16, height: u16) -> Result<(), FbError> {
+        check_size(width, height)?;
+        if width != self.width || height != self.height {
+            let (new_stride, old_stride) = (usize::from(width) * 4, self.stride());
+            let mut data = vec![0; new_stride * usize::from(height)];
+            let row = new_stride.min(old_stride);
+            for y in 0..usize::from(height.min(self.height)) {
+                data[y * new_stride..y * new_stride + row]
+                    .copy_from_slice(&self.data[y * old_stride..y * old_stride + row]);
+            }
+            self.data = data;
+            self.width = width;
+            self.height = height;
+            self.generation += 1;
+        }
+        self.damage.mark_full();
+        Ok(())
+    }
+
     /// Checks a rect against the desktop before any byte of it is read.
     pub fn check_rect(&self, r: Rect) -> Result<(), FbError> {
         if r.is_empty() || r.right() > u32::from(self.width) || r.bottom() > u32::from(self.height)
@@ -338,6 +360,42 @@ mod tests {
         d.add(rect(1000, 1000, 1, 1));
         assert!(d.is_full());
         assert!(d.rects().is_empty());
+    }
+
+    /// RC1 S11.04: a resize of the same desktop keeps the picture where old and new overlap (growing and
+    /// shrinking, several times in a row); a new desktop (`resize`) starts black.
+    #[test]
+    fn a_desktop_resize_keeps_the_overlapping_picture() {
+        let mut fb = Framebuffer::default();
+        fb.resize(4, 3).unwrap();
+        let px: Vec<u8> = (0..4 * 3 * 4).map(|i| i as u8 + 1).collect();
+        fb.write_rect(rect(0, 0, 4, 3), &px).unwrap();
+        let _ = fb.take_damage();
+        let g = fb.generation();
+        // Wider and shorter.
+        fb.resize_keeping(6, 2).unwrap();
+        assert_eq!((fb.width(), fb.height()), (6, 2));
+        assert_eq!(fb.generation(), g + 1);
+        assert!(fb.take_damage().is_full());
+        for y in 0..2usize {
+            assert_eq!(&fb.data()[y * 24..y * 24 + 16], &px[y * 16..y * 16 + 16]);
+            assert!(fb.data()[y * 24 + 16..y * 24 + 24].iter().all(|b| *b == 0));
+        }
+        // Narrower and taller: the kept part again, black below.
+        fb.resize_keeping(2, 4).unwrap();
+        for y in 0..2usize {
+            assert_eq!(&fb.data()[y * 8..y * 8 + 8], &px[y * 16..y * 16 + 8]);
+        }
+        assert!(fb.data()[16..].iter().all(|b| *b == 0));
+        // The same size again changes nothing but the damage.
+        let before = fb.data().to_vec();
+        fb.resize_keeping(2, 4).unwrap();
+        assert_eq!(fb.data(), &before[..]);
+        assert!(fb.take_damage().is_full());
+        // Sizes are still bounded, and a new desktop is black.
+        assert!(fb.resize_keeping(0, 4).is_err());
+        fb.resize(2, 4).unwrap();
+        assert!(fb.data().iter().all(|b| *b == 0));
     }
 
     #[test]
