@@ -330,7 +330,7 @@ impl Render for AboutView {
                         div()
                             .text_size(px(size::UI_SECONDARY))
                             .text_color(c(color::TEXT_TERTIARY))
-                            .child("Security issues: SECURITY.md (private advisories). Third-party licences: THIRD_PARTY_LICENSES.md (JetBrains Mono, OFL-1.1)."),
+                            .child("Security issues: SECURITY.md (private advisories). Third-party licences: THIRD_PARTY_LICENSES.md (JetBrains Mono, OFL-1.1; russh, Apache-2.0, modified copy in third_party/russh)."),
                     ),
             )
     }

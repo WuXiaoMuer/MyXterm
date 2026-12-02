@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-exclude = ["prototypes", "engines", "crates/vault-format/fuzz"]
+exclude = ["prototypes", "engines", "crates/vault-format/fuzz", "third_party"]
 members = ["xtask", "benchmarks/mxbench", "benchmarks/tree-index", "benchmarks/vault-kdf", "crates/paths", "crates/terminal", "crates/pty-tap", "crates/kbd-probe", "crates/package-identity", "crates/sessions", "crates/files", "crates/vault", "crates/vault-format", "crates/vault-format/floor-check", "crates/ssh", "crates/runon", "crates/sshterm", "crates/tunnels", "crates/nettools", "crates/serial", "crates/telnet", "crates/ftp", "crates/highlight", "crates/sessionlog", "crates/update", "crates/tlstrust", "crates/rdp", "crates/zmodem", "apps/desktop"]
 
 [workspace.package]
@@ -30,3 +30,9 @@ codegen-units = 16
 incremental = true
 debug = "line-tables-only"
 split-debuginfo = "unpacked"
+
+# russh carried as a vendored, verifiable copy with one patch (consumer-driven SSH flow control, F-COR-1 / ADR-0004
+# point 5): third_party/russh = the crates.io tarball named in scripts/vendor/russh.env + third_party/russh/myxterm.patch
+# (CI: `scripts/vendor/russh.sh check`). Keep the version equal to the one in Cargo.lock, or this patch is not used.
+[patch.crates-io]
+russh = { path = "third_party/russh" }

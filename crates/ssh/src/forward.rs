@@ -1,9 +1,9 @@
 //! Local port forwarding (`-L`): a loopback listener whose connections are carried over `direct-tcpip` channels.
 //!
-//! **Interim (SSH_ENGINE_R1 B1):** each forwarded connection is pumped like every channel, so a local client that stops
-//! reading closes *its* forwarded connection once it falls `channel_byte_cap` behind, instead of stalling the transport.
-//! Because a forward's inbound volume is chosen by the far end, that can also cut a legitimate bulk transfer to a slow
-//! local reader. The tunnel manager must not be wired to this until consumer-driven windows land (ADR-0004).
+//! **Flow control (F-COR-1, ADR-0004 point 5):** each forwarded connection is pumped like every channel, with a
+//! consumer-driven window: a local client that stops reading pauses only *its* remote sender (the window closes after
+//! one window of data), never the transport, and nothing is cut. A far end that ignores the window has its forwarded
+//! connection closed ([`crate::ChannelCloseReason::WindowViolation`]).
 
 use crate::channel::ChannelStream;
 use crate::client::SshHandle;
@@ -78,7 +78,7 @@ pub(crate) struct Ctx {
     pub stop: watch::Receiver<bool>,
     pub closed: watch::Receiver<Option<String>>,
     pub open_timeout: Duration,
-    pub byte_cap: usize,
+    pub limits: crate::channel::Limits,
     pub rt: Runtime,
 }
 
@@ -111,7 +111,7 @@ async fn run(listener: TcpListener, ctx: Ctx) {
         mut stop,
         mut closed,
         open_timeout,
-        byte_cap,
+        limits,
         rt,
     } = ctx;
     let mut conns = JoinSet::new();
@@ -150,7 +150,7 @@ async fn run(listener: TcpListener, ctx: Ctx) {
                         let Ok(Ok(ch)) = opened else {
                             return; // dropping `sock` tells the local client it failed
                         };
-                        let mut remote = ChannelStream::new(ch, byte_cap, &rt);
+                        let mut remote = ChannelStream::new(ch, limits, &rt);
                         let mut sock = sock;
                         let _ = tokio::io::copy_bidirectional(&mut sock, &mut remote).await;
                     });

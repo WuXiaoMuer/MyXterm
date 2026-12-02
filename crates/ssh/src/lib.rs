@@ -44,6 +44,8 @@ pub use broker::{
     Answer, AuthOutcome, Broker, ConnectPhase, HopLabel, HostKeyStatus, KbdPrompt, MAX_ATTEMPTS,
     MAX_KBD_PROMPTS, Notice, Prompt, PromptKind, PromptKindTag, Secret, Unverified,
 };
+/// The receive window every channel grants its peer (consumer-driven, ADR-0004 point 5).
+pub use channel::WINDOW as CHANNEL_WINDOW;
 pub use channel::{
     ChannelCloseReason, ChannelEvent, ChannelReader, ChannelStream, ChannelWriter, Exec,
     ExecOutput, Pty, Shell, shell_quote,

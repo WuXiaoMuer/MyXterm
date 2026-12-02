@@ -60,6 +60,24 @@ pub struct ServerOpts {
     pub ciphers: Option<Vec<russh::cipher::Name>>,
     /// Refuse `x11-req` (like sshd with `X11Forwarding no`).
     pub x11_refuse: bool,
+    /// Keep session channels so `exec pattern <bytes> <packet>` can stream through the channel's window-aware writer
+    /// (F-COR-1 flow-control tests).
+    pub pattern: bool,
+    /// Re-key after this many bytes in either direction (server side), to test rekeys during a flood.
+    pub rekey_bytes: Option<usize>,
+}
+
+/// Byte `i` of the `pattern` stream: varied enough that a lost, repeated or reordered chunk shows.
+pub fn pattern_byte(i: u64) -> u8 {
+    (i % 251) as u8 ^ (i / 251) as u8 ^ (i >> 16) as u8
+}
+
+/// Checks a received slice against the pattern from offset `at`.
+pub fn check_pattern(at: u64, data: &[u8]) {
+    for (k, b) in data.iter().enumerate() {
+        let i = at + k as u64;
+        assert_eq!(*b, pattern_byte(i), "pattern mismatch at byte {i}");
+    }
 }
 
 pub type Log = Arc<Mutex<Vec<String>>>;
@@ -74,6 +92,11 @@ pub struct TestServer {
     pub handles: Arc<Mutex<Vec<server::Handle>>>,
     /// Every shell channel, to close one from the server side.
     pub shells: Arc<Mutex<Vec<(server::Handle, ChannelId)>>>,
+    /// `pattern` bytes the server has sent, all channels. Its writer reserves the client's window before sending, so
+    /// this never exceeds what the client granted (initial window + WINDOW_ADJUSTs).
+    pub sent: Arc<std::sync::atomic::AtomicU64>,
+    /// WINDOW_ADJUST messages received from the client, all channels.
+    pub adjusts: Arc<std::sync::atomic::AtomicU64>,
     stop: Option<tokio::sync::oneshot::Sender<()>>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -92,6 +115,9 @@ impl TestServer {
         let handles2 = handles.clone();
         let shells: Arc<Mutex<Vec<(server::Handle, ChannelId)>>> = Arc::default();
         let shells2 = shells.clone();
+        let sent: Arc<std::sync::atomic::AtomicU64> = Arc::default();
+        let adjusts: Arc<std::sync::atomic::AtomicU64> = Arc::default();
+        let (sent2, adjusts2) = (sent.clone(), adjusts.clone());
         let thread = std::thread::spawn(move || {
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .worker_threads(2)
@@ -118,6 +144,9 @@ impl TestServer {
                 if let Some(c) = &opts.ciphers {
                     config.preferred.cipher = Cow::Owned(c.clone());
                 }
+                if let Some(b) = opts.rekey_bytes {
+                    config.limits = russh::Limits::new(b, b, Duration::from_secs(3600));
+                }
                 let config = Arc::new(config);
                 let mut stop_rx = stop_rx;
                 loop {
@@ -125,7 +154,7 @@ impl TestServer {
                         _ = &mut stop_rx => break,
                         acc = listener.accept() => {
                             let Ok((sock, _)) = acc else { continue };
-                            let handler = Handler { opts: opts.clone(), log: log2.clone(), kbd_round: 0, kbd_empty_pending: false, sessions: Default::default(), channels: Default::default(), pids: pids2.clone(), handles: handles2.clone(), shells: shells2.clone() };
+                            let handler = Handler { opts: opts.clone(), log: log2.clone(), kbd_round: 0, kbd_empty_pending: false, sessions: Default::default(), channels: Default::default(), pids: pids2.clone(), handles: handles2.clone(), shells: shells2.clone(), sent: sent2.clone(), adjusts: adjusts2.clone() };
                             let config = config.clone();
                             let log3 = log2.clone();
                             tokio::spawn(async move {
@@ -148,6 +177,8 @@ impl TestServer {
             sftp_pids,
             handles,
             shells,
+            sent,
+            adjusts,
             stop: Some(stop_tx),
             thread: Some(thread),
         }
@@ -192,6 +223,8 @@ struct Handler {
     pids: Arc<Mutex<Vec<u32>>>,
     handles: Arc<Mutex<Vec<server::Handle>>>,
     shells: Arc<Mutex<Vec<(server::Handle, ChannelId)>>>,
+    sent: Arc<std::sync::atomic::AtomicU64>,
+    adjusts: Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl Handler {
@@ -322,7 +355,7 @@ impl server::Handler for Handler {
         self.log("channel:session");
         self.handles.lock().unwrap().push(_session.handle());
         self.sessions.insert(channel.id());
-        if self.opts.sftp_server.is_some() || self.opts.exec_shell {
+        if self.opts.sftp_server.is_some() || self.opts.exec_shell || self.opts.pattern {
             self.channels.insert(channel.id(), channel);
         }
         reply.accept().await;
@@ -409,6 +442,26 @@ impl server::Handler for Handler {
         Ok(())
     }
 
+    async fn channel_close(
+        &mut self,
+        channel: ChannelId,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log(format!("channel:close:{channel}"));
+        Ok(())
+    }
+
+    async fn window_adjusted(
+        &mut self,
+        _channel: ChannelId,
+        _new_size: u32,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.adjusts
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    }
+
     async fn window_change_request(
         &mut self,
         _channel: ChannelId,
@@ -430,6 +483,22 @@ impl server::Handler for Handler {
     ) -> Result<(), Self::Error> {
         let cmd = String::from_utf8_lossy(data).into_owned();
         self.log(format!("exec:{cmd}"));
+        if let Some(args) = cmd.strip_prefix("pattern ")
+            && let Some(ch) = self.channels.remove(&channel)
+        {
+            let mut it = args.split(' ').map(|a| a.parse::<u64>().unwrap());
+            let (total, packet) = (it.next().unwrap(), it.next().unwrap() as usize);
+            self.sessions.remove(&channel);
+            session.channel_success(channel)?;
+            tokio::spawn(send_pattern(
+                ch,
+                session.handle(),
+                total,
+                packet,
+                self.sent.clone(),
+            ));
+            return Ok(());
+        }
         if self.opts.exec_shell
             && let Some(ch) = self.channels.remove(&channel)
         {
@@ -536,6 +605,43 @@ impl server::Handler for Handler {
         session.data(channel, Bytes::copy_from_slice(data))?;
         Ok(())
     }
+}
+
+/// `exec pattern <total> <packet>`: `total` pattern bytes in `packet`-byte data messages through the channel's writer
+/// (which waits for the client's window), then exit status 0, EOF, close. Reads and ignores what the client sends.
+async fn send_pattern(
+    ch: Channel<Msg>,
+    handle: server::Handle,
+    total: u64,
+    packet: usize,
+    sent: Arc<std::sync::atomic::AtomicU64>,
+) {
+    let id = ch.id();
+    let (mut rd, wr) = ch.split();
+    tokio::spawn(async move { while rd.wait().await.is_some() {} });
+    let mut at = 0u64;
+    // Build one buffer covering every packet start modulo the pattern period is not possible (it depends on i>>16), so
+    // build a block per 64 KiB and slice packets out of it.
+    while at < total {
+        let block_len = (total - at).min(64 * 1024);
+        let block: Bytes = (at..at + block_len)
+            .map(pattern_byte)
+            .collect::<Vec<u8>>()
+            .into();
+        let mut off = 0usize;
+        while off < block.len() {
+            let n = packet.min(block.len() - off);
+            if wr.data_bytes(block.slice(off..off + n)).await.is_err() {
+                return;
+            }
+            sent.fetch_add(n as u64, std::sync::atomic::Ordering::SeqCst);
+            off += n;
+        }
+        at += block_len;
+    }
+    let _ = handle.exit_status_request(id, 0).await;
+    let _ = handle.eof(id).await;
+    let _ = handle.close(id).await;
 }
 
 /// `exec_shell`: runs the exec command with the local `/bin/sh -c`, client data → stdin (EOF closes it), stdout →

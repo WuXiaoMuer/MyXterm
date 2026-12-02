@@ -145,9 +145,10 @@ pub struct ConnectConfig {
     pub keepalive: Option<Keepalive>,
     /// Messages russh buffers per channel. Our per-channel pump drains this queue continuously, so it never fills.
     pub channel_buffer: usize,
-    /// Bytes buffered per channel for a consumer that is not reading. When a channel's consumer falls this far behind, that
-    /// **channel** is closed with [`crate::ChannelCloseReason::Overflow`]; the transport and other channels keep running
-    /// (SSH_ENGINE_R1 B1, ADR-0004 "Flow control").
+    /// Memory backstop per channel (queued payload plus bookkeeping). A consumer that stops reading pauses its
+    /// channel's sender through the SSH window ([`crate::channel::WINDOW`]) long before this; only an internal fault
+    /// reaches it, and then that **channel** is closed with [`crate::ChannelCloseReason::Overflow`] (ADR-0004 point 5).
+    /// Must be at least two windows.
     pub channel_byte_cap: usize,
     /// One budget per hop for all public-key offers (agent identities, key files, certificates). Servers count each
     /// refused offer against `MaxAuthTries` (OpenSSH default 6), so the default leaves room for a password or MFA prompt.
@@ -159,6 +160,17 @@ pub struct ConnectConfig {
     /// How the first hop (the nearest jump host, or the target without jumps) is reached: a SOCKS5/HTTP proxy or a
     /// ProxyCommand child. `None` = direct TCP. Later hops always go through the previous hop.
     pub proxy: Option<Proxy>,
+    /// Test only: the window the engine's violation check assumes the peer was given, smaller than the one russh really
+    /// grants, so an honest test server trips the check (FLOW_CONTROL_R1 Q6.10). Also lifts the two-window minimum of
+    /// `channel_byte_cap`.
+    #[cfg(feature = "test-fixture")]
+    #[doc(hidden)]
+    pub test_assumed_window: Option<u32>,
+    /// Benchmark only: russh's upstream receipt-driven window (re-opened on arrival), for before/after numbers. Turns
+    /// the violation check off (the peer then legitimately has more than we credited).
+    #[cfg(feature = "test-fixture")]
+    #[doc(hidden)]
+    pub test_receipt_window: bool,
 }
 
 impl ConnectConfig {
@@ -176,6 +188,10 @@ impl ConnectConfig {
             agent_timeout: Duration::from_secs(5),
             agent_sign_timeout: Duration::from_secs(120),
             proxy: None,
+            #[cfg(feature = "test-fixture")]
+            test_assumed_window: None,
+            #[cfg(feature = "test-fixture")]
+            test_receipt_window: false,
         }
     }
 
@@ -197,8 +213,17 @@ impl ConnectConfig {
         if let Some(p) = &self.proxy {
             p.validate()?;
         }
-        if self.channel_byte_cap < 64 * 1024 {
-            return Err("channel_byte_cap must be at least 64 KiB".into());
+        #[cfg(feature = "test-fixture")]
+        let fixture = self.test_assumed_window.is_some() || self.test_receipt_window;
+        #[cfg(not(feature = "test-fixture"))]
+        let fixture = false;
+        // Below two windows an honest peer could reach the memory cap again (FLOW_CONTROL_R1 M3.4).
+        let min = 2 * crate::channel::WINDOW as usize;
+        if self.channel_byte_cap < min && !fixture {
+            return Err(format!(
+                "channel_byte_cap must be at least {} MiB (two SSH windows)",
+                min / (1024 * 1024)
+            ));
         }
         Ok(())
     }
@@ -242,6 +267,10 @@ mod tests {
         });
         assert!(c.validate().is_err());
         c.keepalive = None;
+        c.channel_byte_cap = 2 * crate::channel::WINDOW as usize - 1;
+        assert!(c.validate().is_err());
+        c.channel_byte_cap = 2 * crate::channel::WINDOW as usize;
+        assert!(c.validate().is_ok());
         c.known_hosts.clear();
         assert!(c.validate().is_err());
     }

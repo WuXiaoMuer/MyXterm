@@ -1,11 +1,9 @@
 # Update signing keys: owner steps
 
-Status 2026-11-28: **no update signing keys exist yet.** `crates/update/keys/release.pub` and `root.pub` hold a
-placeholder comment, so every build says "Updates are not configured for this build (no signing keys yet)" and trusts
-no update data at all. Creating the keys is an **owner decision** (ENGINEERING_RULES §8: signing keys). Nothing here
-costs money.
-
-Design: `docs/architecture/UPDATE_SYSTEM.md` ("Metadata", "Keys", "Release signing").
+Status 2026-12-02: **the owner's keys are in the app.** Root key fingerprint `753A77D291127F54`, release key
+fingerprint `EFF1EAAB9C2FA7DF` (`crates/update/keys/`). Builds from this change on verify `latest.json` against the
+release key; older builds still say "Updates are not configured for this build" and need one manual download.
+The secret keys never enter the repository or CI unless the owner enables `update-sign.yml` (§3).
 
 ## The two keys
 

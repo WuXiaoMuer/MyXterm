@@ -60,6 +60,11 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo nextest run --workspace --locked --no-fail-fast
+      - name: SSH flow-control release gate at full volume (F-COR-1, 128 MiB, 5 s pause)
+        env:
+          MXT_FLOW_TEST_BYTES: "134217728"
+          MXT_FLOW_TEST_PAUSE_MS: "5000"
+        run: cargo nextest run -p myxterm-ssh --locked --no-fail-fast --test flow_control --test credit_alloc
       - name: Secret Service round trip (throw-away gnome-keyring)
         # VAULT-001/101 on Linux for real: a private session bus, gnome-keyring-daemon unlocked with a test password
         # (keyring files under $RUNNER_TEMP), and the opt-in vault tests that store, read and delete named credentials
