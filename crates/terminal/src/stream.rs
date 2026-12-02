@@ -191,7 +191,21 @@ pub(crate) fn start(
     let reader_shared = shared.clone();
     std::thread::Builder::new()
         .name("myxterm-stream-read".into())
-        .spawn(move || reader(spec, term, listener, reader_shared, rx, out))?;
+        .spawn(move || {
+            // The task boundary of this session: a panic anywhere on its reader (the backend's connect or read, the
+            // output tee, a status line) ends this session with a reason. No other session shares anything with
+            // this thread, and none is left looking alive with nobody reading.
+            let (s, l) = (reader_shared.clone(), listener.clone());
+            let run = std::panic::AssertUnwindSafe(|| {
+                reader(spec, term, listener, reader_shared, rx, out);
+            });
+            if std::panic::catch_unwind(run).is_err() {
+                if let Some(control) = s.control.get() {
+                    control.close();
+                }
+                finish(&s, &l, Some(ENGINE_ERROR.to_string()));
+            }
+        })?;
     Ok(Handle { tx, shared })
 }
 
@@ -216,6 +230,9 @@ fn local_line(
     drop(t);
     listener.send_event(Event::Wakeup);
 }
+
+/// The exit reason of a session whose own I/O thread panicked (a bug in MyXterm, not the remote end).
+pub(crate) const ENGINE_ERROR: &str = "terminal engine error (this session's I/O task stopped)";
 
 fn finish(shared: &Shared, listener: &Listener, reason: Option<String>) {
     if let Some(r) = reason {
@@ -281,7 +298,22 @@ fn reader(
         let (s, c, l) = (shared.clone(), control.clone(), listener.clone());
         let spawned = std::thread::Builder::new()
             .name("myxterm-stream-write".into())
-            .spawn(move || write_loop(writer, rx, c, s, l));
+            .spawn(move || {
+                // Same boundary for the writer: a panic in the backend's write closes this stream, and the reader
+                // reports the disconnect with this reason.
+                let (s2, c2, l2) = (s.clone(), c.clone(), l.clone());
+                let run = std::panic::AssertUnwindSafe(|| write_loop(writer, rx, c, s, l));
+                if std::panic::catch_unwind(run).is_err() {
+                    {
+                        let mut slot = s2.exit.lock().unwrap_or_else(|e| e.into_inner());
+                        if slot.is_none() {
+                            *slot = Some(ENGINE_ERROR.to_string());
+                        }
+                    }
+                    c2.close();
+                    l2.send_event(Event::Wakeup);
+                }
+            });
         if let Err(e) = spawned {
             control.close();
             finish(&shared, &listener, Some(e.to_string()));

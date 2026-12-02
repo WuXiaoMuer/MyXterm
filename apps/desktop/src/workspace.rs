@@ -397,6 +397,8 @@ pub struct Workspace {
     /// A problem with the app's own files found at start (damaged preferences, F-SEC-2): its own bar, which later
     /// banners never replace; it stays until dismissed.
     data_notice: Option<String>,
+    /// The last run ended with a panic: where its report is. Its own quiet bar, shown once, until dismissed.
+    crash_notice: Option<std::path::PathBuf>,
     /// A confirmation ("Moved to …"): shown as a toast, never as a banner.
     info: Option<String>,
     toasts: Vec<toasts::Toast>,
@@ -447,6 +449,15 @@ pub struct Workspace {
 }
 
 /// The local shell command for a new local tab, starting in `dir` (home when `None`).
+/// The crash bar's text: what happened, where the report is, and that nothing left this computer.
+fn crash_text(report: &std::path::Path) -> String {
+    format!(
+        "{} closed unexpectedly last time. A report was saved on this computer: {}. Nothing was sent anywhere.",
+        crate::about::NAME,
+        report.display()
+    )
+}
+
 fn local_command(dir: Option<std::path::PathBuf>) -> Command {
     let (program, args, _) = crate::platform::local_shell();
     Command {
@@ -668,6 +679,7 @@ impl Workspace {
             active: 0,
             banner,
             data_notice: settings_notice,
+            crash_notice: crate::CRASH_NOTICE.lock().ok().and_then(|mut n| n.take()),
             info: None,
             toasts: Vec::new(),
             toast_seq: 0,
@@ -732,6 +744,8 @@ impl Workspace {
             ws.upd.apply_at_quit();
             // Remote files staged for the clipboard don't outlive the app (RDP_LAND_R1 C-1).
             crate::rdp_files::sweep_staging();
+            // A normal quit: a crash note left by a panic that was caught after all is withdrawn.
+            myxterm_paths::crash::clean_exit();
             async {}
         });
         // ...nor a run that ended without a clean quit: swept once per start, off the UI thread.
@@ -3909,6 +3923,9 @@ impl Render for Workspace {
                             .when_some(self.banner.clone(), |d, b| {
                                 d.child(self.banner_bar(b, false, cx))
                             })
+                            .when_some(self.crash_notice.clone(), |d, p| {
+                                d.child(self.crash_bar(p, cx))
+                            })
                             .children(self.restore_bar(cx))
                             .children(self.updates_strip(cx))
                             .child(
@@ -5550,6 +5567,50 @@ impl Workspace {
             )
     }
 
+    /// "MyXterm closed unexpectedly" (REG-015): a quiet bar on the start after a crash, with the report's place and
+    /// a button that shows it in the file manager. Nothing is sent anywhere; dismissing it is the end of it.
+    fn crash_bar(&self, report: std::path::PathBuf, cx: &mut Context<Self>) -> impl IntoElement {
+        let text = crash_text(&report);
+        div()
+            .min_h(px(30.0))
+            .py_1()
+            .flex_none()
+            .px_3()
+            .flex()
+            .items_center()
+            .gap_2()
+            .text_size(px(size::UI_SECONDARY))
+            .border_b_1()
+            .border_color(c(color::SEPARATOR))
+            .bg(c(color::SURFACE))
+            .text_color(c(color::TEXT))
+            .child(icon("info", 14.0, color::TEXT_SECONDARY))
+            .child(div().flex_1().min_w_0().child(text))
+            .child(
+                Self::button_kind("crash-show", "", "Show report", ButtonKind::Secondary)
+                    .h(px(22.0))
+                    .on_click(cx.listener(move |_, _, _, cx| cx.reveal_path(&report))),
+            )
+            .child(
+                focusable(div().id("crash-close"))
+                    .size(px(22.0))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(size::R_SM))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(c(color::HOVER)))
+                    .tooltip(crate::files_panel::tip("Dismiss", &[]))
+                    .on_click(cx.listener(|ws, _, window, cx| {
+                        ws.crash_notice = None;
+                        ws.refocus_active(window, cx);
+                        cx.notify();
+                    }))
+                    .child(icon("close", 12.0, color::TEXT_TERTIARY)),
+            )
+    }
+
     /// Asks before quitting when sessions are live (same guard as closing tabs). True: nothing live, go ahead.
     fn request_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let all: Vec<usize> = (0..self.tabs.len()).collect();
@@ -7113,6 +7174,20 @@ fn rdp_opens_in_tab(
 
 #[cfg(test)]
 mod tests {
+    /// REG-015: the note after a crash says where the report is and that nothing was sent; it promises nothing else.
+    #[test]
+    fn the_crash_note_names_the_report_and_says_nothing_was_sent() {
+        let p = std::path::Path::new("/data/logs/crash-reports/crash-20261202T101112Z-1-0.txt");
+        let t = super::crash_text(p);
+        assert!(
+            t.starts_with("MyXterm closed unexpectedly last time."),
+            "{t}"
+        );
+        assert!(t.contains("crash-20261202T101112Z-1-0.txt"));
+        assert!(t.contains("on this computer"));
+        assert!(t.ends_with("Nothing was sent anywhere."));
+    }
+
     #[test]
     fn rdp_open_rule() {
         let never = || -> bool { panic!("system client probed") };

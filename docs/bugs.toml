@@ -108,7 +108,8 @@ test = "myxterm-terminal: osc_filter::tests::*, feed::tests::differential_filter
 id = "REG-015"
 title = "Session isolation"
 expected = "Terminating or crashing one transport leaves other sessions operational."
-status = "not_implemented"
+status = "passing"
+test = "myxterm-terminal: tests/panic_isolation.rs (a panic injected into one session's backend connect, read and write, output tee and output filter, on stream sessions and on Unix local shells: that session reports that it ended, every other session keeps working); myxterm-paths: tests/crash_hook.rs, crash::tests::* (the local crash report). Not covered: a panic on the UI thread still closes the app (it leaves a report and a note for the next start)."
 
 [[regression]]
 id = "REG-016"
