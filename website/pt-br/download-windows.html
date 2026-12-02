@@ -111,11 +111,11 @@
           <thead><tr><th scope="col">Arquivo</th><th scope="col">O que é</th><th scope="col">Escolha se</th></tr></thead>
           <tbody>
             <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.zip</code></td><td>Portátil (.zip): tudo fica na própria pasta; ótimo para pen drives; as senhas salvas ficam no PC. <code>myxterm.exe</code>, um arquivo marcador <code>MyXterm.portable</code>, arquivos de licença e um aviso <code>UNSIGNED.txt</code>. Nada é instalado.</td><td>Você quer experimentar, não tem direitos de administrador ou quer executá-lo de um pendrive ou de uma pasta de ferramentas.</td></tr>
-            <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.msi</code></td><td>Pacote do Windows Installer: instala para todos os usuários em <code>C:\Program Files\MyXterm</code> com um atalho no menu Iniciar e atualiza no lugar.</td><td>Você quer um aplicativo instalado normalmente. Os builds de prévia o incluem desde o <code>preview-3c63417</code> (28/11/2026): instalação por máquina, sem assinatura, como o .zip.</td></tr>
+            <tr><td><code>myxterm-windows-x86_64-&lt;tag&gt;.msi</code></td><td>Pacote do Windows Installer: instala para todos os usuários em <code>C:\Program Files\MyXterm</code> com um atalho no menu Iniciar e atualiza no lugar.</td><td>Você quer um aplicativo instalado normalmente. Todo build de prévia o inclui: instalação por máquina, sem assinatura, como o .zip.</td></tr>
           </tbody>
         </table>
       </div>
-      <p data-i18n="fact">Pacotes para a Microsoft Store e o <code>winget</code> estão planejados para quando os builds forem assinados.</p>
+      <p data-i18n="fact">O nome MyXterm está reservado na Microsoft Store e o workflow de release gera um pacote para a Store, mas ele não foi enviado, então o MyXterm ainda não está na Store. Um pacote <code>winget</code> está planejado para quando os builds forem assinados.</p>
 
       <h2 id="install">Instalação</h2>
       <h3>.zip portátil</h3>
@@ -147,6 +147,7 @@
       <h2 id="data">Onde ficam as configurações e os dados</h2>
       <ul data-i18n="fact">
         <li><strong>Sessões, configurações, túneis e logs de sessão:</strong> a pasta <code>data</code> ao lado do <code>myxterm.exe</code> no .zip portátil; <code>%APPDATA%\MyXterm</code> no .msi (por exemplo <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> e a pasta <code>logs</code>).</li>
+        <li><strong>Hosts SSH confiáveis:</strong> <code>%USERPROFILE%\.ssh\known_hosts</code>, o mesmo arquivo que o cliente OpenSSH usa; o .zip portátil mantém o seu próprio em <code>data\ssh\known_hosts</code>.</li>
         <li><strong>Senhas e outros segredos:</strong> Gerenciador de Credenciais do Windows, como credenciais genéricas chamadas <code>org.myxterm.MyXterm/&lt;id&gt;</code>, guardadas para o seu usuário somente neste computador (elas não acompanham um perfil de domínio móvel). Os nomes nunca contêm nomes de host. Não há alternativa em arquivo.</li>
         <li>O programa em si: a pasta que você descompactou, ou <code>C:\Program Files\MyXterm</code> no caso do .msi.</li>
       </ul>
@@ -177,15 +178,16 @@ cargo run --release -p myxterm-desktop</code></pre>
         <li><strong>Atalhos:</strong> <kbd>Ctrl</kbd>+letra sozinho pertence ao shell, então os atalhos do aplicativo usam <kbd>Ctrl+Shift</kbd>, como no Windows Terminal: <kbd>Ctrl+Shift+T</kbd> nova aba, <kbd>Ctrl+Shift+W</kbd> fechar aba, <kbd>Ctrl+Shift+K</kbd> paleta de comandos, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> copiar e colar (também <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Alt+Shift+=</kbd> dividir, <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd> trocar de aba.</li>
         <li><strong>Shells locais:</strong> PowerShell por padrão; o seletor de shell também lista PowerShell 7 e 5, cmd, Git Bash, MSYS2, Cygwin e distribuições WSL. As abas locais rodam sobre ConPTY.</li>
         <li><strong>SSH:</strong> novas sessões SSH usam o motor SSH integrado por padrão, porque o cliente OpenSSH que vem com o Windows não consegue compartilhar uma conexão entre painéis. O OpenSSH do sistema (de <code>System32</code>) ainda pode ser escolhido por sessão.</li>
-        <li><strong>RDP e VNC:</strong> o MyXterm ainda não incorpora um visualizador de área de trabalho remota. Sessões RDP abrem na Conexão de Área de Trabalho Remota (<code>mstsc.exe</code>) e sessões VNC no TigerVNC, RealVNC, TightVNC ou UltraVNC, se algum estiver instalado. O MyXterm nunca passa uma senha para eles; quem pede é o cliente.</li>
+        <li><strong>RDP e VNC:</strong> as sessões RDP abrem na Conexão de Área de Trabalho Remota (<code>mstsc.exe</code>) e as sessões VNC no TigerVNC, RealVNC, TightVNC ou UltraVNC, se algum estiver instalado. O MyXterm nunca passa uma senha para eles; o cliente pede. RDP dentro de uma aba do MyXterm é experimental e vem desativado (Settings, Remote desktop).</li>
         <li><strong>Segredos:</strong> Gerenciador de Credenciais do Windows (veja <a href="#data">Dados e configurações</a>).</li>
       </ul>
 
       <h2 id="status">Status real no Windows</h2>
-      <p data-i18n="fact">O MyXterm é desenvolvido e usado todos os dias no macOS (Apple silicon). No Windows, em 28/11/2026:</p>
+      <p data-i18n="fact">O MyXterm é desenvolvido e usado todos os dias no macOS (Apple silicon). No Windows, em 2 de dezembro de 2026:</p>
       <ul data-i18n="fact">
         <li>As mudanças no código Rust são compiladas e testadas no CI no Windows (formatação, lints, testes unitários, uma verificação de inicialização).</li>
         <li>Um build de prévia não assinado foi executado manualmente em uma máquina virtual limpa com Windows Server 2022. O primeiro não iniciou (precisava de <code>VCRUNTIME140.dll</code>); depois da correção, a prévia abriu na página Hosts e uma aba local do PowerShell funcionou. O SmartScreen exibiu o aviso, como esperado.</li>
+        <li>Em 30 de novembro, o <code>--self-check</code> do build portátil passou em 7 de 7 verificações nessa máquina, entre elas iniciar o auxiliar de RDP e gravar, ler de volta e excluir uma entrada de teste no Gerenciador de Credenciais (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md">log do lab</a>).</li>
         <li>Ainda não verificados manualmente: SSH e RDP no build para Windows, o instalador .msi (o CI o instala, inicia e desinstala na máquina de build) e desktops com Windows 10 ou 11.</li>
       </ul>
       <p data-i18n="fact">O registro é o APP-102 em <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a>. Se algo quebrar, por favor <a href="https://github.com/adramelech/MyXterm/issues">abra uma issue</a>.</p>
@@ -264,7 +266,7 @@ cargo run --release -p myxterm-desktop</code></pre>
       <p>© 2026 Pavel Stegnii e colaboradores do MyXterm · Licenciado sob <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desenvolvido por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">O MyXterm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Este site usa o Google Analytics, que define cookies, para contar visitas (<a href="/pt-br/privacy#analytics">privacidade e desativação</a>); as páginas de download e de releases também consultam a API pública do GitHub para obter a lista de releases.</p>
       <p>Apple e macOS são marcas registradas da Apple Inc. Windows é uma marca registrada da Microsoft Corporation. Linux é uma marca registrada de Linus Torvalds. Ícones da Apple e do Linux do <a href="https://simpleicons.org/">Simple Icons</a> (CC0); o ícone do Windows é uma janela genérica desenhada para este site.</p>
-      <p class="updated footer-updated">Última atualização: <time datetime="2026-11-28">28/11/2026</time></p>
+      <p class="updated footer-updated">Última atualização: <time datetime="2026-12-02">02/12/2026</time></p>
     </div>
   </footer>
 </body>

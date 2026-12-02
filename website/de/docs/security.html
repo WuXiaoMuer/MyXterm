@@ -76,7 +76,7 @@
 <nav class="on-this-page" aria-label="Auf dieser Seite"><strong>Auf dieser Seite</strong><ul><li><a href="#priorities">Prioritäten</a></li><li><a href="#rules">Entwicklungsregeln</a></li><li><a href="#production">Schutz von Produktionssystemen (Spezifikation)</a></li><li><a href="#today">Heute in der App</a></li><li><a href="#process">Wie geprüft wird</a></li><li><a href="#report">Eine Schwachstelle melden</a></li></ul></nav>
       <h1>Sicherheitsmodell</h1>
       
-      <p data-i18n="fact" class="doc-meta">Quellen: der Entwicklungsleitfaden des Projekts (§&nbsp;2, §&nbsp;3, §&nbsp;5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §&nbsp;3 und §&nbsp;5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> und der <a href="/de/docs/changelog">Changelog</a>, erzeugt bei Commit <code>6fb53aa</code>.</p>
+      <p data-i18n="fact" class="doc-meta">Quellen: der Entwicklungsleitfaden des Projekts (§&nbsp;2, §&nbsp;3, §&nbsp;5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §&nbsp;3 und §&nbsp;5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> und der <a href="/de/docs/changelog">Changelog</a>, erzeugt bei Commit <code>d3c5c87</code>.</p>
       <p data-i18n="fact" class="lede">MyXterm speichert Geheimnisse ausschließlich im Schlüsselbund des Betriebssystems, akzeptiert nie stillschweigend einen geänderten Host-Key, bindet Listener standardmäßig an Loopback und kennzeichnet Produktiv-Hosts in Worten. Es befindet sich im Pre-Alpha-Stadium; ein Sicherheitsaudit durch Menschen oder Dritte hat nicht stattgefunden.</p>
       <p data-i18n="fact" class="callout" role="note">MyXterm ist im Pre-Alpha-Stadium und wurde noch keinem Sicherheitsaudit unterzogen (geplant für Meilenstein M13). Diese Seite trennt die <strong>Regeln</strong>, die jede Funktion einhalten muss, von dem, was <strong>heute in der App</strong> ist. Der Schutz von Produktionssystemen ist als Testsuite spezifiziert, die ein Release freigeben muss; diese Suite ist geplant (<span class="id">SAFE-001</span>), daher sind die heutigen Schutzmaßnahmen nur teilweise umgesetzt.</p>
 
@@ -122,6 +122,12 @@
         <li>Tunnel lauschen standardmäßig auf Loopback; das Binden ans LAN braucht eine ausdrückliche Zustimmung.</li>
         <li>Beim Start von RDP und VNC steht nie ein Passwort in der Befehlszeile.</li>
         <li>Session-Protokolle sind privat (0600), werden nie über einen Link geschrieben, und protokolliert wird nur empfangene Ausgabe.</li>
+        <li>Ein Passwort, das MyXterm sich merken soll, wird erst im Schlüsselbund des Betriebssystems gespeichert, nachdem der Server es akzeptiert hat, und zwar für genau diesen Host, und es wird nie an einen Jump-Host gesendet; PROD-Sessions bekommen nie Zugangsdaten, die für jeden Host gelten.</li>
+        <li>Schreibvorgänge in die Datei der bekannten Hosts wechseln sich über eine separate Sperrdatei ab und sperren die Datei selbst nie, und beim Entfernen eines Hosts wird in einem Schritt eine neue Datei eingesetzt, sodass eine Verbindung, die im selben Moment geöffnet wird, nie eine halb geschriebene Datei liest.</li>
+        <li>Die eingebaute SSH-Engine lehnt Kanäle ab, die der Server öffnet, sofern MyXterm sie nicht angefordert hat. X11-Weiterleitung ist standardmäßig nicht vertrauenswürdig, und die eingebaute Engine prüft bei jeder X-Verbindung ein zufälliges Cookie, bevor diese Ihren X-Server erreicht.</li>
+        <li>Links im Terminal zeigen ihre echte Adresse, bevor sie sich öffnen; Links, deren Text einen anderen Host nennt oder deren Adresse ihren Host verbirgt, brauchen eine Bestätigung, und <code>javascript:</code>-, <code>data:</code>- und ähnliche Links öffnen sich nie.</li>
+        <li>ZMODEM-Übertragungen beginnen erst, nachdem Sie sie angenommen haben (bei PROD mit einem zweiten Klick); empfangene Dateien ersetzen nie eine vorhandene Datei, bekommen nie ein Ausführungsbit und werden als heruntergeladen markiert.</li>
+        <li>Beim Verteilen eines öffentlichen Schlüssels werden die genaue Zeile und das Zielkonto angezeigt, und ein PROD-Tab braucht einen separaten zweiten Klick.</li>
       </ul>
 
       <h2 id="process">Wie geprüft wird</h2>
@@ -181,7 +187,7 @@
       <p>© 2026 Pavel Stegnii und die Mitwirkenden von MyXterm · Lizenziert unter <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Entwickelt von Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
       <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
-      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-11-28">28.11.2026</time></p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-02">02.12.2026</time></p>
     </div>
   </footer>
 </body>

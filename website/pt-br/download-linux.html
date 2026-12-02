@@ -151,6 +151,7 @@ cd myxterm-linux-x86_64-&lt;tag&gt;
       <h2 id="data">Onde ficam as configurações e os dados</h2>
       <ul data-i18n="fact">
         <li><strong>Sessões, configurações, túneis e logs de sessão:</strong> a pasta <code>data</code> ao lado do programa no .tar.gz; caso contrário, <code>$XDG_CONFIG_HOME/myxterm</code>, que é <code>~/.config/myxterm</code> por padrão (por exemplo <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> e a pasta <code>logs</code>).</li>
+        <li><strong>Hosts SSH confiáveis:</strong> <code>~/.ssh/known_hosts</code>, o mesmo arquivo do OpenSSH; o .tar.gz mantém o seu próprio em <code>data/ssh/known_hosts</code>.</li>
         <li><strong>Senhas e outros segredos:</strong> o Secret Service via D-Bus, na coleção padrão, com o rótulo <code>MyXterm credential &lt;id&gt;</code> e o atributo <code>application</code> = <code>org.myxterm.MyXterm</code>. Os rótulos nunca contêm nomes de host ou de usuário. Sem Secret Service (uma máquina headless, sem barramento de sessão), o MyXterm avisa e não salva o segredo; ele nunca recorre a um arquivo.</li>
       </ul>
 
@@ -175,17 +176,17 @@ cargo run --release -p myxterm-desktop</code></pre>
       <ul data-i18n="fact">
         <li><strong>Atalhos:</strong> <kbd>Ctrl</kbd>+letra sozinho pertence ao shell, então os atalhos do aplicativo usam <kbd>Ctrl+Shift</kbd>, como no GNOME Terminal: <kbd>Ctrl+Shift+T</kbd> nova aba, <kbd>Ctrl+Shift+W</kbd> fechar aba, <kbd>Ctrl+Shift+K</kbd> paleta de comandos, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> copiar e colar (também <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd> trocar de aba.</li>
         <li><strong>SSH:</strong> novas sessões SSH usam o OpenSSH do seu sistema por padrão, então o <code>~/.ssh/config</code>, o seu agente e as chaves funcionam como em um terminal. O motor SSH integrado está disponível por sessão.</li>
-        <li><strong>RDP e VNC:</strong> o MyXterm ainda não incorpora um visualizador de área de trabalho remota. Sessões RDP abrem no Remmina, ou no FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) quando o Remmina não está instalado; sessões VNC abrem no <code>vncviewer</code> ou no Remmina. O MyXterm nunca passa uma senha para eles; quem pede é o cliente.</li>
+        <li><strong>RDP e VNC:</strong> as sessões RDP abrem no Remmina, ou no FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) quando o Remmina não está instalado; as sessões VNC abrem no <code>vncviewer</code> ou no Remmina. O MyXterm nunca passa uma senha para eles; o cliente pede. RDP dentro de uma aba do MyXterm é experimental e vem desativado, e por enquanto só o .tar.gz traz o auxiliar de que ele precisa.</li>
         <li><strong>Segredos:</strong> o Secret Service (veja <a href="#data">Dados e configurações</a>).</li>
         <li><strong>Identidade da janela:</strong> o app id <code>org.myxterm.MyXterm</code> é o app_id do Wayland e o WM_CLASS do X11, para regras de janela.</li>
       </ul>
 
       <h2 id="status">Status real no Linux</h2>
-      <p data-i18n="fact">Em 28/11/2026:</p>
+      <p data-i18n="fact">Em 2 de dezembro de 2026:</p>
       <ul data-i18n="fact">
         <li>Todo push para <code>main</code> e todo pull request é compilado e testado no CI no Ubuntu 24.04. O workflow de release gera os quatro pacotes, valida o arquivo desktop e os metadados AppStream, inspeciona o .deb e o .rpm e executa o AppImage com <code>--version</code>.</li>
         <li>Ninguém executou o MyXterm manualmente em um desktop Linux ainda. Wayland vs X11, drivers de GPU e distribuições além do Ubuntu do CI não foram verificados.</li>
-        <li>Desde o <code>preview-3c63417</code> (28/11/2026), os builds de prévia no GitHub Releases incluem o .deb, o .rpm, o AppImage e o .tar.gz, todos sem assinatura; o cartão acima mostra a situação atual.</li>
+        <li>Todo build de prévia no GitHub Releases inclui o .deb, o .rpm, o AppImage e o .tar.gz, todos sem assinatura; o cartão acima sempre oferece o mais recente.</li>
       </ul>
       <p data-i18n="fact">Relatos de máquinas Linux reais são muito bem-vindos: por favor <a href="https://github.com/adramelech/MyXterm/issues">abra uma issue</a>.</p>
 
@@ -264,7 +265,7 @@ cargo run --release -p myxterm-desktop</code></pre>
       <p>© 2026 Pavel Stegnii e colaboradores do MyXterm · Licenciado sob <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desenvolvido por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">O MyXterm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Este site usa o Google Analytics, que define cookies, para contar visitas (<a href="/pt-br/privacy#analytics">privacidade e desativação</a>); as páginas de download e de releases também consultam a API pública do GitHub para obter a lista de releases.</p>
       <p>Apple e macOS são marcas registradas da Apple Inc. Windows é uma marca registrada da Microsoft Corporation. Linux é uma marca registrada de Linus Torvalds. Ícones da Apple e do Linux do <a href="https://simpleicons.org/">Simple Icons</a> (CC0); o ícone do Windows é uma janela genérica desenhada para este site.</p>
-      <p class="updated footer-updated">Última atualização: <time datetime="2026-11-28">28/11/2026</time></p>
+      <p class="updated footer-updated">Última atualização: <time datetime="2026-12-02">02/12/2026</time></p>
     </div>
   </footer>
 </body>

@@ -845,7 +845,7 @@ impl FilesPanel {
     fn is_prod(&self) -> bool {
         self.environment
             .as_deref()
-            .is_some_and(|e| matches!(e.to_lowercase().as_str(), "prod" | "production"))
+            .is_some_and(myxterm_sessions::is_prod_env)
     }
 
     /// The card that owns the keyboard: a pending delete or chmod first, then the oldest conflict.

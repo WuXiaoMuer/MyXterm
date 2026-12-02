@@ -230,7 +230,7 @@ pub(crate) fn risky_changes(old: &Entry, new: &Entry, is_new: bool) -> Vec<Strin
     let is_prod = |e: &Entry| {
         e.environment
             .as_deref()
-            .is_some_and(|v| v.eq_ignore_ascii_case("prod"))
+            .is_some_and(myxterm_sessions::is_prod_env)
     };
     if is_new || !is_prod(old) {
         return Vec::new();

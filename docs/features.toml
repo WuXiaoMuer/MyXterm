@@ -1365,8 +1365,8 @@ id = "WS-001"
 name = "Workspaces: save/restore layouts with cold tabs, switch, templates"
 area = "workspaces"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M07 T7.3; DES-001 R2 §2g"
 acceptance = '''
@@ -1377,7 +1377,7 @@ acceptance = '''
 Regression requirements: REG-024, REG-049
 '''
 wave = 2
-notes = "ARCH-001 (2026-11-27): narrowed. v1.0: workspace save/restore. P1: templates"
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: workspace save/restore. P1: templates | 2026-12-02 (branch feature/workspaces, review WORKSPACES_R1): done = named workspaces in workspaces.toml (tabs, splits, layout, focused pane, renamed titles, active tab, local folders; session references only, versioned, read-only when newer or over a cap, fsync+rename), Workspaces page (open/rename/duplicate/delete, save as template), palette rows, Save workspace / Workspaces in Tools, cold tabs (nothing connects on restore or focus; PROD, startup commands, unsaved hosts and missing sessions never connect in bulk; deleted-session placeholder), restore last session (off by default, own file, deleted when turned off), connect queue (4 at a time, pause on a failed sign-in), templates (sessions only). Not yet: switching that parks live tabs (increment 2, R1 S1), windows and monitor placement (REG-049), tunnel groups, Files/sidebar state, export/import, layout presets, restore timing (acceptance 2), GPUI-level tests; UI not verified on screen."
 
 [[feature]]
 id = "SAFE-001"
@@ -2192,12 +2192,17 @@ id = "SESS-102"
 name = "Open all sessions of a folder/tag/selection at once (confirmation above N, staggered connect)"
 area = "sessions"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#1_2"
+acceptance = '''
+1. A folder's "Open all", a multi-selection's "Open N selected" and Enter on a multi-selection open every session (sub-folders included, each once, already-open ones counted not duplicated) as tabs at once, asking first above 10 and opening at most 50. [all]
+2. Connecting is staggered: at most four sign-ins at a time; a failed sign-in pauses the rest; PROD, startup-command, unsaved and missing sessions open without connecting. [all]
+3. A setting opens them without connecting (cold tabs). Open by tag is a separate increment. [all]
+'''
 wave = 2
-notes = "MobaXterm right-click folder launches many sessions (docs §1.2, 4.0). | ARCH-001 (2026-11-27): promoted to P0 (daily MobaXterm habit; cheap with cold tabs)"
+notes = "MobaXterm right-click folder launches many sessions (docs §1.2, 4.0). | ARCH-001 (2026-11-27): promoted to P0 (daily MobaXterm habit; cheap with cold tabs) | 2026-12-02 (feature/workspaces): folder Open all and multi-selection (menu 'Open N selected', Enter) open all tabs at once, ask above 10, cap 50, connect four at a time through the queue (pause on a failed sign-in); PROD always opens cold; setting to open without connecting. Not yet: open by tag; UI not verified on screen."
 
 [[feature]]
 id = "SESS-103"

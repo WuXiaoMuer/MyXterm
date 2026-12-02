@@ -52,6 +52,17 @@ pub struct Settings {
     /// a tab when no system client is installed and the helper is. A session's own "Open in" choice wins over this.
     #[serde(default)]
     pub rdp_in_tab: bool,
+    /// Workspaces (WS-001): reopen the tabs of the last run as cold tabs (nothing connects). Off by default; turning it
+    /// off deletes `last-session.toml`.
+    #[serde(default)]
+    pub restore_last_session: bool,
+    /// Restored and bulk-opened cold tabs that are eligible (no PROD, no startup command, saved sessions only) connect
+    /// by themselves, a few at a time. Off by default; PROD never connects by itself.
+    #[serde(default)]
+    pub connect_restored: bool,
+    /// "Open all" / "Open selected" (SESS-102) open cold tabs instead of connecting. Off by default.
+    #[serde(default)]
+    pub open_many_cold: bool,
 }
 
 /// Session log format (see `myxterm_sessionlog::Format`).
@@ -246,6 +257,9 @@ impl Default for Settings {
             collapsed_folders: None,
             lock_arrangement: false,
             rdp_in_tab: false,
+            restore_last_session: false,
+            connect_restored: false,
+            open_many_cold: false,
         }
     }
 }

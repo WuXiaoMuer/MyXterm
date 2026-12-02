@@ -80,6 +80,9 @@
         <li>Nutzen Sie das OpenSSH Ihres Systems (Ihre <code>~/.ssh/config</code>, Ihr Agent und Ihre Schlüssel funktionieren wie in einem Terminal) oder die eingebaute SSH-Engine mit Anmeldung direkt im Bereich: Passwort, keyboard-interactive und MFA, Schlüssel, Agent.</li>
         <li>Host-Key-Karte mit dem Fingerprint beim ersten Verbinden; ein geänderter Host-Key führt zum harten Abbruch.</li>
         <li>Jump-Hosts (ProxyJump-Ketten), als Hop-Kette auf den Host-Karten und in der Statusleiste angezeigt.</li>
+        <li>SOCKS5-, HTTP-CONNECT- und Proxy-Command-Proxys vor dem ersten Hop.</li>
+        <li>X11-Weiterleitung, standardmäßig nicht vertrauenswürdig; MyXterm findet XQuartz auf dem Mac und Xorg oder XWayland unter Linux.</li>
+        <li>Ein Tab für SSH-Schlüssel: Ed25519-, ECDSA- oder RSA-Schlüssel erzeugen, die Schlüssel des Agents ansehen, bekannte Hosts aufräumen und einen öffentlichen Schlüssel auf einen Host verteilen.</li>
         <li>Nach einem Abbruch im selben Bereich neu verbinden, der Scrollback bleibt erhalten.</li>
         <li>Ein Speicher für gespeicherte Sessions, ausgelegt für mehr als 10.000 Hosts, mit Ordnern, Umgebungen (PROD, Staging, Lab), Favoriten, Suche und Import aus <code>~/.ssh/config</code>, PuTTY, SecureCRT und MobaXterm (Royal&nbsp;TS geplant).</li>
       </ul>
@@ -89,14 +92,16 @@
         <li>Das Files-Dock öffnet sich in SSH-Tabs über dieselbe Verbindung: keine zweite Anmeldung, und es zeigt immer den Host, an den es gebunden ist.</li>
         <li>Ein Commander mit zwei Bereichen (dieser Computer und der Server) mit Tastenbelegung wie im Total Commander.</li>
         <li>Verifizierte Übertragungen: eine temporäre Datei, atomares Umbenennen und eine optionale SHA-256-Prüfung, bevor eine Übertragung als abgeschlossen gilt; eine vorhandene Datei wird nie stillschweigend überschrieben.</li>
+        <li>SCP für Router und Appliances ohne SFTP sowie ZMODEM (<code>sz</code>, <code>rz</code>) in SSH-, Telnet- und seriellen Terminals.</li>
       </ul>
 
       <h2 id="more">Terminal und Werkzeuge</h2>
       <ul data-i18n="fact">
         <li>GPU-gerendertes Terminal mit Tabs und geteilten Bereichen, Ihre eigenen Shells (zsh, bash, fish, nushell, pwsh), Suche im Scrollback und ein Einfügeschutz.</li>
+        <li>Session-Logging pro Session, Ausgabe in eine Datei speichern (Save output), Links im Terminal, die ihre echte Adresse zeigen, und Befehlsmarken zum Springen zwischen Prompts.</li>
         <li>SSH-Tunnel (lokal, remote, SOCKS), die standardmäßig auf Loopback lauschen.</li>
         <li>Serielle Konsolen mit Herstellervorgaben für Netzwerkgeräte, Telnet (als unverschlüsselt markiert) und mosh.</li>
-        <li>RDP- und VNC-Sessions öffnen sich im Client des Systems (unter Linux: Remmina, FreeRDP oder <code>vncviewer</code>).</li>
+        <li>RDP- und VNC-Sessions öffnen sich im Client des Systems (unter Linux: Remmina, FreeRDP oder <code>vncviewer</code>); RDP in einem MyXterm-Tab ist experimentell und standardmäßig aus.</li>
         <li>Netzwerk-Werkzeugkasten: Ping, Traceroute, DNS-Abfrage, TCP-Port-Prüfung, Wake-on-LAN.</li>
       </ul>
       <p>Sie bauen ein großes Inventar auf? Lesen Sie, <a href="/de/docs/guides/manage-many-ssh-sessions">wie Sie Hunderte SSH- und RDP-Sessions verwalten</a>, oder für Router und Switches <a href="/de/docs/guides/network-engineer-ssh-serial-telnet">SSH, seriell und Telnet für Netzwerkingenieure</a>.</p>
@@ -158,7 +163,7 @@
       <p>© 2026 Pavel Stegnii und die Mitwirkenden von MyXterm · Lizenziert unter <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Entwickelt von Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
       <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
-      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-01">01.12.2026</time></p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-02">02.12.2026</time></p>
     </div>
   </footer>
 </body>

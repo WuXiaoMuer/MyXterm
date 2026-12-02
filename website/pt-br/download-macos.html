@@ -142,6 +142,7 @@
       <h2 id="data">Onde ficam as configurações e os dados</h2>
       <ul data-i18n="fact">
         <li><strong>Sessões, configurações, túneis e logs de sessão:</strong> <code>~/Library/Application Support/MyXterm</code> (por exemplo <code>sessions.toml</code>, <code>settings.toml</code>, <code>tunnels.toml</code> e a pasta <code>logs</code>).</li>
+        <li><strong>Hosts SSH confiáveis:</strong> <code>~/.ssh/known_hosts</code>, o mesmo arquivo do OpenSSH.</li>
         <li><strong>Senhas e outros segredos:</strong> o seu chaveiro de login, como senhas genéricas com o rótulo <code>MyXterm credential &lt;id&gt;</code>. Elas não são sincronizadas com as Chaves do iCloud, e os rótulos nunca contêm nomes de host ou de usuário. Não há alternativa em arquivo.</li>
         <li>Como os builds não são assinados, o macOS pode perguntar se um build novo do MyXterm pode usar os itens de chaveiro existentes. Escolha <strong>Sempre Permitir</strong> apenas para um build em que você confia.</li>
       </ul>
@@ -167,16 +168,17 @@ cargo run --release -p myxterm-desktop</code></pre>
         <li><strong>Atalhos:</strong> <kbd>⌘</kbd>, como nos outros aplicativos do Mac: <kbd>⌘T</kbd> nova aba, <kbd>⌘W</kbd> fechar aba, <kbd>⌘K</kbd> paleta de comandos, <kbd>⌘C</kbd> / <kbd>⌘V</kbd> copiar e colar, <kbd>⌘D</kbd> dividir, <kbd>⌘1</kbd>…<kbd>⌘9</kbd> trocar de aba. As teclas <kbd>Ctrl</kbd> vão para o shell. Há uma barra de menus nativa.</li>
         <li><strong>SSH:</strong> novas sessões SSH usam o OpenSSH do seu sistema por padrão, então o seu <code>~/.ssh/config</code>, o agente e as chaves funcionam como no Terminal. O motor SSH integrado está disponível por sessão.</li>
         <li>O <strong>mosh</strong> do Homebrew ou do MacPorts é encontrado mesmo quando o aplicativo é iniciado pelo Finder com um <code>PATH</code> mínimo.</li>
-        <li><strong>RDP e VNC:</strong> o MyXterm ainda não incorpora um visualizador de área de trabalho remota. Sessões RDP abrem no Windows App da Microsoft (ou no antigo Microsoft Remote Desktop), ou no FreeRDP do Homebrew quando nenhum dos dois está instalado; sessões VNC abrem no Compartilhamento de Tela ou no seu aplicativo VNC padrão. O MyXterm nunca passa uma senha para eles; quem pede é o cliente.</li>
+        <li><strong>RDP e VNC:</strong> as sessões RDP abrem no Windows App da Microsoft (ou no antigo Microsoft Remote Desktop), ou no FreeRDP do Homebrew quando nenhum dos dois está instalado; as sessões VNC abrem no Compartilhamento de Tela ou no seu app VNC padrão. O MyXterm nunca passa uma senha para eles; o cliente pede. RDP dentro de uma aba do MyXterm é experimental e vem desativado (Settings, Remote desktop).</li>
         <li><strong>Segredos:</strong> o Keychain do macOS (veja <a href="#data">Dados e configurações</a>).</li>
       </ul>
 
       <h2 id="status">Status real no macOS</h2>
-      <p data-i18n="fact">Em 28/11/2026:</p>
+      <p data-i18n="fact">Em 2 de dezembro de 2026:</p>
       <ul data-i18n="fact">
         <li>O MyXterm é desenvolvido e usado todos os dias em um Mac com Apple silicon e macOS 26, compilado a partir do código-fonte.</li>
         <li>O CI o compila e testa no macOS (Apple silicon). O workflow de release gera o .dmg e o .zip, monta o .dmg e inicia o aplicativo a partir dele com <code>--version</code>.</li>
-        <li>Não verificados: Macs com Intel, versões do macOS anteriores à 26 e a instalação manual de um .dmg baixado em um Mac limpo.</li>
+        <li>Em 30 de novembro, uma prévia baixada em um segundo Mac foi recusada como <q>danificada</q>. Desde então o app tem assinatura ad hoc e o build falha se a assinatura não for verificada, então um download passa pela etapa habitual de Abrir Mesmo Assim (<a href="/pt-br/articles/macos-app-is-damaged">o que aconteceu</a>). Esse diálogo ainda não foi visto na tela com um novo download.</li>
+        <li>Não verificados: Macs com Intel e versões do macOS anteriores à 26.</li>
       </ul>
       <p data-i18n="fact">Se algo quebrar, por favor <a href="https://github.com/adramelech/MyXterm/issues">abra uma issue</a>.</p>
 
@@ -255,7 +257,7 @@ cargo run --release -p myxterm-desktop</code></pre>
       <p>© 2026 Pavel Stegnii e colaboradores do MyXterm · Licenciado sob <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desenvolvido por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">O MyXterm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Este site usa o Google Analytics, que define cookies, para contar visitas (<a href="/pt-br/privacy#analytics">privacidade e desativação</a>); as páginas de download e de releases também consultam a API pública do GitHub para obter a lista de releases.</p>
       <p>Apple e macOS são marcas registradas da Apple Inc. Windows é uma marca registrada da Microsoft Corporation. Linux é uma marca registrada de Linus Torvalds. Ícones da Apple e do Linux do <a href="https://simpleicons.org/">Simple Icons</a> (CC0); o ícone do Windows é uma janela genérica desenhada para este site.</p>
-      <p class="updated footer-updated">Última atualização: <time datetime="2026-11-28">28/11/2026</time></p>
+      <p class="updated footer-updated">Última atualização: <time datetime="2026-12-02">02/12/2026</time></p>
     </div>
   </footer>
 </body>
