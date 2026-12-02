@@ -8,6 +8,7 @@ use crate::links::LinkTable;
 use crate::marks::Marks;
 use crate::osc_filter::{FilterStats, Mark, OscFilter, Sink};
 use alacritty_terminal::event::EventListener;
+use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::term::Term;
 use alacritty_terminal::vte::ansi::{Processor, StdSyncHandler};
 use std::sync::Arc;
@@ -69,6 +70,7 @@ impl Feeder {
         if self.parser.sync_bytes_count() == 0 {
             self.marks.end_chunk(term);
         }
+        clamp_display_offset(term);
     }
 
     /// Forgets a half-received OSC (before MyXterm writes its own status line into the stream).
@@ -79,6 +81,7 @@ impl Feeder {
     /// Parses bytes MyXterm itself wrote (status lines), bypassing the filter.
     pub fn advance_raw<T: EventListener>(&mut self, term: &mut Term<T>, bytes: &[u8]) {
         self.parser.advance(term, bytes);
+        clamp_display_offset(term);
     }
 
     /// Bytes held back by an open synchronized update (DEC 2026).
@@ -98,6 +101,7 @@ impl Feeder {
                 self.parser.stop_sync(term);
                 self.marks.begin_chunk(term, 0);
                 self.marks.end_chunk(term);
+                clamp_display_offset(term);
                 true
             }
             _ => false,
@@ -109,6 +113,17 @@ impl Feeder {
     }
 }
 
+/// alacritty 0.26 lets the display offset grow past the scrollback: while the view is scrolled back, a scroll region
+/// that doesn't start at the top row scrolling up (`ESC[10;20r` then `ESC[S` or line feeds at its bottom) adds to the
+/// offset without adding history (`Grid::scroll_up`). Indexing the view then panics, so remote output could crash a
+/// frame. Scrolling by 0 clamps the offset to the history (and damages the screen when it moves).
+pub(crate) fn clamp_display_offset<T: EventListener>(term: &mut Term<T>) {
+    let grid = term.grid();
+    if grid.display_offset() > grid.history_size() {
+        term.scroll_display(alacritty_terminal::grid::Scroll::Delta(0));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,7 +132,6 @@ mod tests {
     use crate::marks::{self, ExitStatus, RowMark};
     use crate::osc_filter::valid_uri;
     use alacritty_terminal::event::VoidListener;
-    use alacritty_terminal::grid::Dimensions;
     use alacritty_terminal::index::{Column, Line, Point};
     use alacritty_terminal::term::Config;
 
@@ -166,6 +180,36 @@ mod tests {
     /// bash: PS1 carries A and B, PS0 carries C, PROMPT_COMMAND sends D.
     fn bash_cmd(cmd: &str, out: &str, rc: i32) -> String {
         format!("\x1b]133;A\x07$ \x1b]133;B\x07{cmd}\r\n\x1b]133;C\x07{out}\x1b]133;D;{rc}\x07")
+    }
+
+    #[test]
+    fn a_scroll_region_scrolling_while_scrolled_back_never_leaves_the_view_past_the_history() {
+        use alacritty_terminal::grid::Scroll;
+        let mut t = term(20, 10, 100);
+        let mut f = feeder();
+        f.feed(&mut t, "line\r\n".repeat(14).as_bytes());
+        t.scroll_display(Scroll::Top);
+        let history = t.grid().history_size();
+        assert_eq!(t.grid().display_offset(), history);
+        // Upstream behaviour (alacritty 0.26), parsed without the feeder: region rows 3..10 scrolled up 5 times
+        // adds 5 to the offset but no history, and reading the view would then index outside the grid.
+        let mut raw = term(20, 10, 100);
+        let mut p: Processor<StdSyncHandler> = Processor::new();
+        p.advance(&mut raw, "line\r\n".repeat(14).as_bytes());
+        raw.scroll_display(Scroll::Top);
+        p.advance(&mut raw, b"\x1b[3;10r\x1b[5S\x1b[r");
+        assert!(
+            raw.grid().display_offset() > raw.grid().history_size(),
+            "alacritty no longer lets the offset pass the history: clamp_display_offset may be unneeded"
+        );
+        // Through the feeder it is clamped.
+        f.feed(&mut t, b"\x1b[3;10r\x1b[5S\x1b[r");
+        assert!(t.grid().display_offset() <= t.grid().history_size());
+        // The whole view can be read.
+        let offset = t.grid().display_offset() as i32;
+        for row in 0..10 {
+            let _ = &t.grid()[Line(row - offset)];
+        }
     }
 
     #[test]

@@ -854,7 +854,8 @@ impl Session {
     /// Visible screen as styled lines, resolved against `palette`. While a find is active, its matches near the view are
     /// painted with `palette.search_match` and the current one with `palette.search_current` (selection wins over both).
     pub fn snapshot(&self, palette: &Palette) -> Snapshot {
-        let t = self.term.lock();
+        let mut t = self.term.lock();
+        feed::clamp_display_offset(&mut t);
         let mut find_slot = self.find.lock().unwrap_or_else(|e| e.into_inner());
         let find = find_slot.as_mut().map(|f| {
             f.refresh_visible(&t);
@@ -1214,7 +1215,8 @@ fn viewport_point(t: &Term<Listener>, col: u16, row: u16) -> Point {
         Column(usize::from(col).min(max_col)),
     );
     let line = Line(i32::try_from(vp.line).unwrap_or(0) - i32::try_from(offset).unwrap_or(0));
-    Point::new(line, vp.column)
+    // Never above the oldest line, even if output pushed the offset past the history (see feed::clamp_display_offset).
+    Point::new(line.max(t.topmost_line()), vp.column)
 }
 
 #[cfg(all(test, unix))]
