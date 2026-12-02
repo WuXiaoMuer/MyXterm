@@ -1,6 +1,4 @@
-# MyXterm release public key (minisign). NOT CONFIGURED YET.
-#
-# The owner generates the release and root keys offline and replaces this comment with the two lines of the
-# release key's `.pub` file ("untrusted comment: minisign public key …" and the "RW…" key line).
-# Until then this build trusts no update data and says "Updates are not configured for this build".
-# Steps: docs/release/UPDATE_KEYS.md
+# MyXterm release public key (minisign). Signs latest.json of each release.
+# Fingerprint: EFF1EAAB9C2FA7DF. Steps: docs/release/UPDATE_KEYS.md
+untrusted comment: minisign public key EFF1EAAB9C2FA7DF
+RWTfpy+cq+rx75yttyAN9+Fz4z0uFzb5X9aNAOcT3qKVlXsWBWfN5kwc
