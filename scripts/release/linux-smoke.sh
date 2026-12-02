@@ -10,7 +10,8 @@
 # installs what a desktop has (X server, Mesa software drivers, the libraries the package documents as needed) with
 # apt, then runs the program as an unprivileged user with its own HOME. For `tar` and `appimage` it deliberately does
 # NOT install libxkbcommon-x11-0 / libxcb-xkb1: a stock Ubuntu desktop has neither, so the package's own copies are
-# what gets loaded. `--version` is no substitute for this test: it exits before the X11 keyboard code runs.
+# what gets loaded. `--version` and `--self-check` (run first) are no substitute for the window: they exit before the
+# X11 keyboard code runs.
 #
 # Environment: SMOKE_WAIT (seconds to wait for the window, default 60), SMOKE_HOLD (seconds it must stay up after
 # the window appeared, default 5), SMOKE_GDB=1 (after a crash, run once more under gdb and print the backtrace),
@@ -88,6 +89,9 @@ run_as_user() {
     XDG_RUNTIME_DIR="$work/run" LANG=C.UTF-8 "$@"
 }
 install -d -o smoke -g smoke -m 700 "$work/run"
+
+echo "== --self-check (no window: paths, helpers, config folders)"
+run_as_user "$exe" --self-check || { echo "linux-smoke: FAIL: --self-check" >&2; exit 1; }
 
 log="$work/app.log"
 run_as_user "$exe" > "$log" 2>&1 &
