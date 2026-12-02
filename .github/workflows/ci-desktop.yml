@@ -12,9 +12,10 @@ on:
   push:
     branches: [main, "ci/**"]
     paths: ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml", ".github/workflows/ci-desktop.yml"]
+  # No path filter on pull requests: the `desktop-gate` job below must always report, because it is the required
+  # check. The `changes` job decides whether the macOS/Windows jobs are needed for this PR.
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths: ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml", ".github/workflows/ci-desktop.yml"]
   workflow_dispatch:
 
 permissions:
@@ -35,10 +36,32 @@ defaults:
     shell: bash
 
 jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    outputs:
+      rust: ${{ steps.diff.outputs.rust }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Rust or Cargo files changed?
+        id: diff
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then echo "rust=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          base=${{ github.event.pull_request.base.sha }}
+          head=${{ github.event.pull_request.head.sha }}
+          if git diff --name-only "$base...$head" | grep -E '\.rs$|(^|/)Cargo\.(toml|lock)$|^rust-toolchain\.toml$|^\.github/workflows/ci-desktop\.yml$' >/dev/null; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+          fi
+
   desktop:
     name: ${{ matrix.os }}
+    needs: changes
     # Adding a label re-runs only for `full-ci` (packages); other labels change nothing here.
-    if: github.event.action != 'labeled' || github.event.label.name == 'full-ci'
+    if: needs.changes.outputs.rust == 'true' && (github.event.action != 'labeled' || github.event.label.name == 'full-ci')
     strategy:
       fail-fast: false
       matrix:
@@ -155,3 +178,17 @@ jobs:
           archive: false
           retention-days: 7
           if-no-files-found: error
+
+  # The one required check: passes when the macOS/Windows jobs passed, or were not needed (no Rust or Cargo change);
+  # fails if either failed or was cancelled.
+  desktop-gate:
+    name: desktop-gate
+    needs: [changes, desktop]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Result
+        run: |
+          echo "changes=${{ needs.changes.result }} rust=${{ needs.changes.outputs.rust }} desktop=${{ needs.desktop.result }}"
+          [[ "${{ needs.changes.result }}" == success ]] || exit 1
+          case "${{ needs.desktop.result }}" in success|skipped) exit 0 ;; *) exit 1 ;; esac
