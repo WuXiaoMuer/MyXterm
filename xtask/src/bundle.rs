@@ -1,7 +1,8 @@
 //! `cargo xtask bundle-macos [--fast]`: builds the binary and wraps it in `target/<profile>/MyXterm.app`.
 //! `release` = shipping build (fat LTO, 1 CGU, ~75 s after any change); `fast` = everyday build (no LTO, 16 CGUs,
 //! incremental, ~2 s after a one-file change).
-//! Identity values mirror docs/PROJECT_INFO.md. Unsigned until a Developer ID exists (owner gate).
+//! Identity values mirror docs/PROJECT_INFO.md. Ad-hoc signed here; release CI re-signs with the Developer ID and
+//! notarizes when its secrets exist (scripts/release/macos-sign.sh, docs/release/SIGNING.md).
 
 use std::path::Path;
 use std::process::Command;
@@ -52,6 +53,14 @@ pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
         info_plist(&version, &commit),
     )
     .map_err(|e| e.to_string())?;
+    // MYXTERM_SKIP_ADHOC_SIGN=1: release CI signs with the Developer ID right after this (it would re-sign with
+    // --force anyway; skipping just avoids a signature that is thrown away).
+    if std::env::var("MYXTERM_SKIP_ADHOC_SIGN").is_ok_and(|v| v == "1") {
+        return Ok(format!(
+            "built {} ({version}, {commit}, {profile}); NOT signed (MYXTERM_SKIP_ADHOC_SIGN=1: Developer ID signing follows)",
+            app.display()
+        ));
+    }
     adhoc_sign(&app, &macos.join("myxterm-rdp-engine"))?;
     Ok(format!(
         "built {} ({version}, {commit}, {profile}); ad-hoc signed, not notarized",
@@ -59,7 +68,7 @@ pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
     ))
 }
 
-/// Ad-hoc signs the bundle (no Developer ID yet) and checks the result. Without it only the linker's signature on
+/// Ad-hoc signs the bundle (the fallback when no Developer ID is configured) and checks the result. Without it only the linker's signature on
 /// the executable exists, the resources are not sealed, and macOS calls a downloaded (quarantined) copy "damaged"
 /// with no Open Anyway (seen 2026-11-30 on a second Mac). Ad-hoc signed, Gatekeeper shows its normal "can't be
 /// verified" prompt and Privacy & Security offers Open Anyway. Nested code first, then the bundle (no `--deep`).

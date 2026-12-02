@@ -18,7 +18,7 @@ Usage: cargo xtask <command>
 Commands:
   status            Validate docs/features.toml + docs/bugs.toml and regenerate the numbers in docs/PROJECT_STATUS.md
   status --check    Validate and fail (exit 1) if PROJECT_STATUS.md is out of date (for CI)
-  bundle-macos      Build target/release/MyXterm.app (shipping build: fat LTO, slow, unsigned)
+  bundle-macos      Build target/release/MyXterm.app (shipping build: fat LTO, slow, ad-hoc signed)
   bundle-macos --fast
                     Build target/fast/MyXterm.app (everyday build: seconds after a change)
   run               bundle-macos --fast, then open the app

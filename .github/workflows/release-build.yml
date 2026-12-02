@@ -17,7 +17,10 @@
 # job is tested before it merges): a cold fat-LTO build is slow. A pull-request run is a lighter rehearsal: Windows
 # only, the `release` profile without LTO and with 16 codegen units (same target/release paths, so every packaging step
 # is the one a release runs), no latest.json, its .msix named pr-… and kept 7 days; a newer push cancels it.
-# Everything is UNSIGNED (no Developer ID / Authenticode certificate / GPG key yet: owner gate). A v* tag push ends in a
+# Everything is UNSIGNED (no Authenticode certificate / GPG key yet: owner gate), except macOS once its Developer ID
+# secrets exist: the macOS job then uses the `macos-signing` environment (main and v* tags only), signs MyXterm.app and
+# the .dmg with the Developer ID, notarizes and staples both (scripts/release/macos-sign.sh, docs/release/SIGNING.md);
+# without them it stays ad-hoc signed, as before, with a notice. A v* tag push ends in a
 # DRAFT pre-release (private until the owner publishes it); a push to main a public `preview-<short sha>` pre-release;
 # a manual run only uploads workflow artifacts.
 # <tag> above is `preview-<short sha>` on a push to main, so the files are named after the preview they belong to.
@@ -85,7 +88,11 @@ jobs:
       matrix:
         include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"windows-latest","label":"windows-x86_64"}]' || '[{"os":"ubuntu-24.04","label":"linux-x86_64"},{"os":"macos-15","label":"macos-arm64"},{"os":"windows-latest","label":"windows-x86_64"}]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    # macOS signing secrets live only in the `macos-signing` environment, restricted to main and v* tags
+    # (docs/release/SIGNING.md). Only the macOS job of a push or manual run on main or a v* tag asks for it; every other
+    # run (pull requests, other branches) gets no environment and no secrets, so it builds the ad-hoc signed app.
+    environment: ${{ (matrix.os == 'macos-15' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) && 'macos-signing' || '' }}
+    timeout-minutes: 120   # 90 for the build; notarization (two submissions) usually takes minutes, rarely more
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: GPUI Linux system dependencies
@@ -206,12 +213,60 @@ jobs:
               echo "::error::$b needs glibc $need; the Linux packages promise 2.34 (RHEL 9, Debian 12, Ubuntu 22.04)"; exit 1
             fi
           done
+      # ---------- macOS: Developer ID signing and notarization (job `build`, steps "macos-sign") ----------
+      # Signing turns on when the Developer ID secrets are there; with none of them the app stays ad-hoc signed (a
+      # notice says so). Some but not all of them is a configuration error and fails the job. Only "is it set" reaches
+      # this step, never a value.
+      - name: "macos-sign: configured?"
+        if: runner.os == 'macOS'
+        env:
+          HAVE_P12: ${{ secrets.MACOS_CERT_P12_BASE64 != '' }}
+          HAVE_P12_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD != '' }}
+          HAVE_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID != '' }}
+          HAVE_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID != '' }}
+          HAVE_ASC_KEY_P8: ${{ secrets.ASC_KEY_P8_BASE64 != '' }}
+          HAVE_TEAM_ID: ${{ vars.APPLE_TEAM_ID != '' }}
+        run: |
+          have=0; missing=()
+          for v in HAVE_P12 HAVE_P12_PASSWORD HAVE_ASC_KEY_ID HAVE_ASC_ISSUER_ID HAVE_ASC_KEY_P8 HAVE_TEAM_ID; do
+            if [[ "${!v}" == true ]]; then have=$((have + 1)); else missing+=("${v#HAVE_}"); fi
+          done
+          if (( have == 0 )); then
+            echo "::notice::macOS Developer ID signing is not configured here (no macos-signing secrets): MyXterm.app stays ad-hoc signed and is not notarized"
+            echo "MACOS_SIGNING=0" >> "$GITHUB_ENV"
+          elif (( have < 6 )); then
+            echo "::error::macOS signing is partly configured; missing: ${missing[*]} (docs/release/SIGNING.md)"; exit 1
+          else
+            echo "macOS Developer ID signing and notarization: on"
+            echo "MACOS_SIGNING=1" >> "$GITHUB_ENV"
+          fi
       - name: Build MyXterm.app (release profile)
         if: runner.os == 'macOS'
         run: |
           cargo build --release -p myxterm-desktop --locked
+          # The Developer ID signature replaces the ad-hoc one, so don't make one that is thrown away.
+          if [[ "$MACOS_SIGNING" == 1 ]]; then export MYXTERM_SKIP_ADHOC_SIGN=1; fi
           cargo xtask bundle-macos
-      - name: Launch smoke check and archive (unsigned)
+      # Nested code first (myxterm-rdp-engine, any dylib), then the bundle: hardened runtime, secure timestamp, the
+      # identity by its hash from a temporary keychain, no entitlements (none needed, see the script). Then the app is
+      # notarized on its own and stapled, so the .zip and the copy inside the .dmg both carry their ticket.
+      - name: "macos-sign: sign, notarize and staple MyXterm.app"
+        if: runner.os == 'macOS' && env.MACOS_SIGNING == '1'
+        timeout-minutes: 40
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          scripts/release/macos-sign.sh keychain-setup
+          scripts/release/macos-sign.sh sign-app target/release/MyXterm.app
+          scripts/release/macos-sign.sh notarize target/release/MyXterm.app
+          scripts/release/macos-sign.sh staple target/release/MyXterm.app
+          scripts/release/macos-sign.sh verify-app target/release/MyXterm.app
+      - name: Launch smoke check and archive
         run: |
           mkdir "$PKG_DIR"
           note="MyXterm ${MYXTERM_VERSION} (${MYXTERM_COMMIT}, ${{ matrix.label }}, release profile). UNSIGNED: not code-signed or notarized yet; check the file against SHA256SUMS."
@@ -219,7 +274,11 @@ jobs:
             macOS)
               target/release/MyXterm.app/Contents/MacOS/MyXterm --version
               ditto target/release/MyXterm.app "$PKG_DIR/MyXterm.app"
-              echo "$note Gatekeeper: right-click MyXterm.app > Open." > "$PKG_DIR/UNSIGNED.txt"
+              if [[ "$MACOS_SIGNING" == 1 ]]; then
+                echo "MyXterm ${MYXTERM_VERSION} (${MYXTERM_COMMIT}, ${{ matrix.label }}, release profile). Signed with the Developer ID of Pavel Stegnii and notarized by Apple; check the file against SHA256SUMS." > "$PKG_DIR/README.txt"
+              else
+                echo "$note Gatekeeper: right-click MyXterm.app > Open." > "$PKG_DIR/UNSIGNED.txt"
+              fi
               ditto -c -k --keepParent "$PKG_DIR" "$PKG_DIR.zip"
               echo "PKG=$PKG_DIR.zip" >> "$GITHUB_ENV" ;;
             Windows)
@@ -401,21 +460,36 @@ jobs:
           '
 
       # ---------- macOS: .dmg ----------
-      - name: .dmg (unsigned)
+      # Signed builds: the .dmg (holding the already stapled app) is signed, notarized and stapled too, then checked by
+      # Gatekeeper, and the mounted copy of the app is checked again. Nothing changes the .dmg after this step, so
+      # SHA256SUMS and latest.json (both made from the uploaded artifact) hash the final, stapled file.
+      - name: .dmg
         if: runner.os == 'macOS'
+        timeout-minutes: 40
+        env:
+          ASC_KEY_ID: ${{ env.MACOS_SIGNING == '1' && secrets.ASC_KEY_ID || '' }}
+          ASC_ISSUER_ID: ${{ env.MACOS_SIGNING == '1' && secrets.ASC_ISSUER_ID || '' }}
+          ASC_KEY_P8_BASE64: ${{ env.MACOS_SIGNING == '1' && secrets.ASC_KEY_P8_BASE64 || '' }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
         run: |
           dmg="myxterm-macos-arm64-${PKG_TAG}.dmg"
           stage="$RUNNER_TEMP/dmg-stage"
           mkdir "$stage"
           ditto target/release/MyXterm.app "$stage/MyXterm.app"
           ln -s /Applications "$stage/Applications"
-          cp "$PKG_DIR/UNSIGNED.txt" "$stage/"
+          cp "$PKG_DIR"/*.txt "$stage/"
           # hdiutil sometimes fails with "Resource busy" on hosted runners: retry a few times.
           for attempt in 1 2 3 4; do
             hdiutil create -volname MyXterm -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$dmg" && break
             echo "hdiutil create failed (attempt $attempt)"; sleep 10
           done
           test -f "$dmg"
+          if [[ "$MACOS_SIGNING" == 1 ]]; then
+            scripts/release/macos-sign.sh sign-dmg "$dmg"
+            scripts/release/macos-sign.sh notarize "$dmg"
+            scripts/release/macos-sign.sh staple "$dmg"
+            scripts/release/macos-sign.sh verify-dmg "$dmg"
+          fi
           mnt="$RUNNER_TEMP/dmg-mount"
           mkdir "$mnt"
           hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$dmg"
@@ -425,8 +499,17 @@ jobs:
           echo "--- --version from inside the mounted dmg"
           "$mnt/MyXterm.app/Contents/MacOS/MyXterm" --version
           plutil -p "$mnt/MyXterm.app/Contents/Info.plist" | grep -E 'Version|Identifier'
+          if [[ "$MACOS_SIGNING" == 1 ]]; then
+            scripts/release/macos-sign.sh verify-app "$mnt/MyXterm.app"
+          else
+            codesign --verify --deep --strict --verbose=2 "$mnt/MyXterm.app"   # the ad-hoc seal is intact
+          fi
           hdiutil detach "$mnt"
+          shasum -a 256 "$dmg"
           echo "PKG_DMG=$dmg" >> "$GITHUB_ENV"
+      - name: "macos-sign: delete the signing keychain and key files"
+        if: always() && runner.os == 'macOS'
+        run: scripts/release/macos-sign.sh cleanup
 
       # ---------- Windows: .msi ----------
       # WiX Toolset 3.14 is preinstalled on windows-latest (free, MS-RL; nothing is downloaded here). docs/release/WINDOWS_INSTALLER.md.
