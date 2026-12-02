@@ -295,8 +295,9 @@ pub struct SnapshotLine {
     pub runs: Vec<Run>,
     /// OSC 133 marks on this row (TERM-010): prompt row, recorded exit status.
     pub mark: RowMark,
-    /// Version of this row's content ([`Session::snapshot_into`]): the same `version` means the same text, runs and mark,
-    /// so a renderer may keep what it drew for it. Unique across sessions; 0 = never filled.
+    /// Version of this row's content ([`Session::snapshot_into`]): within one [`Snapshot`], the same `version` means
+    /// the same text, runs and mark, so a renderer may keep what it drew for it (per snapshot: two snapshots resolved
+    /// with different palettes share versions but not colours). Never reused by another session; 0 = never filled.
     pub version: u64,
 }
 
@@ -1024,6 +1025,7 @@ impl Session {
         let rows = t.screen_lines();
         let cols = t.columns();
         if fs.row_gen.len() != rows || fs.cols != cols {
+            // One shared version for now; every row is suspect, so each gets its own below.
             fs.row_gen.clear();
             fs.row_gen.resize(rows, next_gen());
             fs.cols = cols;

@@ -35,7 +35,7 @@ impl Rng {
 
 fn piece(r: &mut Rng, cols: u16, rows: u16) -> String {
     let words = ["alpha", "beta ", "gamma", "δέλτα", "x", "  ", "README.md"];
-    match r.below(26) {
+    match r.below(31) {
         0..=5 => (0..1 + r.below(4))
             .map(|_| words[r.below(words.len() as u64) as usize])
             .collect(),
@@ -91,7 +91,26 @@ fn piece(r: &mut Rng, cols: u16, rows: u16) -> String {
             r.below(3)
         ),
         24 => "\x07".into(),
-        _ => "\x1b[7mrev\x1b[27m\x1b[2mdim\x1b[22m".into(),
+        25 => "\x1b[7mrev\x1b[27m\x1b[2mdim\x1b[22m".into(),
+        // Zero-width characters (combining accent, variation selector, zero-width joiner) are pushed onto the previous
+        // cell without damage of their own; then a cursor move away (R2 S2).
+        26 => {
+            let zw = ["e\u{301}", "\u{2764}\u{fe0f}", "a\u{200d}", "\u{301}"][r.below(4) as usize];
+            let mv = [
+                "\x1b[A", "\x1b[B", "\x1b[C", "\x1b[D", "\r", "\x08", "\t", "",
+            ][r.below(8) as usize];
+            format!("{zw}{mv}")
+        }
+        27 => ["\x1b7", "\x1b8", "\t\t", "\x08\x08x"][r.below(4) as usize].into(),
+        // Colour changes: OSC 4 / 104 / 10 / 11, if the filter passes them.
+        28 => match r.below(4) {
+            0 => format!("\x1b]4;{};rgb:12/34/56\x07", r.below(16)),
+            1 => "\x1b]104\x07".into(),
+            2 => "\x1b]10;rgb:aa/bb/cc\x07".into(),
+            _ => "\x1b]11;rgb:01/02/03\x07".into(),
+        },
+        29 => "\x1b[38;5;1mred\x1b[39m\x1b[49m".into(),
+        _ => "\x1b[2;5H\x1b[1K\x1b[3X".into(),
     }
 }
 
@@ -242,12 +261,21 @@ fn run(seed: u64, steps: usize) {
         if r.chance(45) {
             a.frame(&m, &palettes[palette], &format!("{ctx} (A)"));
         }
+        // B draws in another palette than A (versions are per snapshot, R2 S3).
         if r.chance(12) {
-            b.frame(&m, &palettes[palette], &format!("{ctx} (B)"));
+            b.frame(
+                &m,
+                &palettes[(palette + 1) % palettes.len()],
+                &format!("{ctx} (B)"),
+            );
         }
     }
     a.frame(&m, &palettes[palette], &format!("seed {seed} end (A)"));
-    b.frame(&m, &palettes[palette], &format!("seed {seed} end (B)"));
+    b.frame(
+        &m,
+        &palettes[(palette + 1) % palettes.len()],
+        &format!("seed {seed} end (B)"),
+    );
 }
 
 #[test]

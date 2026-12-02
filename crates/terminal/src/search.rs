@@ -287,7 +287,9 @@ impl Session {
         } else if newest_first.is_empty() {
             None
         } else {
-            let offset = i32::try_from(t.grid().display_offset()).unwrap_or(0);
+            // Never past the history (see feed::clamp_display_offset).
+            let offset = t.grid().display_offset().min(t.grid().history_size());
+            let offset = i32::try_from(offset).unwrap_or(0);
             let rows = i32::try_from(t.screen_lines()).unwrap_or(1);
             let view_bottom = Point::new(Line(rows - 1 - offset), t.last_column());
             t.search_next(&mut regex, view_bottom, Direction::Left, Side::Left, None)

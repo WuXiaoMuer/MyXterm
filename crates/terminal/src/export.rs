@@ -102,7 +102,10 @@ pub fn capture<T>(term: &FairMutex<Term<T>>, scope: Scope, palette: &Palette) ->
                 screen - 1,
             ),
             Scope::Screen => {
-                let off = i32::try_from(t.grid().display_offset()).unwrap_or(0);
+                // Never past the history (see feed::clamp_display_offset; sessions without our feeder aren't clamped
+                // until their next frame).
+                let off = t.grid().display_offset().min(t.grid().history_size());
+                let off = i32::try_from(off).unwrap_or(0);
                 (-off, screen - 1 - off)
             }
         };

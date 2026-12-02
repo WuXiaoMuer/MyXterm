@@ -8,7 +8,8 @@
 use crate::SnapshotLine;
 
 /// Per-row cache, keyed by row version and by a frame-wide `K` (everything else the value depends on: font, size,
-/// colours, highlighting). A different `K` drops every row.
+/// colours, highlighting). A different `K` drops every row. One cache per [`crate::Snapshot`]: versions mean "same
+/// content" only within one snapshot.
 #[derive(Debug)]
 pub struct RowCache<K, T> {
     key: Option<K>,
