@@ -61,6 +61,11 @@ New pipe messages (proposal):
   `initiate_file_copy`. Remote `FileContentsRequest` (SIZE / RANGE) → `NeedChunk` → the app reads exactly that range
   (≤ 1 MiB per request, re-checks the file is still the same size/mtime, no following symlinks out of what was
   offered) → `FileChunk`. The strip shows "3 files ready to paste in the remote window (Ctrl+V)" and progress.
+  A request for more than 1 MiB is answered with 1 MiB (a short read, which the server continues from); four
+  requests are with the app at once and up to 64 more wait their turn. Every refusal reaches the app as
+  `ServeRefused` (not offered any more, out of range, too many at once, read timed out) and the strip names the
+  file and the reason; a copy that gets no request for 45 s says it stopped. Leaving the tab while the remote is
+  reading withdraws the offer only when that copy ends (RC1, BUG-016).
 - **Remote → local**: on a FormatList with FileGroupDescriptorW the helper fetches the file list (metadata only) and
   sends `RemoteFiles`. Nothing is downloaded automatically. The strip shows "Remote clipboard: 3 files, 12 MB ·
   Save…". Save → folder picker (default Downloads) → the app requests chunks sequentially (1 MiB), writes to

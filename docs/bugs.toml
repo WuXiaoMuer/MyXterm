@@ -2298,3 +2298,21 @@ verification = "confirmed"
 severity = "low"
 status = "fixed"
 regression = "REG-075"
+
+[[regression]]
+id = "REG-078"
+title = "Files of every size offered to the remote arrive whole, with progress, or fail with a reason"
+expected = "A local file put on the remote clipboard is served whatever piece size the server asks for (a request over 1 MiB gets a 1 MiB short answer it continues from) and however many pieces it asks for at once (four with the app, 64 more queued, beyond that a reported refusal); the copy matches byte for byte at 31 B, 1 MiB and 16,873,216 B. The tab shows progress while the remote reads and says which file failed and why (no longer offered, out of range, too many requests, local read timed out or failed, offer expired, the remote stopped asking for 45 s). Leaving the tab during a copy withdraws the offer only when that copy ends."
+status = "implemented"
+test = "myxterm-rdp-engine: clipboard::tests::offered_files_of_every_size_arrive_whole_whatever_the_server_asks_for, server_requests_are_capped_answered_once_and_refused_at_the_deadline, offers_are_all_or_nothing_and_requests_are_served_for_their_own_generation; myxterm-desktop: rdp_files::tests::a_copy_to_the_remote_shows_progress_and_its_end_at_every_size, each_failure_of_a_copy_to_the_remote_says_why; myxterm-rdp: proto round trip, proto::tests::an_unknown_refusal_is_malformed"
+
+[[bug]]
+id = "BUG-016"
+title = "A 16 MB file offered over the RDP clipboard never arrived on Windows and no error appeared (a 31-byte file worked)"
+source = "RC1 manual testing (additional finding: large RDP file transfer did not complete or report an error)"
+report_date = "2026-12-02"
+affected_version = "0.1.0-rc.1"
+verification = "unverified"
+severity = "high"
+status = "fixed"
+regression = "REG-078"

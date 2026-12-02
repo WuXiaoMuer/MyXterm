@@ -23,7 +23,7 @@
 //! - **Resize**: a settled pane size (debounced) asks the server over Display Control; servers without it are scaled
 //!   to fit, aspect kept.
 
-use crate::rdp_files::{Download, Next, Offer, OfferedFile};
+use crate::rdp_files::{Download, Next, Offer, OfferedFile, Sending};
 use crate::secure_input::SecureInput;
 use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
@@ -679,6 +679,12 @@ pub struct RdpView {
     offer_notice: Option<String>,
     /// Server file requests being read now.
     serving: usize,
+    /// Focus left the pane while the remote was reading the offer: it is withdrawn once that copy ends (finished,
+    /// failed or stalled), not in the middle of it (RC1: a large copy cut off by leaving the pane, silently).
+    withdraw_after_copy: bool,
+    /// Says so when a started copy to the remote gets no request for [`crate::rdp_files::SEND_STALL`]; replaced on
+    /// every piece, dropped when the copy ends (only armed while a copy is under way: no idle timer).
+    send_watch: Option<Task<()>>,
     /// An input-method composition in progress (pre-edit text; nothing of it is sent until committed).
     marked: Option<String>,
     /// A message for this pane outside the remote's pixels ("Remember" saved / failed), until dismissed or the
@@ -826,6 +832,8 @@ impl RdpView {
             offers: 0,
             offer_notice: None,
             serving: 0,
+            withdraw_after_copy: false,
+            send_watch: None,
             marked: None,
             notice: None,
             outbox: Outbox::default(),
@@ -948,8 +956,13 @@ impl RdpView {
     fn release_keyboard(&mut self, cx: &mut Context<Self>) {
         // Focus left the pane: a PROD first press doesn't stay armed (UI_SPEC §5).
         self.armed = None;
-        // Files offered to the remote don't stay there once you leave the tab, unless it is reading them (R1 B5).
-        if self.serving == 0 {
+        // Files offered to the remote don't stay there once you leave the tab, unless it is reading them (R1 B5):
+        // then they go when that copy ends.
+        let copying =
+            self.serving > 0 || self.offer.as_ref().is_some_and(|o| o.sending.in_progress());
+        if copying {
+            self.withdraw_after_copy = true;
+        } else {
             self.withdraw_offer();
         }
         // A composition in progress is abandoned with the keyboard.
@@ -1462,10 +1475,14 @@ impl RdpView {
             return;
         }
         self.offers = self.offers.wrapping_add(1);
+        self.withdraw_after_copy = false;
+        self.send_watch = None;
+        let sending = Sending::new(&files);
         let offer = Offer {
             generation: self.offers,
             files,
             since: Instant::now(),
+            sending,
         };
         self.send(&[Command::OfferFiles {
             generation: offer.generation,
@@ -1489,6 +1506,8 @@ impl RdpView {
 
     /// Takes the files off the remote clipboard.
     fn withdraw_offer(&mut self) {
+        self.withdraw_after_copy = false;
+        self.send_watch = None;
         if self.offer.take().is_some() {
             self.send(&[Command::WithdrawFiles]);
         }
@@ -1509,7 +1528,8 @@ impl RdpView {
         }
     }
 
-    /// The server reads an offered file: checked against the offer, read on a background task (R1 B11).
+    /// The server reads an offered file: checked against the offer, read on a background task (R1 B11). Each piece
+    /// sent moves the progress notice; a piece that can't be read is a specific error, never silence.
     fn serve_chunk(
         &mut self,
         generation: u32,
@@ -1519,11 +1539,16 @@ impl RdpView {
         len: u32,
         cx: &mut Context<Self>,
     ) {
-        if self
+        let expired = self
             .offer
             .as_ref()
-            .is_some_and(|o| o.since.elapsed() > crate::rdp_files::OFFER_LIFETIME)
-        {
+            .is_some_and(|o| o.since.elapsed() > crate::rdp_files::OFFER_LIFETIME);
+        let name = self
+            .offer
+            .as_ref()
+            .filter(|o| o.generation == generation)
+            .map(|o| o.sending.name(index).to_string());
+        if expired {
             self.withdraw_offer();
         }
         let reader = self
@@ -1532,18 +1557,104 @@ impl RdpView {
             .and_then(|o| o.reader(generation, index, offset, len));
         let Some(r) = reader else {
             self.send(&[Command::FileChunk { stream, data: None }]);
+            if let Some(name) = name {
+                self.send_failed(crate::rdp_files::read_failed_text(&name, expired), cx);
+            }
             return;
         };
         self.serving += 1;
         let task = cx.background_spawn(async move { r.read() });
         cx.spawn(async move |this, cx| {
             let data = task.await;
-            let _ = this.update(cx, |v, _| {
+            let _ = this.update(cx, |v, cx| {
                 v.serving = v.serving.saturating_sub(1);
+                let ok = data.is_some();
                 v.send(&[Command::FileChunk { stream, data }]);
+                if ok {
+                    v.sent_piece(generation, index, offset, len, cx);
+                } else if let Some(name) = name {
+                    v.send_failed(crate::rdp_files::read_failed_text(&name, false), cx);
+                }
             });
         })
         .detach();
+    }
+
+    /// A piece of offered file `index` went to the remote: progress, the stall watch, and a deferred withdrawal
+    /// once the copy is done.
+    fn sent_piece(
+        &mut self,
+        generation: u32,
+        index: u32,
+        offset: u64,
+        len: u32,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(o) = self.offer.as_mut().filter(|o| o.generation == generation) else {
+            return;
+        };
+        o.sending.served(index, offset, len);
+        let copying = o.sending.in_progress();
+        if let Some(text) = o.sending.text() {
+            self.offer_notice = Some(text.clone());
+            self.notice = Some((text, false));
+        }
+        if copying {
+            let at = o.sending.totals();
+            self.send_watch = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(crate::rdp_files::SEND_STALL)
+                    .await;
+                let _ = this.update(cx, |v, cx| {
+                    let stalled = v.offer.as_ref().filter(|o| {
+                        o.generation == generation
+                            && o.sending.in_progress()
+                            && o.sending.totals() == at
+                    });
+                    if let Some(o) = stalled {
+                        let text = o.sending.stalled_text();
+                        v.send_failed(text, cx);
+                    }
+                });
+            }));
+        } else {
+            self.send_watch = None;
+            if self.withdraw_after_copy && self.serving == 0 {
+                // Withdrawing clears the offer's own notice; the "Copied" line stays as a plain notice.
+                let done = self.notice.clone();
+                self.withdraw_offer();
+                self.notice = done;
+            }
+        }
+        cx.notify();
+    }
+
+    /// A copy to the remote failed: says why (an error notice that outlives the offer), stops the stall watch, and
+    /// carries out a withdrawal that waited for the copy.
+    fn send_failed(&mut self, text: String, cx: &mut Context<Self>) {
+        self.send_watch = None;
+        if self.withdraw_after_copy {
+            self.withdraw_offer();
+        }
+        self.offer_notice = None;
+        self.notice = Some((text, true));
+        cx.notify();
+    }
+
+    /// The helper refused the server a piece of an offered file (see [`Event::ServeRefused`]).
+    fn serve_refused(
+        &mut self,
+        generation: u32,
+        index: u32,
+        why: myxterm_rdp::proto::ServeRefusal,
+        cx: &mut Context<Self>,
+    ) {
+        let name = self
+            .offer
+            .as_ref()
+            .filter(|o| o.generation == generation)
+            .map(|o| o.sending.name(index).to_string());
+        self.send_failed(crate::rdp_files::refusal_text(why, name.as_deref()), cx);
     }
 
     fn copy_remote(&mut self, text: String, cx: &mut Context<Self>) {
@@ -1556,6 +1667,7 @@ impl RdpView {
         window.focus(&self.focus, cx);
         if matches!(self.phase, Phase::Connected) && !self.captured {
             self.captured = true;
+            self.withdraw_after_copy = false;
             self.keyboard.begin_capture();
             self.offer_clipboard(false, cx);
             cx.notify();
@@ -2188,6 +2300,11 @@ impl RdpView {
                     offset,
                     len,
                 }) => self.serve_chunk(generation, stream, index, offset, len, cx),
+                Update::Event(Event::ServeRefused {
+                    generation,
+                    index,
+                    why,
+                }) => self.serve_refused(generation, index, why, cx),
                 Update::Event(Event::RemoteTextTooLarge) => {
                     self.notice = Some((
                         "The remote copied more than 1 MB of text: it wasn't transferred.".into(),
