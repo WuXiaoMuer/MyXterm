@@ -40,7 +40,7 @@
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Alternatives", "item": "https://myxterm.org/alternatives"}, {"@type": "ListItem", "position": 3, "name": "Remote Desktop Manager alternative", "item": "https://myxterm.org/remote-desktop-manager-alternative"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is MyXterm a free alternative to Remote Desktop Manager?", "acceptedAnswer": {"@type": "Answer", "text": "For SSH, SFTP, Telnet and serial work by one person, it can be: MyXterm is free and open source with no editions. It has no team sharing, no embedded RDP and far fewer protocols, and it is pre-alpha."}}, {"@type": "Question", "name": "Can MyXterm import from Remote Desktop Manager?", "acceptedAnswer": {"@type": "Answer", "text": "Not yet. An RDM importer is planned, together with mRemoteNG and SuperPuTTY. SSH config, MobaXterm, PuTTY and SecureCRT imports work today."}}, {"@type": "Question", "name": "Does MyXterm share connections with a team?", "acceptedAnswer": {"@type": "Answer", "text": "No. MyXterm has no shared vault or server. Read-only linked session sources over HTTPS or SFTP are planned."}}, {"@type": "Question", "name": "Where does MyXterm keep passwords?", "acceptedAnswer": {"@type": "Answer", "text": "Only in the OS keychain: macOS Keychain, Windows Credential Manager or the Linux Secret Service. A credential can instead be fetched at connect time from 1Password, Bitwarden or KeePassXC through their command-line tools, except on Windows for now."}}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is MyXterm a free alternative to Remote Desktop Manager?", "acceptedAnswer": {"@type": "Answer", "text": "For SSH, SFTP, Telnet and serial work by one person, it can be: MyXterm is free and open source with no editions. It has no team sharing and far fewer protocols, its embedded RDP is an experimental tab, and it is pre-alpha."}}, {"@type": "Question", "name": "Can MyXterm import from Remote Desktop Manager?", "acceptedAnswer": {"@type": "Answer", "text": "Not yet. An RDM importer is planned, together with mRemoteNG and SuperPuTTY. SSH config, MobaXterm, PuTTY and SecureCRT imports work today."}}, {"@type": "Question", "name": "Does MyXterm share connections with a team?", "acceptedAnswer": {"@type": "Answer", "text": "No. MyXterm has no shared vault or server. Read-only linked session sources over HTTPS or SFTP are planned."}}, {"@type": "Question", "name": "Where does MyXterm keep passwords?", "acceptedAnswer": {"@type": "Answer", "text": "Only in the OS keychain: macOS Keychain, Windows Credential Manager or the Linux Secret Service. A credential can instead be fetched at connect time from 1Password, Bitwarden or KeePassXC through their command-line tools, except on Windows for now."}}]}</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -93,7 +93,7 @@
       <ul data-i18n="fact">
         <li><strong>You share connections and privileged passwords across a team</strong>, with access controls. MyXterm has no sharing.</li>
         <li><strong>You need breadth</strong>: many protocols, ticketing or identity-provider integrations, privileged-access features.</li>
-        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>Remote desktop is central.</strong> MyXterm doesn't embed RDP or VNC yet; an experimental RDP tab, off by default, is in the preview builds.</li>
+        <li data-status-of="PROTO-003=partial PROTO-004=planned"><strong>Remote desktop is central.</strong> MyXterm doesn't embed VNC yet, and its RDP tab is experimental and off by default.</li>
         <li><strong>You use the mobile apps.</strong> MyXterm is desktop-only.</li>
       </ul>
 
@@ -109,7 +109,7 @@
       <h2 id="behind">Where MyXterm is behind today</h2>
       <ul data-i18n="fact">
         <li><strong>Teams:</strong> no shared repository, no permissions, no audit trail for a team. A local, append-only audit log of app actions is <span class="st st-planned">planned</span> <span class="id">SAFE-102</span>.</li>
-        <li data-status-of="PROTO-003=planned PROTO-004=planned"><strong>Remote desktop:</strong> embedded RDP and VNC <span class="st st-planned">planned</span> <span class="id">PROTO-003</span> <span class="id">PROTO-004</span>.</li>
+        <li data-status-of="PROTO-003=partial PROTO-004=planned"><strong>Remote desktop:</strong> embedded RDP is an experimental tab, off by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>.</li>
         <li><strong>Breadth:</strong> a handful of protocols against RDM's list; no integrations with ticketing or identity providers.</li>
         <li><strong>Managed deployment:</strong> OS-native managed configuration <span class="st st-planned">planned</span> <span class="id">ENT-001</span>; policy file <span class="st st-planned">planned</span> <span class="id">POL-001</span>.</li>
         <li><strong>Maturity:</strong> pre-alpha, unsigned builds, no third-party security audit.</li>
@@ -126,7 +126,7 @@
       <h2 id="faq">FAQ</h2>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-rdm-1">
         <h3 id="faq-rdm-1">Is MyXterm a free alternative to Remote Desktop Manager?</h3>
-        <p data-status-of="PROTO-003=planned">For SSH, SFTP, Telnet and serial work by one person, it can be: MyXterm is free and open source with no editions. It has no team sharing, no embedded RDP and far fewer protocols, and it is pre-alpha.</p>
+        <p data-status-of="PROTO-003=partial">For SSH, SFTP, Telnet and serial work by one person, it can be: MyXterm is free and open source with no editions. It has no team sharing and far fewer protocols, its embedded RDP is an experimental tab, and it is pre-alpha.</p>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-rdm-2">
         <h3 id="faq-rdm-2">Can MyXterm import from Remote Desktop Manager?</h3>

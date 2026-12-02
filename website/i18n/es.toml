@@ -2983,11 +2983,11 @@ fact = true
 src = "MyXterm is not there yet if"
 tgt = "MyXterm todavía no es la opción si"
 
-[segments.9c3c72b817cd]
+[segments.2affe835d89d]
 pages = ["mobaxterm-alternative"]
 fact = true
-src = "you need a built-in X server (MyXterm forwards X11 to the one on your system, such as XQuartz, Xorg or VcXsrv), or embedded RDP/VNC, macros, plugins or embedded network servers: in MyXterm those are planned, not built"
-tgt = "se necesita un servidor X integrado (MyXterm reenvía X11 al del sistema, como XQuartz, Xorg o VcXsrv), o RDP/VNC integrado, macros, plugins o servidores de red integrados: en MyXterm están previstos, no implementados"
+src = "you need a built-in X server (MyXterm forwards X11 to the one on your system, such as XQuartz, Xorg or VcXsrv), or embedded VNC, macros, plugins or embedded network servers: in MyXterm those are planned, not built, and embedded RDP is an experimental tab, off by default"
+tgt = "necesita un servidor X integrado (MyXterm reenvía X11 al de su sistema, como XQuartz, Xorg o VcXsrv), o VNC integrado, macros, plugins o servidores de red integrados: en MyXterm están previstos, no construidos, y el RDP integrado es una pestaña experimental, desactivada por defecto"
 
 [segments.1bb3a83a94ba]
 pages = ["mobaxterm-alternative"]
@@ -3031,7 +3031,7 @@ src = "MobaXterm (per Mobatek, 2026-11-27)"
 tgt = "MobaXterm (según Mobatek, 27/11/2026)"
 
 [segments.245d27be8562]
-pages = ["mobaxterm-alternative", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/network-engineer-ssh-serial-telnet"]
+pages = ["mobaxterm-alternative", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager"]
 fact = true
 src = "MyXterm"
 tgt = "MyXterm"
@@ -3073,7 +3073,7 @@ src = "Free for everyone, forever. One edition, no caps, no license keys, no acc
 tgt = "Gratuito para todos, para siempre. Una sola edición, sin límites, sin claves de licencia, sin cuenta"
 
 [segments.f3ec8e880a46]
-pages = ["mobaxterm-alternative", "tabby-alternative"]
+pages = ["mobaxterm-alternative", "tabby-alternative", "articles/what-is-a-connection-manager"]
 fact = true
 src = "Licence"
 tgt = "Licencia"
@@ -3560,7 +3560,7 @@ src = "SSH clients and connection managers compared"
 tgt = "Clientes SSH y gestores de conexiones comparados"
 
 [segments.2e53bdcd0740]
-pages = ["termius-securecrt-alternative", "alternatives"]
+pages = ["termius-securecrt-alternative", "alternatives", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager"]
 fact = true
 src = "Tool"
 tgt = "Herramienta"
@@ -3791,11 +3791,11 @@ fact = true
 src = "<strong>No mobile apps and no sync.</strong> Termius, Royal TS and Remote Desktop Manager list iOS and Android apps; MyXterm is desktop-only and has no sync between devices or shared team vault."
 tgt = "<strong>Sin aplicaciones móviles ni sincronización.</strong> Termius, Royal TS y Remote Desktop Manager ofrecen aplicaciones para iOS y Android; MyXterm es solo de escritorio y no tiene sincronización entre dispositivos ni almacén compartido para equipos."
 
-[segments.a30673da52d1]
+[segments.e90ba07802c3]
 pages = ["termius-securecrt-alternative"]
 fact = true
-src = "<strong>Remote desktop.</strong> RDP and VNC sessions live in the same tree but open in the system client (Windows App or Remote Desktop Connection, Remmina, FreeRDP, Screen Sharing). An embedded viewer is planned."
-tgt = "<strong>Escritorio remoto.</strong> Las sesiones RDP y VNC están en el mismo árbol, pero se abren en el cliente del sistema (Windows App o Conexión a Escritorio remoto, Remmina, FreeRDP, Compartir Pantalla). Hay previsto un visor integrado."
+src = "<strong>Remote desktop.</strong> RDP and VNC sessions live in the same tree but open in the system client by default (Windows App or Remote Desktop Connection, Remmina, FreeRDP, Screen Sharing). An embedded RDP tab is experimental and off by default; an embedded VNC viewer is planned."
+tgt = "<strong>Escritorio remoto.</strong> Las sesiones RDP y VNC están en el mismo árbol, pero por defecto se abren en el cliente del sistema (Windows App o Conexión a Escritorio remoto, Remmina, FreeRDP, Compartir Pantalla). Una pestaña RDP integrada es experimental y está desactivada por defecto; un visor VNC integrado está previsto."
 
 [segments.ff56b05cae05]
 pages = ["termius-securecrt-alternative"]
@@ -3879,11 +3879,11 @@ fact = true
 src = "Does MyXterm replace Royal TS or Remote Desktop Manager?"
 tgt = "¿Sustituye MyXterm a Royal TS o a Remote Desktop Manager?"
 
-[segments.c4dee16951fe]
+[segments.816c4f9def9a]
 pages = ["termius-securecrt-alternative"]
 fact = true
-src = "Not yet for remote-desktop-heavy work. MyXterm keeps RDP and VNC sessions in the same tree, but opens them in the system client; an embedded viewer is planned. It has no team sharing. Royal TS import is planned."
-tgt = "Todavía no para un trabajo centrado en el escritorio remoto. MyXterm guarda las sesiones RDP y VNC en el mismo árbol, pero las abre en el cliente del sistema; hay previsto un visor integrado. No permite compartir con un equipo. La importación desde Royal TS está prevista."
+src = "Not yet for remote-desktop-heavy work. MyXterm keeps RDP and VNC sessions in the same tree, but opens them in the system client by default; an embedded RDP tab is experimental and an embedded VNC viewer is planned. It has no team sharing. Royal TS import is planned."
+tgt = "Todavía no para un trabajo centrado en el escritorio remoto. MyXterm mantiene las sesiones RDP y VNC en el mismo árbol, pero por defecto las abre en el cliente del sistema; una pestaña RDP integrada es experimental y un visor VNC integrado está previsto. No tiene uso compartido en equipo. La importación de Royal TS está prevista."
 
 [segments.caf85b0888d7]
 pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager"]
@@ -3909,7 +3909,7 @@ src = '''Termius pricing: <a href="https://termius.com/pricing">termius.com/pric
 tgt = '''Precios de Termius: <a href="https://termius.com/pricing">termius.com/pricing</a>'''
 
 [segments.09dd9099ae6c]
-pages = ["termius-securecrt-alternative", "alternatives", "securecrt-alternative"]
+pages = ["termius-securecrt-alternative", "alternatives", "securecrt-alternative", "docs/guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''SecureCRT product page: <a href="https://www.vandyke.com/products/securecrt/">vandyke.com/products/securecrt</a>'''
 tgt = '''Página del producto SecureCRT: <a href="https://www.vandyke.com/products/securecrt/">vandyke.com/products/securecrt</a>'''
@@ -4546,6 +4546,12 @@ fact = true
 src = '''<strong>Landed on 1 December:</strong> a tab menu (duplicate, rename, disconnect but keep the tab, close other tabs) and tabs that reorder by drag or by keys <span class="st st-partial">partial</span> <span class="id">TERM-003</span>; per-session logging settings and saving output to a file or as HTML <span class="st st-partial">partial</span> <span class="id">TERM-014</span>; terminal links that show their real address, and command marks for jumping between prompts <span class="st st-partial">partial</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; ZMODEM transfers in the terminal <span class="st st-partial">partial</span> <span class="id">XFER-101</span>; remembered passwords for SSH, now also with the system ssh on macOS and Linux <span class="st st-partial">partial</span> <span class="id">VAULT-101</span>; X11 right after installing XQuartz, without logging out <span class="st st-partial">partial</span> <span class="id">PROTO-005</span>; saving a host key no longer breaks a connection that opens at the same moment'''
 tgt = '''<strong>Llegado el 1 de diciembre:</strong> un menú de pestaña (duplicar, renombrar, desconectar conservando la pestaña, cerrar las demás pestañas) y pestañas que se reordenan arrastrando o con el teclado <span class="st st-partial">parcial</span> <span class="id">TERM-003</span>; ajustes de registro por sesión y guardar la salida en un archivo o como HTML <span class="st st-partial">parcial</span> <span class="id">TERM-014</span>; enlaces en el terminal que muestran su dirección real y marcas de comandos para saltar entre prompts <span class="st st-partial">parcial</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; transferencias ZMODEM en el terminal <span class="st st-partial">parcial</span> <span class="id">XFER-101</span>; contraseñas SSH recordadas, ahora también con el ssh del sistema en macOS y Linux <span class="st st-partial">parcial</span> <span class="id">VAULT-101</span>; X11 justo después de instalar XQuartz, sin cerrar la sesión <span class="st st-partial">parcial</span> <span class="id">PROTO-005</span>; guardar una clave de host ya no interrumpe una conexión que se abre en ese mismo momento'''
 
+[segments.cedc8f9dfaf3]
+pages = ["roadmap"]
+fact = true
+src = '''<strong>Landed on 2 December:</strong> RDP in a tab, experimental and off by default, now with TLS without NLA, the graphics pipeline and GNOME servers <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; named workspaces that save tabs and splits and restore them as cold tabs, which connect only when you ask <span class="st st-partial">partial</span> <span class="id">WS-001</span>'''
+tgt = '''<strong>Llegó el 2 de diciembre:</strong> RDP en una pestaña, experimental y desactivado por defecto, ahora con TLS sin NLA, el pipeline gráfico y servidores GNOME <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; espacios de trabajo con nombre que guardan pestañas y paneles divididos y los restauran como pestañas en frío, que solo se conectan cuando se pide <span class="st st-partial">parcial</span> <span class="id">WS-001</span>'''
+
 [segments.8b9d41912c4e]
 pages = ["roadmap"]
 fact = true
@@ -4557,12 +4563,6 @@ pages = ["roadmap"]
 fact = true
 src = "Written and being tested; each item reaches the preview builds when its review is through."
 tgt = "Escrito y en pruebas; cada punto llega a las versiones preliminares cuando termina su revisión."
-
-[segments.bb0b10847bf4]
-pages = ["roadmap"]
-fact = true
-src = '''RDP in a tab: TLS without NLA, the graphics pipeline, GNOME servers, and Linux packages that carry the RDP helper and install on older systems (<a href="https://github.com/adramelech/MyXterm/pull/28">#28</a>)'''
-tgt = '''RDP en una pestaña: TLS sin NLA, la canalización gráfica, servidores GNOME y paquetes de Linux que incluyen el asistente de RDP y se instalan en sistemas más antiguos (<a href="https://github.com/adramelech/MyXterm/pull/28">#28</a>)'''
 
 [segments.5c77fcd226ce]
 pages = ["roadmap"]
@@ -4587,12 +4587,6 @@ pages = ["roadmap"]
 fact = true
 src = "What blocks most people from switching to MyXterm. None of it is started."
 tgt = "Lo que impide a la mayoría pasarse a MyXterm. Nada de esto ha empezado."
-
-[segments.0eae882228ed]
-pages = ["roadmap"]
-fact = true
-src = '''Workspaces: save a layout of tabs and restore it on start <span class="st st-planned">planned</span> <span class="id">WS-001</span>'''
-tgt = '''Espacios de trabajo: guardar una disposición de pestañas y restaurarla al iniciar <span class="st st-planned">previsto</span> <span class="id">WS-001</span>'''
 
 [segments.89d77a4f6b45]
 pages = ["roadmap"]
@@ -4911,7 +4905,7 @@ src = "Imports into MyXterm"
 tgt = "Importación en MyXterm"
 
 [segments.ef07fde8ee93]
-pages = ["alternatives"]
+pages = ["alternatives", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager"]
 fact = true
 src = '''<a href="/mobaxterm-alternative">MobaXterm</a>'''
 tgt = '''<a href="/mobaxterm-alternative">MobaXterm</a>'''
@@ -4935,7 +4929,7 @@ src = '''Free Home edition (max. 12 sessions, 2 SSH tunnels, 4 macros); Professi
 tgt = '''Edición Home gratuita (máx. 12 sesiones, 2 túneles SSH, 4 macros); Professional $69 / 49€ por usuario, impuestos no incluidos <a href="#s-moba-dl" class="src">[2]</a>'''
 
 [segments.3e2337cd7e5f]
-pages = ["alternatives"]
+pages = ["alternatives", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager"]
 fact = true
 src = '''<a href="/putty-alternative">PuTTY</a>'''
 tgt = '''<a href="/putty-alternative">PuTTY</a>'''
@@ -4959,7 +4953,7 @@ src = '''Free, MIT licence <a href="#s-putty-licence" class="src">[4]</a>'''
 tgt = '''Gratuito, licencia MIT <a href="#s-putty-licence" class="src">[4]</a>'''
 
 [segments.7efa601bdd9b]
-pages = ["alternatives"]
+pages = ["alternatives", "docs/guides/manage-many-ssh-sessions", "articles/what-is-a-connection-manager"]
 fact = true
 src = '''<a href="/termius-alternative">Termius</a>'''
 tgt = '''<a href="/termius-alternative">Termius</a>'''
@@ -4983,7 +4977,7 @@ src = '''Free Starter; Pro $10 per month; Team $20, Business $30 per seat per mo
 tgt = '''Starter gratuito; Pro $10 al mes; Team $20, Business $30 por puesto al mes, con facturación anual <a href="#s-termius-pricing" class="src">[6]</a>'''
 
 [segments.0defb98023fd]
-pages = ["alternatives"]
+pages = ["alternatives", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager"]
 fact = true
 src = '''<a href="/securecrt-alternative">SecureCRT</a>'''
 tgt = '''<a href="/securecrt-alternative">SecureCRT</a>'''
@@ -5007,7 +5001,7 @@ src = '''$119 with 1 year of updates, $190 with 3 years <a href="#s-crt-pricing"
 tgt = '''$119 con 1 año de actualizaciones, $190 con 3 años <a href="#s-crt-pricing" class="src">[8]</a>'''
 
 [segments.ddb55ff21a1d]
-pages = ["alternatives"]
+pages = ["alternatives", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager"]
 fact = true
 src = '''<a href="/xshell-alternative">Xshell</a>'''
 tgt = '''<a href="/xshell-alternative">Xshell</a>'''
@@ -5025,7 +5019,7 @@ src = '''$119 perpetual, 1 year of maintenance; free for non-commercial use <a h
 tgt = '''$119 perpetua, 1 año de mantenimiento; gratuito para uso no comercial <a href="#s-xshell" class="src">[9]</a> <a href="#s-xshell-free" class="src">[11]</a>'''
 
 [segments.22835d8db64f]
-pages = ["alternatives"]
+pages = ["alternatives", "docs/guides/manage-many-ssh-sessions", "articles/what-is-a-connection-manager"]
 fact = true
 src = '''<a href="/royal-ts-alternative">Royal TS / TSX</a>'''
 tgt = '''<a href="/royal-ts-alternative">Royal TS / TSX</a>'''
@@ -5049,7 +5043,7 @@ src = '''Free Lite (10 connections); Single User €49, no subscription <a href=
 tgt = '''Lite gratuito (10 conexiones); Single User €49, sin suscripción <a href="#s-royal" class="src">[12]</a>'''
 
 [segments.fda50bebf7cc]
-pages = ["alternatives"]
+pages = ["alternatives", "docs/guides/manage-many-ssh-sessions", "articles/what-is-a-connection-manager"]
 fact = true
 src = '''<a href="/remote-desktop-manager-alternative">Remote Desktop Manager</a>'''
 tgt = '''<a href="/remote-desktop-manager-alternative">Remote Desktop Manager</a>'''
@@ -5073,7 +5067,7 @@ src = '''Free edition for individual use; paid Team edition <a href="#s-rdm" cla
 tgt = '''Edición gratuita para uso individual; edición Team de pago <a href="#s-rdm" class="src">[13]</a>'''
 
 [segments.2b1f406666b9]
-pages = ["alternatives"]
+pages = ["alternatives", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager"]
 fact = true
 src = '''<a href="/tabby-alternative">Tabby</a>'''
 tgt = '''<a href="/tabby-alternative">Tabby</a>'''
@@ -5091,7 +5085,7 @@ src = '''Free, MIT licence <a href="#s-tabby" class="src">[14]</a>'''
 tgt = '''Gratuito, licencia MIT <a href="#s-tabby" class="src">[14]</a>'''
 
 [segments.921dbcedaeaa]
-pages = ["alternatives"]
+pages = ["alternatives", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager"]
 fact = true
 src = '''<a href="/mremoteng-alternative">mRemoteNG</a>'''
 tgt = '''<a href="/mremoteng-alternative">mRemoteNG</a>'''
@@ -5109,7 +5103,7 @@ src = '''Free, GPL-2.0 <a href="#s-mremoteng" class="src">[15]</a>'''
 tgt = '''Gratuito, GPL-2.0 <a href="#s-mremoteng" class="src">[15]</a>'''
 
 [segments.7dea57c94ea2]
-pages = ["alternatives"]
+pages = ["alternatives", "docs/guides/manage-many-ssh-sessions", "articles/what-is-a-connection-manager"]
 fact = true
 src = '''<a href="/remmina-alternative">Remmina</a>'''
 tgt = '''<a href="/remmina-alternative">Remmina</a>'''
@@ -5127,7 +5121,7 @@ src = '''Free, GPLv2+ <a href="#s-remmina" class="src">[16]</a>'''
 tgt = '''Gratuito, GPLv2+ <a href="#s-remmina" class="src">[16]</a>'''
 
 [segments.9270ebd01d77]
-pages = ["alternatives"]
+pages = ["alternatives", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager"]
 fact = true
 src = '''<a href="/windterm-alternative">WindTerm</a>'''
 tgt = '''<a href="/windterm-alternative">WindTerm</a>'''
@@ -5145,7 +5139,7 @@ src = '''Free, also for commercial use; partly open source (Apache-2.0) <a href=
 tgt = '''Gratuito, también para uso comercial; de código abierto solo en parte (Apache-2.0) <a href="#s-windterm" class="src">[18]</a>'''
 
 [segments.92541357f3aa]
-pages = ["alternatives"]
+pages = ["alternatives", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager"]
 fact = true
 src = '''<a href="/electerm-alternative">electerm</a>'''
 tgt = '''<a href="/electerm-alternative">electerm</a>'''
@@ -5175,7 +5169,7 @@ src = '''Also <code>~/.ssh/config</code> <span class="st st-partial">partial</sp
 tgt = '''También <code>~/.ssh/config</code> <span class="st st-partial">parcial</span> <span class="id">SSH-011</span>'''
 
 [segments.9e083833113e]
-pages = ["alternatives", "mremoteng-alternative", "remmina-alternative", "electerm-alternative"]
+pages = ["alternatives", "mremoteng-alternative", "remmina-alternative", "electerm-alternative", "articles/what-is-a-connection-manager"]
 fact = true
 src = "Free, Apache-2.0, one edition, no account"
 tgt = "Gratuito, Apache-2.0, una sola edición, sin cuenta"
@@ -5376,7 +5370,7 @@ src = '''Xshell product page with prices: <a href="https://www.netsarang.com/en/
 tgt = '''Página del producto Xshell con precios: <a href="https://www.netsarang.com/en/xshell/">netsarang.com/en/xshell</a>'''
 
 [segments.55843929e2ad]
-pages = ["alternatives", "xshell-alternative"]
+pages = ["alternatives", "xshell-alternative", "docs/guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''Xshell features and specs: <a href="https://www.netsarang.com/en/xshell-all-features/">netsarang.com/en/xshell-all-features</a>'''
 tgt = '''Funciones y especificaciones de Xshell: <a href="https://www.netsarang.com/en/xshell-all-features/">netsarang.com/en/xshell-all-features</a>'''
@@ -5400,7 +5394,7 @@ src = '''Remote Desktop Manager product page: <a href="https://devolutions.net/r
 tgt = '''Página del producto Remote Desktop Manager: <a href="https://devolutions.net/remote-desktop-manager/">devolutions.net/remote-desktop-manager</a>'''
 
 [segments.520e94156b4c]
-pages = ["alternatives", "mremoteng-alternative", "articles/what-is-a-connection-manager"]
+pages = ["alternatives", "mremoteng-alternative", "docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager"]
 fact = true
 src = '''mRemoteNG repository and README: <a href="https://github.com/mRemoteNG/mRemoteNG">github.com/mRemoteNG/mRemoteNG</a>'''
 tgt = '''Repositorio y README de mRemoteNG: <a href="https://github.com/mRemoteNG/mRemoteNG">github.com/mRemoteNG/mRemoteNG</a>'''
@@ -5418,13 +5412,13 @@ src = '''How to install Remmina: <a href="https://remmina.org/how-to-install-rem
 tgt = '''Cómo instalar Remmina: <a href="https://remmina.org/how-to-install-remmina/">remmina.org/how-to-install-remmina</a>'''
 
 [segments.717edfe1e7e5]
-pages = ["alternatives", "windterm-alternative"]
+pages = ["alternatives", "windterm-alternative", "docs/guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''WindTerm repository and README: <a href="https://github.com/kingToolbox/WindTerm">github.com/kingToolbox/WindTerm</a>'''
 tgt = '''Repositorio y README de WindTerm: <a href="https://github.com/kingToolbox/WindTerm">github.com/kingToolbox/WindTerm</a>'''
 
 [segments.4655e6bd87ab]
-pages = ["alternatives", "electerm-alternative"]
+pages = ["alternatives", "electerm-alternative", "docs/guides/network-engineer-ssh-serial-telnet"]
 fact = true
 src = '''electerm repository and README: <a href="https://github.com/electerm/electerm">github.com/electerm/electerm</a>'''
 tgt = '''Repositorio y README de electerm: <a href="https://github.com/electerm/electerm">github.com/electerm/electerm</a>'''
@@ -5553,7 +5547,7 @@ src = "Free, Apache-2.0, one edition"
 tgt = "Gratuito, Apache-2.0, una sola edición"
 
 [segments.1019490835bd]
-pages = ["putty-alternative", "securecrt-alternative", "xshell-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative"]
+pages = ["putty-alternative", "securecrt-alternative", "xshell-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "articles/what-is-a-connection-manager"]
 fact = true
 src = "Protocols"
 tgt = "Protocolos"
@@ -5607,7 +5601,7 @@ src = '''A session tree with folders, environment tags, favourites and search, s
 tgt = '''Un árbol de sesiones con carpetas, etiquetas de entorno, favoritos y búsqueda, guardado en un archivo de la carpeta de datos de la aplicación <span class="st st-partial">parcial</span> <span class="id">SESS-001</span> <span class="id">SESS-002</span>'''
 
 [segments.be146b37a009]
-pages = ["putty-alternative", "remote-desktop-manager-alternative"]
+pages = ["putty-alternative", "remote-desktop-manager-alternative", "docs/guides/manage-many-ssh-sessions"]
 fact = true
 src = "Passwords"
 tgt = "Contraseñas"
@@ -6394,11 +6388,11 @@ fact = true
 src = '''Tabs, tab groups, snapshots (saved workspaces), cloned sessions <a href="#s-crt" class="src">[1]</a>'''
 tgt = '''Pestañas, grupos de pestañas, instantáneas (espacios de trabajo guardados), sesiones clonadas <a href="#s-crt" class="src">[1]</a>'''
 
-[segments.d2d283c91ce2]
+[segments.0d11b6e6c353]
 pages = ["securecrt-alternative"]
 fact = true
-src = '''Tabs <span class="st st-partial">partial</span> <span class="id">TERM-003</span>, up to 9 split panes <span class="st st-partial">partial</span> <span class="id">TERM-004</span>; saved workspaces <span class="st st-planned">planned</span> <span class="id">WS-001</span>'''
-tgt = '''Pestañas <span class="st st-partial">parcial</span> <span class="id">TERM-003</span>, hasta 9 paneles divididos <span class="st st-partial">parcial</span> <span class="id">TERM-004</span>; espacios de trabajo guardados <span class="st st-planned">previsto</span> <span class="id">WS-001</span>'''
+src = '''Tabs <span class="st st-partial">partial</span> <span class="id">TERM-003</span>, up to 9 split panes <span class="st st-partial">partial</span> <span class="id">TERM-004</span>; saved workspaces <span class="st st-partial">partial</span> <span class="id">WS-001</span>'''
+tgt = '''Pestañas <span class="st st-partial">parcial</span> <span class="id">TERM-003</span>, hasta 9 paneles divididos <span class="st st-partial">parcial</span> <span class="id">TERM-004</span>; espacios de trabajo guardados <span class="st st-partial">parcial</span> <span class="id">WS-001</span>'''
 
 [segments.9f93736a8faf]
 pages = ["securecrt-alternative"]
@@ -6513,17 +6507,17 @@ fact = true
 src = "<strong>Automation:</strong> no scripting, macros, button bar or login scripts yet."
 tgt = "<strong>Automatización:</strong> todavía no hay scripts, macros, barra de botones ni scripts de inicio de sesión."
 
-[segments.c66202879359]
+[segments.50b1125d0bd6]
 pages = ["securecrt-alternative"]
 fact = true
-src = "<strong>Workspaces:</strong> no snapshots or saved layouts; split panes don't resize yet."
-tgt = "<strong>Espacios de trabajo:</strong> no hay instantáneas ni diseños guardados; los paneles divididos aún no se pueden redimensionar."
+src = "<strong>Workspaces:</strong> named workspaces save and restore tabs and splits, but not windows, monitor placement or tunnel groups yet, and split panes don't resize yet."
+tgt = "<strong>Espacios de trabajo:</strong> los espacios de trabajo con nombre guardan y restauran pestañas y paneles divididos, pero todavía no las ventanas, su colocación en los monitores ni los grupos de túneles, y los paneles divididos aún no se redimensionan."
 
-[segments.e415db72bba1]
+[segments.377ebb83bf57]
 pages = ["securecrt-alternative"]
 fact = true
-src = '''<strong>Protocols:</strong> no Telnet/TLS, no SSH-1, no embedded RDP (RDP opens in the system client; an RDP tab is an experiment behind a setting); ZMODEM transfers are <span class="st st-partial">partial</span> <span class="id">XFER-101</span>, XMODEM isn't there yet.'''
-tgt = '''<strong>Protocolos:</strong> sin Telnet/TLS, sin SSH-1, sin RDP integrado (RDP se abre en el cliente del sistema; una pestaña RDP es un experimento detrás de un ajuste); las transferencias ZMODEM son <span class="st st-partial">parciales</span> <span class="id">XFER-101</span> y XMODEM todavía no está disponible.'''
+src = '''<strong>Protocols:</strong> no Telnet/TLS, no SSH-1, and embedded RDP only as an experimental tab behind a setting (RDP opens in the system client by default); ZMODEM transfers are <span class="st st-partial">partial</span> <span class="id">XFER-101</span>, XMODEM isn't there yet.'''
+tgt = '''<strong>Protocolos:</strong> sin Telnet/TLS ni SSH-1, y el RDP integrado solo como pestaña experimental tras un ajuste (por defecto, RDP se abre en el cliente del sistema); las transferencias ZMODEM son <span class="st st-partial">parcial</span> <span class="id">XFER-101</span>, y XMODEM aún no existe.'''
 
 [segments.82b83d0c104f]
 pages = ["securecrt-alternative"]
@@ -6890,11 +6884,11 @@ fact = true
 src = "<strong>Windows polish:</strong> MyXterm is developed on macOS. On Windows a preview build has been started on a clean Windows Server 2022, and most features are not yet checked by hand there."
 tgt = "<strong>Pulido en Windows:</strong> MyXterm se desarrolla en macOS. En Windows se ha iniciado una versión preliminar en un Windows Server 2022 limpio, y la mayoría de las funciones aún no se han comprobado allí a mano."
 
-[segments.7a6fe36607e2]
+[segments.49b3ad116e7e]
 pages = ["xshell-alternative"]
 fact = true
-src = '''<strong>Remote desktop:</strong> RDP opens in the Windows Remote Desktop client instead of a tab; embedded RDP is <span class="st st-planned">planned</span> <span class="id">PROTO-003</span>.'''
-tgt = '''<strong>Escritorio remoto:</strong> RDP se abre en el cliente de Escritorio remoto de Windows en lugar de en una pestaña; el RDP integrado está <span class="st st-planned">previsto</span> <span class="id">PROTO-003</span>.'''
+src = '''<strong>Remote desktop:</strong> RDP opens in the Windows Remote Desktop client by default; an embedded RDP tab is experimental and off by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>.'''
+tgt = '''<strong>Escritorio remoto:</strong> por defecto, RDP se abre en el cliente de Escritorio remoto de Windows; una pestaña RDP integrada es experimental y está desactivada por defecto <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>.'''
 
 [segments.9c1a1b4e0c92]
 pages = ["xshell-alternative"]
@@ -7176,11 +7170,11 @@ pages = ["royal-ts-alternative"]
 src = "Who should stay with Royal TS"
 tgt = "Quién debería quedarse con Royal TS"
 
-[segments.35f87bffa727]
+[segments.546dfed7d6f3]
 pages = ["royal-ts-alternative"]
 fact = true
-src = "<strong>Most of your day is RDP or VNC.</strong> Royal TS embeds those sessions; MyXterm hands them to the system client."
-tgt = "<strong>La mayor parte de su jornada es RDP o VNC.</strong> Royal TS integra esas sesiones; MyXterm las pasa al cliente del sistema."
+src = "<strong>Most of your day is RDP or VNC.</strong> Royal TS embeds those sessions; MyXterm hands them to the system client by default, and its own RDP tab is experimental."
+tgt = "<strong>La mayor parte de su jornada es RDP o VNC.</strong> Royal TS integra esas sesiones; MyXterm las pasa por defecto al cliente del sistema, y su propia pestaña RDP es experimental."
 
 [segments.414989bb69c5]
 pages = ["royal-ts-alternative"]
@@ -7230,11 +7224,11 @@ fact = true
 src = "<strong>Secrets only in the OS keychain.</strong> No document file holds them."
 tgt = "<strong>Secretos solo en el llavero del sistema operativo.</strong> Ningún archivo de documento los contiene."
 
-[segments.037fe4f5624e]
+[segments.1c9774c5d512]
 pages = ["royal-ts-alternative"]
 fact = true
-src = '''<strong>Remote desktop:</strong> embedded RDP <span class="st st-planned">planned</span> <span class="id">PROTO-003</span> and VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span> are planned; today they open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing.'''
-tgt = '''<strong>Escritorio remoto:</strong> el RDP integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-003</span> y el VNC integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-004</span> están previstos; hoy se abren en Windows App o Conexión a Escritorio remoto, Remmina, FreeRDP o Compartir Pantalla.'''
+src = '''<strong>Remote desktop:</strong> embedded RDP is an experimental tab, off by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>, and embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>; by default they open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing.'''
+tgt = '''<strong>Escritorio remoto:</strong> el RDP integrado es una pestaña experimental, desactivada por defecto <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>, y el VNC integrado está <span class="st st-planned">previsto</span> <span class="id">PROTO-004</span>; por defecto se abren en Windows App o Conexión a Escritorio remoto, Remmina, FreeRDP o Compartir Pantalla.'''
 
 [segments.6717af4194ea]
 pages = ["royal-ts-alternative"]
@@ -7528,11 +7522,11 @@ fact = true
 src = "<strong>You need breadth</strong>: many protocols, ticketing or identity-provider integrations, privileged-access features."
 tgt = "<strong>Necesita amplitud</strong>: muchos protocolos, integraciones con sistemas de tickets o proveedores de identidad, funciones de acceso privilegiado."
 
-[segments.5685d3952b6c]
+[segments.8c1e251ba03f]
 pages = ["remote-desktop-manager-alternative"]
 fact = true
-src = "<strong>Remote desktop is central.</strong> MyXterm doesn't embed RDP or VNC yet; an experimental RDP tab, off by default, is in the preview builds."
-tgt = "<strong>El escritorio remoto es lo principal.</strong> MyXterm todavía no integra RDP ni VNC; las versiones preliminares incluyen una pestaña RDP experimental, desactivada por defecto."
+src = "<strong>Remote desktop is central.</strong> MyXterm doesn't embed VNC yet, and its RDP tab is experimental and off by default."
+tgt = "<strong>El escritorio remoto es central.</strong> MyXterm aún no integra VNC, y su pestaña RDP es experimental y está desactivada por defecto."
 
 [segments.2324961d27c5]
 pages = ["remote-desktop-manager-alternative"]
@@ -7576,11 +7570,11 @@ fact = true
 src = '''<strong>Teams:</strong> no shared repository, no permissions, no audit trail for a team. A local, append-only audit log of app actions is <span class="st st-planned">planned</span> <span class="id">SAFE-102</span>.'''
 tgt = '''<strong>Equipos:</strong> no hay repositorio compartido, ni permisos, ni registro de auditoría de equipo. Un registro de auditoría local, solo de anexión, de las acciones de la aplicación está <span class="st st-planned">previsto</span> <span class="id">SAFE-102</span>.'''
 
-[segments.14e622d22c90]
+[segments.d9069c5a8bee]
 pages = ["remote-desktop-manager-alternative"]
 fact = true
-src = '''<strong>Remote desktop:</strong> embedded RDP and VNC <span class="st st-planned">planned</span> <span class="id">PROTO-003</span> <span class="id">PROTO-004</span>.'''
-tgt = '''<strong>Escritorio remoto:</strong> RDP y VNC integrados <span class="st st-planned">previsto</span> <span class="id">PROTO-003</span> <span class="id">PROTO-004</span>.'''
+src = '''<strong>Remote desktop:</strong> embedded RDP is an experimental tab, off by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>.'''
+tgt = '''<strong>Escritorio remoto:</strong> el RDP integrado es una pestaña experimental, desactivada por defecto <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; VNC integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-004</span>.'''
 
 [segments.fe8ed88eb959]
 pages = ["remote-desktop-manager-alternative"]
@@ -7629,11 +7623,11 @@ fact = true
 src = "Is MyXterm a free alternative to Remote Desktop Manager?"
 tgt = "¿Es MyXterm una alternativa gratuita a Remote Desktop Manager?"
 
-[segments.e704428fb857]
+[segments.4bfa9ade02c5]
 pages = ["remote-desktop-manager-alternative"]
 fact = true
-src = "For SSH, SFTP, Telnet and serial work by one person, it can be: MyXterm is free and open source with no editions. It has no team sharing, no embedded RDP and far fewer protocols, and it is pre-alpha."
-tgt = "Para el trabajo individual con SSH, SFTP, Telnet y serie, puede serlo: MyXterm es gratuito y de código abierto, sin ediciones. No tiene uso compartido en equipo, ni RDP integrado, y muchos menos protocolos, y está en fase prealfa."
+src = "For SSH, SFTP, Telnet and serial work by one person, it can be: MyXterm is free and open source with no editions. It has no team sharing and far fewer protocols, its embedded RDP is an experimental tab, and it is pre-alpha."
+tgt = "Para el trabajo de una sola persona con SSH, SFTP, Telnet y puerto serie, puede serlo: MyXterm es gratuito y de código abierto, sin ediciones. No tiene uso compartido en equipo y admite muchos menos protocolos, su RDP integrado es una pestaña experimental y está en fase prealfa."
 
 [segments.1409b418f7ed]
 pages = ["remote-desktop-manager-alternative"]
@@ -8140,7 +8134,7 @@ src = '''Free, GPL-2.0 <a href="#s-mrem" class="src">[1]</a>'''
 tgt = '''Gratuito, GPL-2.0 <a href="#s-mrem" class="src">[1]</a>'''
 
 [segments.88a550e0f44e]
-pages = ["mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative"]
+pages = ["mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "articles/what-is-a-connection-manager"]
 fact = true
 src = "Runs on"
 tgt = "Funciona en"
@@ -8199,11 +8193,11 @@ fact = true
 src = '''RDP and VNC inside the app <a href="#s-mrem" class="src">[1]</a>'''
 tgt = '''RDP y VNC dentro de la aplicación <a href="#s-mrem" class="src">[1]</a>'''
 
-[segments.563cee453a89]
+[segments.187d010073ee]
 pages = ["mremoteng-alternative"]
 fact = true
-src = '''RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; embedded RDP <span class="st st-planned">planned</span> <span class="id">PROTO-003</span> (an experimental RDP tab is in preview builds behind a setting, see the <a href="/news/rdp-in-a-tab">28 November news post</a>); embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>'''
-tgt = '''RDP y VNC se abren en el cliente del sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; RDP integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-003</span> (hay una pestaña RDP experimental en las versiones preliminares, activable con un ajuste; véase la <a href="/news/rdp-in-a-tab">noticia del 28 de noviembre</a>); VNC integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-004</span>'''
+src = '''RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; embedded RDP <span class="st st-partial">partial</span> <span class="id">PROTO-003</span> (an experimental RDP tab is in preview builds behind a setting, see the <a href="/news/rdp-in-a-tab">28 November news post</a>); embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>'''
+tgt = '''RDP y VNC se abren en el cliente del sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; RDP integrado <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span> (hay una pestaña RDP experimental en las versiones preliminares, tras un ajuste; véase la <a href="/news/rdp-in-a-tab">noticia del 28 de noviembre</a>); VNC integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-004</span>'''
 
 [segments.ed322abc98e9]
 pages = ["mremoteng-alternative", "windterm-alternative"]
@@ -8300,11 +8294,11 @@ fact = true
 src = "<strong>Production marking.</strong> A non-hideable identity strip, PROD in words, a paste guard that's always on for PROD, and a second confirmation before risky actions."
 tgt = "<strong>Marcado de producción.</strong> Una franja de identidad que no se puede ocultar, PROD indicado con palabras, una protección de pegado siempre activa para PROD y una segunda confirmación antes de las acciones de riesgo."
 
-[segments.853db05e1125]
+[segments.c105b26dd173]
 pages = ["mremoteng-alternative"]
 fact = true
-src = "<strong>Remote desktop:</strong> embedded RDP and VNC are planned; today they open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing."
-tgt = "<strong>Escritorio remoto:</strong> RDP y VNC integrados están previstos; hoy se abren en Windows App o Conexión a Escritorio remoto, Remmina, FreeRDP o Compartir Pantalla."
+src = "<strong>Remote desktop:</strong> embedded RDP is an experimental tab, off by default, and embedded VNC is planned; by default they open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing."
+tgt = "<strong>Escritorio remoto:</strong> el RDP integrado es una pestaña experimental, desactivada por defecto, y el VNC integrado está previsto; por defecto se abren en Windows App o Conexión a Escritorio remoto, Remmina, FreeRDP o Compartir Pantalla."
 
 [segments.9b5800b2b2eb]
 pages = ["mremoteng-alternative"]
@@ -8540,11 +8534,11 @@ fact = true
 src = '''RDP, VNC and SPICE inside the app <a href="#s-remmina" class="src">[1]</a>'''
 tgt = '''RDP, VNC y SPICE dentro de la aplicación <a href="#s-remmina" class="src">[1]</a>'''
 
-[segments.2707e6b8de65]
+[segments.e5e978543f3e]
 pages = ["remmina-alternative"]
 fact = true
-src = '''RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; embedded RDP <span class="st st-planned">planned</span> <span class="id">PROTO-003</span> (an experimental RDP tab is in preview builds behind a setting, see the <a href="/news/rdp-in-a-tab">28 November news post</a>); embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>; on Linux the system client is Remmina or FreeRDP'''
-tgt = '''RDP y VNC se abren en el cliente del sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; RDP integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-003</span> (hay una pestaña RDP experimental en las versiones preliminares, activable con un ajuste; véase la <a href="/news/rdp-in-a-tab">noticia del 28 de noviembre</a>); VNC integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-004</span>; en Linux, el cliente del sistema es Remmina o FreeRDP'''
+src = '''RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; embedded RDP <span class="st st-partial">partial</span> <span class="id">PROTO-003</span> (an experimental RDP tab is in preview builds behind a setting, see the <a href="/news/rdp-in-a-tab">28 November news post</a>); embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>; on Linux the system client is Remmina or FreeRDP'''
+tgt = '''RDP y VNC se abren en el cliente del sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; RDP integrado <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span> (hay una pestaña RDP experimental en las versiones preliminares, tras un ajuste; véase la <a href="/news/rdp-in-a-tab">noticia del 28 de noviembre</a>); VNC integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-004</span>; en Linux, el cliente del sistema es Remmina o FreeRDP'''
 
 [segments.a92bc0201803]
 pages = ["remmina-alternative"]
@@ -8623,11 +8617,11 @@ fact = true
 src = "<strong>Remmina and MyXterm work together.</strong> On Linux, an RDP session in MyXterm opens in Remmina when it is installed (FreeRDP otherwise), with the password never on the command line."
 tgt = "<strong>Remmina y MyXterm funcionan juntos.</strong> En Linux, una sesión RDP de MyXterm se abre en Remmina si está instalado (si no, en FreeRDP), y la contraseña nunca pasa por la línea de comandos."
 
-[segments.fb10f0a32093]
+[segments.80641a995da0]
 pages = ["remmina-alternative"]
 fact = true
-src = "<strong>Remote desktop:</strong> embedded RDP and VNC are planned; MyXterm can't show a desktop inside a tab outside the experimental RDP preview."
-tgt = "<strong>Escritorio remoto:</strong> RDP y VNC integrados están previstos; fuera de la versión preliminar experimental de RDP, MyXterm no puede mostrar un escritorio dentro de una pestaña."
+src = "<strong>Remote desktop:</strong> embedded VNC is planned and embedded RDP is an experimental tab, off by default; outside it, MyXterm can't show a desktop inside a tab."
+tgt = "<strong>Escritorio remoto:</strong> el VNC integrado está previsto y el RDP integrado es una pestaña experimental, desactivada por defecto; fuera de ella, MyXterm no puede mostrar un escritorio dentro de una pestaña."
 
 [segments.830bfa69db2c]
 pages = ["remmina-alternative"]
@@ -9132,11 +9126,11 @@ fact = true
 src = '''SSH, SFTP, FTP, Telnet, serial, RDP, VNC and Spice <a href="#s-electerm" class="src">[1]</a>'''
 tgt = '''SSH, SFTP, FTP, Telnet, serie, RDP, VNC y Spice <a href="#s-electerm" class="src">[1]</a>'''
 
-[segments.093879097060]
+[segments.85ae7bbc7bfa]
 pages = ["electerm-alternative"]
 fact = true
-src = '''SSH <span class="st st-partial">partial</span> <span class="id">SSH-001</span>, SFTP <span class="st st-partial">partial</span> <span class="id">SFTP-001</span>, serial <span class="st st-partial">partial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">partial</span> <span class="id">PROTO-001</span>, mosh <span class="st st-partial">partial</span> <span class="id">PROTO-002</span>; FTP/FTPS client <span class="st st-partial">partial</span> <span class="id">PROTO-006</span>, not yet in the Files panel; RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; embedded RDP <span class="st st-planned">planned</span> <span class="id">PROTO-003</span> (an experimental RDP tab is in preview builds behind a setting, see the <a href="/news/rdp-in-a-tab">28 November news post</a>); embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>'''
-tgt = '''SSH <span class="st st-partial">parcial</span> <span class="id">SSH-001</span>, SFTP <span class="st st-partial">parcial</span> <span class="id">SFTP-001</span>, serie <span class="st st-partial">parcial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">parcial</span> <span class="id">PROTO-001</span>, mosh <span class="st st-partial">parcial</span> <span class="id">PROTO-002</span>; cliente FTP/FTPS <span class="st st-partial">parcial</span> <span class="id">PROTO-006</span>, todavía no en el panel Files; RDP y VNC se abren en el cliente del sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; RDP integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-003</span> (hay una pestaña RDP experimental en las versiones preliminares, activable con un ajuste; véase la <a href="/news/rdp-in-a-tab">noticia del 28 de noviembre</a>); VNC integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-004</span>'''
+src = '''SSH <span class="st st-partial">partial</span> <span class="id">SSH-001</span>, SFTP <span class="st st-partial">partial</span> <span class="id">SFTP-001</span>, serial <span class="st st-partial">partial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">partial</span> <span class="id">PROTO-001</span>, mosh <span class="st st-partial">partial</span> <span class="id">PROTO-002</span>; FTP/FTPS client <span class="st st-partial">partial</span> <span class="id">PROTO-006</span>, not yet in the Files panel; RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; embedded RDP <span class="st st-partial">partial</span> <span class="id">PROTO-003</span> (an experimental RDP tab is in preview builds behind a setting, see the <a href="/news/rdp-in-a-tab">28 November news post</a>); embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>'''
+tgt = '''SSH <span class="st st-partial">parcial</span> <span class="id">SSH-001</span>, SFTP <span class="st st-partial">parcial</span> <span class="id">SFTP-001</span>, puerto serie <span class="st st-partial">parcial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">parcial</span> <span class="id">PROTO-001</span>, mosh <span class="st st-partial">parcial</span> <span class="id">PROTO-002</span>; cliente FTP/FTPS <span class="st st-partial">parcial</span> <span class="id">PROTO-006</span>, aún no en el panel Files; RDP y VNC se abren en el cliente del sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; RDP integrado <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span> (hay una pestaña RDP experimental en las versiones preliminares, tras un ajuste; véase la <a href="/news/rdp-in-a-tab">noticia del 28 de noviembre</a>); VNC integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-004</span>'''
 
 [segments.8d261a372fde]
 pages = ["electerm-alternative"]
@@ -9197,11 +9191,11 @@ pages = ["electerm-alternative"]
 src = "Who should stay with electerm"
 tgt = "Quién debería quedarse con electerm"
 
-[segments.db5789d93023]
+[segments.a94fd0d776c7]
 pages = ["electerm-alternative"]
 fact = true
-src = "<strong>You want SSH, SFTP, FTP, RDP and VNC in one released app today.</strong> electerm lists all of them; MyXterm hands RDP and VNC to the system client and its FTP client isn't in the Files panel yet."
-tgt = "<strong>Quiere hoy SSH, SFTP, FTP, RDP y VNC en una sola aplicación ya publicada.</strong> electerm los incluye todos; MyXterm delega RDP y VNC en el cliente del sistema y su cliente FTP todavía no está en el panel Files."
+src = "<strong>You want SSH, SFTP, FTP, RDP and VNC in one released app today.</strong> electerm lists all of them; MyXterm hands RDP and VNC to the system client by default (its own RDP tab is experimental and off by default), and its FTP client isn't in the Files panel yet."
+tgt = "<strong>Quiere SSH, SFTP, FTP, RDP y VNC en una sola aplicación publicada, hoy.</strong> electerm los incluye todos; MyXterm pasa por defecto RDP y VNC al cliente del sistema (su propia pestaña RDP es experimental y está desactivada por defecto), y su cliente FTP aún no está en el panel Files."
 
 [segments.665c0978b1a2]
 pages = ["electerm-alternative"]
@@ -9245,11 +9239,11 @@ fact = true
 src = "<strong>Production marking.</strong> A non-hideable identity strip, PROD in words, and a paste guard that's always on for PROD."
 tgt = "<strong>Marcado de producción.</strong> Una franja de identidad que no se puede ocultar, PROD indicado con palabras y una protección de pegado siempre activa para PROD."
 
-[segments.f2b65f20d209]
+[segments.153cb7362415]
 pages = ["electerm-alternative"]
 fact = true
-src = "<strong>Remote desktop:</strong> embedded RDP and VNC are planned; SPICE is planned through an external client."
-tgt = "<strong>Escritorio remoto:</strong> RDP y VNC integrados están previstos; SPICE está previsto a través de un cliente externo."
+src = "<strong>Remote desktop:</strong> embedded RDP is an experimental tab, off by default; embedded VNC is planned, and SPICE is planned through an external client."
+tgt = "<strong>Escritorio remoto:</strong> el RDP integrado es una pestaña experimental, desactivada por defecto; el VNC integrado está previsto, y SPICE está previsto mediante un cliente externo."
 
 [segments.cc64689409f3]
 pages = ["electerm-alternative"]
@@ -15265,6 +15259,11 @@ pages = ["docs/guides/manage-many-ssh-sessions"]
 src = '''<a href="#layout">A layout that holds up</a>'''
 tgt = '''<a href="#layout">Una estructura que aguanta</a>'''
 
+[segments.37344b72def6]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+src = '''<a href="#tools">How common tools do it</a>'''
+tgt = '''<a href="#tools">Cómo lo hacen las herramientas habituales</a>'''
+
 [segments.6af6d5247f5a]
 pages = ["docs/guides/manage-many-ssh-sessions"]
 src = "Pick one source of truth"
@@ -15705,6 +15704,244 @@ pages = ["docs/guides/manage-many-ssh-sessions"]
 src = "Decommissioned VMs, old lab ranges"
 tgt = "VM retiradas, rangos de laboratorio antiguos"
 
+[segments.8552e004ea31]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+src = "How common tools handle folders, imports and passwords"
+tgt = "Cómo gestionan las herramientas habituales carpetas, importaciones y contraseñas"
+
+[segments.378fb93d6390]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+src = "The rules above work in any tool, but tools make some of them easy and others awkward. Before you commit a thousand hosts to one, check three things: how it organises the list, how hosts get in and out, and where it keeps passwords. This is what each vendor's own pages say."
+tgt = "Las reglas anteriores sirven en cualquier herramienta, pero cada una facilita unas y complica otras. Antes de confiarle mil hosts, conviene comprobar tres cosas: cómo organiza la lista, cómo entran y salen los hosts, y dónde guarda las contraseñas. Esto es lo que dicen las páginas de cada fabricante."
+
+[segments.54cdfd5c6621]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Read on the dates given in the <a href="#sources">Sources</a>. A dash means the pages we read don't say, not that the tool lacks it.'''
+tgt = '''Consultado en las fechas que indican las <a href="#sources">Fuentes</a>. Un guion significa que las páginas consultadas no lo dicen, no que la herramienta no lo tenga.'''
+
+[segments.22e6731c1db4]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = "How SSH clients and connection managers organise sessions, import hosts and store passwords"
+tgt = "Cómo organizan las sesiones, importan hosts y guardan contraseñas los clientes SSH y gestores de conexiones"
+
+[segments.ff86431e6ab7]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = "Organising the list"
+tgt = "Organización de la lista"
+
+[segments.5cbfbddc6f29]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = "Getting hosts in and out"
+tgt = "Importar y exportar hosts"
+
+[segments.63f9af86b39b]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = "Passwords and credentials"
+tgt = "Contraseñas y credenciales"
+
+[segments.ef3077a1f789]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = "Organising"
+tgt = "Organización"
+
+[segments.1bb02ec46b2e]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Saved sessions in the Windows Registry, or <code>~/.putty</code> on Unix <a href="#s-putty-faq" class="src">[4]</a>; easier handling of many saved sessions is on its wishlist <a href="#s-putty-wish" class="src">[5]</a>'''
+tgt = '''Sesiones guardadas en el Registro de Windows, o en <code>~/.putty</code> en Unix <a href="#s-putty-faq" class="src">[4]</a>; gestionar mejor muchas sesiones guardadas está en su lista de deseos <a href="#s-putty-wish" class="src">[5]</a>'''
+
+[segments.87632e2cb00f]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = "In and out"
+tgt = "Importar y exportar"
+
+[segments.ed907b1021fa]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''On Windows, sessions live under one Registry key <a href="#s-putty-ch4" class="src">[6]</a>, which <code>reg export</code> saves to a file'''
+tgt = '''En Windows, las sesiones están bajo una sola clave del Registro <a href="#s-putty-ch4" class="src">[6]</a>, que <code>reg export</code> guarda en un archivo'''
+
+[segments.c6531a8c5a1b]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Doesn't remember passwords, on purpose <a href="#s-putty-faq" class="src">[4]</a>'''
+tgt = '''No recuerda contraseñas, a propósito <a href="#s-putty-faq" class="src">[4]</a>'''
+
+[segments.7eb2e368d6ed]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Sessions in folders; the free Home edition keeps at most 12 <a href="#s-moba" class="src">[7]</a>'''
+tgt = '''Sesiones en carpetas; la edición gratuita Home guarda como máximo 12 <a href="#s-moba" class="src">[7]</a>'''
+
+[segments.aa8cbdca4ae2]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = "A <code>.mxtsessions</code> export or <code>MobaXterm.ini</code> holds them (what MyXterm's importer reads)"
+tgt = "Un export <code>.mxtsessions</code> o <code>MobaXterm.ini</code> las contiene (es lo que lee el importador de MyXterm)"
+
+[segments.ef636ae167be]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Saved passwords, protected by a master password <a href="#s-moba" class="src">[7]</a>'''
+tgt = '''Contraseñas guardadas, protegidas con una contraseña maestra <a href="#s-moba" class="src">[7]</a>'''
+
+[segments.12c266c0d3e3]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = "Sessions in folders, one file each in its <code>Config</code> folder"
+tgt = "Sesiones en carpetas, un archivo por sesión en su carpeta <code>Config</code>"
+
+[segments.5e0ea64abaaa]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = "An XML export of the settings (what MyXterm's importer reads)"
+tgt = "Una exportación XML de la configuración (es lo que lee el importador de MyXterm)"
+
+[segments.3973e022e932]
+pages = ["docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "-"
+tgt = "-"
+
+[segments.d75167b2528e]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Folder and tree view in the Sessions dialog <a href="#s-xshell" class="src">[8]</a>'''
+tgt = '''Vista de carpetas y árbol en el diálogo Sessions <a href="#s-xshell" class="src">[8]</a>'''
+
+[segments.cf5d18d406e8]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Session import and export <a href="#s-xshell" class="src">[8]</a>'''
+tgt = '''Importación y exportación de sesiones <a href="#s-xshell" class="src">[8]</a>'''
+
+[segments.f8d38b0f71c1]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Key wizard with key import and export, and the Xagent agent <a href="#s-xshell" class="src">[8]</a>'''
+tgt = '''Asistente de claves con importación y exportación de claves, y el agente Xagent <a href="#s-xshell" class="src">[8]</a>'''
+
+[segments.75716a0b374e]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Sync across mobile and desktop on the Pro plan <a href="#s-termius" class="src">[9]</a>'''
+tgt = '''Sincronización entre móvil y escritorio en el plan Pro <a href="#s-termius" class="src">[9]</a>'''
+
+[segments.f0ac95a7625f]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''A local vault on the free plan; a personal cloud vault on Pro and team vaults on Team and Business, described as end-to-end encrypted <a href="#s-termius" class="src">[9]</a>'''
+tgt = '''Un almacén local en el plan gratuito; un almacén personal en la nube en Pro y almacenes de equipo en Team y Business, descritos como cifrados de extremo a extremo <a href="#s-termius" class="src">[9]</a>'''
+
+[segments.dc75c0d8f45e]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Documents with folders, interchangeable between its Windows, macOS and mobile apps <a href="#s-royal" class="src">[10]</a>'''
+tgt = '''Documentos con carpetas, intercambiables entre sus aplicaciones para Windows, macOS y móviles <a href="#s-royal" class="src">[10]</a>'''
+
+[segments.770c3a37fbfc]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Share connection lists without personal credentials through a network share, cloud storage or Royal Server <a href="#s-royal" class="src">[10]</a>'''
+tgt = '''Compartir listas de conexiones sin credenciales personales mediante un recurso compartido de red, almacenamiento en la nube o Royal Server <a href="#s-royal" class="src">[10]</a>'''
+
+[segments.6fc765e94a5d]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Built-in credentials, inherited from folders; LastPass and KeePass integration <a href="#s-royal" class="src">[10]</a>'''
+tgt = '''Credenciales integradas, heredadas de las carpetas; integración con LastPass y KeePass <a href="#s-royal" class="src">[10]</a>'''
+
+[segments.c4eaa0e26c37]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Shared connections with access controls for teams <a href="#s-rdm" class="src">[11]</a>'''
+tgt = '''Conexiones compartidas con control de acceso para equipos <a href="#s-rdm" class="src">[11]</a>'''
+
+[segments.b4b34ce15867]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Built-in password management; KeePass, Bitwarden, 1Password, Keeper and more <a href="#s-rdm" class="src">[11]</a>'''
+tgt = '''Gestión de contraseñas integrada; KeePass, Bitwarden, 1Password, Keeper y más <a href="#s-rdm" class="src">[11]</a>'''
+
+[segments.63818d763d77]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Import from its XML or CSV files, Active Directory or an nmap port scan; export to XML or CSV <a href="#s-mrem-import" class="src">[12]</a>'''
+tgt = '''Importación desde sus archivos XML o CSV, Active Directory o un escaneo de puertos con nmap; exportación a XML o CSV <a href="#s-mrem-import" class="src">[12]</a>'''
+
+[segments.9edc2e99b542]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''For SSH it passes the password on the command line that starts its bundled PuTTY, per its known-issues page <a href="#s-mrem-issues" class="src">[13]</a>'''
+tgt = '''Para SSH pasa la contraseña en la línea de comandos que inicia su PuTTY incluido, según su página de problemas conocidos <a href="#s-mrem-issues" class="src">[13]</a>'''
+
+[segments.79f9dff7302d]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''An SSH connection manager with automatic jump hosts <a href="#s-tabby" class="src">[14]</a>'''
+tgt = '''Un gestor de conexiones SSH con hosts de salto automáticos <a href="#s-tabby" class="src">[14]</a>'''
+
+[segments.dcaf7c4a880f]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''An integrated encrypted container for SSH secrets and configuration <a href="#s-tabby" class="src">[14]</a>'''
+tgt = '''Un contenedor cifrado integrado para los secretos y la configuración SSH <a href="#s-tabby" class="src">[14]</a>'''
+
+[segments.59394103f5d3]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''No importer listed in its README <a href="#s-windterm" class="src">[15]</a>'''
+tgt = '''Ningún importador indicado en su README <a href="#s-windterm" class="src">[15]</a>'''
+
+[segments.55e2f197cdd0]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Bookmarks <a href="#s-electerm" class="src">[16]</a>'''
+tgt = '''Marcadores <a href="#s-electerm" class="src">[16]</a>'''
+
+[segments.1ca1db52e05a]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Sync of bookmarks and settings to a GitHub or Gitee secret gist, WebDAV, a custom server or electerm cloud <a href="#s-electerm" class="src">[16]</a>'''
+tgt = '''Sincronización de marcadores y ajustes con un gist secreto de GitHub o Gitee, WebDAV, un servidor propio o la nube de electerm <a href="#s-electerm" class="src">[16]</a>'''
+
+[segments.59347451029c]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Connection profiles for RDP, VNC, SPICE, X2Go and SSH, on Linux <a href="#s-remmina" class="src">[17]</a>'''
+tgt = '''Perfiles de conexión para RDP, VNC, SPICE, X2Go y SSH, en Linux <a href="#s-remmina" class="src">[17]</a>'''
+
+[segments.6b73d378cc99]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = "Remote Desktop Connection Manager"
+tgt = "Remote Desktop Connection Manager"
+
+[segments.b59d3d63ee4f]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Groups of Windows servers, RDP only <a href="#s-rdcman" class="src">[3]</a>'''
+tgt = '''Grupos de servidores Windows, solo RDP <a href="#s-rdcman" class="src">[3]</a>'''
+
+[segments.2b9354a461ea]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Credential profiles shared by many servers; stored passwords encrypted with your Windows credentials or a certificate <a href="#s-rdcman" class="src">[3]</a>'''
+tgt = '''Perfiles de credenciales compartidos por muchos servidores; contraseñas guardadas cifradas con sus credenciales de Windows o un certificado <a href="#s-rdcman" class="src">[3]</a>'''
+
+[segments.5dc20ea69d81]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Two patterns are worth noticing. Team tools (Royal TS, Remote Desktop Manager, Termius on its paid plans) solve the "one source of truth" problem by putting the inventory on a server or a shared file; single-user tools leave it to you. And the tools split cleanly on secrets: some store none (PuTTY), some keep their own encrypted store, and some hand the job to a password manager. Whichever you use, check whether a moved inventory comes with its passwords. Usually it shouldn't. <a href="/alternatives">See the full comparison</a> for platforms, prices and licences.'''
+tgt = '''Hay dos patrones que merece la pena observar. Las herramientas de equipo (Royal TS, Remote Desktop Manager, Termius en sus planes de pago) resuelven el problema de la «única fuente de verdad» poniendo el inventario en un servidor o en un archivo compartido; las herramientas de un solo usuario lo dejan en sus manos. Y en los secretos las herramientas se dividen con claridad: unas no guardan ninguno (PuTTY), otras tienen su propio almacén cifrado y otras delegan el trabajo en un gestor de contraseñas. Use la que use, conviene comprobar si un inventario trasladado se lleva sus contraseñas. Normalmente no debería. <a href="/alternatives">Ver la comparación completa</a> de plataformas, precios y licencias.'''
+
 [segments.8d5c76c758d0]
 pages = ["docs/guides/manage-many-ssh-sessions"]
 src = "How MyXterm handles this"
@@ -15751,6 +15988,12 @@ pages = ["docs/guides/manage-many-ssh-sessions"]
 fact = true
 src = '''Last-connected date and result in the tree, to find dead entries <span class="st st-planned">planned</span> <span class="id">SESS-112</span>.'''
 tgt = '''Fecha y resultado de la última conexión en el árbol, para encontrar entradas muertas <span class="st st-planned">previsto</span> <span class="id">SESS-112</span>.'''
+
+[segments.712a5abf7786]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Importers for Remote Desktop Manager and mRemoteNG <span class="st st-planned">planned</span> <span class="id">SESS-107</span>, and CSV and JSON <span class="st st-planned">planned</span> <span class="id">SESS-007</span>. There is no importer for Xshell, Termius, Tabby, WindTerm, electerm or Remmina; bring those hosts over through <code>~/.ssh/config</code> or Quick connect.'''
+tgt = '''Importadores para Remote Desktop Manager y mRemoteNG <span class="st st-planned">previsto</span> <span class="id">SESS-107</span>, y CSV y JSON <span class="st st-planned">previsto</span> <span class="id">SESS-007</span>. No hay importador para Xshell, Termius, Tabby, WindTerm, electerm ni Remmina; esos hosts se traen mediante <code>~/.ssh/config</code> o Quick connect.'''
 
 [segments.6ac360fa14a3]
 pages = ["docs/guides/manage-many-ssh-sessions"]
@@ -15817,11 +16060,11 @@ fact = true
 src = "Not in the session list. Use keys with an agent where you can, and keep passwords in the operating system keychain or a password manager, referenced by name from the sessions that need them."
 tgt = "No en la lista de sesiones. Donde se pueda, claves con un agente; las contraseñas, en el llavero del sistema operativo o en un gestor de contraseñas, referenciadas por nombre desde las sesiones que las necesitan."
 
-[segments.fc312f1f4d19]
-pages = ["docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet"]
+[segments.f1d4f4b450b7]
+pages = ["docs/guides/manage-many-ssh-sessions"]
 fact = true
-src = '''All read on 1 December 2026. MyXterm statuses are from <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> on the same day; <q>partial</q> means it works in the app but does not meet its full acceptance criteria yet.'''
-tgt = '''Todo consultado el 1 de diciembre de 2026. Los estados de MyXterm proceden de <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> del mismo día; <q>parcial</q> significa que funciona en la aplicación pero aún no cumple todos sus criterios de aceptación.'''
+src = '''Sources 1 to 3 read on 1 December 2026; the others on the date given with each. MyXterm statuses are from <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> on the same day; <q>partial</q> means it works in the app but does not meet its full acceptance criteria yet.'''
+tgt = '''Fuentes 1 a 3 consultadas el 1 de diciembre de 2026; las demás, en la fecha indicada en cada una. Los estados de MyXterm proceden de <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> del mismo día; <q>parcial</q> significa que funciona en la aplicación pero aún no cumple todos sus criterios de aceptación.'''
 
 [segments.eddc75d66b2f]
 pages = ["docs/guides/manage-many-ssh-sessions"]
@@ -15841,10 +16084,94 @@ fact = true
 src = '''Remote Desktop Connection Manager, Microsoft Sysinternals: <a href="https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman">learn.microsoft.com/en-us/sysinternals/downloads/rdcman</a>'''
 tgt = '''Remote Desktop Connection Manager, Microsoft Sysinternals: <a href="https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman">learn.microsoft.com/en-us/sysinternals/downloads/rdcman</a>'''
 
-[segments.120346f03ccb]
+[segments.da6bce6f51cf]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''PuTTY FAQ, A.2.2 (passwords) and A.5.2 (where data is stored), read 28 November 2026: <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/faq.html">chiark.greenend.org.uk/~sgtatham/putty/faq.html</a>'''
+tgt = '''FAQ de PuTTY, A.2.2 (contraseñas) y A.5.2 (dónde se guardan los datos), consultada el 28 de noviembre de 2026: <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/faq.html">chiark.greenend.org.uk/~sgtatham/putty/faq.html</a>'''
+
+[segments.eca56b41aec7]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''PuTTY wishlist (many-sessions), read 28 November 2026: <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/wishlist/">chiark.greenend.org.uk/~sgtatham/putty/wishlist</a>'''
+tgt = '''Lista de deseos de PuTTY (many-sessions), consultada el 28 de noviembre de 2026: <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/wishlist/">chiark.greenend.org.uk/~sgtatham/putty/wishlist</a>'''
+
+[segments.517eadf28515]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''PuTTY manual, §4.1.2 (saved sessions in the Registry), read 28 November 2026: <a href="https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter4.html">the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter4.html</a>'''
+tgt = '''Manual de PuTTY, §4.1.2 (sesiones guardadas en el Registro), consultado el 28 de noviembre de 2026: <a href="https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter4.html">the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter4.html</a>'''
+
+[segments.919e9fa1da8d]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''MobaXterm download and editions, read 27 November 2026: <a href="https://mobaxterm.mobatek.net/download.html">mobaxterm.mobatek.net/download.html</a>'''
+tgt = '''Descarga y ediciones de MobaXterm, consultado el 27 de noviembre de 2026: <a href="https://mobaxterm.mobatek.net/download.html">mobaxterm.mobatek.net/download.html</a>'''
+
+[segments.0d179e529540]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Xshell features and specs, read 28 November 2026: <a href="https://www.netsarang.com/en/xshell-all-features/">netsarang.com/en/xshell-all-features</a>'''
+tgt = '''Funciones y especificaciones de Xshell, consultado el 28 de noviembre de 2026: <a href="https://www.netsarang.com/en/xshell-all-features/">netsarang.com/en/xshell-all-features</a>'''
+
+[segments.828d7da0c293]
 pages = ["docs/guides/manage-many-ssh-sessions", "articles/what-is-a-connection-manager"]
-src = "PuTTY, Termius, Tabby, SecureCRT, Royal TS, Remote Desktop Manager, mRemoteNG and Windows Terminal are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility and differences."
-tgt = "PuTTY, Termius, Tabby, SecureCRT, Royal TS, Remote Desktop Manager, mRemoteNG y Windows Terminal son marcas comerciales de sus propietarios; MyXterm no está afiliado a ninguno de ellos ni cuenta con su respaldo o patrocinio. Se mencionan solo para describir la compatibilidad y las diferencias."
+fact = true
+src = '''Termius home and pricing pages, read 28 November 2026: <a href="https://termius.com/">termius.com</a>, <a href="https://termius.com/pricing">termius.com/pricing</a>'''
+tgt = '''Páginas de inicio y de precios de Termius, consultadas el 28 de noviembre de 2026: <a href="https://termius.com/">termius.com</a>, <a href="https://termius.com/pricing">termius.com/pricing</a>'''
+
+[segments.24ca30c525d9]
+pages = ["docs/guides/manage-many-ssh-sessions", "articles/what-is-a-connection-manager"]
+fact = true
+src = '''Royal TS for Windows, features and editions, read 28 November 2026: <a href="https://www.royalapps.com/ts/win/features">royalapps.com/ts/win/features</a>'''
+tgt = '''Royal TS para Windows, funciones y ediciones, consultado el 28 de noviembre de 2026: <a href="https://www.royalapps.com/ts/win/features">royalapps.com/ts/win/features</a>'''
+
+[segments.b00cb93d3a15]
+pages = ["docs/guides/manage-many-ssh-sessions", "articles/what-is-a-connection-manager"]
+fact = true
+src = '''Remote Desktop Manager product page, read 28 November 2026: <a href="https://devolutions.net/remote-desktop-manager/">devolutions.net/remote-desktop-manager</a>'''
+tgt = '''Página de producto de Remote Desktop Manager, consultada el 28 de noviembre de 2026: <a href="https://devolutions.net/remote-desktop-manager/">devolutions.net/remote-desktop-manager</a>'''
+
+[segments.ab51657653aa]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''mRemoteNG documentation, import and export, read 1 December 2026: <a href="https://mremoteng.readthedocs.io/en/latest/user_interface/import_export.html">mremoteng.readthedocs.io/en/latest/user_interface/import_export.html</a>'''
+tgt = '''Documentación de mRemoteNG, importación y exportación, consultada el 1 de diciembre de 2026: <a href="https://mremoteng.readthedocs.io/en/latest/user_interface/import_export.html">mremoteng.readthedocs.io/en/latest/user_interface/import_export.html</a>'''
+
+[segments.9f79fe0ee67c]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''mRemoteNG documentation, known issues, read 1 December 2026: <a href="https://mremoteng.readthedocs.io/en/latest/known_issues.html">mremoteng.readthedocs.io/en/latest/known_issues.html</a>'''
+tgt = '''Documentación de mRemoteNG, problemas conocidos, consultada el 1 de diciembre de 2026: <a href="https://mremoteng.readthedocs.io/en/latest/known_issues.html">mremoteng.readthedocs.io/en/latest/known_issues.html</a>'''
+
+[segments.274424fb803a]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Tabby repository and README, read 2 December 2026: <a href="https://github.com/Eugeny/tabby">github.com/Eugeny/tabby</a>'''
+tgt = '''Repositorio y README de Tabby, consultados el 2 de diciembre de 2026: <a href="https://github.com/Eugeny/tabby">github.com/Eugeny/tabby</a>'''
+
+[segments.84535b3d5aca]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''WindTerm repository and README, read 2 December 2026: <a href="https://github.com/kingToolbox/WindTerm">github.com/kingToolbox/WindTerm</a>'''
+tgt = '''Repositorio y README de WindTerm, consultados el 2 de diciembre de 2026: <a href="https://github.com/kingToolbox/WindTerm">github.com/kingToolbox/WindTerm</a>'''
+
+[segments.fc6793916340]
+pages = ["docs/guides/manage-many-ssh-sessions", "articles/what-is-a-connection-manager"]
+fact = true
+src = '''electerm repository and README, read 1 December 2026: <a href="https://github.com/electerm/electerm">github.com/electerm/electerm</a>'''
+tgt = '''Repositorio y README de electerm, consultados el 1 de diciembre de 2026: <a href="https://github.com/electerm/electerm">github.com/electerm/electerm</a>'''
+
+[segments.5540c53285ac]
+pages = ["docs/guides/manage-many-ssh-sessions"]
+fact = true
+src = '''Remmina repository and README, read 1 December 2026: <a href="https://gitlab.com/Remmina/Remmina">gitlab.com/Remmina/Remmina</a>'''
+tgt = '''Repositorio y README de Remmina, consultados el 1 de diciembre de 2026: <a href="https://gitlab.com/Remmina/Remmina">gitlab.com/Remmina/Remmina</a>'''
+
+[segments.84d04f3a4f69]
+pages = ["docs/guides/manage-many-ssh-sessions", "articles/what-is-a-connection-manager"]
+src = "PuTTY, Termius, Tabby, SecureCRT, Xshell, Royal TS, Remote Desktop Manager, mRemoteNG, Remmina, WindTerm, electerm and Windows Terminal are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility and differences."
+tgt = "PuTTY, Termius, Tabby, SecureCRT, Xshell, Royal TS, Remote Desktop Manager, mRemoteNG, Remmina, WindTerm, electerm y Windows Terminal son marcas de sus respectivos propietarios; MyXterm no está afiliado a ninguno de ellos ni cuenta con su respaldo o patrocinio. Se mencionan solo para describir la compatibilidad y las diferencias."
 
 [segments.c84366f0400d]
 pages = ["docs/guides/manage-many-ssh-sessions"]
@@ -15927,6 +16254,11 @@ tgt = '''<a href="#files">Mover archivos</a>'''
 pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
 src = '''<a href="#x11">X11</a>'''
 tgt = '''<a href="#x11">X11</a>'''
+
+[segments.1e352ba84604]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+src = '''<a href="#tools">What the tools offer</a>'''
+tgt = '''<a href="#tools">Lo que ofrecen las herramientas</a>'''
 
 [segments.90e2491dd5c5]
 pages = ["docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager"]
@@ -16338,6 +16670,225 @@ pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
 src = "Sometimes the tool you need is graphical and lives on a jump box: a capture viewer, a vendor's old management GUI. SSH can forward X11 for that. Prefer untrusted forwarding (<code>ssh -X</code>), which limits what the remote program can do to your display, over trusted (<code>ssh -Y</code>). On macOS you need XQuartz; on Windows, an X server such as VcXsrv or WSLg."
 tgt = "A veces la herramienta que hace falta es gráfica y está en una máquina de salto: un visor de capturas, la vieja interfaz gráfica de gestión de un fabricante. SSH puede reenviar X11 para eso. Es preferible el reenvío no confiable (<code>ssh -X</code>), que limita lo que el programa remoto puede hacer con la pantalla local, al confiable (<code>ssh -Y</code>). En macOS hace falta XQuartz; en Windows, un servidor X como VcXsrv o WSLg."
 
+[segments.294d3487cc91]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+src = "What the common tools offer network engineers"
+tgt = "Lo que ofrecen las herramientas habituales a los ingenieros de redes"
+
+[segments.070b94fa039d]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+src = "Most network teams already have a favourite: PuTTY because it was there, SecureCRT because the senior engineer bought it, MobaXterm because it does everything on Windows. Here is what each vendor's own pages say about the four things this guide leans on hardest."
+tgt = "La mayoría de los equipos de redes ya tiene su favorita: PuTTY porque estaba ahí, SecureCRT porque la compró el ingeniero sénior, MobaXterm porque lo hace todo en Windows. Esto es lo que dicen las páginas de cada fabricante sobre las cuatro cosas en las que más se apoya esta guía."
+
+[segments.8d5d2a882c03]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Read on 2 December 2026, except where the <a href="#sources">Sources</a> give another date. A dash means the pages we read don't say, not that the tool lacks it.'''
+tgt = '''Consultado el 2 de diciembre de 2026, salvo donde las <a href="#sources">Fuentes</a> indican otra fecha. Un guion significa que las páginas consultadas no lo dicen, no que la herramienta no lo tenga.'''
+
+[segments.08f69643132e]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Serial, Telnet, session logging and multi-session commands in common terminal tools"
+tgt = "Puerto serie, Telnet, registro de sesiones y comandos a varias sesiones en las herramientas de terminal habituales"
+
+[segments.8ea0949377f7]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager"]
+fact = true
+src = "Serial"
+tgt = "Serie"
+
+[segments.e9d0dcb61236]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager"]
+fact = true
+src = "Telnet"
+tgt = "Telnet"
+
+[segments.464ce051f0e7]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Session logs"
+tgt = "Registros de sesión"
+
+[segments.229870c12bb2]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "One command to many sessions"
+tgt = "Un comando a muchas sesiones"
+
+[segments.14b08ce39c2b]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''A local serial line <a href="#s-putty-ch3" class="src">[7]</a>'''
+tgt = '''Una línea serie local <a href="#s-putty-ch3" class="src">[7]</a>'''
+
+[segments.b6b854d8cc01]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Yes <a href="#s-putty-ch3" class="src">[7]</a>'''
+tgt = '''Sí <a href="#s-putty-ch3" class="src">[7]</a>'''
+
+[segments.ea2100dc89ae]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Logs"
+tgt = "Registros"
+
+[segments.32664b12d376]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''All session output, printable output only, or SSH packets; file names with date, time and host (<code>&amp;Y</code>, <code>&amp;D</code>, <code>&amp;T</code>, <code>&amp;H</code>) <a href="#s-putty-ch4" class="src">[8]</a>'''
+tgt = '''Toda la salida de la sesión, solo la salida imprimible o los paquetes SSH; nombres de archivo con fecha, hora y host (<code>&amp;Y</code>, <code>&amp;D</code>, <code>&amp;T</code>, <code>&amp;H</code>) <a href="#s-putty-ch4" class="src">[8]</a>'''
+
+[segments.74dfae9c7572]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Many sessions"
+tgt = "Muchas sesiones"
+
+[segments.bdb5876c49dc]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Yes <a href="#s-crt" class="src">[9]</a>'''
+tgt = '''Sí <a href="#s-crt" class="src">[9]</a>'''
+
+[segments.f6bd18ec6b62]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Telnet and Telnet/TLS <a href="#s-crt" class="src">[9]</a>'''
+tgt = '''Telnet y Telnet/TLS <a href="#s-crt" class="src">[9]</a>'''
+
+[segments.b5d4fb8e008e]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Start a log on connect; file names with host, session, folder and date (<code>%H</code>, <code>%S</code>, <code>%F</code>, <code>%Y</code>); a timestamp on each line <a href="#s-crt-log" class="src">[10]</a>'''
+tgt = '''Empieza el registro al conectar; nombres de archivo con host, sesión, carpeta y fecha (<code>%H</code>, <code>%S</code>, <code>%F</code>, <code>%Y</code>); una marca de tiempo en cada línea <a href="#s-crt-log" class="src">[10]</a>'''
+
+[segments.ba17f6cc0fef]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''The Command window's Send Commands to All Sessions <a href="#s-crt-cmd" class="src">[11]</a>; Command Manager, button bar, and scripts in VBScript, JScript, PerlScript or Python <a href="#s-crt" class="src">[9]</a>'''
+tgt = '''La opción Send Commands to All Sessions de la ventana Command <a href="#s-crt-cmd" class="src">[11]</a>; Command Manager, barra de botones y scripts en VBScript, JScript, PerlScript o Python <a href="#s-crt" class="src">[9]</a>'''
+
+[segments.c9470d1062f2]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Yes <a href="#s-xshell" class="src">[12]</a>'''
+tgt = '''Sí <a href="#s-xshell" class="src">[12]</a>'''
+
+[segments.12590c9ae0b4]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Session logging with auto save and several formats <a href="#s-xshell" class="src">[12]</a>'''
+tgt = '''Registro de sesiones con guardado automático y varios formatos <a href="#s-xshell" class="src">[12]</a>'''
+
+[segments.f67fef5723e3]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Compose Pane sends lines to multiple sessions; VB, JScript and Python scripting <a href="#s-xshell" class="src">[12]</a>'''
+tgt = '''Compose Pane envía líneas a varias sesiones; scripts en VB, JScript y Python <a href="#s-xshell" class="src">[12]</a>'''
+
+[segments.cabf93867dfe]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Yes <a href="#s-windterm" class="src">[13]</a>'''
+tgt = '''Sí <a href="#s-windterm" class="src">[13]</a>'''
+
+[segments.9801ba10638c]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Manual and automated session logging <a href="#s-windterm" class="src">[13]</a>'''
+tgt = '''Registro de sesiones manual y automático <a href="#s-windterm" class="src">[13]</a>'''
+
+[segments.df3b7f06f67f]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Sync Input <a href="#s-windterm" class="src">[13]</a>'''
+tgt = '''Sync Input <a href="#s-windterm" class="src">[13]</a>'''
+
+[segments.a4c16941addb]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Serial session type <a href="#s-moba" class="src">[14]</a>'''
+tgt = '''Tipo de sesión Serial <a href="#s-moba" class="src">[14]</a>'''
+
+[segments.fb7c60ad2556]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Yes <a href="#s-moba" class="src">[14]</a>'''
+tgt = '''Sí <a href="#s-moba" class="src">[14]</a>'''
+
+[segments.d85e6e472c26]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''An option to copy all terminal activity to a text file <a href="#s-moba" class="src">[14]</a>'''
+tgt = '''Una opción para copiar toda la actividad del terminal a un archivo de texto <a href="#s-moba" class="src">[14]</a>'''
+
+[segments.d9c2fa1cabaa]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''MultiExec: shows all terminals and types into all of them at once <a href="#s-moba" class="src">[14]</a>'''
+tgt = '''MultiExec: muestra todos los terminales y escribe en todos a la vez <a href="#s-moba" class="src">[14]</a>'''
+
+[segments.71c7746dec8c]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Integrated serial terminal <a href="#s-tabby" class="src">[15]</a>'''
+tgt = '''Terminal serie integrado <a href="#s-tabby" class="src">[15]</a>'''
+
+[segments.9b2c1a9792df]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Yes <a href="#s-tabby" class="src">[15]</a>'''
+tgt = '''Sí <a href="#s-tabby" class="src">[15]</a>'''
+
+[segments.8237ee916939]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Through the save-output plugin <a href="#s-tabby" class="src">[15]</a>'''
+tgt = '''Con el plugin save-output <a href="#s-tabby" class="src">[15]</a>'''
+
+[segments.7b959d88a6b8]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Through the quick-cmds plugin, to one or all tabs <a href="#s-tabby" class="src">[15]</a>'''
+tgt = '''Con el plugin quick-cmds, a una pestaña o a todas <a href="#s-tabby" class="src">[15]</a>'''
+
+[segments.28e5adb64d25]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Not in its protocol list <a href="#s-mremoteng" class="src">[16]</a>'''
+tgt = '''No figura en su lista de protocolos <a href="#s-mremoteng" class="src">[16]</a>'''
+
+[segments.9856d8342634]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Yes <a href="#s-mremoteng" class="src">[16]</a>'''
+tgt = '''Sí <a href="#s-mremoteng" class="src">[16]</a>'''
+
+[segments.75b7d76b5582]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''A Multi SSH toolbar <a href="#s-mrem-menu" class="src">[17]</a>'''
+tgt = '''Una barra de herramientas Multi SSH <a href="#s-mrem-menu" class="src">[17]</a>'''
+
+[segments.de7e3009a1ec]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Yes <a href="#s-electerm" class="src">[18]</a>'''
+tgt = '''Sí <a href="#s-electerm" class="src">[18]</a>'''
+
+[segments.a47994fd5fa2]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Every multi-session feature in this table is the broadcast kind described above: it sends what you type to sessions that are already open. None of the pages we read describes a canary run or results grouped per device, so for changes, script it (SecureCRT and Xshell have scripting built in) or use a tool such as Ansible. For files over a console, WindTerm and Xshell list XModem, YModem and ZModem <a href="#s-windterm" class="src">[13]</a> <a href="#s-xshell" class="src">[12]</a>; Tabby and electerm list Zmodem <a href="#s-tabby" class="src">[15]</a> <a href="#s-electerm" class="src">[18]</a>.'''
+tgt = '''Todas las funciones para varias sesiones de esta tabla son del tipo de difusión descrito antes: envían lo que se escribe a sesiones que ya están abiertas. Ninguna de las páginas consultadas describe una ejecución canario ni resultados agrupados por dispositivo, así que para cambios conviene usar un script (SecureCRT y Xshell incluyen scripting) o una herramienta como Ansible. Para archivos por consola, WindTerm y Xshell indican XModem, YModem y ZModem <a href="#s-windterm" class="src">[13]</a> <a href="#s-xshell" class="src">[12]</a>; Tabby y electerm indican Zmodem <a href="#s-tabby" class="src">[15]</a> <a href="#s-electerm" class="src">[18]</a>.'''
+
+[segments.0a22240918c5]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+src = '''Termius, Royal TS, Remote Desktop Manager and Remmina are left out on purpose: they are built around other jobs (sync across devices, team sharing, remote desktops). <a href="/alternatives">See the full comparison</a> for all twelve tools, with prices and platforms.'''
+tgt = '''Termius, Royal TS, Remote Desktop Manager y Remmina se dejan fuera a propósito: están pensados para otras tareas (sincronización entre dispositivos, uso compartido en equipo, escritorios remotos). <a href="/alternatives">Ver la comparación completa</a> de las doce herramientas, con precios y plataformas.'''
+
 [segments.6d2c5a06f37e]
 pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
 src = "Checklist, and where MyXterm stands"
@@ -16517,10 +17068,10 @@ fact = true
 src = '''X11 forwarding <span class="st st-partial">partial</span> <span class="id">SSH-018</span>'''
 tgt = '''Reenvío X11 <span class="st st-partial">parcial</span> <span class="id">SSH-018</span>'''
 
-[segments.7d3e20a6157f]
+[segments.10efe7670fab]
 pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
-src = '''If you're still choosing a tool, start with <a href="/articles/what-is-a-connection-manager">what a connection manager is</a> and how to <a href="/docs/guides/manage-many-ssh-sessions">organise a large inventory</a>. The <a href="/securecrt-alternative">SecureCRT alternative</a> page compares MyXterm with the tool many network teams use today.'''
-tgt = '''Si todavía está eligiendo herramienta, empiece por <a href="/articles/what-is-a-connection-manager">qué es un gestor de conexiones</a> y por cómo <a href="/docs/guides/manage-many-ssh-sessions">organizar un inventario grande</a>. La página <a href="/securecrt-alternative">alternativa a SecureCRT</a> compara MyXterm con la herramienta que muchos equipos de redes usan hoy.'''
+src = '''If you're still choosing a tool, start with <a href="/articles/what-is-a-connection-manager">what a connection manager is</a> and how to <a href="/docs/guides/manage-many-ssh-sessions">organise a large inventory</a>. The tool pages compare MyXterm with what network teams use today: <a href="/securecrt-alternative">SecureCRT</a>, <a href="/putty-alternative">PuTTY</a>, <a href="/xshell-alternative">Xshell</a>, <a href="/mobaxterm-alternative">MobaXterm</a>, <a href="/windterm-alternative">WindTerm</a>, <a href="/tabby-alternative">Tabby</a>, <a href="/mremoteng-alternative">mRemoteNG</a> and <a href="/electerm-alternative">electerm</a>.'''
+tgt = '''Si aún está eligiendo herramienta, empiece por <a href="/articles/what-is-a-connection-manager">qué es un gestor de conexiones</a> y cómo <a href="/docs/guides/manage-many-ssh-sessions">organizar un inventario grande</a>. Las páginas de cada herramienta comparan MyXterm con lo que usan hoy los equipos de redes: <a href="/securecrt-alternative">SecureCRT</a>, <a href="/putty-alternative">PuTTY</a>, <a href="/xshell-alternative">Xshell</a>, <a href="/mobaxterm-alternative">MobaXterm</a>, <a href="/windterm-alternative">WindTerm</a>, <a href="/tabby-alternative">Tabby</a>, <a href="/mremoteng-alternative">mRemoteNG</a> y <a href="/electerm-alternative">electerm</a>.'''
 
 [segments.5a6ae57074c3]
 pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
@@ -16582,6 +17133,24 @@ fact = true
 src = "Telnet sends everything, passwords included, in clear text. Use it only on an isolated management network or a local lab, ideally through a jump host on that network, and never with a password you use elsewhere."
 tgt = "Telnet lo envía todo en texto claro, contraseñas incluidas. Solo debe usarse en una red de gestión aislada o en un laboratorio local, idealmente a través de un host de salto en esa red, y nunca con una contraseña que se use en otro sitio."
 
+[segments.178beaea27c1]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "Which terminal tools support serial consoles and Telnet?"
+tgt = "¿Qué herramientas de terminal admiten consolas serie y Telnet?"
+
+[segments.d3cf38099a18]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = "PuTTY, SecureCRT, Xshell, WindTerm, MobaXterm, Tabby and electerm all list both serial and Telnet; mRemoteNG lists Telnet but not serial. SecureCRT, Xshell, WindTerm, MobaXterm and mRemoteNG also have a built-in way to send one command to many open sessions. MyXterm has serial and Telnet too, but it is pre-alpha."
+tgt = "PuTTY, SecureCRT, Xshell, WindTerm, MobaXterm, Tabby y electerm indican tanto puerto serie como Telnet; mRemoteNG indica Telnet pero no puerto serie. SecureCRT, Xshell, WindTerm, MobaXterm y mRemoteNG tienen además una forma integrada de enviar un comando a muchas sesiones abiertas. MyXterm también tiene puerto serie y Telnet, pero está en fase prealfa."
+
+[segments.ec32c214d023]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Sources 1 to 6 read on 1 December 2026, 7 to 18 on 2 December 2026. Vendors change their pages; check the source before you decide. MyXterm statuses are from <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> on the same day; <q>partial</q> means it works in the app but does not meet its full acceptance criteria yet.'''
+tgt = '''Fuentes 1 a 6 consultadas el 1 de diciembre de 2026, 7 a 18 el 2 de diciembre de 2026. Los fabricantes cambian sus páginas; conviene comprobar la fuente antes de decidir. Los estados de MyXterm proceden de <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> del mismo día; <q>parcial</q> significa que funciona en la aplicación pero aún no cumple todos sus criterios de aceptación.'''
+
 [segments.3811bde48463]
 pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
 fact = true
@@ -16618,10 +17187,52 @@ fact = true
 src = '''OpenSSH 9.0 release notes (scp uses SFTP): <a href="https://www.openssh.org/txt/release-9.0">openssh.org/txt/release-9.0</a>'''
 tgt = '''Notas de la versión de OpenSSH 9.0 (scp usa SFTP): <a href="https://www.openssh.org/txt/release-9.0">openssh.org/txt/release-9.0</a>'''
 
-[segments.86c11920ee9c]
+[segments.3c647e3eafd4]
 pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
-src = "Cisco, Juniper, Junos, Arista, FortiGate, Ansible and SecureCRT are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility."
-tgt = "Cisco, Juniper, Junos, Arista, FortiGate, Ansible y SecureCRT son marcas comerciales de sus propietarios; MyXterm no está afiliado a ninguno de ellos ni cuenta con su respaldo o patrocinio. Se mencionan solo para describir la compatibilidad."
+fact = true
+src = '''PuTTY manual, chapter 3 (§3.6 serial line, §3.8 Telnet): <a href="https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter3.html">the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter3.html</a>'''
+tgt = '''Manual de PuTTY, capítulo 3 (§3.6 línea serie, §3.8 Telnet): <a href="https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter3.html">the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter3.html</a>'''
+
+[segments.cc9f3a667a12]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''PuTTY manual, §4.2 (logging) and §4.2.1 (log file names): <a href="https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter4.html">the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter4.html</a>'''
+tgt = '''Manual de PuTTY, §4.2 (registro) y §4.2.1 (nombres de los archivos de registro): <a href="https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter4.html">the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter4.html</a>'''
+
+[segments.4710b35dbe59]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''VanDyke, How to configure SecureCRT to automatically log session data to a file: <a href="https://www.vandyke.com/support/tips/configure-automated-logging-in-securecrt.html">vandyke.com/support/tips/configure-automated-logging-in-securecrt.html</a>'''
+tgt = '''VanDyke, cómo configurar SecureCRT para registrar automáticamente los datos de la sesión en un archivo: <a href="https://www.vandyke.com/support/tips/configure-automated-logging-in-securecrt.html">vandyke.com/support/tips/configure-automated-logging-in-securecrt.html</a>'''
+
+[segments.8257fb5d3ef8]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''VanDyke, Using the Command window to send commands to multiple SecureCRT sessions: <a href="https://www.vandyke.com/support/tips/chatsendcom.html">vandyke.com/support/tips/chatsendcom.html</a>'''
+tgt = '''VanDyke, uso de la ventana Command para enviar comandos a varias sesiones de SecureCRT: <a href="https://www.vandyke.com/support/tips/chatsendcom.html">vandyke.com/support/tips/chatsendcom.html</a>'''
+
+[segments.75f6c1bf4bbc]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''MobaXterm documentation (§1.2 session types, §1.3 MultiExec, §3.2.12 logging, §4.2 Telnet): <a href="https://mobaxterm.mobatek.net/documentation.html">mobaxterm.mobatek.net/documentation.html</a>'''
+tgt = '''Documentación de MobaXterm (§1.2 tipos de sesión, §1.3 MultiExec, §3.2.12 registro, §4.2 Telnet): <a href="https://mobaxterm.mobatek.net/documentation.html">mobaxterm.mobatek.net/documentation.html</a>'''
+
+[segments.606e1308e677]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''Tabby repository and README (with its plugin list): <a href="https://github.com/Eugeny/tabby">github.com/Eugeny/tabby</a>'''
+tgt = '''Repositorio y README de Tabby (con su lista de plugins): <a href="https://github.com/Eugeny/tabby">github.com/Eugeny/tabby</a>'''
+
+[segments.7e86a31ac808]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+fact = true
+src = '''mRemoteNG documentation, menu reference (View, Multi SSH Toolbar): <a href="https://mremoteng.readthedocs.io/en/latest/user_interface/menu_container.html">mremoteng.readthedocs.io/en/latest/user_interface/menu_container.html</a>'''
+tgt = '''Documentación de mRemoteNG, referencia de menús (View, Multi SSH Toolbar): <a href="https://mremoteng.readthedocs.io/en/latest/user_interface/menu_container.html">mremoteng.readthedocs.io/en/latest/user_interface/menu_container.html</a>'''
+
+[segments.d090157b64d6]
+pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
+src = "Cisco, Juniper, Junos, Arista, FortiGate, Ansible, PuTTY, SecureCRT, Xshell, WindTerm, Tabby, mRemoteNG, electerm, Termius, Royal TS, Remote Desktop Manager and Remmina are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility and differences."
+tgt = "Cisco, Juniper, Junos, Arista, FortiGate, Ansible, PuTTY, SecureCRT, Xshell, WindTerm, Tabby, mRemoteNG, electerm, Termius, Royal TS, Remote Desktop Manager y Remmina son marcas de sus respectivos propietarios; MyXterm no está afiliado a ninguno de ellos ni cuenta con su respaldo o patrocinio. Se mencionan solo para describir la compatibilidad y las diferencias."
 
 [segments.3ccf46cfbe8b]
 pages = ["docs/guides/network-engineer-ssh-serial-telnet"]
@@ -17260,6 +17871,11 @@ pages = ["articles/what-is-a-connection-manager"]
 src = '''<a href="#kinds">Kinds of tools</a>'''
 tgt = '''<a href="#kinds">Tipos de herramientas</a>'''
 
+[segments.3a4274e24da8]
+pages = ["articles/what-is-a-connection-manager"]
+src = '''<a href="#tools">The tools by name</a>'''
+tgt = '''<a href="#tools">Las herramientas una a una</a>'''
+
 [segments.e36bdffe62e3]
 pages = ["articles/what-is-a-connection-manager"]
 src = '''<a href="#myxterm">Where MyXterm fits</a>'''
@@ -17324,16 +17940,6 @@ tgt = "RDP"
 pages = ["articles/what-is-a-connection-manager"]
 src = "VNC"
 tgt = "VNC"
-
-[segments.e9d0dcb61236]
-pages = ["articles/what-is-a-connection-manager"]
-src = "Telnet"
-tgt = "Telnet"
-
-[segments.8ea0949377f7]
-pages = ["articles/what-is-a-connection-manager"]
-src = "Serial"
-tgt = "Serie"
 
 [segments.44d80a73cd58]
 pages = ["articles/what-is-a-connection-manager"]
@@ -17522,35 +18128,35 @@ fact = true
 src = "SSH-focused clients"
 tgt = "Clientes centrados en SSH"
 
-[segments.b789c4df87b8]
+[segments.377978ff5134]
 pages = ["articles/what-is-a-connection-manager"]
 fact = true
-src = "PuTTY, Termius, Tabby, SecureCRT"
-tgt = "PuTTY, Termius, Tabby, SecureCRT"
+src = "PuTTY, Termius, Tabby, SecureCRT, Xshell, WindTerm"
+tgt = "PuTTY, Termius, Tabby, SecureCRT, Xshell, WindTerm"
 
-[segments.e045860030ac]
+[segments.245c7318c3e7]
 pages = ["articles/what-is-a-connection-manager"]
 fact = true
-src = '''Sessions, keys and SFTP, often serial too. Remote desktop is missing or handed to another app. Compared one by one on our <a href="/alternatives">alternatives page</a>.'''
-tgt = '''Sesiones, claves y SFTP, a menudo también puerto serie. El escritorio remoto falta o se delega en otra aplicación. Comparados uno por uno en nuestra <a href="/alternatives">página de alternativas</a>.'''
+src = '''Sessions, keys and SFTP, often serial and Telnet too. Remote desktop is missing, handed to another app, or a side feature. Compared one by one on our <a href="/alternatives">alternatives page</a>.'''
+tgt = '''Sesiones, claves y SFTP, a menudo también puerto serie y Telnet. El escritorio remoto falta, se delega en otra aplicación o es una función secundaria. Comparados uno a uno en nuestra <a href="/alternatives">página de alternativas</a>.'''
 
-[segments.a1ffa6c0d866]
+[segments.947eea3e97c8]
 pages = ["articles/what-is-a-connection-manager"]
 fact = true
-src = "RDP managers"
-tgt = "Gestores de RDP"
+src = "Remote desktop managers and clients"
+tgt = "Gestores y clientes de escritorio remoto"
 
-[segments.6b73d378cc99]
+[segments.f3dbc08269c5]
 pages = ["articles/what-is-a-connection-manager"]
 fact = true
-src = "Remote Desktop Connection Manager"
-tgt = "Remote Desktop Connection Manager"
+src = "Remote Desktop Connection Manager, Remmina"
+tgt = "Remote Desktop Connection Manager, Remmina"
 
-[segments.7e435ca3a8db]
+[segments.270647874383]
 pages = ["articles/what-is-a-connection-manager"]
 fact = true
-src = '''Groups of Windows servers, thumbnails, inherited credentials. Windows only, RDP only <a href="#s-rdcman" class="src">[2]</a>.'''
-tgt = '''Grupos de servidores Windows, miniaturas, credenciales heredadas. Solo Windows, solo RDP <a href="#s-rdcman" class="src">[2]</a>.'''
+src = '''Desktops first. Remote Desktop Connection Manager keeps groups of Windows servers with thumbnails and inherited credentials, on Windows and for RDP only <a href="#s-rdcman" class="src">[2]</a>. Remmina, on Linux, shows RDP, VNC, SPICE and X2Go desktops and treats SSH as one protocol among several <a href="#s-remmina" class="src">[13]</a>.'''
+tgt = '''Primero el escritorio. Remote Desktop Connection Manager mantiene grupos de servidores Windows con miniaturas y credenciales heredadas, en Windows y solo para RDP <a href="#s-rdcman" class="src">[2]</a>. Remmina, en Linux, muestra escritorios RDP, VNC, SPICE y X2Go y trata SSH como un protocolo más <a href="#s-remmina" class="src">[13]</a>.'''
 
 [segments.870db7c4a30a]
 pages = ["articles/what-is-a-connection-manager"]
@@ -17558,11 +18164,11 @@ fact = true
 src = "Multi-protocol workstations"
 tgt = "Estaciones de trabajo multiprotocolo"
 
-[segments.9c13b22e01e1]
+[segments.f5bcb85747bc]
 pages = ["articles/what-is-a-connection-manager"]
 fact = true
-src = "MobaXterm, Royal TS, Remote Desktop Manager, mRemoteNG, MyXterm"
-tgt = "MobaXterm, Royal TS, Remote Desktop Manager, mRemoteNG, MyXterm"
+src = "MobaXterm, Royal TS, Remote Desktop Manager, mRemoteNG, electerm, MyXterm"
+tgt = "MobaXterm, Royal TS, Remote Desktop Manager, mRemoteNG, electerm, MyXterm"
 
 [segments.f060886e6f05]
 pages = ["articles/what-is-a-connection-manager"]
@@ -17592,6 +18198,311 @@ tgt = "Política central, grabación y aprobación. Se ejecutan en servidores, n
 pages = ["articles/what-is-a-connection-manager"]
 src = "Two things stand out. First, most people use two of these at once, typically OpenSSH plus one GUI tool, and the pain starts when the two inventories drift apart. Second, the access gateway isn't a replacement for a desktop manager. It decides <em>whether</em> you may reach a host. The manager decides how quickly and safely you get to the right one."
 tgt = "Destacan dos cosas. Primero, la mayoría usa dos de estas a la vez, normalmente OpenSSH más una herramienta gráfica, y los problemas empiezan cuando los dos inventarios se desincronizan. Segundo, la pasarela de acceso no sustituye a un gestor de escritorio. Decide <em>si</em> se puede llegar a un host. El gestor decide con qué rapidez y seguridad se llega al correcto."
+
+[segments.9742e458e6be]
+pages = ["articles/what-is-a-connection-manager"]
+src = "The tools by name"
+tgt = "Las herramientas una a una"
+
+[segments.3b167a4c67a5]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''The twelve tools people most often weigh against each other, sorted into the kinds above. Platforms, licences and protocols are as each vendor publishes them, read on the dates in the <a href="#sources">Sources</a>; prices change, so check the source before you decide. Each name links to a page that compares that tool with MyXterm in detail.'''
+tgt = '''Las doce herramientas que más se comparan entre sí, clasificadas según los tipos anteriores. Plataformas, licencias y protocolos son los que publica cada fabricante, consultados en las fechas de las <a href="#sources">Fuentes</a>; los precios cambian, así que conviene comprobar la fuente antes de decidir. Cada nombre enlaza a una página que compara esa herramienta con MyXterm en detalle.'''
+
+[segments.fd210ec1aec6]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = "Connection managers and SSH clients by kind, platform, licence and protocols"
+tgt = "Gestores de conexiones y clientes SSH por tipo, plataforma, licencia y protocolos"
+
+[segments.05090ccc2009]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = "Licence and price model"
+tgt = "Licencia y modelo de precio"
+
+[segments.5891891e7d33]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = "Protocols, as listed"
+tgt = "Protocolos indicados"
+
+[segments.8275a84b0fbc]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = "SSH-focused client"
+tgt = "Cliente centrado en SSH"
+
+[segments.349565538f99]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Windows and Unix <a href="#s-putty-home" class="src">[5]</a>'''
+tgt = '''Windows y Unix <a href="#s-putty-home" class="src">[5]</a>'''
+
+[segments.456ee805d38b]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Free, MIT licence <a href="#s-putty-home" class="src">[5]</a>'''
+tgt = '''Gratuito, licencia MIT <a href="#s-putty-home" class="src">[5]</a>'''
+
+[segments.0f7b162bc812]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''SSH, Telnet, Rlogin, SUPDUP and a local serial line <a href="#s-putty-ch3" class="src">[6]</a>'''
+tgt = '''SSH, Telnet, Rlogin, SUPDUP y una línea serie local <a href="#s-putty-ch3" class="src">[6]</a>'''
+
+[segments.b46fe2355c4a]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Mac, Windows, Linux, iOS and Android <a href="#s-termius" class="src">[7]</a>'''
+tgt = '''Mac, Windows, Linux, iOS y Android <a href="#s-termius" class="src">[7]</a>'''
+
+[segments.c553e6a16283]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Free Starter plan; Pro, Team and Business subscriptions <a href="#s-termius" class="src">[7]</a>'''
+tgt = '''Plan gratuito Starter; suscripciones Pro, Team y Business <a href="#s-termius" class="src">[7]</a>'''
+
+[segments.d0a6f6edfcc1]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''SSH and SFTP, with port forwarding <a href="#s-termius" class="src">[7]</a>'''
+tgt = '''SSH y SFTP, con reenvío de puertos <a href="#s-termius" class="src">[7]</a>'''
+
+[segments.d3be99d32a01]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Windows, macOS and Linux <a href="#s-crt" class="src">[8]</a>'''
+tgt = '''Windows, macOS y Linux <a href="#s-crt" class="src">[8]</a>'''
+
+[segments.7d071d4365af]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Paid licence with one or three years of updates <a href="#s-crt" class="src">[8]</a>'''
+tgt = '''Licencia de pago con uno o tres años de actualizaciones <a href="#s-crt" class="src">[8]</a>'''
+
+[segments.8c852b86c15f]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''SSH2, SSH1, Telnet, Telnet/TLS, serial, and RDP on Windows <a href="#s-crt" class="src">[8]</a>'''
+tgt = '''SSH2, SSH1, Telnet, Telnet/TLS, puerto serie y RDP en Windows <a href="#s-crt" class="src">[8]</a>'''
+
+[segments.2713eff07b32]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Windows <a href="#s-xshell" class="src">[9]</a>'''
+tgt = '''Windows <a href="#s-xshell" class="src">[9]</a>'''
+
+[segments.f1c6a8e915e8]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Paid perpetual licence; a free licence for home and school, non-commercial use <a href="#s-xshell" class="src">[9]</a>'''
+tgt = '''Licencia perpetua de pago; una licencia gratuita para uso doméstico y escolar, no comercial <a href="#s-xshell" class="src">[9]</a>'''
+
+[segments.bf526a7c6929]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''SSH1, SSH2, SFTP, Telnet, Rlogin, serial and RDP <a href="#s-xshell" class="src">[9]</a>'''
+tgt = '''SSH1, SSH2, SFTP, Telnet, Rlogin, puerto serie y RDP <a href="#s-xshell" class="src">[9]</a>'''
+
+[segments.d9550c5fa223]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Windows, macOS and Linux <a href="#s-windterm" class="src">[10]</a>'''
+tgt = '''Windows, macOS y Linux <a href="#s-windterm" class="src">[10]</a>'''
+
+[segments.0fbb500d16fb]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Free, also for commercial use; partly open source (Apache-2.0) <a href="#s-windterm" class="src">[10]</a>'''
+tgt = '''Gratuito, también para uso comercial; de código abierto en parte (Apache-2.0) <a href="#s-windterm" class="src">[10]</a>'''
+
+[segments.7bb62bfb1471]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''SSH v2, Telnet, raw TCP, serial and local shell, with SFTP and SCP <a href="#s-windterm" class="src">[10]</a>'''
+tgt = '''SSH v2, Telnet, TCP sin procesar, puerto serie y shell local, con SFTP y SCP <a href="#s-windterm" class="src">[10]</a>'''
+
+[segments.ef5bdb54f1a9]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = "SSH-focused client, terminal first"
+tgt = "Cliente centrado en SSH, primero terminal"
+
+[segments.80c463095bef]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Windows, macOS and Linux, also as a web app <a href="#s-tabby" class="src">[11]</a>'''
+tgt = '''Windows, macOS y Linux, también como aplicación web <a href="#s-tabby" class="src">[11]</a>'''
+
+[segments.ba2176b75c93]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Free, MIT licence <a href="#s-tabby" class="src">[11]</a>'''
+tgt = '''Gratuito, licencia MIT <a href="#s-tabby" class="src">[11]</a>'''
+
+[segments.87d936cbddc6]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''SSH2, Telnet, serial and local shells <a href="#s-tabby" class="src">[11]</a>'''
+tgt = '''SSH2, Telnet, puerto serie y shells locales <a href="#s-tabby" class="src">[11]</a>'''
+
+[segments.39b01efbdc68]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = "Remote desktop client"
+tgt = "Cliente de escritorio remoto"
+
+[segments.dac00bfae711]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Linux, and FreeBSD from source <a href="#s-remmina" class="src">[13]</a>'''
+tgt = '''Linux, y FreeBSD compilando desde el código fuente <a href="#s-remmina" class="src">[13]</a>'''
+
+[segments.5698f2f415a0]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Free, GPLv2+ <a href="#s-remmina" class="src">[13]</a>'''
+tgt = '''Gratuito, GPLv2+ <a href="#s-remmina" class="src">[13]</a>'''
+
+[segments.1bf462d85a80]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''RDP, VNC, SPICE, X2Go, SSH, WWW and EXEC <a href="#s-remmina" class="src">[13]</a>'''
+tgt = '''RDP, VNC, SPICE, X2Go, SSH, WWW y EXEC <a href="#s-remmina" class="src">[13]</a>'''
+
+[segments.6c9ad8876b0d]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = "Multi-protocol workstation"
+tgt = "Estación de trabajo multiprotocolo"
+
+[segments.cff27a249594]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Windows <a href="#s-moba" class="src">[12]</a>'''
+tgt = '''Windows <a href="#s-moba" class="src">[12]</a>'''
+
+[segments.9fac9bbfc5ae]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Free Home edition with limits; Professional edition paid per user <a href="#s-moba" class="src">[12]</a>'''
+tgt = '''Edición gratuita Home con límites; edición Professional de pago por usuario <a href="#s-moba" class="src">[12]</a>'''
+
+[segments.01031ca99d2a]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''SSH, Telnet, RDP, VNC, XDMCP, FTP, SFTP, serial, Mosh and more <a href="#s-moba" class="src">[12]</a>'''
+tgt = '''SSH, Telnet, RDP, VNC, XDMCP, FTP, SFTP, puerto serie, Mosh y más <a href="#s-moba" class="src">[12]</a>'''
+
+[segments.cf16ec73b72c]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Windows, macOS, iOS and Android <a href="#s-royal" class="src">[14]</a>'''
+tgt = '''Windows, macOS, iOS y Android <a href="#s-royal" class="src">[14]</a>'''
+
+[segments.feda0326706c]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Free Lite mode (10 connections); paid licence, no subscription <a href="#s-royal" class="src">[14]</a>'''
+tgt = '''Modo Lite gratuito (10 conexiones); licencia de pago, sin suscripción <a href="#s-royal" class="src">[14]</a>'''
+
+[segments.d5cd8518906b]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''RDP, VNC, SSH, Telnet, web, FTP/SFTP/SCP, Hyper-V, PowerShell and more <a href="#s-royal" class="src">[14]</a>'''
+tgt = '''RDP, VNC, SSH, Telnet, web, FTP/SFTP/SCP, Hyper-V, PowerShell y más <a href="#s-royal" class="src">[14]</a>'''
+
+[segments.cc65df5a5293]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = "Multi-protocol workstation for teams"
+tgt = "Estación de trabajo multiprotocolo para equipos"
+
+[segments.a23925df7e59]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Windows, macOS, Linux, iOS and Android <a href="#s-rdm" class="src">[15]</a>'''
+tgt = '''Windows, macOS, Linux, iOS y Android <a href="#s-rdm" class="src">[15]</a>'''
+
+[segments.0950f3915642]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Free edition for individual use; paid Team edition <a href="#s-rdm" class="src">[15]</a>'''
+tgt = '''Edición gratuita para uso individual; edición Team de pago <a href="#s-rdm" class="src">[15]</a>'''
+
+[segments.4663a6ebde06]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''150+ protocols listed <a href="#s-rdm" class="src">[15]</a>'''
+tgt = '''Más de 150 protocolos indicados <a href="#s-rdm" class="src">[15]</a>'''
+
+[segments.9f6270a8711c]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Windows <a href="#s-mremoteng" class="src">[4]</a>'''
+tgt = '''Windows <a href="#s-mremoteng" class="src">[4]</a>'''
+
+[segments.a865f00413ae]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Free, GPL-2.0 <a href="#s-mremoteng" class="src">[4]</a>'''
+tgt = '''Gratuito, GPL-2.0 <a href="#s-mremoteng" class="src">[4]</a>'''
+
+[segments.44346b5951cc]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''RDP, VNC, SSH, Telnet, HTTP/HTTPS, rlogin, raw sockets and more <a href="#s-mremoteng" class="src">[4]</a>'''
+tgt = '''RDP, VNC, SSH, Telnet, HTTP/HTTPS, rlogin, sockets sin procesar y más <a href="#s-mremoteng" class="src">[4]</a>'''
+
+[segments.c79d34a06ba9]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = "Multi-protocol client, terminal first"
+tgt = "Cliente multiprotocolo, primero terminal"
+
+[segments.d2532b43dcce]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Windows, macOS, Linux, Android and iOS <a href="#s-electerm" class="src">[16]</a>'''
+tgt = '''Windows, macOS, Linux, Android e iOS <a href="#s-electerm" class="src">[16]</a>'''
+
+[segments.b8e60fccabb8]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Free, MIT licence <a href="#s-electerm" class="src">[16]</a>'''
+tgt = '''Gratuito, licencia MIT <a href="#s-electerm" class="src">[16]</a>'''
+
+[segments.c3754cba5773]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''SSH, SFTP, FTP, Telnet, serial, RDP, VNC and Spice <a href="#s-electerm" class="src">[16]</a>'''
+tgt = '''SSH, SFTP, FTP, Telnet, puerto serie, RDP, VNC y Spice <a href="#s-electerm" class="src">[16]</a>'''
+
+[segments.be10c230feba]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = "Multi-protocol workstation, terminal first"
+tgt = "Estación de trabajo multiprotocolo, primero terminal"
+
+[segments.423bf06cd15f]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = "macOS, Windows and Linux (desktop only)"
+tgt = "macOS, Windows y Linux (solo escritorio)"
+
+[segments.f0bb63db7263]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''SSH, SFTP, Telnet, serial and mosh; RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>'''
+tgt = '''SSH, SFTP, Telnet, puerto serie y mosh; RDP y VNC se abren en el cliente del sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>'''
+
+[segments.e603cdeda546]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Licence models fall into three groups: open source and free (PuTTY, Tabby, mRemoteNG, Remmina, electerm, MyXterm), free to use but not fully open (WindTerm), and commercial with a free tier or edition (Termius, Xshell, MobaXterm, Royal TS, Remote Desktop Manager) or without one (SecureCRT, which offers a 30-day evaluation <a href="#s-crt" class="src">[8]</a>). <a href="/alternatives">See the full comparison</a> for prices, what MyXterm imports from each tool, and which one fits which job.'''
+tgt = '''Los modelos de licencia se reparten en tres grupos: de código abierto y gratuitos (PuTTY, Tabby, mRemoteNG, Remmina, electerm, MyXterm), gratuitos pero no del todo abiertos (WindTerm), y comerciales con un plan o una edición gratuita (Termius, Xshell, MobaXterm, Royal TS, Remote Desktop Manager) o sin ellos (SecureCRT, que ofrece una evaluación de 30 días <a href="#s-crt" class="src">[8]</a>). <a href="/alternatives">Ver la comparación completa</a> con precios, lo que MyXterm importa de cada herramienta y cuál encaja en cada trabajo.'''
 
 [segments.24a30697a772]
 pages = ["articles/what-is-a-connection-manager"]
@@ -17808,16 +18719,16 @@ fact = true
 src = '''Imports from <code>~/.ssh/config</code>, MobaXterm, PuTTY and SecureCRT <span class="st st-partial">partial</span> <span class="id">SSH-011</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SESS-008</span>; export and backup <span class="st st-planned">planned</span> <span class="id">SESS-007</span>.'''
 tgt = '''Importación desde <code>~/.ssh/config</code>, MobaXterm, PuTTY y SecureCRT <span class="st st-partial">parcial</span> <span class="id">SSH-011</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SESS-008</span>; exportación y copia de seguridad <span class="st st-planned">previsto</span> <span class="id">SESS-007</span>.'''
 
-[segments.fac5b777ca42]
+[segments.85b0706bd353]
 pages = ["articles/what-is-a-connection-manager"]
 fact = true
-src = '''RDP and VNC sessions open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; embedded RDP and VNC <span class="st st-planned">planned</span> <span class="id">PROTO-003</span> <span class="id">PROTO-004</span>.'''
-tgt = '''Las sesiones RDP y VNC se abren en el cliente del sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; RDP y VNC integrados <span class="st st-planned">previsto</span> <span class="id">PROTO-003</span> <span class="id">PROTO-004</span>.'''
+src = '''RDP and VNC sessions open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; an embedded RDP tab, experimental and off by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>.'''
+tgt = '''Las sesiones RDP y VNC se abren en el cliente del sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; una pestaña RDP integrada, experimental y desactivada por defecto <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; VNC integrado <span class="st st-planned">previsto</span> <span class="id">PROTO-004</span>.'''
 
-[segments.ff0d2e0cc533]
+[segments.26eb1c15cdff]
 pages = ["articles/what-is-a-connection-manager"]
-src = '''If you need a mature, released tool today, MyXterm isn't it yet. The <a href="/alternatives">Compare page</a> sets it beside the tools above, with a page for each, such as <a href="/mremoteng-alternative">mRemoteNG</a>, <a href="/remote-desktop-manager-alternative">Remote Desktop Manager</a> and <a href="/tabby-alternative">Tabby</a>.'''
-tgt = '''Si hoy hace falta una herramienta madura y publicada, MyXterm todavía no lo es. La <a href="/alternatives">página Comparativa</a> la sitúa junto a las herramientas anteriores, con una página para cada una, como <a href="/mremoteng-alternative">mRemoteNG</a>, <a href="/remote-desktop-manager-alternative">Remote Desktop Manager</a> y <a href="/tabby-alternative">Tabby</a>.'''
+src = '''If you need a mature, released tool today, MyXterm isn't it yet. <a href="/alternatives">See the full comparison</a>, which sets it beside all twelve tools, or go straight to one: <a href="/mobaxterm-alternative">MobaXterm</a>, <a href="/putty-alternative">PuTTY</a>, <a href="/termius-alternative">Termius</a>, <a href="/securecrt-alternative">SecureCRT</a>, <a href="/xshell-alternative">Xshell</a>, <a href="/royal-ts-alternative">Royal TS</a>, <a href="/remote-desktop-manager-alternative">Remote Desktop Manager</a>, <a href="/tabby-alternative">Tabby</a>, <a href="/mremoteng-alternative">mRemoteNG</a>, <a href="/remmina-alternative">Remmina</a>, <a href="/windterm-alternative">WindTerm</a> and <a href="/electerm-alternative">electerm</a>.'''
+tgt = '''Si hoy necesita una herramienta madura y publicada, MyXterm todavía no lo es. <a href="/alternatives">Ver la comparación completa</a>, que lo sitúa junto a las doce herramientas, o ir directamente a una: <a href="/mobaxterm-alternative">MobaXterm</a>, <a href="/putty-alternative">PuTTY</a>, <a href="/termius-alternative">Termius</a>, <a href="/securecrt-alternative">SecureCRT</a>, <a href="/xshell-alternative">Xshell</a>, <a href="/royal-ts-alternative">Royal TS</a>, <a href="/remote-desktop-manager-alternative">Remote Desktop Manager</a>, <a href="/tabby-alternative">Tabby</a>, <a href="/mremoteng-alternative">mRemoteNG</a>, <a href="/remmina-alternative">Remmina</a>, <a href="/windterm-alternative">WindTerm</a> y <a href="/electerm-alternative">electerm</a>.'''
 
 [segments.ea2620fc9c11]
 pages = ["articles/what-is-a-connection-manager"]
@@ -17873,23 +18784,71 @@ fact = true
 src = "Is there a free, open-source connection manager for Mac, Windows and Linux?"
 tgt = "¿Existe un gestor de conexiones gratuito y de código abierto para Mac, Windows y Linux?"
 
-[segments.f0852c0c0275]
+[segments.82e7277d7d05]
 pages = ["articles/what-is-a-connection-manager"]
 fact = true
-src = "Yes. MyXterm is free and open source (Apache-2.0) and runs on all three, but it is pre-alpha with no signed release yet. Our alternatives page compares it with other tools."
-tgt = "Sí. MyXterm es gratuito y de código abierto (Apache-2.0) y funciona en los tres, pero está en fase prealfa y aún no tiene versión firmada. Nuestra página de alternativas lo compara con otras herramientas."
+src = "Yes, several. MyXterm is free and open source (Apache-2.0) and runs on all three, but it is pre-alpha with no signed release yet. Tabby and electerm are released, MIT-licensed and also run on all three; WindTerm is free on all three but only partly open source. Our alternatives page compares them."
+tgt = "Sí, varios. MyXterm es gratuito y de código abierto (Apache-2.0) y funciona en los tres, pero está en fase prealfa y aún no tiene una versión firmada. Tabby y electerm están publicados, tienen licencia MIT y también funcionan en los tres; WindTerm es gratuito en los tres, pero solo en parte de código abierto. Nuestra página de alternativas los compara."
 
-[segments.b36b1aab19ce]
+[segments.66f9500bbc9f]
 pages = ["articles/what-is-a-connection-manager"]
 fact = true
-src = '''All read on 1 December 2026. Vendors change their pages; check the source before you decide. MyXterm statuses are from <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> on the same day; <q>partial</q> means it works in the app but does not meet its full acceptance criteria yet.'''
-tgt = '''Todo consultado el 1 de diciembre de 2026. Los fabricantes cambian sus páginas; conviene comprobar la fuente antes de decidir. Los estados de MyXterm proceden de <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> del mismo día; <q>parcial</q> significa que funciona en la aplicación pero aún no cumple todos sus criterios de aceptación.'''
+src = '''Sources 1 to 4 read on 1 December 2026; the others on the date given with each. Vendors change their pages; check the source before you decide. MyXterm statuses are from <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> on the same day; <q>partial</q> means it works in the app but does not meet its full acceptance criteria yet.'''
+tgt = '''Fuentes 1 a 4 consultadas el 1 de diciembre de 2026; las demás, en la fecha indicada en cada una. Los fabricantes cambian sus páginas; conviene comprobar la fuente antes de decidir. Los estados de MyXterm proceden de <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> del mismo día; <q>parcial</q> significa que funciona en la aplicación pero aún no cumple todos sus criterios de aceptación.'''
 
 [segments.005fb746506c]
 pages = ["articles/what-is-a-connection-manager"]
 fact = true
 src = '''PuTTY FAQ A.2.8, remembering passwords: <a href="https://the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html#faq-password-remember">the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html</a>'''
 tgt = '''FAQ de PuTTY A.2.8, recordar contraseñas: <a href="https://the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html#faq-password-remember">the.earth.li/~sgtatham/putty/0.83/htmldoc/AppendixA.html</a>'''
+
+[segments.998eb384d481]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''PuTTY home page and licence, read 28 November 2026: <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/">chiark.greenend.org.uk/~sgtatham/putty</a>, <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/licence.html">chiark.greenend.org.uk/~sgtatham/putty/licence.html</a>'''
+tgt = '''Página de inicio y licencia de PuTTY, consultadas el 28 de noviembre de 2026: <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/">chiark.greenend.org.uk/~sgtatham/putty</a>, <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/licence.html">chiark.greenend.org.uk/~sgtatham/putty/licence.html</a>'''
+
+[segments.9c469691024d]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''PuTTY manual, chapters 1 and 3 (protocols, §3.6 serial line), read 28 November 2026: <a href="https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter1.html">the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter1.html</a>, <a href="https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter3.html">the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter3.html</a>'''
+tgt = '''Manual de PuTTY, capítulos 1 y 3 (protocolos, §3.6 línea serie), consultado el 28 de noviembre de 2026: <a href="https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter1.html">the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter1.html</a>, <a href="https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter3.html">the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter3.html</a>'''
+
+[segments.bfb0fba5d888]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''SecureCRT product page and VanDyke pricing, read 28 November 2026: <a href="https://www.vandyke.com/products/securecrt/">vandyke.com/products/securecrt</a>, <a href="https://www.vandyke.com/pricing/">vandyke.com/pricing</a>'''
+tgt = '''Página de producto de SecureCRT y precios de VanDyke, consultadas el 28 de noviembre de 2026: <a href="https://www.vandyke.com/products/securecrt/">vandyke.com/products/securecrt</a>, <a href="https://www.vandyke.com/pricing/">vandyke.com/pricing</a>'''
+
+[segments.ec0176e42e97]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Xshell product, features and free-licence pages, read 28 November 2026: <a href="https://www.netsarang.com/en/xshell/">netsarang.com/en/xshell</a>, <a href="https://www.netsarang.com/en/xshell-all-features/">netsarang.com/en/xshell-all-features</a>, <a href="https://www.netsarang.com/en/free-for-home-school/">netsarang.com/en/free-for-home-school</a>'''
+tgt = '''Páginas de producto, funciones y licencia gratuita de Xshell, consultadas el 28 de noviembre de 2026: <a href="https://www.netsarang.com/en/xshell/">netsarang.com/en/xshell</a>, <a href="https://www.netsarang.com/en/xshell-all-features/">netsarang.com/en/xshell-all-features</a>, <a href="https://www.netsarang.com/en/free-for-home-school/">netsarang.com/en/free-for-home-school</a>'''
+
+[segments.707dd237b609]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''WindTerm repository and README, read 1 December 2026: <a href="https://github.com/kingToolbox/WindTerm">github.com/kingToolbox/WindTerm</a>'''
+tgt = '''Repositorio y README de WindTerm, consultados el 1 de diciembre de 2026: <a href="https://github.com/kingToolbox/WindTerm">github.com/kingToolbox/WindTerm</a>'''
+
+[segments.62b93a59d74c]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Tabby repository and README, read 28 November 2026: <a href="https://github.com/Eugeny/tabby">github.com/Eugeny/tabby</a>'''
+tgt = '''Repositorio y README de Tabby, consultados el 28 de noviembre de 2026: <a href="https://github.com/Eugeny/tabby">github.com/Eugeny/tabby</a>'''
+
+[segments.46a0c2731226]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''MobaXterm home, download and documentation pages, read 27 November 2026: <a href="https://mobaxterm.mobatek.net/">mobaxterm.mobatek.net</a>, <a href="https://mobaxterm.mobatek.net/download.html">mobaxterm.mobatek.net/download.html</a>, <a href="https://mobaxterm.mobatek.net/documentation.html">mobaxterm.mobatek.net/documentation.html</a>'''
+tgt = '''Páginas de inicio, descarga y documentación de MobaXterm, consultadas el 27 de noviembre de 2026: <a href="https://mobaxterm.mobatek.net/">mobaxterm.mobatek.net</a>, <a href="https://mobaxterm.mobatek.net/download.html">mobaxterm.mobatek.net/download.html</a>, <a href="https://mobaxterm.mobatek.net/documentation.html">mobaxterm.mobatek.net/documentation.html</a>'''
+
+[segments.ba3fbc63f59a]
+pages = ["articles/what-is-a-connection-manager"]
+fact = true
+src = '''Remmina repository and install guide, read 1 December 2026: <a href="https://gitlab.com/Remmina/Remmina">gitlab.com/Remmina/Remmina</a>, <a href="https://remmina.org/how-to-install-remmina/">remmina.org/how-to-install-remmina</a>'''
+tgt = '''Repositorio y guía de instalación de Remmina, consultados el 1 de diciembre de 2026: <a href="https://gitlab.com/Remmina/Remmina">gitlab.com/Remmina/Remmina</a>, <a href="https://remmina.org/how-to-install-remmina/">remmina.org/how-to-install-remmina</a>'''
 
 [segments.5994f255b328]
 pages = ["articles/what-is-a-connection-manager"]
