@@ -766,13 +766,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          rm -f -- dist/*.msix
+          # The Microsoft Store package stays on the (private) draft for the owner to upload to Partner Center; any
+          # other MSIX (test-signed CI copies) is dropped. It is unsigned on purpose (the Store signs it), so it can't be
+          # installed directly, and it isn't in SHA256SUMS; its own SHA-256 is in the notes.
+          find dist -name '*.msix' ! -name '*-store.msix' -delete
           ls -l dist
           (cd dist && sha256sum -c SHA256SUMS)
+          store_note=""
+          for f in dist/*-store.msix; do
+            [ -f "$f" ] || continue
+            store_note="${store_note}
+          Microsoft Store package (upload to Partner Center, not installable directly): $(basename "$f"), SHA-256 $(sha256sum "$f" | cut -d' ' -f1)."
+          done
           notes="Unsigned pre-release build of ${GITHUB_REF_NAME} (commit ${GITHUB_SHA::7}).
 
           None of these files is code-signed, notarized or GPG-signed yet: macOS Gatekeeper and Windows SmartScreen will warn.
-          Check every download against SHA256SUMS (\`sha256sum -c SHA256SUMS\` on Linux, \`shasum -a 256 -c SHA256SUMS\` on macOS)."
+          Check every download against SHA256SUMS (\`sha256sum -c SHA256SUMS\` on Linux, \`shasum -a 256 -c SHA256SUMS\` on macOS).${store_note}"
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --draft --prerelease --verify-tag \
