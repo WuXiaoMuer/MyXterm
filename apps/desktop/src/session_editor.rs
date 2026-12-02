@@ -2408,7 +2408,7 @@ impl SessionEditor {
                     "o-legacy-graphics",
                     self.legacy_graphics,
                     myxterm_rdp::LEGACY_GRAPHICS_SETTING,
-                    Some("GNOME Remote Desktop has no other graphics and refuses the connection"),
+                    Some("uses less memory and CPU in the RDP engine but more network traffic (on xrdp: 4-6x less memory, a third less CPU, 1.5x the bytes for scrolling text); GNOME Remote Desktop has no other graphics and refuses the connection"),
                     |t| t.legacy_graphics = !t.legacy_graphics,
                     cx,
                 ))
