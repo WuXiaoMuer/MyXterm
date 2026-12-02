@@ -62,6 +62,7 @@ check_installed_files() {
   "$here/check-notices.sh" /usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md
 }
 check_removed() {
+  hash -r   # forget the remembered /usr/bin/myxterm
   if command -v myxterm > /dev/null 2>&1; then fail "myxterm is still on PATH after removal"; fi
   for f in /usr/bin/myxterm /usr/bin/myxterm-rdp-engine /usr/share/applications/org.myxterm.MyXterm.desktop /usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md; do
     if [ -e "$f" ]; then fail "$f is left after removal"; fi
@@ -107,6 +108,9 @@ case "$kind" in
     check_removed
     ;;
   rpm)
+    # Container images install packages without documentation (tsflags=nodocs); a normal system installs it, and the
+    # licence files are documentation. Install the way a normal system does.
+    dnf() { command dnf --setopt=tsflags= "$@"; }
     new_ver=$(rpm -qp --qf '%{VERSION}' "$new")
     want=${new_ver//\~/-}
     if [ -n "$old" ]; then
@@ -119,7 +123,7 @@ case "$kind" in
       dnf -y -q install "$new" || true
       if [ "$(rpm -q --qf '%{VERSION}' myxterm)" != "$new_ver" ]; then
         echo "::notice::rpm: $new_ver does not sort above $old_ver (development builds are named after commits), so this step uses rpm --oldpackage; a tagged version sorts above every preview"
-        rpm -U --oldpackage "$new"
+        rpm -U --oldpackage --includedocs "$new"
       fi
       [ "$(rpm -q --qf '%{VERSION}' myxterm)" = "$new_ver" ] || fail "the installed version is not $new_ver"
       settings_kept "after the upgrade"
