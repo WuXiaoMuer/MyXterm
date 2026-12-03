@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publishes the packages of one main build as the unsigned GitHub pre-release `preview-<short sha>` and keeps only the
+# Publishes the packages of one main build as the GitHub pre-release `preview-<short sha>` and keeps only the
 # newest $KEEP preview pre-releases (older ones are deleted together with their tags). Run by job `publish-preview` in
 # .github/workflows/release-build.yml after every package, the MSIX check and SHA256SUMS succeeded.
 #
@@ -20,13 +20,23 @@ dry=${DRY_RUN:-0}
 short=${sha::7}
 tag="preview-${short}"
 date=$(date -u +%Y-%m-%d)
-title="Preview ${short} (${date}, unsigned test build)"
 pattern='^preview-[0-9a-f]{7,40}$'
 
 run() { if [[ "$dry" == 1 ]]; then echo "DRY RUN: $*"; else "$@"; fi; }
 
 # ---------- 1. the complete package set, nothing else ----------
 cd "$dist"
+# The macOS archive says what is true of its build: SIGNED.txt when the app was signed with the Developer ID and
+# notarized (release-build.yml, docs/release/SIGNING.md), UNSIGNED.txt otherwise (no secrets, e.g. a fork).
+mac_signed=0
+for z in myxterm-macos-*.zip; do
+  [[ -f "$z" ]] && unzip -l "$z" | grep -q '/SIGNED\.txt$' && mac_signed=1
+done
+if [[ "$mac_signed" == 1 ]]; then
+  title="Preview ${short} (${date}, test build; macOS signed and notarized)"
+else
+  title="Preview ${short} (${date}, unsigned test build)"
+fi
 test -f SHA256SUMS || { echo "::error::no SHA256SUMS"; exit 1; }
 sha256sum -c SHA256SUMS
 # Only the files SHA256SUMS lists are published (drops latest.json, logs or anything else the run uploaded).
@@ -81,11 +91,16 @@ zwsp=$(printf '\342\200\213')
 log=$(printf '%s\n' "$log" | sed "s/@/@${zwsp}/g")
 [[ -n "${log//[[:space:]]/}" ]] || log="- (no new commits besides merges)"
 
+if [[ "$mac_signed" == 1 ]]; then
+  signing_note="**Signing:** the macOS \`.dmg\` and \`.zip\` are signed with the Developer ID of Pavel Stegnii and notarized by Apple, so they open without a Gatekeeper warning. The Windows and Linux files are not signed yet: Windows SmartScreen warns on first run (More info → Run anyway)."
+else
+  signing_note="**UNSIGNED:** none of these files is code-signed, notarized or GPG-signed. Windows SmartScreen and macOS Gatekeeper warn on first run (Windows: More info → Run anyway; macOS: System Settings → Privacy & Security → Open Anyway)."
+fi
 notes=$(mktemp)
 cat > "$notes" <<EOF
-**Unsigned test build of \`main\` at ${short} (${date}), built and published automatically by the \`release-build\` workflow after every package passed its checks. Not a release.** Do not use it against production hosts.
+**Test build of \`main\` at ${short} (${date}), built and published automatically by the \`release-build\` workflow after every package passed its checks. Not a release.** Do not use it against production hosts.
 
-**UNSIGNED:** none of these files is code-signed, notarized or GPG-signed yet. Windows SmartScreen and macOS Gatekeeper warn on first run (Windows: More info → Run anyway; macOS: System Settings → Privacy & Security → Open Anyway). Check every download against \`SHA256SUMS\` (\`sha256sum -c SHA256SUMS\` on Linux, \`shasum -a 256 -c SHA256SUMS\` on macOS). The in-app updater never offers preview builds like this one (they carry no signed update data).
+${signing_note} Check every download against \`SHA256SUMS\` (\`sha256sum -c SHA256SUMS\` on Linux, \`shasum -a 256 -c SHA256SUMS\` on macOS). The in-app updater never offers preview builds like this one (they carry no signed update data).
 
 | System | Files |
 |---|---|

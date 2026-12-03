@@ -1125,14 +1125,23 @@ jobs:
             store_note="${store_note}
           Microsoft Store package (upload to Partner Center, not installable directly): $(basename "$f"), SHA-256 $(sha256sum "$f" | cut -d' ' -f1)."
           done
-          notes="Unsigned pre-release build of ${GITHUB_REF_NAME} (commit ${GITHUB_SHA::7}).
+          # What is true of this build: the macOS archive carries SIGNED.txt only when the app was signed with the
+          # Developer ID and notarized (docs/release/SIGNING.md).
+          if unzip -l dist/myxterm-macos-*.zip | grep -q '/SIGNED\.txt$'; then
+            title="MyXterm ${GITHUB_REF_NAME} (pre-release; macOS signed and notarized)"
+            signing="The macOS .dmg and .zip are signed with the Developer ID of Pavel Stegnii and notarized by Apple. The Windows and Linux files are not code-signed or GPG-signed yet: Windows SmartScreen will warn."
+          else
+            title="MyXterm ${GITHUB_REF_NAME} (unsigned pre-release)"
+            signing="None of these files is code-signed, notarized or GPG-signed yet: macOS Gatekeeper and Windows SmartScreen will warn."
+          fi
+          notes="Pre-release build of ${GITHUB_REF_NAME} (commit ${GITHUB_SHA::7}).
 
-          None of these files is code-signed, notarized or GPG-signed yet: macOS Gatekeeper and Windows SmartScreen will warn.
+          ${signing}
           Check every download against SHA256SUMS (\`sha256sum -c SHA256SUMS\` on Linux, \`shasum -a 256 -c SHA256SUMS\` on macOS).${store_note}"
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --draft --prerelease --verify-tag \
-            --title "MyXterm ${GITHUB_REF_NAME} (unsigned pre-release)" \
+            --title "$title" \
             --notes "$notes"
 
   # UPD-001: the update metadata of this build, `latest.json` (every artifact with its URL, SHA-256 and size;

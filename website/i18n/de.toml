@@ -1157,11 +1157,11 @@ pages = ["download"]
 src = "Download for Windows, macOS and Linux | MyXterm"
 tgt = "Download für Windows, macOS und Linux | MyXterm"
 
-[segments.1b8b134737da]
+[segments.d59e5f3877b4]
 pages = ["download"]
 fact = true
-src = "Download MyXterm, the free SSH client and connection manager, for Windows, macOS and Linux: unsigned preview builds with SHA-256, or build from source."
-tgt = "MyXterm herunterladen: kostenloser SSH-Client und Verbindungsmanager für Windows, macOS und Linux. Unsignierte Vorschau-Builds mit SHA-256 oder Quellcode."
+src = "Download MyXterm, the free SSH client and connection manager, for Windows, macOS and Linux: preview builds with SHA-256 (notarized on macOS), or source."
+tgt = "MyXterm herunterladen: SSH-Client und Verbindungsmanager für Windows, macOS und Linux. Vorschau-Builds mit SHA-256 (macOS notarisiert) oder Quellcode."
 
 [segments.baefd458d62b]
 pages = ["download"]
@@ -1315,11 +1315,11 @@ pages = ["download"]
 src = "Before you run it"
 tgt = "Bevor Sie es starten"
 
-[segments.7a5fbc6dc8a5]
+[segments.88fe758b3170]
 pages = ["download"]
 fact = true
-src = "<strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong> MyXterm is pre-alpha. A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest preview build instead, labelled <q>Download unsigned preview</q>. Builds are <strong>unsigned</strong> (no Windows Authenticode, no Apple notarization), so Windows SmartScreen and macOS Gatekeeper may warn before the app opens. Do not use preview builds against production hosts."
-tgt = "<strong>Kein signiertes Release. Unsignierte Vorschau-Builds für einige Plattformen oder Build aus dem Quellcode.</strong> MyXterm ist im Pre-Alpha-Stadium. Eine Schaltfläche wird aktiv, sobald das neueste stabile Release auf GitHub eine passende Datei enthält; solange es kein stabiles Release gibt, bietet sie stattdessen den neuesten Vorschau-Build an, beschriftet mit <q>Unsignierte Vorschau herunterladen</q>. Die Builds sind <strong>unsigniert</strong> (kein Windows Authenticode, keine Apple-Notarisierung), daher warnen Windows SmartScreen und macOS Gatekeeper möglicherweise, bevor die App startet. Verwenden Sie Vorschau-Builds nicht mit Produktiv-Hosts."
+src = "<strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong> MyXterm is pre-alpha. A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest preview build instead, labelled <q>Download preview</q>. <strong>macOS builds are signed with an Apple Developer ID and notarized by Apple</strong> (since 3 December 2026), so they open without a Gatekeeper warning. Windows and Linux builds are <strong>unsigned</strong> (no Windows Authenticode yet), so Windows SmartScreen may warn before the app opens. Do not use preview builds against production hosts."
+tgt = "<strong>Kein signiertes Release. Unsignierte Vorschau-Builds für einige Plattformen oder Build aus dem Quellcode.</strong> MyXterm ist im Pre-Alpha-Stadium. Eine Schaltfläche wird aktiv, sobald das neueste stabile Release auf GitHub eine passende Datei enthält; solange es kein stabiles Release gibt, bietet sie stattdessen den neuesten Vorschau-Build an, beschriftet mit <q>Vorschau herunterladen</q>. <strong>macOS-Builds sind mit einer Apple Developer ID signiert und von Apple notarisiert</strong> (seit dem 3. Dezember 2026) und öffnen sich daher ohne Gatekeeper-Warnung. Windows- und Linux-Builds sind <strong>unsigniert</strong> (noch kein Windows Authenticode), daher warnt Windows SmartScreen möglicherweise, bevor die App startet. Verwenden Sie Vorschau-Builds nicht mit Produktiv-Hosts."
 
 [segments.c3580f2cb17b]
 pages = ["download"]
@@ -1327,16 +1327,22 @@ fact = true
 src = "When a release has a <code>SHA256SUMS</code> file it is linked above, and each file's SHA-256 is shown when GitHub provides it. The hash comes from the same GitHub API as the file, so it detects a corrupted download, not a compromised account. Check it with <code>shasum -a 256 &lt;file&gt;</code> (macOS), <code>sha256sum &lt;file&gt;</code> (Linux) or <code>Get-FileHash &lt;file&gt;</code> (PowerShell)."
 tgt = "Hat ein Release eine Datei <code>SHA256SUMS</code>, ist sie oben verlinkt, und die SHA-256 jeder Datei wird angezeigt, wenn GitHub sie liefert. Der Hash kommt aus derselben GitHub-API wie die Datei; er erkennt also einen beschädigten Download, aber kein kompromittiertes Konto. Prüfen Sie ihn mit <code>shasum -a 256 &lt;file&gt;</code> (macOS), <code>sha256sum &lt;file&gt;</code> (Linux) oder <code>Get-FileHash &lt;file&gt;</code> (PowerShell)."
 
-[segments.1bfdae68a4c9]
+[segments.99c05387f1b2]
 pages = ["download"]
-src = "Unsigned CI preview builds"
-tgt = "Unsignierte CI-Vorschau-Builds"
+src = "CI preview builds"
+tgt = "CI-Vorschau-Builds"
 
-[segments.3c45cc15bf41]
+[segments.2de9433775bf]
 pages = ["download"]
 fact = true
-src = '''Every change merged into <code>main</code> (website-only changes excepted) runs the <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">release workflow</a> in GitHub Actions. Only when every package on every system has built and passed its checks are all eight files and <code>SHA256SUMS</code> published together as a GitHub pre-release named <code>preview-</code> plus the commit, so the buttons above always offer the newest complete set: Windows <code>.msi</code> and <code>.zip</code>, macOS <code>.dmg</code> and <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage and <code>.tar.gz</code>. The newest five previews are kept. These are <strong>unsigned test builds</strong> with the release profile, checked by a launch test on each system; the macOS app is signed ad hoc, which proves the files are intact, not who made them. The in-app update check never offers them. Do not use them against production hosts.'''
-tgt = '''Jede in <code>main</code> gemergte Änderung (ausgenommen reine Website-Änderungen) startet den <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">Release-Workflow</a> in GitHub Actions. Erst wenn jedes Paket auf jedem System gebaut ist und seine Prüfungen bestanden hat, werden alle acht Dateien und <code>SHA256SUMS</code> gemeinsam als GitHub-Pre-Release veröffentlicht, benannt nach <code>preview-</code> plus Commit; die Schaltflächen oben bieten also immer den neuesten vollständigen Satz an: Windows <code>.msi</code> und <code>.zip</code>, macOS <code>.dmg</code> und <code>.zip</code> (Apple Silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage und <code>.tar.gz</code>. Die neuesten fünf Vorschauen bleiben erhalten. Es sind <strong>unsignierte Test-Builds</strong> mit dem Release-Profil, geprüft durch einen Starttest auf jedem System; die macOS-App ist ad hoc signiert, was belegt, dass die Dateien unversehrt sind, nicht aber, wer sie erstellt hat. Die Update-Prüfung in der App bietet sie nie an. Verwenden Sie sie nicht mit Produktiv-Hosts.'''
+src = '''Every change merged into <code>main</code> (website-only changes excepted) runs the <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">release workflow</a> in GitHub Actions. Only when every package on every system has built and passed its checks are all eight files and <code>SHA256SUMS</code> published together as a GitHub pre-release named <code>preview-</code> plus the commit, so the buttons above always offer the newest complete set: Windows <code>.msi</code> and <code>.zip</code>, macOS <code>.dmg</code> and <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage and <code>.tar.gz</code>. The newest five previews are kept. These are <strong>test builds</strong> with the release profile, checked by a launch test on each system. The macOS app and <code>.dmg</code> are signed with the Developer ID of Pavel Stegnii and notarized by Apple; the Windows and Linux files are unsigned. The in-app update check never offers them. Do not use them against production hosts.'''
+tgt = '''Jede in <code>main</code> gemergte Änderung (ausgenommen reine Website-Änderungen) startet den <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">Release-Workflow</a> in GitHub Actions. Erst wenn jedes Paket auf jedem System gebaut ist und seine Prüfungen bestanden hat, werden alle acht Dateien und <code>SHA256SUMS</code> gemeinsam als GitHub-Pre-Release veröffentlicht, benannt nach <code>preview-</code> plus Commit; die Schaltflächen oben bieten also immer den neuesten vollständigen Satz an: Windows <code>.msi</code> und <code>.zip</code>, macOS <code>.dmg</code> und <code>.zip</code> (Apple Silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage und <code>.tar.gz</code>. Die neuesten fünf Vorschauen bleiben erhalten. Es sind <strong>Test-Builds</strong> mit dem Release-Profil, geprüft durch einen Starttest auf jedem System. Die macOS-App und die <code>.dmg</code> sind mit der Developer ID von Pavel Stegnii signiert und von Apple notarisiert; die Windows- und Linux-Dateien sind unsigniert. Die Update-Prüfung in der App bietet sie nie an. Verwenden Sie sie nicht mit Produktiv-Hosts.'''
+
+[segments.5419a05e0398]
+pages = ["download"]
+fact = true
+src = '''<strong>Homebrew (macOS):</strong> <code>brew install --cask adramelech/tap/myxterm@rc</code> for release candidates, <code>brew install --cask adramelech/tap/myxterm</code> once a stable release ships. The casks are made from <code>v*</code> releases only, never from preview builds (<a href="/download-macos#formats">details</a>).'''
+tgt = '''<strong>Homebrew (macOS):</strong> <code>brew install --cask adramelech/tap/myxterm@rc</code> für Release Candidates, <code>brew install --cask adramelech/tap/myxterm</code>, sobald ein stabiles Release erscheint. Die Casks entstehen nur aus <code>v*</code>-Releases, nie aus Vorschau-Builds (<a href="/download-macos#formats">Details</a>).'''
 
 [segments.2f6a2e837148]
 pages = ["download"]
@@ -2054,11 +2060,11 @@ pages = ["download-macos"]
 src = "Free SSH and SFTP client for Mac | MyXterm"
 tgt = "Kostenloser SSH- und SFTP-Client für den Mac | MyXterm"
 
-[segments.5fac165b5751]
+[segments.b5aeeb97ed72]
 pages = ["download-macos"]
 fact = true
-src = "MyXterm is a free, open-source SSH and SFTP client for Apple silicon Macs, with tabs, tunnels and Keychain secrets. .dmg and Open Anyway steps. Pre-alpha."
-tgt = "MyXterm: kostenloser Open-Source-SSH- und SFTP-Client für Macs mit Apple Silicon, mit Tabs, Tunneln und Schlüsselbund. .dmg, „Dennoch öffnen“. Pre-Alpha."
+src = "MyXterm is a free, open-source SSH and SFTP client for Apple silicon Macs, with tabs, tunnels and Keychain secrets. Signed and notarized .dmg. Pre-alpha."
+tgt = "MyXterm: kostenloser Open-Source-SSH- und SFTP-Client für Macs mit Apple Silicon, mit Tabs, Tunneln und Schlüsselbund. Notarisierte .dmg. Pre-Alpha."
 
 [segments.669a093ceb90]
 pages = ["download-macos"]
@@ -2147,11 +2153,11 @@ fact = true
 src = "macOS package formats"
 tgt = "Paketformate für macOS"
 
-[segments.0edc827cfc49]
+[segments.d5469890dff2]
 pages = ["download-macos"]
 fact = true
-src = "Disk image with <code>MyXterm.app</code>, a shortcut to Applications and an <code>UNSIGNED.txt</code> note."
-tgt = "Disk-Image mit <code>MyXterm.app</code>, einer Verknüpfung zum Ordner „Programme“ und einem Hinweis <code>UNSIGNED.txt</code>."
+src = "Disk image with <code>MyXterm.app</code>, a shortcut to Applications and a <code>SIGNED.txt</code> note (<code>UNSIGNED.txt</code> in builds before 3 December 2026)."
+tgt = "Disk-Image mit <code>MyXterm.app</code>, einer Verknüpfung zum Ordner „Programme“ und einem Hinweis <code>SIGNED.txt</code> (<code>UNSIGNED.txt</code> in Builds vor dem 3. Dezember 2026)."
 
 [segments.81268cbe9f16]
 pages = ["download-macos"]
@@ -2171,11 +2177,17 @@ fact = true
 src = "You prefer an archive."
 tgt = "Sie ein Archiv bevorzugen."
 
-[segments.3139ad7910ef]
+[segments.ef6da0816515]
 pages = ["download-macos"]
 fact = true
-src = "The release workflow builds both for Apple silicon only. A Homebrew cask is possible once builds are signed and notarized."
-tgt = "Der Release-Workflow baut beide nur für Apple Silicon. Ein Homebrew-Cask ist möglich, sobald die Builds signiert und notarisiert sind."
+src = "The release workflow builds both for Apple silicon only."
+tgt = "Der Release-Workflow baut beide nur für Apple Silicon."
+
+[segments.441b5716d16e]
+pages = ["download-macos"]
+fact = true
+src = "<strong>Homebrew:</strong> <code>brew install --cask adramelech/tap/myxterm@rc</code> installs the newest release candidate, and <code>brew install --cask adramelech/tap/myxterm</code> the newest stable release once one ships. The casks are made from <code>v*</code> releases on GitHub, never from preview builds, so they exist from the first such release with a .dmg."
+tgt = "<strong>Homebrew:</strong> <code>brew install --cask adramelech/tap/myxterm@rc</code> installiert den neuesten Release Candidate und <code>brew install --cask adramelech/tap/myxterm</code> das neueste stabile Release, sobald es eines gibt. Die Casks entstehen aus <code>v*</code>-Releases auf GitHub, nie aus Vorschau-Builds; es gibt sie also ab dem ersten solchen Release mit einer .dmg."
 
 [segments.2f29814166e0]
 pages = ["download-macos"]
@@ -2192,26 +2204,32 @@ pages = ["download-macos"]
 src = "Eject the MyXterm disk image in Finder."
 tgt = "Werfen Sie das MyXterm-Disk-Image im Finder aus."
 
-[segments.5092c7ff66bd]
+[segments.d25d11bc3105]
 pages = ["download-macos"]
-src = '''Open MyXterm from Applications or Launchpad, then follow the <a href="#first-run">first-run steps</a> once.'''
-tgt = '''Öffnen Sie MyXterm aus „Programme“ oder dem Launchpad und folgen Sie einmal den <a href="#first-run">Schritten für den ersten Start</a>.'''
+src = '''Open MyXterm from Applications or Launchpad (see <a href="#first-run">First run</a>).'''
+tgt = '''Öffnen Sie MyXterm aus „Programme“ oder dem Launchpad (siehe <a href="#first-run">Erster Start</a>).'''
 
 [segments.853601cacc4d]
 pages = ["download-macos"]
 src = "From the .zip: double-click it to unpack, then move <code>MyXterm.app</code> into Applications."
 tgt = "Aus dem .zip: Doppelklicken Sie zum Entpacken darauf und verschieben Sie dann <code>MyXterm.app</code> nach „Programme“."
 
-[segments.5a2c1d283b48]
-pages = ["download-macos"]
-src = "First run: Gatekeeper and Open Anyway"
-tgt = "Erster Start: Gatekeeper und „Dennoch öffnen“"
+[segments.4f35f7ed49ec]
+pages = ["download-macos", "download-linux"]
+src = "First run"
+tgt = "Erster Start"
 
-[segments.febf838ea263]
+[segments.1c22ffe3e6fa]
 pages = ["download-macos"]
 fact = true
-src = "<strong>Preview builds only.</strong> MyXterm builds are not signed with an Apple Developer ID and not notarized yet, so Gatekeeper refuses to open a downloaded copy the first time. <strong>Signed and notarized builds are coming</strong>; then MyXterm will open without this step."
-tgt = "<strong>Nur bei Vorschau-Builds.</strong> MyXterm-Builds sind noch nicht mit einer Apple Developer ID signiert und nicht notarisiert, daher verweigert Gatekeeper beim ersten Mal das Öffnen einer heruntergeladenen Kopie. <strong>Signierte und notarisierte Builds kommen</strong>; dann öffnet sich MyXterm ohne diesen Schritt."
+src = "<strong>Signed and notarized.</strong> Builds from 3 December 2026 on are signed with the Developer ID of Pavel Stegnii and notarized by Apple. The first time you open MyXterm, macOS only asks whether to open an app downloaded from the internet: click <strong>Open</strong>."
+tgt = "<strong>Signiert und notarisiert.</strong> Builds ab dem 3. Dezember 2026 sind mit der Developer ID von Pavel Stegnii signiert und von Apple notarisiert. Beim ersten Öffnen von MyXterm fragt macOS nur, ob eine aus dem Internet geladene App geöffnet werden soll: Klicken Sie auf <strong>Öffnen</strong>."
+
+[segments.85fc2ca363ea]
+pages = ["download-macos"]
+fact = true
+src = "<strong>Older preview builds only</strong> (before 3 December 2026, signed ad hoc): Gatekeeper refuses to open a downloaded copy the first time."
+tgt = "<strong>Nur bei älteren Vorschau-Builds</strong> (vor dem 3. Dezember 2026, ad hoc signiert): Gatekeeper verweigert beim ersten Mal das Öffnen einer heruntergeladenen Kopie."
 
 [segments.35ba1e3c41ad]
 pages = ["download-macos"]
@@ -2261,11 +2279,11 @@ fact = true
 src = "<strong>Passwords and other secrets:</strong> your login keychain, as generic passwords labelled <code>MyXterm credential &lt;id&gt;</code>. They are not synced to iCloud Keychain, and labels never contain host or user names. There is no file fallback."
 tgt = "<strong>Passwörter und andere Geheimnisse:</strong> Ihr Schlüsselbund „Anmeldung“ (login), als allgemeine Passwörter mit der Bezeichnung <code>MyXterm credential &lt;id&gt;</code>. Sie werden nicht mit dem iCloud-Schlüsselbund synchronisiert, und die Bezeichnungen enthalten nie Host- oder Benutzernamen. Einen Datei-Fallback gibt es nicht."
 
-[segments.8a697974273c]
+[segments.ce4749f34a0a]
 pages = ["download-macos"]
 fact = true
-src = "Because the builds are unsigned, macOS may ask whether a new build of MyXterm may use its existing keychain items. Choose <strong>Always Allow</strong> only for a build you trust."
-tgt = "Da die Builds unsigniert sind, fragt macOS möglicherweise, ob ein neuer Build von MyXterm seine vorhandenen Schlüsselbundeinträge verwenden darf. Wählen Sie <strong>Immer erlauben</strong> (Always Allow) nur für einen Build, dem Sie vertrauen."
+src = "The first signed build may ask once whether it may use keychain items that an older, ad hoc signed preview saved. Choose <strong>Always Allow</strong> only for a build you trust."
+tgt = "Der erste signierte Build fragt möglicherweise einmal, ob er Schlüsselbundeinträge verwenden darf, die ein älterer, ad hoc signierter Vorschau-Build gespeichert hat. Wählen Sie <strong>Immer erlauben</strong> (Always Allow) nur für einen Build, dem Sie vertrauen."
 
 [segments.2cc70495c7a0]
 pages = ["download-macos"]
@@ -2339,11 +2357,11 @@ pages = ["download-macos"]
 src = "Honest status on macOS"
 tgt = "Ehrlicher Stand unter macOS"
 
-[segments.a1851cc441e8]
-pages = ["download-macos", "download-linux"]
+[segments.4220bfeb58a2]
+pages = ["download-macos"]
 fact = true
-src = "As of 2 December 2026:"
-tgt = "Stand 02.12.2026:"
+src = "As of 3 December 2026:"
+tgt = "Stand: 3. Dezember 2026:"
 
 [segments.4cab6d059e60]
 pages = ["download-macos"]
@@ -2362,6 +2380,12 @@ pages = ["download-macos"]
 fact = true
 src = '''On 30 November a preview downloaded onto a second Mac was refused as <q>damaged</q>. Since then the app is signed ad hoc and the build fails if the signature doesn't verify, so a download gets the usual Open Anyway step instead (<a href="/articles/macos-app-is-damaged">what happened</a>). That dialog has not been seen on screen with a new download yet.'''
 tgt = '''Am 30. November wurde eine Vorschau, die auf einen zweiten Mac heruntergeladen worden war, als <q>beschädigt</q> abgewiesen. Seitdem ist die App ad hoc signiert, und der Build schlägt fehl, wenn sich die Signatur nicht verifizieren lässt; ein Download bekommt deshalb stattdessen den üblichen Schritt „Dennoch öffnen“ (Open Anyway) (<a href="/articles/macos-app-is-damaged">was passiert ist</a>). Dieser Dialog wurde mit einem neuen Download noch nicht auf dem Bildschirm gesehen.'''
+
+[segments.58dba5bc9907]
+pages = ["download-macos"]
+fact = true
+src = "Since 3 December 2026 the release workflow signs the app and the .dmg with the Developer ID, notarizes them and staples the tickets. On a Mac with macOS 26, Gatekeeper (<code>spctl</code>) accepted a downloaded .dmg and the app inside it as <q>Notarized Developer ID</q>."
+tgt = "Seit dem 3. Dezember 2026 signiert der Release-Workflow die App und die .dmg mit der Developer ID, lässt beide notarisieren und heftet die Tickets an. Auf einem Mac mit macOS 26 hat Gatekeeper (<code>spctl</code>) eine heruntergeladene .dmg und die App darin als <q>Notarized Developer ID</q> akzeptiert."
 
 [segments.1bd8540cbaa0]
 pages = ["download-macos"]
@@ -2410,11 +2434,11 @@ fact = true
 src = "Why does macOS say MyXterm can't be opened?"
 tgt = "Warum meldet macOS, dass MyXterm nicht geöffnet werden kann?"
 
-[segments.fb275350a2cc]
+[segments.401183c102b9]
 pages = ["download-macos"]
 fact = true
-src = "Gatekeeper blocks apps that are not signed with an Apple Developer ID and notarized, and the preview builds are neither yet. Open it once, then go to System Settings, Privacy &amp; Security, and click Open Anyway. Signed and notarized builds are coming."
-tgt = "Gatekeeper blockiert Apps, die nicht mit einer Apple Developer ID signiert und notarisiert sind, und die Vorschau-Builds sind beides noch nicht. Öffnen Sie die App einmal, gehen Sie dann zu Systemeinstellungen, Datenschutz &amp; Sicherheit und klicken Sie auf „Dennoch öffnen“. Signierte und notarisierte Builds kommen."
+src = "Builds from 3 December 2026 on are signed with an Apple Developer ID and notarized, so macOS only asks whether to open an app downloaded from the internet. An older, ad hoc signed preview build is blocked the first time: open it once, then go to System Settings, Privacy &amp; Security, and click Open Anyway."
+tgt = "Builds ab dem 3. Dezember 2026 sind mit einer Apple Developer ID signiert und notarisiert, daher fragt macOS nur, ob eine aus dem Internet geladene App geöffnet werden soll. Ein älterer, ad hoc signierter Vorschau-Build wird beim ersten Mal blockiert: Öffnen Sie ihn einmal, gehen Sie dann zu Systemeinstellungen, Datenschutz &amp; Sicherheit, und klicken Sie auf „Dennoch öffnen“."
 
 [segments.eb4226e81bdf]
 pages = ["download-macos"]
@@ -2695,11 +2719,6 @@ pages = ["download-linux"]
 src = "Missing libraries on Debian or Ubuntu: <code>sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers</code>."
 tgt = "Fehlende Bibliotheken unter Debian oder Ubuntu: <code>sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers</code>."
 
-[segments.4f35f7ed49ec]
-pages = ["download-linux"]
-src = "First run"
-tgt = "Erster Start"
-
 [segments.889bf43cf835]
 pages = ["download-linux"]
 fact = true
@@ -2806,6 +2825,12 @@ tgt = "<strong>Fensteridentität:</strong> Die App-ID <code>org.myxterm.MyXterm<
 pages = ["download-linux"]
 src = "Honest status on Linux"
 tgt = "Ehrlicher Stand unter Linux"
+
+[segments.a1851cc441e8]
+pages = ["download-linux"]
+fact = true
+src = "As of 2 December 2026:"
+tgt = "Stand 02.12.2026:"
 
 [segments.00e34fbc148b]
 pages = ["download-linux"]
@@ -21511,11 +21536,11 @@ name = "download"
 src = "Download"
 tgt = "Download"
 
-[segments.d03d3a6be4ce]
+[segments.d0f155af17a4]
 pages = ["scripts"]
 name = "download_preview"
-src = "Download unsigned preview"
-tgt = "Unsignierte Vorschau herunterladen"
+src = "Download preview"
+tgt = "Vorschau herunterladen"
 
 [segments.644ad01e9a57]
 pages = ["scripts"]
@@ -21523,11 +21548,11 @@ name = "download_aria"
 src = "Download {name}"
 tgt = "{name} herunterladen"
 
-[segments.96bfd957ec53]
+[segments.a347c96fb8a1]
 pages = ["scripts"]
 name = "download_preview_aria"
-src = "Download unsigned preview {name}"
-tgt = "Unsignierte Vorschau {name} herunterladen"
+src = "Download preview {name}"
+tgt = "Vorschau {name} herunterladen"
 
 [segments.cd5a23e0264e]
 pages = ["scripts"]
@@ -21535,11 +21560,11 @@ name = "preview_plate"
 src = "PREVIEW"
 tgt = "PREVIEW"
 
-[segments.b4eaeed3f12f]
+[segments.38193ee0fbf5]
 pages = ["scripts"]
 name = "preview_note"
-src = "Preview build (unsigned, not a release)"
-tgt = "Vorschau-Build (unsigniert, kein Release)"
+src = "Preview build (not a release)"
+tgt = "Vorschau-Build (kein Release)"
 
 [segments.8c13c523e0c9]
 pages = ["scripts"]
@@ -21637,11 +21662,11 @@ name = "no_stable"
 src = "No stable release yet."
 tgt = "Noch kein stabiles Release."
 
-[segments.92e86f0f238d]
+[segments.144245f5127f]
 pages = ["scripts"]
 name = "newest_preview"
-src = "Newest preview build (unsigned, not a release): {name}"
-tgt = "Neuester Vorschau-Build (unsigniert, kein Release): {name}"
+src = "Newest preview build (not a release): {name}"
+tgt = "Neuester Vorschau-Build (kein Release): {name}"
 
 [segments.8e4ba58354e8]
 pages = ["scripts"]
@@ -21685,29 +21710,29 @@ name = "list_build_meantime"
 src = "{link} in the meantime."
 tgt = "Bis dahin: {link}."
 
-[segments.627265625ea8]
+[segments.b8d969a946d9]
 pages = ["scripts"]
 name = "entries_one"
-src = "{n} entry on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases."
-tgt = "{n} Eintrag auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases."
+src = "{n} entry on GitHub Releases, newest first. Entries marked PREVIEW are test builds, not releases."
+tgt = "{n} Eintrag auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind Test-Builds, keine Releases."
 
-[segments.607566054a95]
+[segments.fe6f7103fcf5]
 pages = ["scripts"]
 name = "entries_few"
-src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases."
-tgt = "{n} Einträge auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases."
+src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are test builds, not releases."
+tgt = "{n} Einträge auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind Test-Builds, keine Releases."
 
-[segments.13e6114b6030]
+[segments.e7e2c73e7038]
 pages = ["scripts"]
 name = "entries_many"
-src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases."
-tgt = "{n} Einträge auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases."
+src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are test builds, not releases."
+tgt = "{n} Einträge auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind Test-Builds, keine Releases."
 
-[segments.61278c1a92c5]
+[segments.4ba5c613cb91]
 pages = ["scripts"]
 name = "entries_other"
-src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases."
-tgt = "{n} Einträge auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind unsignierte Test-Builds, keine Releases."
+src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are test builds, not releases."
+tgt = "{n} Einträge auf GitHub Releases, neueste zuerst. Mit PREVIEW markierte Einträge sind Test-Builds, keine Releases."
 
 [segments.39ccd2bb8907]
 pages = ["scripts"]
