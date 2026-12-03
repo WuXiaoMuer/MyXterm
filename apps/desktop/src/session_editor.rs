@@ -291,6 +291,36 @@ fn parse_num<T: std::str::FromStr>(what: &str, s: &str) -> Result<Option<T>, Str
         .map_err(|_| format!("{what}: `{s}` is not a number"))
 }
 
+/// The Save and Save & connect labels. While risky PROD changes wait for their second Save, the buttons say that
+/// the next press confirms them (S13.02: the first Save of a PROD removal looked like it did nothing).
+pub(crate) fn save_labels(confirm_pending: bool) -> (&'static str, &'static str) {
+    if confirm_pending {
+        ("Confirm save", "Confirm & connect")
+    } else {
+        ("Save", "Save & connect")
+    }
+}
+
+/// Whether this Save only asks: there are risky PROD changes and they are not exactly the ones already shown (a
+/// second Save of the same changes applies them; any edit in between asks again).
+pub(crate) fn needs_confirm(risky: &[String], shown: Option<&[String]>) -> bool {
+    !risky.is_empty() && shown != Some(risky)
+}
+
+/// The footer line shown after the first Save of risky PROD changes: what changes, and that one more Save applies it.
+pub(crate) fn confirm_text(risky: &[String]) -> String {
+    let removes_prod = risky.iter().any(|r| r.starts_with("environment: "));
+    let what = if removes_prod {
+        "Removes the PROD mark"
+    } else {
+        "Changes a PROD session"
+    };
+    format!(
+        "{what}: {}. Nothing is saved yet: press Confirm save (or Confirm & connect) to apply.",
+        risky.join("; ")
+    )
+}
+
 /// Changes to an existing PROD session that change *where* or *how* it connects, or lower its environment.
 pub(crate) fn risky_changes(old: &Entry, new: &Entry, is_new: bool) -> Vec<String> {
     let is_prod = |e: &Entry| {
@@ -1074,8 +1104,10 @@ impl SessionEditor {
         match self.build(cx) {
             Ok(entry) => {
                 let risky = self.risky_changes(&entry);
-                if !risky.is_empty() && self.confirm.as_ref() != Some(&risky) {
-                    // The first Save shows exactly what changes; only a second Save of the same changes goes through.
+                if needs_confirm(&risky, self.confirm.as_deref()) {
+                    // The first Save shows exactly what changes; only a second Save of the same changes goes through
+                    // (UI_SPEC §5). The buttons then read "Confirm …" so the second step is visible (S13.02).
+                    self.error = None;
                     self.confirm = Some(risky);
                     cx.notify();
                     return;
@@ -1722,6 +1754,8 @@ impl SessionEditor {
                     })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.env = env.clone();
+                        // Like a typed edit: a pending "Save again to confirm" was about the old choice.
+                        this.confirm = None;
                         cx.notify();
                     }))
                     .child(label),
@@ -3162,19 +3196,11 @@ impl Render for SessionEditor {
                 .text_color(c(color::WARN))
                 .child(env_plate("prod", true))
                 .child(
+                    // Wraps rather than cuts: every change listed must be readable before the second Save.
                     div()
                         .flex_1()
                         .min_w_0()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .text_ellipsis()
-                        .child(format!(
-                            "Changes a PROD session: {}. Save again to confirm.",
-                            self.confirm
-                                .as_ref()
-                                .map(|v| v.join("; "))
-                                .unwrap_or_default()
-                        )),
+                        .child(confirm_text(self.confirm.as_deref().unwrap_or_default())),
                 ),
             (Some(e), _) => div()
                 .flex_1()
@@ -3444,17 +3470,22 @@ impl Render for SessionEditor {
                                         ),
                                     )
                                     .child(
-                                        Workspace::button("ed-save", "", "Save", false)
-                                            .flex_none()
-                                            .on_click(
-                                                cx.listener(|this, _, _, cx| this.save(false, cx)),
-                                            ),
+                                        Workspace::button(
+                                            "ed-save",
+                                            "",
+                                            save_labels(self.confirm.is_some()).0,
+                                            false,
+                                        )
+                                        .flex_none()
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| this.save(false, cx)),
+                                        ),
                                     )
                                     .child(
                                         Workspace::button(
                                             "ed-connect",
                                             "plug",
-                                            "Save & connect",
+                                            save_labels(self.confirm.is_some()).1,
                                             true,
                                         )
                                         .flex_none()
@@ -3582,6 +3613,55 @@ mod tests {
             body.matches(".flex_none()").count(),
             "{body}"
         );
+    }
+
+    /// S13.02 (BUG-043): removing PROD from a session is a deliberate two-step Save (UI_SPEC §5), and the editor
+    /// says so: the first Save only asks, names the change, and turns the buttons into "Confirm save" /
+    /// "Confirm & connect"; the second Save of the same change applies it; any edit in between asks again.
+    #[test]
+    fn removing_prod_takes_a_visible_second_save() {
+        let mut old = myxterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
+        old.environment = Some("prod".into());
+        let mut new = old.clone();
+        new.environment = None;
+        let risky = risky_changes(&old, &new, false);
+        assert_eq!(risky, vec!["environment: prod → (none)".to_string()]);
+        // First Save: nothing shown yet, so it asks.
+        assert!(needs_confirm(&risky, None));
+        assert_eq!(save_labels(false), ("Save", "Save & connect"));
+        // While it asks, the buttons and the footer say the next press applies it.
+        assert_eq!(save_labels(true), ("Confirm save", "Confirm & connect"));
+        let text = confirm_text(&risky);
+        assert!(
+            text.starts_with("Removes the PROD mark: environment: prod → (none)."),
+            "{text}"
+        );
+        assert!(text.contains("Nothing is saved yet"), "{text}");
+        assert!(text.contains("Confirm save"), "{text}");
+        // Second Save of the same change: applied.
+        assert!(!needs_confirm(&risky, Some(&risky)));
+        // Picking another environment in between: asks again, with the new change.
+        new.environment = Some("lab".into());
+        let other = risky_changes(&old, &new, false);
+        assert!(needs_confirm(&other, Some(&risky)));
+        // A custom label is not PROD either.
+        new.environment = Some("Acme DR".into());
+        assert_eq!(
+            risky_changes(&old, &new, false),
+            vec!["environment: prod → Acme DR".to_string()]
+        );
+        // Non-environment PROD changes keep the general wording.
+        let mut moved = old.clone();
+        moved.host = "192.0.2.9".into();
+        let r = risky_changes(&old, &moved, false);
+        assert!(confirm_text(&r).starts_with("Changes a PROD session: host:"));
+        // Nothing risky (or a non-PROD session): one Save applies.
+        assert!(!needs_confirm(&[], None));
+        let mut lab = old.clone();
+        lab.environment = Some("lab".into());
+        let mut none = lab.clone();
+        none.environment = None;
+        assert!(risky_changes(&lab, &none, false).is_empty());
     }
 
     #[test]
