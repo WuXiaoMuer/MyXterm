@@ -109,8 +109,8 @@
         <li><strong>Geheimnisse im Schlüsselbund des Betriebssystems</strong> statt in einem von der App verwalteten Container: macOS-Schlüsselbund, Windows-Anmeldeinformationsverwaltung oder Linux Secret Service.</li>
         <li><strong>Ein Verbindungsmanager für große Bestände.</strong> Ein Session-Baum mit Ordnern, Umgebungsmarkierungen und Favoriten, ausgelegt auf mehr als 10.000 gespeicherte Sessions, mit Importen aus MobaXterm, PuTTY, SecureCRT und <code>~/.ssh/config</code>.</li>
         <li><strong>SFTP an die Verbindung gebunden.</strong> Das Files-Dock nutzt die eigene Verbindung des SSH-Tabs und kann nicht zu einem anderen Host abdriften; Übertragungen werden mit SHA-256 verifiziert.</li>
-        <li><strong>Kennzeichnung der Produktion.</strong> Ein nicht ausblendbarer Identitätsstreifen, PROD in Worten, ein Einfügeschutz, der für PROD immer aktiv ist, und ein harter Abbruch bei einem geänderten Host-Key.</li>
-        <li><strong>Remotedesktop im selben Baum.</strong> RDP- und VNC-Sessions starten den System-Client <span class="st st-partial">teilweise</span> <span class="id">SESS-111</span>.</li>
+        <li><strong>Kennzeichnung der Produktion.</strong> Ein nicht ausblendbarer Identitätsstreifen, PROD in Worten, ein Einfügeschutz, der bei PROD vor jedem Einfügen mit Zeilenumbruch fragt, und ein harter Abbruch bei einem geänderten Host-Key.</li>
+        <li><strong>Remote Desktop im selben Baum.</strong> RDP-Sessions öffnen sich in einem integrierten Tab <span class="st st-partial">teilweise</span> <span class="id">PROTO-003</span>; VNC-Sessions starten den Client des Systems <span class="st st-partial">teilweise</span> <span class="id">SESS-111</span>.</li>
       </ul>
 
       <h2 id="behind">Wo MyXterm heute zurückliegt</h2>

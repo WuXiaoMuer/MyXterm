@@ -101,7 +101,7 @@
         <div class="card"><h3>Terminal</h3><ul>
           <li>Terminal renderizado en la GPU, shells locales (zsh, bash, fish, PowerShell, detección de WSL), pestañas y paneles divididos.</li>
           <li>Un menú de pestaña (renombrar, duplicar, desconectar conservando la pestaña, cerrar las demás pestañas, copiar el comando SSH); las pestañas se reordenan arrastrando o con el teclado.</li>
-          <li>Búsqueda en el historial de desplazamiento, protección de pegado (siempre activa en PROD), seguimiento del directorio de trabajo, zoom de fuente por panel.</li>
+          <li>Búsqueda en el historial de desplazamiento, una protección de pegado (pregunta antes de pegar varias líneas; en PROD, antes de cualquier pegado con un salto de línea), seguimiento del directorio de trabajo, zoom de fuente por panel.</li>
           <li>Los enlaces que imprimen los programas (OSC 8) muestran su dirección real antes de que se abra nada; las marcas de comandos (OSC 133) saltan entre prompts y copian la salida del último comando.</li>
           <li>Los programas de un servidor pueden copiar a tu portapapeles (OSC 52) solo justo después de haber escrito en ese panel; ⌘-clic o Ctrl-clic abre direcciones web.</li>
           <li>Registro de sesión con ajustes por sesión (carpeta, plantilla de nombre de archivo, añadir o archivo nuevo, marcas de tiempo) y Save output a un archivo de texto o HTML.</li>
@@ -136,7 +136,7 @@
         <div class="card"><h3>Más protocolos y herramientas</h3><ul>
           <li>Túneles SSH (locales / remotos / SOCKS) con detección de conflictos. Los listeners escuchan en loopback por defecto.</li>
           <li>Consolas serie, Telnet (marcado como sin cifrar), mosh.</li>
-          <li>RDP y VNC se abren en el cliente del sistema, sin contraseña en la línea de comandos; las direcciones <code>rdp://</code> y <code>vnc://</code> funcionan en el cuadro Connect. RDP en una pestaña de MyXterm es experimental y está desactivado por defecto.</li>
+          <li>Las sesiones RDP se abren por defecto en una pestaña integrada de MyXterm, y la aplicación RDP del sistema sigue siendo una opción; VNC se abre en el cliente del sistema. Un cliente del sistema nunca recibe una contraseña en su línea de comandos. Las direcciones <code>rdp://</code> y <code>vnc://</code> funcionan en el cuadro Connect.</li>
           <li>Run command on hosts: un comando en muchos hosts SSH con vista previa, primero un host canario, PROD al final con una marca de verificación por host, y un registro de auditoría.</li>
           <li>Caja de herramientas de red: ping, traceroute, consulta DNS, comprobación de puertos TCP, Wake-on-LAN.</li>
           <li>FTP/FTPS: el núcleo del protocolo y el motor de transferencias ya están (solo TLS explícito, sin degradación, a prueba de inyección); la integración en la aplicación es lo siguiente.</li>

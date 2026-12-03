@@ -101,7 +101,7 @@
         <div class="card"><h3>Terminal</h3><ul>
           <li>Terminal renderizado na GPU, shells locais (zsh, bash, fish, PowerShell, detecção do WSL), abas e painéis divididos.</li>
           <li>Um menu de aba (renomear, duplicar, desconectar mantendo a aba, fechar as outras abas, copiar o comando SSH); as abas se reordenam arrastando ou pelo teclado.</li>
-          <li>Busca no histórico de rolagem, proteção de colagem (sempre ativa para PROD), acompanhamento do diretório de trabalho, zoom de fonte por painel.</li>
+          <li>Busca no histórico de rolagem, uma proteção de colagem (pergunta antes de colar várias linhas; em PROD, antes de qualquer colagem com quebra de linha), acompanhamento do diretório de trabalho, zoom de fonte por painel.</li>
           <li>Os links que os programas imprimem (OSC 8) mostram o endereço real antes de qualquer coisa abrir; as marcas de comandos (OSC 133) saltam entre prompts e copiam a saída do último comando.</li>
           <li>Programas em um servidor podem copiar para sua área de transferência (OSC 52) somente logo depois de você digitar naquele painel; ⌘-clique ou Ctrl-clique abre endereços web.</li>
           <li>Log de sessão com configurações por sessão (pasta, modelo de nome de arquivo, acréscimo ou arquivo novo, carimbos de data e hora) e salvar a saída em um arquivo de texto ou HTML.</li>
@@ -136,7 +136,7 @@
         <div class="card"><h3>Mais protocolos e ferramentas</h3><ul>
           <li>Túneis SSH (local / remoto / SOCKS) com detecção de conflitos. Os listeners usam loopback por padrão.</li>
           <li>Consoles seriais, Telnet (marcado como não criptografado), mosh.</li>
-          <li>RDP e VNC abrem no cliente do sistema, sem senha na linha de comando; endereços <code>rdp://</code> e <code>vnc://</code> funcionam na caixa Connect. RDP em uma aba do MyXterm é experimental e vem desativado.</li>
+          <li>As sessões RDP abrem por padrão em uma aba integrada do MyXterm, e o app RDP do sistema continua como opção; o VNC abre no cliente do sistema. Um cliente do sistema nunca recebe uma senha na linha de comando. Endereços <code>rdp://</code> e <code>vnc://</code> funcionam na caixa Connect.</li>
           <li>Run command on hosts: um comando em vários hosts SSH, com prévia, um host canário primeiro, PROD por último com uma marcação para cada um, e um registro de auditoria.</li>
           <li>Caixa de ferramentas de rede: ping, traceroute, consulta DNS, verificação de porta TCP, Wake-on-LAN.</li>
           <li>FTP/FTPS: o núcleo do protocolo e o motor de transferência já existem (só TLS explícito, sem downgrade, protegido contra injeção); a integração com o aplicativo é o próximo passo.</li>

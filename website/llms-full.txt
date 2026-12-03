@@ -64,7 +64,7 @@ Keep every server, switch and firewall you work on in one place, and open any of
 - **Environment tags** (PROD, staging, lab) shown in words on host cards and in the identity strip, so production is never just a colour.
 - **Import** from MobaXterm, PuTTY, SecureCRT and `~/.ssh/config`, with folders; saved passwords are never read.
 - **Credentials in the OS keychain** (macOS Keychain, Windows Credential Manager, Secret Service), named once and reused by many sessions.
-- **More than SSH:** SFTP, Telnet, serial, mosh, tunnels, and RDP/VNC sessions that open in the system client.
+- **More than SSH:** SFTP, Telnet, serial, mosh, tunnels, RDP sessions in a built-in tab, and VNC sessions that open in the system client.
 
 Coming from another tool? [MobaXterm alternative: the comparison](https://myxterm.org/mobaxterm-alternative) · [Termius, SecureCRT and Royal TS compared](https://myxterm.org/termius-securecrt-alternative)
 
@@ -76,7 +76,7 @@ on macOS; most items are partial against their full spec
 
 - GPU-rendered terminal, local shells (zsh, bash, fish, PowerShell, WSL detection), tabs and split panes
 - Tab menu (rename, duplicate, disconnect, close others); drag tabs to reorder
-- Scrollback search, paste guard (always on for PROD), working-directory tracking, per-pane font zoom
+- Scrollback search, paste guard (asks before multi-line pastes; on PROD before any paste with a line break), working-directory tracking, per-pane font zoom
 - Terminal links that show their real address; command marks to jump between prompts
 - Session logging with per-session settings, Save output to file, output highlighting
 
@@ -108,7 +108,7 @@ on macOS; most items are partial against their full spec
 - SSH tunnels (local, remote, SOCKS), loopback by default
 - Serial consoles, Telnet (marked unencrypted), mosh
 - Run one command on many hosts: preview, canary host first, PROD last
-- RDP and VNC in the system client, no password on the command line; RDP in a tab is experimental and off by default
+- RDP in a built-in tab by default, the system RDP app as an option; VNC in the system client; no password on a command line
 - Network toolbox: ping, traceroute, DNS, TCP port check, Wake-on-LAN
 
 #### App
@@ -250,7 +250,7 @@ Each item works on macOS today, except portable mode, which is for the Windows a
 
 - GPU-rendered terminal, local shells (zsh, bash, fish, PowerShell, WSL detection), tabs and split panes.
 - A tab menu (rename, duplicate, disconnect but keep the tab, close other tabs, copy the SSH command); tabs reorder by drag or by keys.
-- Scrollback search, a paste guard (always on for PROD), working-directory tracking, per-pane font zoom.
+- Scrollback search, a paste guard (asks before multi-line pastes; on PROD before any paste with a line break), working-directory tracking, per-pane font zoom.
 - Links that programs print (OSC 8) show their real address before anything opens; command marks (OSC 133) jump between prompts and copy the last command's output.
 - Programs on a server can copy to your clipboard (OSC 52) only right after you typed in that pane; ⌘-click or Ctrl-click opens web addresses.
 - Session logging with per-session settings (folder, file name template, append or new file, timestamps), and Save output to a text or HTML file.
@@ -290,7 +290,7 @@ Each item works on macOS today, except portable mode, which is for the Windows a
 
 - SSH tunnels (local / remote / SOCKS) with conflict detection. Listeners bind to loopback by default.
 - Serial consoles, Telnet (marked unencrypted), mosh.
-- RDP and VNC open in the system client, with no password on the command line; `rdp://` and `vnc://` addresses work in the Connect box. RDP in a MyXterm tab is experimental and off by default.
+- RDP sessions open in a built-in MyXterm tab by default, and the system's RDP app stays an option; VNC opens in the system client. A system client never gets a password on its command line. `rdp://` and `vnc://` addresses work in the Connect box.
 - Run command on hosts: one command on many SSH hosts with a preview, a canary host first, PROD last with a tick each, and an audit record.
 - Network toolbox: ping, traceroute, DNS lookup, TCP port check, Wake-on-LAN.
 - FTP/FTPS: the protocol core and transfer engine are in (explicit TLS only, no downgrade, injection-safe); the app integration is next.
@@ -357,7 +357,7 @@ From the changelog; most of these are partial against their full spec.
 - Host-key card with the fingerprint; a changed, revoked or unreadable host key is a hard stop with Disconnect only, and nothing is sent.
 - Sign-in questions (password, passphrase, keyboard-interactive) appear as cards inside the pane; a card in a background tab waits and never takes focus.
 - Secret fields use a fixed, zeroizing buffer with no copy and no input-method access; stored passwords are sent at most once per connection, only to the target host's own prompt.
-- Paste guard for multi-line and hidden characters, always on for PROD.
+- Paste guard: a multi-line paste or one with hidden characters waits for Enter; on PROD, so does any paste with a line break, even one command that ends in one (fixed after RC1, [#102](https://github.com/adramelech/MyXterm/pull/102)). A single line without a line break is pasted at once.
 - Closing tabs with live sessions asks first; on PROD, Enter never confirms. Remote copy, move, delete, overwrite and chmod confirmations name host and path and need a second press on PROD.
 - Selecting a production host shows “Connect to PROD” in red; a single click only selects a host, and connecting takes a double-click or Enter.
 - Multi-input excludes PROD panes by default.
@@ -403,7 +403,7 @@ MyXterm is an independent project and is not affiliated with Mobatek or MobaXter
 
 #### MyXterm is not there yet if
 
-- you need a built-in X server (MyXterm forwards X11 to the one on your system, such as XQuartz, Xorg or VcXsrv), or embedded VNC, macros, plugins or embedded network servers: in MyXterm those are planned, not built, and embedded RDP is an experimental tab, off by default
+- you need a built-in X server (MyXterm forwards X11 to the one on your system, such as XQuartz, Xorg or VcXsrv), or embedded VNC, macros, plugins or embedded network servers: in MyXterm those are planned, not built, and the built-in RDP tab is still partial
 - you need a signed, installable release today
 - you rely on a bundled Unix tool set on Windows (MyXterm runs your system's own shells instead)
 
@@ -418,7 +418,7 @@ MobaXterm column: what Mobatek's own pages say, each cell linked to its page, as
 | Licence | Mobatek's licence terms; Home edition for one user per copy. [licence page](https://mobaxterm.mobatek.net/license.html) | Open source, Apache-2.0 |
 | Releases | Installer and portable editions. [download page](https://mobaxterm.mobatek.net/download.html) | Release candidate v0.1.0-rc.1, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. Installers and packages [partial] `APP-102`; portable mode [implemented] `APP-101` |
 | Import sessions | Not applicable | Imports MobaXterm SSH sessions and folders, never reads passwords [partial] `SESS-005`; also PuTTY `SESS-006`, SecureCRT `SESS-008` (Royal TS planned), OpenSSH config `SSH-011` |
-| Session types | SSH, Telnet, Rsh, XDMCP, RDP, VNC, FTP, SFTP, Serial, File, Shell, Browser, Mosh, AWS S3, WSL. [documentation §1.2](https://mobaxterm.mobatek.net/documentation.html#1_2) | SSH `SSH-013`, Telnet `PROTO-001`, serial `SER-001`, mosh `PROTO-002`, local shells `TERM-111` [partial]; RDP and VNC open in the system client `SESS-111` [partial]; FTP/FTPS engine only, not in the app yet `PROTO-006`; S3 [planned] `PROTO-007` |
+| Session types | SSH, Telnet, Rsh, XDMCP, RDP, VNC, FTP, SFTP, Serial, File, Shell, Browser, Mosh, AWS S3, WSL. [documentation §1.2](https://mobaxterm.mobatek.net/documentation.html#1_2) | SSH `SSH-013`, Telnet `PROTO-001`, serial `SER-001`, mosh `PROTO-002`, local shells `TERM-111` [partial]; RDP in a built-in tab `PROTO-003` [partial]; VNC in the system client `SESS-111` [partial]; FTP/FTPS engine only, not in the app yet `PROTO-006`; S3 [planned] `PROTO-007` |
 | Split panes | Split into 2 terminals (vertical or horizontal) or 4. [documentation §2.1](https://mobaxterm.mobatek.net/documentation.html#2_1) | Up to 9 panes per tab in columns, rows or grid [partial] `TERM-004` |
 | Jump hosts | SSH gateway, several chained jump hosts. [documentation §4.10](https://mobaxterm.mobatek.net/documentation.html#4_10) | ProxyJump chains [partial] `SSH-009` |
 | Host keys | Validated at first connection; fingerprint shown on change. [changelog v10.4, v22.1, v24.0](https://mobaxterm.mobatek.net/download-home-edition.html) | First-use card with the fingerprint; a changed key is a hard stop with no “accept once” [partial] `SSH-008` |
@@ -479,7 +479,7 @@ Licences and prices as each vendor publishes them, read on 28 November 2026. Pri
 
 - **Free, with nothing held back.** One edition under Apache-2.0: no paid tier, no connection limits, no licence key, no sign-up. Companies get every feature.
 - **Secrets stay in your OS keychain.** macOS Keychain, Windows Credential Manager or the Linux Secret Service; never a file, never a MyXterm cloud. There is no telemetry. Optionally a credential can come from 1Password, Bitwarden or KeePassXC through their command-line tools.
-- **Built for production hosts.** Every remote pane has an identity strip that can't be hidden (host, hops, environment), production is marked PROD in words, a changed host key is a hard stop, and the paste guard is always on for PROD. See the [security model](https://myxterm.org/docs/security).
+- **Built for production hosts.** Every remote pane has an identity strip that can't be hidden (host, hops, environment), production is marked PROD in words, a changed host key is a hard stop, and the paste guard asks on PROD before any paste with a line break. See the [security model](https://myxterm.org/docs/security).
 - **A connection manager for large inventories.** A session tree with folders, environment tags, favourites and search, designed for 10,000+ saved sessions, plus a command palette to jump to any host.
 - **SFTP on the same connection.** The Files dock on an SSH tab reuses that tab's connection (no second sign-in) and is bound to its host; transfers use a temporary file, an atomic rename and an optional SHA-256 check.
 - **One native desktop app** for macOS, Windows and Linux, written in Rust with a GPU-rendered interface.
@@ -488,7 +488,7 @@ Licences and prices as each vendor publishes them, read on 28 November 2026. Pri
 
 - **Maturity.** MyXterm is a release candidate: most features are partial against their specification ([feature status](https://myxterm.org/docs/features)), Windows and Linux builds are not code-signed yet (macOS builds are), the Windows build has been checked by hand only on Windows Server 2022 (it starts and passes its self-check, not yet on Windows 10 or 11) and Linux packages only install-tested in CI, and no human or third-party security audit has been done.
 - **No mobile apps and no sync.** Termius, Royal TS and Remote Desktop Manager list iOS and Android apps; MyXterm is desktop-only and has no sync between devices or shared team vault.
-- **Remote desktop.** RDP and VNC sessions live in the same tree but open in the system client by default (Windows App or Remote Desktop Connection, Remmina, FreeRDP, Screen Sharing). An embedded RDP tab is experimental and off by default; an embedded VNC viewer is planned.
+- **Remote desktop.** RDP and VNC sessions live in the same tree. RDP opens in a built-in tab by default, which is still partial; VNC, and RDP when you choose, open in the system client (Windows App or Remote Desktop Connection, Remmina, FreeRDP, Screen Sharing). An embedded VNC viewer is planned.
 - **Automation.** SecureCRT lists scripting; MyXterm's snippets, macros and login scripts are planned, not built.
 - **Imports.** Termius, Royal TS and Remote Desktop Manager exports can't be imported yet (Royal TS and Remote Desktop Manager importers are planned).
 
@@ -512,7 +512,7 @@ Yes. It imports SecureCRT sessions from an XML export or the Config folder, and 
 
 #### Does MyXterm replace Royal TS or Remote Desktop Manager?
 
-Not yet for remote-desktop-heavy work. MyXterm keeps RDP and VNC sessions in the same tree, but opens them in the system client by default; an embedded RDP tab is experimental and an embedded VNC viewer is planned. It has no team sharing. Royal TS import is planned.
+Not yet for remote-desktop-heavy work. MyXterm keeps RDP and VNC sessions in the same tree; RDP opens in a built-in tab that is still partial, VNC in the system client, and an embedded VNC viewer is planned. It has no team sharing. Royal TS import is planned.
 
 ### Sources
 
@@ -560,7 +560,7 @@ Descriptions, platforms and prices as each vendor publishes them, read on 28 Nov
 | [Remmina](https://myxterm.org/remmina-alternative) | Remote desktop client: RDP, VNC, SPICE, X2Go, SSH [16]. Runs on Linux [17] | No | Free, GPLv2+ [16] |
 | [WindTerm](https://myxterm.org/windterm-alternative) | SSH, SFTP, Telnet, serial and shell terminal [18]. Runs on Windows, macOS, Linux [18] | No | Free, also for commercial use; partly open source (Apache-2.0) [18] |
 | [electerm](https://myxterm.org/electerm-alternative) | Terminal, SSH, SFTP, FTP, Telnet, serial, RDP and VNC client [19]. Runs on Windows, macOS, Linux, Android, iOS [19] | No | Free, MIT licence [19] |
-| MyXterm | SSH client and connection manager with SFTP, serial, Telnet, mosh and RDP/VNC launchers. Runs on macOS, Windows, Linux (desktop only) | Also `~/.ssh/config` [partial] `SSH-011` | Free, Apache-2.0, one edition, no account |
+| MyXterm | SSH client and connection manager with SFTP, serial, Telnet, mosh, a built-in RDP tab and a VNC launcher. Runs on macOS, Windows, Linux (desktop only) | Also `~/.ssh/config` [partial] `SSH-011` | Free, Apache-2.0, one edition, no account |
 
 Comparing several at once? The [Termius, SecureCRT and Royal TS overview](https://myxterm.org/termius-securecrt-alternative) puts six of them on one page.
 
@@ -652,7 +652,7 @@ PuTTY column: what the PuTTY site, manual and wishlist say, read on 28 November 
 |---|---|---|
 | Platforms | Windows and Unix [1]. The FAQ doubts the core team will ever finish a Mac version [3] | One native app for macOS, Windows and Linux [partial] `APP-001` |
 | Licence and price | Free, MIT licence [2] | Free, Apache-2.0, one edition |
-| Protocols | SSH, Telnet, Rlogin and SUPDUP [4]; a local serial line [5] | SSH, Telnet, serial, mosh and local shells [partial] `SSH-013` `PROTO-001` `SER-001` `PROTO-002`; RDP and VNC open in the system client [partial] `SESS-111`; rlogin [planned] `PROTO-101` |
+| Protocols | SSH, Telnet, Rlogin and SUPDUP [4]; a local serial line [5] | SSH, Telnet, serial, mosh and local shells [partial] `SSH-013` `PROTO-001` `SER-001` `PROTO-002`; RDP in a built-in tab [partial] `PROTO-003`, VNC in the system client [partial] `SESS-111`; rlogin [planned] `PROTO-101` |
 | Several sessions in one window | Tabbed windows are on the wishlist, rated “tricky” [6] | Tabs [partial] `TERM-003` and up to 9 split panes per tab [partial] `TERM-004` |
 | Saved sessions | Stored in the Windows Registry, in `~/.putty` on Unix [3]; easier handling of many saved sessions is a wishlist item [6] | A session tree with folders, environment tags, favourites and search, stored in a file in the app's data folder [partial] `SESS-001` `SESS-002` |
 | Passwords | Not remembered, on purpose [3] | Optional, and only in the OS keychain, never in a file [partial] `VAULT-001` |
@@ -753,7 +753,7 @@ Termius column: Termius's home and pricing pages, read on 28 November 2026. Pric
 | Free tier | Starter: local vault, SSH and SFTP, AI-powered autocomplete, port forwarding [2] | Everything the app has; there is no other tier |
 | Sync and vault | Sync across mobile and desktop and a personal cloud vault on Pro; team vaults on Team and Business [2]; vaults described as end-to-end encrypted [1] | No sync and no cloud. Sessions in a local file, secrets in the OS keychain [partial] `SESS-001` `VAULT-001` |
 | File transfer | SFTP in every plan [2] | Files dock on the tab's own connection and a two-panel Commander [partial] `SFTP-003` `SFTP-005` |
-| Other session types | Not compared here | Telnet, serial, mosh, local shells [partial] `PROTO-001` `SER-001` `PROTO-002` `TERM-111`; RDP and VNC open in the system client [partial] `SESS-111` |
+| Other session types | Not compared here | Telnet, serial, mosh, local shells [partial] `PROTO-001` `SER-001` `PROTO-002` `TERM-111`; RDP in a built-in tab [partial] `PROTO-003`, VNC in the system client [partial] `SESS-111` |
 
 ### Who should stay with Termius
 
@@ -840,7 +840,7 @@ SecureCRT column: VanDyke's product and pricing pages, read on 28 November 2026.
 |---|---|---|
 | Platforms | Windows, macOS and Linux; VanDyke also lists SecureCRT for iOS [1] | macOS, Windows and Linux desktop [partial] `APP-001` |
 | Price | $119 per licence with 1 year of updates, $190 with 3 years; volume tiers; SecureCRT + SecureFX bundle $129 or $206 [2]; 30-day evaluation [1] | Free, Apache-2.0, no licence keys |
-| Protocols | SSH2, SSH1, Telnet, Telnet/TLS, serial, RDP (Windows only) and others [1] | SSH-2, Telnet, serial, mosh [partial] `SSH-013` `PROTO-001` `SER-001` `PROTO-002`; RDP and VNC in the system client [partial] `SESS-111`. SSH-1 is refused by design |
+| Protocols | SSH2, SSH1, Telnet, Telnet/TLS, serial, RDP (Windows only) and others [1] | SSH-2, Telnet, serial, mosh [partial] `SSH-013` `PROTO-001` `SER-001` `PROTO-002`; RDP in a built-in tab [partial] `PROTO-003`, VNC in the system client [partial] `SESS-111`. SSH-1 is refused by design |
 | Scripting | VBScript, JScript, PerlScript or Python [1] | No scripting yet. Snippets and macros [planned] `AUTO-001`, login scripts [planned] `AUTO-107`, Run on N hosts [partial] `AUTO-002` |
 | Tabs and workspaces | Tabs, tab groups, snapshots (saved workspaces), cloned sessions [1] | Tabs [partial] `TERM-003`, up to 9 split panes [partial] `TERM-004`; saved workspaces [partial] `WS-001` |
 | Commands to many sessions | Command Manager and button bar [1] | Typing into every pane of a tab, production panes excluded unless confirmed [partial] `AUTO-003` |
@@ -857,7 +857,7 @@ SecureCRT column: VanDyke's product and pricing pages, read on 28 November 2026.
 ### Where MyXterm differs
 
 - **Free for the whole team.** No per-seat licences, no renewal for updates, no evaluation period. Every feature is in the one edition, and the code is Apache-2.0.
-- **Production marked in words.** Every remote pane carries an identity strip (host, environment) that can't be hidden; the paste guard is always on for PROD; multi-input leaves PROD panes out unless you confirm.
+- **Production marked in words.** Every remote pane carries an identity strip (host, environment) that can't be hidden; the paste guard asks on PROD before any paste with a line break; multi-input leaves PROD panes out unless you confirm.
 - **Serial and Telnet with honest labels.** Serial consoles with line settings, BREAK and presets for Cisco, Juniper, Arista and FortiGate [partial] `SER-001`. Telnet tabs carry a “TELNET · unencrypted” strip.
 - **Files in the same window.** The SFTP dock and the two-panel Commander ride on the SSH tab's own connection: no second sign-in, and the file browser can't drift to another host.
 - **Secrets in the OS keychain.** Never in a MyXterm file. Session logs to disk with templates and rotation fail loudly when the disk is full instead of losing lines silently [partial] `TERM-014`.
@@ -866,7 +866,7 @@ SecureCRT column: VanDyke's product and pricing pages, read on 28 November 2026.
 
 - **Automation:** no scripting, macros, button bar or login scripts yet.
 - **Workspaces:** named workspaces save and restore tabs and splits, but not windows, monitor placement or tunnel groups yet, and split panes don't resize yet.
-- **Protocols:** no Telnet/TLS, no SSH-1, and embedded RDP only as an experimental tab behind a setting (RDP opens in the system client by default); ZMODEM transfers are [partial] `XFER-101`, XMODEM isn't there yet.
+- **Protocols:** no Telnet/TLS, no SSH-1, and the built-in RDP tab, the default for RDP, is still partial; ZMODEM transfers are [partial] `XFER-101`, XMODEM isn't there yet.
 - **Keyword highlighting:** built-in sets only; loading your own rules file in the app is not done.
 - **Maturity:** release candidate, signed and notarized on macOS but not code-signed on Windows and Linux; the Windows build checked by hand only on Windows Server 2022 (it starts and passes its self-check), not yet on Windows 10 or 11, and Linux packages only install-tested in CI; no third-party security audit.
 
@@ -928,7 +928,7 @@ Xshell column: NetSarang's product, feature and free-licence pages, read on 28 N
 | Platforms | Windows 10/11 and Windows Server 2012 to 2022 [2] | macOS, Windows and Linux [partial] `APP-001` |
 | Licence and price | $119, single user, perpetual, 1 year of maintenance, up to 2 devices; Xshell Plus (with Xftp) $139 [1] | Free for everyone, Apache-2.0 |
 | Free use | Free licence for personal and educational, non-commercial use only; downloading means agreeing to promotional emails, with unsubscribe [3] | Free for any use, commercial included; downloads come from GitHub with no email |
-| Protocols | SSH1, SSH2, SFTP, Telnet, Rlogin, serial and RDP [2] | SSH-2, SFTP, Telnet, serial, mosh [partial] `SSH-013` `SFTP-001` `PROTO-001` `SER-001` `PROTO-002`; RDP and VNC in the system client [partial] `SESS-111`; rlogin [planned] `PROTO-101` |
+| Protocols | SSH1, SSH2, SFTP, Telnet, Rlogin, serial and RDP [2] | SSH-2, SFTP, Telnet, serial, mosh [partial] `SSH-013` `SFTP-001` `PROTO-001` `SER-001` `PROTO-002`; RDP in a built-in tab [partial] `PROTO-003`, VNC in the system client [partial] `SESS-111`; rlogin [planned] `PROTO-101` |
 | Tabs | Multiple tabs and tab groups in one window; Compose Pane for sending lines to multiple sessions [2] | Tabs and up to 9 split panes [partial] `TERM-003` `TERM-004`; multi-input across a tab's panes [partial] `AUTO-003`; a compose box [planned] `AUTO-102` |
 | Sessions | Folder and tree view in the Sessions dialog; session import and export [2] | Session tree in the sidebar with folders, environment tags, favourites and search [partial] `SESS-001` `SESS-002` |
 | Scripting | VB, JScript and Python scripting [2]; script recording [1] | None yet: macros [planned] `AUTO-001` |
@@ -953,7 +953,7 @@ Xshell column: NetSarang's product, feature and free-licence pages, read on 28 N
 
 - **Automation:** no scripting or script recording.
 - **Windows polish:** MyXterm is developed on macOS. On Windows a preview build has been started on a clean Windows Server 2022, and most features are not yet checked by hand there.
-- **Remote desktop:** RDP opens in the Windows Remote Desktop client by default; an embedded RDP tab is experimental and off by default [partial] `PROTO-003`.
+- **Remote desktop:** RDP opens in a built-in MyXterm tab by default [partial] `PROTO-003`; the Windows Remote Desktop client stays an option.
 - **Tab groups and a compose pane:** not built.
 - **Maturity:** release candidate, Windows and Linux builds not code-signed yet, no third-party security audit.
 
@@ -1014,14 +1014,14 @@ Royal TS column: Royal Apps' feature pages for Windows and macOS, read on 28 Nov
 |---|---|---|
 | Apps | Royal TS for Windows, Royal TSX for macOS, Royal TSi for iOS, Royal TSD for Android; documents interchangeable between them [1] | One desktop app for macOS, Windows and Linux [partial] `APP-001` |
 | Price | Free Lite mode: up to 10 connections, 10 credentials, 1 document. Single User €49, no subscription [1] | Free, Apache-2.0, no connection limit |
-| Connection types | RDP, SSH and Telnet, VNC, web, FTP/SFTP/SCP, TeamViewer, VMware, Hyper-V, Windows events, services and processes, Terminal Services, PowerShell [1]; on macOS, Performance View and External Apps are Windows-only for now [2] | SSH, SFTP, Telnet, serial, mosh, local shells [partial] `SSH-013` `SFTP-003` `PROTO-001` `SER-001` `PROTO-002`; RDP and VNC open in the system client [partial] `SESS-111`; FTP/FTPS engine only, not in the app [partial] `PROTO-006` |
+| Connection types | RDP, SSH and Telnet, VNC, web, FTP/SFTP/SCP, TeamViewer, VMware, Hyper-V, Windows events, services and processes, Terminal Services, PowerShell [1]; on macOS, Performance View and External Apps are Windows-only for now [2] | SSH, SFTP, Telnet, serial, mosh, local shells [partial] `SSH-013` `SFTP-003` `PROTO-001` `SER-001` `PROTO-002`; RDP in a built-in tab [partial] `PROTO-003`, VNC in the system client [partial] `SESS-111`; FTP/FTPS engine only, not in the app [partial] `PROTO-006` |
 | Terminal engine | Royal TSX: SSH and Telnet based on iTerm2; RDP based on FreeRDP [2] | Its own terminal, SSH engine and SFTP client, the same on every system |
 | Credentials | Built-in credential management, inherited from folders; LastPass and KeePass integration [1] | Named reusable credentials in the OS keychain [partial] `VAULT-101`; 1Password, Bitwarden, KeePassXC CLIs (not on Windows yet) [partial] `VAULT-102`; folder inheritance not built |
 | Teams | Share connection lists without personal credentials; sync through a network share or cloud storage; Royal Server can host documents [1] | No sharing yet. Read-only linked session sources [planned] `SESS-108` |
 
 ### Who should stay with Royal TS
 
-- **Most of your day is RDP or VNC.** Royal TS embeds those sessions; MyXterm hands them to the system client by default, and its own RDP tab is experimental.
+- **Most of your day is RDP or VNC.** Royal TS embeds those sessions; MyXterm's own RDP tab is the default but still partial, and VNC goes to the system client.
 - **You manage Windows servers from one place.** Hyper-V, services, events, processes and PowerShell connection types have no counterpart in MyXterm.
 - **Your team shares documents** through a file share, cloud storage or Royal Server.
 - **You need the mobile apps.** MyXterm has none.
@@ -1036,7 +1036,7 @@ Royal TS column: Royal Apps' feature pages for Windows and macOS, read on 28 Nov
 
 ### Where MyXterm is behind today
 
-- **Remote desktop:** embedded RDP is an experimental tab, off by default [partial] `PROTO-003`, and embedded VNC [planned] `PROTO-004`; by default they open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing.
+- **Remote desktop:** RDP opens in a built-in tab by default [partial] `PROTO-003`, and embedded VNC [planned] `PROTO-004`; VNC, and RDP when you choose, open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing.
 - **Breadth:** no web, TeamViewer, VMware, Hyper-V or Windows-management connection types, and container exec sessions are [planned] `PROTO-104`.
 - **Teams:** no shared documents and no server component.
 - **Credential inheritance from folders:** not built yet.
@@ -1047,14 +1047,14 @@ Royal TS column: Royal Apps' feature pages for Windows and macOS, read on 28 Nov
 A Royal TS importer is [planned] `SESS-008`, not built. When it lands it will bring connections and credential names only, never passwords; you enter secrets again and they go to the OS keychain. Until then:
 
 - SSH hosts in `~/.ssh/config` import today [partial] `SSH-011`, and so do MobaXterm, PuTTY and SecureCRT sessions if you keep any there.
-- RDP and VNC sessions can be created in MyXterm and launched in the system client, optionally through an SSH tunnel via a saved SSH session.
+- RDP and VNC sessions can be created in MyXterm. RDP opens in a built-in tab; VNC, and RDP through an SSH tunnel via a saved SSH session, open in the system client.
 - Import of RDCMan files and `.rdp` / `.vnc` files [planned] `SESS-120`; CSV and JSON [planned] `SESS-007`.
 
 ### FAQ
 
 #### Does MyXterm replace Royal TS?
 
-Only for terminal and file work. MyXterm keeps RDP and VNC sessions in the same tree but opens them in the system client, and it has no Windows-management connection types or team sharing. For SSH, SFTP, Telnet and serial it is a free option.
+Only for terminal and file work. MyXterm keeps RDP and VNC sessions in the same tree, with RDP in a built-in tab that is still partial and VNC in the system client, and it has no Windows-management connection types or team sharing. For SSH, SFTP, Telnet and serial it is a free option.
 
 #### Can MyXterm import Royal TS documents?
 
@@ -1098,7 +1098,7 @@ RDM column: Devolutions' product and pricing pages, read on 28 November 2026.
 |---|---|---|
 | Platforms | Windows, macOS, Linux, iOS and Android [1] | macOS, Windows and Linux desktop [partial] `APP-001` |
 | Editions | Free edition for people who don't share connections and privileged passwords with others, free also for commercial use; Team edition for sharing [1]. Paid packages priced per user per year [2] | One free edition, Apache-2.0 |
-| Scope | 150+ protocols; integrations with password managers, identity providers, ticketing and monitoring tools [1] | SSH, SFTP, Telnet, serial, mosh, local shells [partial] `SSH-013` `SFTP-003` `PROTO-001` `SER-001` `PROTO-002`; RDP and VNC in the system client [partial] `SESS-111` |
+| Scope | 150+ protocols; integrations with password managers, identity providers, ticketing and monitoring tools [1] | SSH, SFTP, Telnet, serial, mosh, local shells [partial] `SSH-013` `SFTP-003` `PROTO-001` `SER-001` `PROTO-002`; RDP in a built-in tab [partial] `PROTO-003`, VNC in the system client [partial] `SESS-111` |
 | Passwords | Built-in password management; private entries; KeePass, Bitwarden, 1Password, Keeper and more [1] | OS keychain only [partial] `VAULT-001`; 1Password, Bitwarden, KeePassXC CLIs at connect time (not on Windows yet) [partial] `VAULT-102` |
 | Sharing | Shared connections, credentials and access controls for teams [1] | None. Read-only linked session sources [planned] `SESS-108` |
 | Terminal work | SSH listed among its protocols [1]; not compared further here | Tabs and split panes, SFTP on the tab's connection, serial with vendor presets, keyword highlighting, session logs [partial] `TERM-004` `SFTP-003` `SER-001` `TERM-015` `TERM-014` |
@@ -1107,13 +1107,13 @@ RDM column: Devolutions' product and pricing pages, read on 28 November 2026.
 
 - **You share connections and privileged passwords across a team**, with access controls. MyXterm has no sharing.
 - **You need breadth**: many protocols, ticketing or identity-provider integrations, privileged-access features.
-- **Remote desktop is central.** MyXterm doesn't embed VNC yet, and its RDP tab is experimental and off by default.
+- **Remote desktop is central.** MyXterm doesn't embed VNC yet, and its built-in RDP tab, the default, is still partial.
 - **You use the mobile apps.** MyXterm is desktop-only.
 
 ### Where MyXterm differs
 
 - **A terminal workstation first.** MyXterm's own terminal, SSH engine and SFTP client, with a Files dock bound to the exact connection and a two-panel Commander.
-- **Built for production hosts.** A non-hideable identity strip on every remote pane, PROD marked in words, the paste guard always on for PROD, and a hard stop on a changed host key.
+- **Built for production hosts.** A non-hideable identity strip on every remote pane, PROD marked in words, a paste guard that asks on PROD before any paste with a line break, and a hard stop on a changed host key.
 - **Console and lab gear.** Serial consoles with BREAK and Cisco, Juniper, Arista and FortiGate presets; Telnet labelled as unencrypted.
 - **Open source and free, with nothing held back.** No editions, no per-user pricing, no account.
 - **Secrets never leave the OS keychain** unless you point a credential at an external password manager's CLI.
@@ -1121,7 +1121,7 @@ RDM column: Devolutions' product and pricing pages, read on 28 November 2026.
 ### Where MyXterm is behind today
 
 - **Teams:** no shared repository, no permissions, no audit trail for a team. A local, append-only audit log of app actions is [planned] `SAFE-102`.
-- **Remote desktop:** embedded RDP is an experimental tab, off by default [partial] `PROTO-003`; embedded VNC [planned] `PROTO-004`.
+- **Remote desktop:** RDP opens in a built-in tab by default [partial] `PROTO-003`; embedded VNC [planned] `PROTO-004`.
 - **Breadth:** a handful of protocols against RDM's list; no integrations with ticketing or identity providers.
 - **Managed deployment:** OS-native managed configuration [planned] `ENT-001`; policy file [planned] `POL-001`.
 - **Maturity:** release candidate, Windows and Linux builds not code-signed yet, no third-party security audit.
@@ -1131,14 +1131,14 @@ RDM column: Devolutions' product and pricing pages, read on 28 November 2026.
 An importer for Remote Desktop Manager (together with mRemoteNG, SuperPuTTY and PuTTY Connection Manager) is [planned] `SESS-107`, not built. Until then:
 
 - SSH hosts in `~/.ssh/config` import today [partial] `SSH-011`; so do MobaXterm, PuTTY and SecureCRT sessions.
-- RDP and VNC entries can be recreated as MyXterm sessions that launch the system client.
+- RDP and VNC entries can be recreated as MyXterm sessions: RDP opens in a built-in tab, VNC in the system client.
 - CSV and JSON import is [planned] `SESS-007`. Passwords are never imported by any MyXterm importer; you add them again and they go to the OS keychain.
 
 ### FAQ
 
 #### Is MyXterm a free alternative to Remote Desktop Manager?
 
-For SSH, SFTP, Telnet and serial work by one person, it can be: MyXterm is free and open source with no editions. It has no team sharing and far fewer protocols, its embedded RDP is an experimental tab, and it is only a release candidate.
+For SSH, SFTP, Telnet and serial work by one person, it can be: MyXterm is free and open source with no editions. It has no team sharing and far fewer protocols, its built-in RDP tab is still partial, and it is only a release candidate.
 
 #### Can MyXterm import from Remote Desktop Manager?
 
@@ -1202,8 +1202,8 @@ Tabby column: its GitHub repository, README and releases, read on 28 November 20
 - **Secrets in the OS keychain** instead of an app-managed container: macOS Keychain, Windows Credential Manager or the Linux Secret Service.
 - **A connection manager for large inventories.** A session tree with folders, environment tags and favourites, designed for 10,000+ saved sessions, with imports from MobaXterm, PuTTY, SecureCRT and `~/.ssh/config`.
 - **SFTP bound to the connection.** The Files dock reuses the SSH tab's own connection and can't drift to another host; transfers are verified with SHA-256.
-- **Production marking.** A non-hideable identity strip, PROD in words, a paste guard that's always on for PROD, and a hard stop on a changed host key.
-- **Remote desktop in the same tree.** RDP and VNC sessions launch the system client [partial] `SESS-111`.
+- **Production marking.** A non-hideable identity strip, PROD in words, a paste guard that asks on PROD before any paste with a line break, and a hard stop on a changed host key.
+- **Remote desktop in the same tree.** RDP sessions open in a built-in tab [partial] `PROTO-003`; VNC sessions launch the system client [partial] `SESS-111`.
 
 ### Where MyXterm is behind today
 
@@ -1272,13 +1272,13 @@ mRemoteNG column: its GitHub repository, README, releases and documentation, rea
 | Release state | Latest stable release v1.76.20, published 12 April 2019; nightly builds of 1.78.2, the newest on 11 November 2026 [2] | Release candidate; signed on macOS only, no stable release yet |
 | Protocols | RDP, VNC, SSH, Telnet, HTTP/HTTPS, rlogin, raw sockets, PowerShell remoting, AnyDesk [1] | SSH [partial] `SSH-001`, SFTP [partial] `SFTP-001`, serial [partial] `SER-001`, Telnet [partial] `PROTO-001`, mosh [partial] `PROTO-002`; rlogin [planned] `PROTO-101` |
 | SSH | Through PuTTYNG, a customised PuTTY fork bundled with the app [3] | Your system OpenSSH or the built-in engine, per session; reads `~/.ssh/config` [partial] `SSH-011`; a changed host key is a hard stop [partial] `SSH-008` |
-| Remote desktop | RDP and VNC inside the app [1] | RDP and VNC open in the system client [partial] `SESS-111`; embedded RDP [partial] `PROTO-003` (an experimental RDP tab is in preview builds behind a setting, see the [28 November news post](https://myxterm.org/news/rdp-in-a-tab)); embedded VNC [planned] `PROTO-004` |
+| Remote desktop | RDP and VNC inside the app [1] | RDP in a built-in tab by default [partial] `PROTO-003`; VNC, and RDP when you choose, in the system client [partial] `SESS-111`; embedded VNC [planned] `PROTO-004` |
 | Getting hosts in | Import from mRemoteNG XML or CSV files, Active Directory, and a port scan that uses nmap; export to XML or CSV [4] | Imports from MobaXterm, PuTTY, SecureCRT and `~/.ssh/config` [partial] `SESS-005` `SESS-006` `SESS-008` `SSH-011`; mRemoteNG import [planned] `SESS-107` |
 | Files | Not a protocol in its list; its README names an SshTransfer plugin [1] | SFTP Files dock and two-panel Commander on the tab's own connection [partial] `SFTP-003` `SFTP-005`; ZMODEM [partial] `XFER-101` |
 
 ### Who should stay with mRemoteNG
 
-- **Remote desktop is most of your day.** mRemoteNG embeds RDP and VNC; MyXterm hands them to the system client, and its own RDP tab is experimental.
+- **Remote desktop is most of your day.** mRemoteNG embeds RDP and VNC; MyXterm's own RDP tab is still partial, and it hands VNC to the system client.
 - **You import hosts from Active Directory or a port scan.** MyXterm has neither.
 - **You use PowerShell remoting, HTTP or AnyDesk sessions.** MyXterm doesn't open those.
 - **You need something proven today.** mRemoteNG has years of use behind it; MyXterm has no stable release yet.
@@ -1290,11 +1290,11 @@ mRemoteNG column: its GitHub repository, README, releases and documentation, rea
 - **Passwords stay off the command line.** mRemoteNG's known-issues page says that for SSH passwords it passes the value to the command line that starts PuTTY [3]. MyXterm keeps passwords in the OS keychain and never puts them on a command line, RDP and VNC launches included.
 - **Files beside the terminal.** The Files dock browses the host of the SSH tab over that same connection, and transfers are checked with SHA-256.
 - **Serial consoles.** mRemoteNG's protocol list has no serial; MyXterm has serial sessions with vendor presets and BREAK.
-- **Production marking.** A non-hideable identity strip, PROD in words, a paste guard that's always on for PROD, and a second confirmation before risky actions.
+- **Production marking.** A non-hideable identity strip, PROD in words, a paste guard that asks on PROD before any paste with a line break, and a second confirmation before risky actions.
 
 ### Where MyXterm is behind today
 
-- **Remote desktop:** embedded RDP is an experimental tab, off by default, and embedded VNC is planned; by default they open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing.
+- **Remote desktop:** RDP opens in a built-in tab by default, which is still partial, and embedded VNC is planned; VNC, and RDP when you choose, open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing.
 - **Session types:** no PowerShell remoting, HTTP, AnyDesk or raw socket sessions; rlogin is planned.
 - **Discovery:** no Active Directory import and no import from a port scan.
 - **Maturity:** release candidate, signed and notarized on macOS but not code-signed on Windows and Linux; the Windows build checked by hand only on Windows Server 2022 (it starts and passes its self-check), not yet on Windows 10 or 11; no third-party security audit.
@@ -1312,7 +1312,7 @@ MyXterm can't read mRemoteNG's connection file yet. An mRemoteNG importer that k
 
 #### Is there an mRemoteNG for Mac or Linux?
 
-No. mRemoteNG's README lists only Windows and Windows Server. MyXterm runs on macOS, Linux and Windows with one session tree, but it is only a release candidate, and RDP sessions open in the system client.
+No. mRemoteNG's README lists only Windows and Windows Server. MyXterm runs on macOS, Linux and Windows with one session tree, but it is only a release candidate, and its built-in RDP tab is still partial.
 
 #### Can MyXterm import mRemoteNG connections?
 
@@ -1320,7 +1320,7 @@ Not yet. An mRemoteNG importer is planned, and so is CSV import. Today MyXterm i
 
 #### Does MyXterm do RDP like mRemoteNG?
 
-Not in the same way. By default MyXterm opens RDP and VNC sessions in the system client. Embedded RDP is planned; an experimental RDP tab is in preview builds behind a setting.
+Partly. RDP sessions open in a built-in MyXterm tab by default, with the system client as an option, and that tab is still partial. VNC sessions open in the system client; embedded VNC is planned.
 
 #### Is MyXterm free for companies?
 
@@ -1361,12 +1361,12 @@ Remmina column: its GitLab repository, README, releases and website, read on 1 D
 | Runs on | Linux: the install guide lists Flatpak, Snap and packages for many distributions, plus a FreeBSD build from source; Windows and macOS are not listed [2] | macOS, Windows, Linux (desktop only) |
 | Release state | v1.4.44, released 12 November 2026 [3] | Release candidate; signed on macOS only, no stable release yet |
 | Protocols | RDP, VNC, SPICE, X2Go, SSH, WWW (HTTP) and EXEC [1] | SSH [partial] `SSH-001`, SFTP [partial] `SFTP-001`, serial [partial] `SER-001`, Telnet [partial] `PROTO-001`, mosh [partial] `PROTO-002`; SPICE and X2Go [planned] `PROTO-108` |
-| Remote desktop | RDP, VNC and SPICE inside the app [1] | RDP and VNC open in the system client [partial] `SESS-111`; embedded RDP [partial] `PROTO-003` (an experimental RDP tab is in preview builds behind a setting, see the [28 November news post](https://myxterm.org/news/rdp-in-a-tab)); embedded VNC [planned] `PROTO-004`; on Linux the system client is Remmina or FreeRDP |
+| Remote desktop | RDP, VNC and SPICE inside the app [1] | RDP in a built-in tab by default [partial] `PROTO-003`; VNC, and RDP when you choose, in the system client [partial] `SESS-111`; embedded VNC [planned] `PROTO-004`; on Linux the system client is Remmina or FreeRDP |
 | Terminal work | SSH is one protocol plugin among several | Tabs and split panes, a session tree for thousands of hosts [partial] `SESS-001` `SESS-002`, jump-host chains [partial] `SSH-009`, typing into several panes at once [partial] `AUTO-003` |
 
 ### Who should stay with Remmina
 
-- **Your day is remote desktops.** Remmina embeds RDP, VNC and SPICE and is released and packaged for many distributions; MyXterm's own RDP tab is experimental.
+- **Your day is remote desktops.** Remmina embeds RDP, VNC and SPICE and is released and packaged for many distributions; MyXterm's own RDP tab is still partial, and it has no VNC or SPICE viewer of its own.
 - **You use SPICE or X2Go.** MyXterm has neither yet.
 - **You want a released tool from your distribution's repository.** MyXterm has no stable release yet, and its Linux packages are not signed.
 - **You only need an occasional SSH shell.** Remmina plus your terminal is enough; a connection manager adds little.
@@ -1382,7 +1382,7 @@ Remmina column: its GitLab repository, README, releases and website, read on 1 D
 
 ### Where MyXterm is behind today
 
-- **Remote desktop:** embedded VNC is planned and embedded RDP is an experimental tab, off by default; outside it, MyXterm can't show a desktop inside a tab.
+- **Remote desktop:** RDP opens in a built-in tab by default, which is still partial; embedded VNC is planned, so a VNC desktop opens in the system client.
 - **SPICE, X2Go and web sessions:** SPICE and X2Go are planned through external clients; web sessions are not built.
 - **Packaging:** not in any distribution's repository and no Flatpak yet; unsigned .deb, .rpm, AppImage and .tar.gz preview packages.
 - **Maturity:** Linux is checked mostly in CI; no third-party security audit.
@@ -1447,7 +1447,7 @@ WindTerm column: its GitHub repository, README and releases, read on 1 December 
 | Licence and price | Free for commercial and non-commercial use; a partial open source project: released source is Apache-2.0, except the third-party directory [1] | Free, Apache-2.0 for all of the code, one edition, no account |
 | Runs on | Windows, macOS and Linux [1] | macOS, Windows, Linux (desktop only) |
 | Release state | 2.7.0, published 11 March 2025 [2] | Release candidate; signed on macOS only, no stable release yet |
-| Protocols | SSH v2, Telnet, raw TCP, serial and local shell [1] | SSH [partial] `SSH-001`, serial [partial] `SER-001`, Telnet [partial] `PROTO-001`, mosh [partial] `PROTO-002`, local shell; RDP and VNC in the system client [partial] `SESS-111` |
+| Protocols | SSH v2, Telnet, raw TCP, serial and local shell [1] | SSH [partial] `SSH-001`, serial [partial] `SER-001`, Telnet [partial] `PROTO-001`, mosh [partial] `PROTO-002`, local shell; RDP in a built-in tab [partial] `PROTO-003`, VNC in the system client [partial] `SESS-111` |
 | Files | Integrated SFTP and SCP client; XModem, YModem and ZModem [1] | SFTP Files dock and two-panel Commander on the tab's own connection [partial] `SFTP-003` `SFTP-005`; SCP fallback [partial] `SFTP-002`; ZMODEM [partial] `XFER-101` |
 | tmux | tmux integration [1] | Reattach to a named tmux or screen session [planned] `SSH-108` |
 | Getting hosts in | No importer is listed in the README | Imports from MobaXterm, PuTTY, SecureCRT and `~/.ssh/config` [partial] `SESS-005` `SESS-006` `SESS-008` `SSH-011` |
@@ -1464,8 +1464,8 @@ WindTerm column: its GitHub repository, README and releases, read on 1 December 
 - **A connection manager for large inventories.** A session tree with folders, environment tags and favourites, designed for 10,000+ saved sessions, with imports from MobaXterm, PuTTY, SecureCRT and `~/.ssh/config`.
 - **Secrets in the OS keychain:** macOS Keychain, Windows Credential Manager or the Linux Secret Service.
 - **SFTP bound to the connection.** The Files dock reuses the SSH tab's own connection and can't drift to another host; transfers are verified with SHA-256.
-- **Production marking.** A non-hideable identity strip, PROD in words, a paste guard that's always on for PROD, and a hard stop on a changed host key.
-- **Remote desktop in the same tree.** RDP and VNC sessions launch the system client.
+- **Production marking.** A non-hideable identity strip, PROD in words, a paste guard that asks on PROD before any paste with a line break, and a hard stop on a changed host key.
+- **Remote desktop in the same tree.** RDP sessions open in a built-in tab; VNC sessions launch the system client.
 
 ### Where MyXterm is behind today
 
@@ -1534,14 +1534,14 @@ electerm column: its GitHub repository, README, `package.json` and releases, rea
 | Built with | Electron (listed in its `package.json`) [2] | Rust, with a GPU-rendered native interface |
 | Runs on | Windows 7+, macOS 10.15+, Linux on several architectures, Android, iOS and HarmonyOS [1] | macOS, Windows, Linux (desktop only) |
 | Release state | v5.20.0, published 27 November 2026 [3] | Release candidate; signed on macOS only, no stable release yet |
-| Protocols | SSH, SFTP, FTP, Telnet, serial, RDP, VNC and Spice [1] | SSH [partial] `SSH-001`, SFTP [partial] `SFTP-001`, serial [partial] `SER-001`, Telnet [partial] `PROTO-001`, mosh [partial] `PROTO-002`; FTP/FTPS client [partial] `PROTO-006`, not yet in the Files panel; RDP and VNC open in the system client [partial] `SESS-111`; embedded RDP [partial] `PROTO-003` (an experimental RDP tab is in preview builds behind a setting, see the [28 November news post](https://myxterm.org/news/rdp-in-a-tab)); embedded VNC [planned] `PROTO-004` |
+| Protocols | SSH, SFTP, FTP, Telnet, serial, RDP, VNC and Spice [1] | SSH [partial] `SSH-001`, SFTP [partial] `SFTP-001`, serial [partial] `SER-001`, Telnet [partial] `PROTO-001`, mosh [partial] `PROTO-002`; FTP/FTPS client [partial] `PROTO-006`, not yet in the Files panel; RDP in a built-in tab by default [partial] `PROTO-003`; VNC, and RDP when you choose, in the system client [partial] `SESS-111`; embedded VNC [planned] `PROTO-004` |
 | Sync | Bookmarks and settings to a GitHub or Gitee secret gist, WebDAV, a custom server or electerm cloud [1] | No sync; export to a TOML tree [planned] `SESS-003` |
 | AI | AI assistant for command suggestions and scripts, with an agent mode that runs terminal operations [1] | None; optional local assistant, off by default [planned] `AI-001` |
 | In-band transfers | Zmodem (rz, sz) and Trzsz [1] | ZMODEM [partial] `XFER-101` |
 
 ### Who should stay with electerm
 
-- **You want SSH, SFTP, FTP, RDP and VNC in one released app today.** electerm lists all of them; MyXterm hands RDP and VNC to the system client by default (its own RDP tab is experimental and off by default), and its FTP client isn't in the Files panel yet.
+- **You want SSH, SFTP, FTP, RDP and VNC in one released app today.** electerm lists all of them; MyXterm's own RDP tab is still partial, it hands VNC to the system client, and its FTP client isn't in the Files panel yet.
 - **You work from a phone or tablet,** or want bookmarks synced between devices. MyXterm is desktop-only and has no sync.
 - **You want an AI assistant in the terminal.** MyXterm has none.
 
@@ -1552,11 +1552,11 @@ electerm column: its GitHub repository, README, `package.json` and releases, rea
 - **No AI and no cloud by default.** Nothing in MyXterm sends your sessions or terminal output anywhere; a planned assistant would be local and off unless you turn it on.
 - **Host keys checked before anything is sent.** A first-use card shows the fingerprint; a changed host key is a hard stop with both fingerprints, before any password or key is offered.
 - **A connection manager for large inventories.** A session tree with folders, environment tags and favourites, designed for 10,000+ saved sessions, with imports from MobaXterm, PuTTY, SecureCRT and `~/.ssh/config`.
-- **Production marking.** A non-hideable identity strip, PROD in words, and a paste guard that's always on for PROD.
+- **Production marking.** A non-hideable identity strip, PROD in words, and a paste guard that asks on PROD before any paste with a line break.
 
 ### Where MyXterm is behind today
 
-- **Remote desktop:** embedded RDP is an experimental tab, off by default; embedded VNC is planned, and SPICE is planned through an external client.
+- **Remote desktop:** RDP opens in a built-in tab by default, which is still partial; embedded VNC is planned, and SPICE is planned through an external client.
 - **Sync and mobile:** no sync, no mobile apps.
 - **FTP:** the FTP/FTPS client exists, but it isn't in the Files panel yet.
 - **Maturity:** release candidate, signed and notarized on macOS but not code-signed on Windows and Linux; the Windows build checked by hand only on Windows Server 2022 (it starts and passes its self-check), not yet on Windows 10 or 11; no third-party security audit.
@@ -1649,8 +1649,8 @@ More detail (data locations, build profiles, the developer gate): [Getting start
 
 ### Before you trust a build
 
-- A build you compile yourself from a commit you checked is the only build whose origin you can verify today.
-- Release update metadata will be signed with an ed25519 release key once releases exist ([update system design](https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md)). No signing key is in use yet.
+- Every file that `SHA256SUMS` lists has a GitHub build-provenance attestation: `gh attestation verify <file> --repo adramelech/MyXterm` shows the workflow run that built it. A build you compile yourself from a commit you checked is the one you can verify completely.
+- The update metadata of a release (`latest.json`) is signed with the owner's ed25519 release key (`latest.json.minisig`), and the app trusts only signed metadata ([update system design](https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md)). The signature proves who published the hashes, not that a program is harmless.
 - Found a problem? See [how to report a vulnerability](https://myxterm.org/docs/security#report); please don't open a public issue for security problems.
 
 ## MyXterm for Windows: free SSH and SFTP client with tabs
@@ -1705,7 +1705,7 @@ Portable means no installer and nothing in your user profile: sessions, settings
 
 ### First run: the SmartScreen warning
 
-**Preview builds only.** MyXterm builds are not code-signed yet, so Windows SmartScreen shows “Windows protected your PC” with “Unknown publisher”. That is expected for an unsigned build. **Signed builds are coming**; once they are, this step goes away.
+**Release candidate and preview builds.** The Windows builds of MyXterm are not code-signed yet, so Windows SmartScreen shows “Windows protected your PC” with “Unknown publisher”. That is expected for an unsigned build. **Signed builds are coming**; once they are, this step goes away.
 
 1. Check the file's SHA-256 first.
 2. In the SmartScreen window, click **More info**.
@@ -1752,7 +1752,7 @@ The program ends up in `target\release\myxterm.exe`. `--release` (fat LTO) is sl
 - **Shortcuts:** plain `Ctrl`+letter belongs to the shell, so app shortcuts use `Ctrl+Shift`, as in Windows Terminal: `Ctrl+Shift+T` new tab, `Ctrl+Shift+W` close tab, `Ctrl+Shift+K` command palette, `Ctrl+Shift+C` / `Ctrl+Shift+V` copy and paste (also `Ctrl+Insert` / `Shift+Insert`), `Alt+Shift+=` split, `Alt+1`…`Alt+9` switch tabs.
 - **Local shells:** PowerShell by default; the shell picker also lists PowerShell 7 and 5, cmd, Git Bash, MSYS2, Cygwin and WSL distributions. Local tabs run over ConPTY.
 - **SSH:** new SSH sessions use the built-in SSH engine by default, because the OpenSSH client that ships with Windows can't share one connection between panes. The system OpenSSH (from `System32`) can still be chosen per session.
-- **RDP and VNC:** RDP sessions open in Remote Desktop Connection (`mstsc.exe`) and VNC sessions in TigerVNC, RealVNC, TightVNC or UltraVNC if one is installed. MyXterm never passes a password to them; the client asks. RDP inside a MyXterm tab is experimental and off by default (Settings, Remote desktop).
+- **RDP and VNC:** RDP sessions open in a MyXterm tab by default; if you choose the system app (Settings, Remote desktop, or the session's **Open in**), they open in Remote Desktop Connection (`mstsc.exe`). VNC sessions open in TigerVNC, RealVNC, TightVNC or UltraVNC if one is installed. MyXterm never passes a password to a system client; the client asks.
 - **Secrets:** Windows Credential Manager (see Data and settings).
 
 ### Honest status on Windows
@@ -1774,7 +1774,7 @@ Yes. MyXterm is free and open source under the Apache License 2.0, with no paid 
 
 #### Why does Windows SmartScreen warn about MyXterm?
 
-Because the preview builds are not code-signed yet, so Windows shows Unknown publisher. For a preview build you checked against its SHA-256, choose More info, then Run anyway. Signed builds are coming; don't turn SmartScreen off.
+Because the Windows builds, the release candidate included, are not code-signed yet, so Windows shows Unknown publisher. For a build you checked against its SHA-256, choose More info, then Run anyway. Signed builds are coming; don't turn SmartScreen off.
 
 #### Do I need administrator rights?
 
@@ -1887,7 +1887,7 @@ To get a `MyXterm.app` bundle, run `cargo build --release -p myxterm-desktop` an
 - **Shortcuts:** `⌘` like other Mac apps: `⌘T` new tab, `⌘W` close tab, `⌘K` command palette, `⌘C` / `⌘V` copy and paste, `⌘D` split, `⌘1`…`⌘9` switch tabs. `Ctrl` keys go to the shell. There is a native menu bar.
 - **SSH:** new SSH sessions use your system OpenSSH by default, so your `~/.ssh/config`, agent and keys work as they do in Terminal. The built-in SSH engine is available per session.
 - **mosh** from Homebrew or MacPorts is found even when the app starts from Finder with a minimal `PATH`.
-- **RDP and VNC:** RDP sessions open in Microsoft's Windows App (or the older Microsoft Remote Desktop), or in Homebrew's FreeRDP when neither is installed; VNC sessions open in Screen Sharing or your default VNC app. MyXterm never passes a password to them; the client asks. RDP inside a MyXterm tab is experimental and off by default (Settings, Remote desktop).
+- **RDP and VNC:** RDP sessions open in a MyXterm tab by default, so no other app is needed. If you choose the system app (Settings, Remote desktop, or the session's **Open in**), they open in Microsoft's Windows App (or the older Microsoft Remote Desktop), or in Homebrew's FreeRDP when neither is installed. VNC sessions open in Screen Sharing or your default VNC app. MyXterm never passes a password to a system client; the client asks.
 - **Secrets:** the macOS Keychain (see Data and settings).
 
 ### Honest status on macOS
@@ -2013,7 +2013,7 @@ Missing libraries on Debian or Ubuntu: `sudo apt install libxkbcommon-x11-0 libf
 
 ### First run
 
-**Preview builds only.** Linux has no Gatekeeper or SmartScreen step, but the packages are unsigned (no GPG signature yet), so check the SHA-256 before installing. **Signed builds are coming.** Don't use preview builds against production hosts.
+**Release candidate and preview builds.** Linux has no Gatekeeper or SmartScreen step, but the packages are unsigned (no GPG signature yet), so check the SHA-256 before installing. **Signed builds are coming.** Don't use preview builds against production hosts.
 
 Start **MyXterm** from your application menu (after the .deb or .rpm) or run `myxterm`. It opens on the Hosts page. To look around without touching your own data: `MYXTERM_DEMO=1 myxterm` (synthetic hosts, nothing is saved). For serial consoles, add yourself to the `dialout` group (`uucp` on Arch) and log in again.
 
@@ -2048,7 +2048,7 @@ On other distributions, install the matching development packages. `mold` speeds
 
 - **Shortcuts:** plain `Ctrl`+letter belongs to the shell, so app shortcuts use `Ctrl+Shift`, as in GNOME Terminal: `Ctrl+Shift+T` new tab, `Ctrl+Shift+W` close tab, `Ctrl+Shift+K` command palette, `Ctrl+Shift+C` / `Ctrl+Shift+V` copy and paste (also `Ctrl+Insert` / `Shift+Insert`), `Alt+1`…`Alt+9` switch tabs.
 - **SSH:** new SSH sessions use your system OpenSSH by default, so `~/.ssh/config`, your agent and keys work as they do in a terminal. The built-in SSH engine is available per session.
-- **RDP and VNC:** RDP sessions open in Remmina, or in FreeRDP (`sdl-freerdp3`, `xfreerdp3`, `xfreerdp`) when Remmina isn't installed; VNC sessions open in `vncviewer` or Remmina. MyXterm never passes a password to them; the client asks. RDP inside a MyXterm tab is experimental and off by default, and only the .tar.gz carries the helper it needs so far.
+- **RDP and VNC:** RDP sessions open in a MyXterm tab by default; every package carries the helper it needs. If you choose the system app (Settings, Remote desktop, or the session's **Open in**), they open in Remmina, or in FreeRDP (`sdl-freerdp3`, `xfreerdp3`, `xfreerdp`) when Remmina isn't installed. VNC sessions open in `vncviewer` or Remmina. MyXterm never passes a password to a system client; the client asks.
 - **Secrets:** the Secret Service (see Data and settings).
 - **Window identity:** the app id `org.myxterm.MyXterm` is the Wayland app_id and X11 WM_CLASS, for window rules.
 
@@ -2196,9 +2196,9 @@ Links that programs print with OSC 8 (`ls --hyperlink`, `gcc`, `git`) are underl
 
 #### Remote desktop: rdp:// and vnc://, RDP in a tab
 
-In the Connect box (⌘K or Ctrl+Shift+K), `rdp://user@host` or `vnc://host` opens an unsaved RDP or VNC session in the system client.
+In the Connect box (⌘K or Ctrl+Shift+K), `rdp://user@host` or `vnc://host` opens an unsaved RDP or VNC session: RDP the way a saved session opens, VNC in the system client.
 
-RDP inside a MyXterm tab is experimental and off by default: Settings > Remote desktop > **Open RDP sessions in a tab (experimental)**, or per session in the editor under **Open in**. The tab signs in inside the pane, needs Network Level Authentication unless the session allows TLS only, and runs in its own helper process, so a crash ends only that tab. Not on the main branch yet: clipboard (copy and paste is in review), drives, sound, several monitors, RD Gateway. Dictation and other synthetic typing reach Windows consoles (checked on a Windows Server 2022 lab machine on 30 November). In the Linux packages only the .tar.gz carries the RDP helper so far.
+RDP sessions open in a MyXterm tab by default. Settings > Remote desktop > **RDP client** chooses Built-in or System app, and each session can choose for itself in the editor under **Open in**. If the system app is chosen but none is installed, the tab opens; a session through an SSH tunnel opens in the system app. The tab signs in inside the pane, uses Network Level Authentication whenever the server offers it (and asks first before signing in without it), and runs in its own helper process, so a crash ends only that tab. Text and files can be copied and pasted both ways. Not there yet: drives, sound, several monitors, RD Gateway. Dictation and other synthetic typing reach Windows consoles (checked on a Windows Server 2022 lab machine on 30 November). Every Linux package carries the RDP helper.
 
 #### Portable mode (Windows .zip, Linux .tar.gz)
 
@@ -2375,7 +2375,7 @@ MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for 
 - Import of `~/.ssh/config` (Host, HostName, User, Port, ProxyJump, IdentityFile, Include) [partial] `SSH-011`, and of MobaXterm, PuTTY and SecureCRT sessions [partial] `SESS-005` `SESS-006` `SESS-008`.
 - Jump host chains with each hop's host key checked [partial] `SSH-009`; a changed host key is a hard stop [partial] `SSH-008`.
 - Named credentials shared by many sessions [partial] `VAULT-101`, stored in the OS keychain [partial] `VAULT-001`.
-- An identity strip on every pane and a paste guard that is always on for PROD [partial] `TERM-017` `TERM-009`.
+- An identity strip on every pane and a paste guard that asks on PROD before any paste with a line break [partial] `TERM-017` `TERM-009`.
 - Last-connected date and result in the tree, to find dead entries [planned] `SESS-112`.
 - Importers for Remote Desktop Manager and mRemoteNG [planned] `SESS-107`, and CSV and JSON [planned] `SESS-007`. There is no importer for Xshell, Termius, Tabby, WindTerm, electerm or Remmina; bring those hosts over through `~/.ssh/config` or Quick connect.
 
@@ -2805,7 +2805,7 @@ The twelve tools people most often weigh against each other, sorted into the kin
 | [Remote Desktop Manager](https://myxterm.org/remote-desktop-manager-alternative) | Multi-protocol workstation for teams | Windows, macOS, Linux, iOS and Android [15] | Free edition for individual use; paid Team edition [15] | 150+ protocols listed [15] |
 | [mRemoteNG](https://myxterm.org/mremoteng-alternative) | Multi-protocol workstation | Windows [4] | Free, GPL-2.0 [4] | RDP, VNC, SSH, Telnet, HTTP/HTTPS, rlogin, raw sockets and more [4] |
 | [electerm](https://myxterm.org/electerm-alternative) | Multi-protocol client, terminal first | Windows, macOS, Linux, Android and iOS [16] | Free, MIT licence [16] | SSH, SFTP, FTP, Telnet, serial, RDP, VNC and Spice [16] |
-| MyXterm | Multi-protocol workstation, terminal first | macOS, Windows and Linux (desktop only) | Free, Apache-2.0, one edition, no account | SSH, SFTP, Telnet, serial and mosh; RDP and VNC open in the system client [partial] `SESS-111` |
+| MyXterm | Multi-protocol workstation, terminal first | macOS, Windows and Linux (desktop only) | Free, Apache-2.0, one edition, no account | SSH, SFTP, Telnet, serial and mosh; RDP in a built-in tab [partial] `PROTO-003`, VNC in the system client [partial] `SESS-111` |
 
 Licence models fall into three groups: open source and free (PuTTY, Tabby, mRemoteNG, Remmina, electerm, MyXterm), free to use but not fully open (WindTerm), and commercial with a free tier or edition (Termius, Xshell, MobaXterm, Royal TS, Remote Desktop Manager) or without one (SecureCRT, which offers a 30-day evaluation [8]). [See the full comparison](https://myxterm.org/alternatives) for prices, what MyXterm imports from each tool, and which one fits which job.
 
@@ -2834,7 +2834,7 @@ MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for 
 - Passwords in the OS keychain, never in the session file [partial] `VAULT-001`.
 - A changed host key is a hard stop [partial] `SSH-008`; jump host chains [partial] `SSH-009`.
 - Imports from `~/.ssh/config`, MobaXterm, PuTTY and SecureCRT [partial] `SSH-011` `SESS-005` `SESS-006` `SESS-008`; export and backup [planned] `SESS-007`.
-- RDP and VNC sessions open in the system client [partial] `SESS-111`; an embedded RDP tab, experimental and off by default [partial] `PROTO-003`; embedded VNC [planned] `PROTO-004`.
+- RDP sessions open in a built-in tab by default [partial] `PROTO-003`; VNC sessions, and RDP when you choose, open in the system client [partial] `SESS-111`; embedded VNC [planned] `PROTO-004`.
 
 If you need a mature, released tool today, MyXterm isn't it yet. [See the full comparison](https://myxterm.org/alternatives), which sets it beside all twelve tools, or go straight to one: [MobaXterm](https://myxterm.org/mobaxterm-alternative), [PuTTY](https://myxterm.org/putty-alternative), [Termius](https://myxterm.org/termius-alternative), [SecureCRT](https://myxterm.org/securecrt-alternative), [Xshell](https://myxterm.org/xshell-alternative), [Royal TS](https://myxterm.org/royal-ts-alternative), [Remote Desktop Manager](https://myxterm.org/remote-desktop-manager-alternative), [Tabby](https://myxterm.org/tabby-alternative), [mRemoteNG](https://myxterm.org/mremoteng-alternative), [Remmina](https://myxterm.org/remmina-alternative), [WindTerm](https://myxterm.org/windterm-alternative) and [electerm](https://myxterm.org/electerm-alternative).
 
@@ -2983,7 +2983,7 @@ It sits in the workstation corner, aimed at people with hundreds or thousands of
 - A session tree built for 10,000+ entries with fast search [partial] `SESS-001`; imports from `~/.ssh/config`, MobaXterm, PuTTY and SecureCRT [partial] `SSH-011`.
 - A changed host key is a hard stop [partial] `SSH-008`; passwords go to the OS keychain [partial] `VAULT-001`.
 - SFTP beside the terminal [partial] `SFTP-001`; serial [partial] `SER-001`, Telnet [partial] `PROTO-001` and mosh [partial] `PROTO-002`; typing into many sessions at once [partial] `AUTO-003`.
-- RDP and VNC open in the system client [partial] `SESS-111`; an embedded RDP tab is experimental [partial] `PROTO-003`.
+- RDP opens in a built-in tab by default [partial] `PROTO-003`; VNC in the system client [partial] `SESS-111`.
 
 Where it's behind: the GPU renderer with damage tracking is still [planned] `TERM-002`, so the fast terminals above are ahead on raw drawing. There is no mobile app, no team sharing and no plugin system. Export and backup are [planned] `SESS-007`. An optional local AI assistant, off by default, is [planned] `AI-001`. No feature is verified on every platform yet, and Windows and Linux are mostly checked in CI.
 

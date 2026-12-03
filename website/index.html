@@ -98,7 +98,7 @@
           <li><strong>Environment tags</strong> (PROD, staging, lab) shown in words on host cards and in the identity strip, so production is never just a colour.</li>
           <li><strong>Import</strong> from MobaXterm, PuTTY, SecureCRT and <code>~/.ssh/config</code>, with folders; saved passwords are never read.</li>
           <li><strong>Credentials in the OS keychain</strong> (macOS Keychain, Windows Credential Manager, Secret Service), named once and reused by many sessions.</li>
-          <li><strong>More than SSH:</strong> SFTP, Telnet, serial, mosh, tunnels, and RDP/VNC sessions that open in the system client.</li>
+          <li><strong>More than SSH:</strong> SFTP, Telnet, serial, mosh, tunnels, RDP sessions in a built-in tab, and VNC sessions that open in the system client.</li>
         </ul>
         <p>Coming from another tool? <a href="/mobaxterm-alternative">MobaXterm alternative: the comparison</a> · <a href="/termius-securecrt-alternative">Termius, SecureCRT and Royal TS compared</a></p>
       </section>
@@ -113,7 +113,7 @@
             <ul>
               <li>GPU-rendered terminal, local shells (zsh, bash, fish, PowerShell, WSL detection), tabs and split panes</li>
               <li>Tab menu (rename, duplicate, disconnect, close others); drag tabs to reorder</li>
-              <li>Scrollback search, paste guard (always on for PROD), working-directory tracking, per-pane font zoom</li>
+              <li>Scrollback search, paste guard (asks before multi-line pastes; on PROD before any paste with a line break), working-directory tracking, per-pane font zoom</li>
               <li>Terminal links that show their real address; command marks to jump between prompts</li>
               <li>Session logging with per-session settings, Save output to file, output highlighting</li>
             </ul>
@@ -153,7 +153,7 @@
               <li>SSH tunnels (local, remote, SOCKS), loopback by default</li>
               <li>Serial consoles, Telnet (marked unencrypted), mosh</li>
               <li>Run one command on many hosts: preview, canary host first, PROD last</li>
-              <li>RDP and VNC in the system client, no password on the command line; RDP in a tab is experimental and off by default</li>
+              <li>RDP in a built-in tab by default, the system RDP app as an option; VNC in the system client; no password on a command line</li>
               <li>Network toolbox: ping, traceroute, DNS, TCP port check, Wake-on-LAN</li>
             </ul>
           </div>

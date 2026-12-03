@@ -101,7 +101,7 @@
         <div class="card"><h3>Terminal</h3><ul>
           <li>Terminal rendu par le GPU, shells locaux (zsh, bash, fish, PowerShell, détection de WSL), onglets et volets divisés.</li>
           <li>Un menu d’onglet (renommer, dupliquer, déconnecter en gardant l’onglet, fermer les autres onglets, copier la commande SSH)&nbsp;; les onglets se réordonnent par glisser ou au clavier.</li>
-          <li>Recherche dans l’historique de défilement, protection du collage (toujours active pour PROD), suivi du répertoire de travail, zoom de police par volet.</li>
+          <li>Recherche dans l’historique de défilement, une protection du collage (demande avant un collage de plusieurs lignes&nbsp;; sur PROD, avant tout collage contenant un saut de ligne), suivi du répertoire de travail, zoom de police par volet.</li>
           <li>Les liens que les programmes affichent (OSC 8) montrent leur vraie adresse avant toute ouverture&nbsp;; les marques de commande (OSC 133) permettent de sauter d’une invite à l’autre et de copier la sortie de la dernière commande.</li>
           <li>Les programmes d’un serveur ne peuvent copier vers votre presse-papiers (OSC 52) que juste après une saisie dans ce volet&nbsp;; ⌘-clic ou Ctrl-clic ouvre les adresses web.</li>
           <li>Journalisation des sessions avec réglages par session (dossier, modèle de nom de fichier, ajout ou nouveau fichier, horodatages), et Save output vers un fichier texte ou HTML.</li>
@@ -136,7 +136,7 @@
         <div class="card"><h3>Autres protocoles et outils</h3><ul>
           <li>Tunnels SSH (local / distant / SOCKS) avec détection des conflits. Les écoutes se lient par défaut à la boucle locale.</li>
           <li>Consoles série, Telnet (signalé comme non chiffré), mosh.</li>
-          <li>RDP et VNC s’ouvrent dans le client du système, sans mot de passe sur la ligne de commande&nbsp;; les adresses <code>rdp://</code> et <code>vnc://</code> fonctionnent dans la zone Connect. RDP dans un onglet MyXterm est expérimental et désactivé par défaut.</li>
+          <li>Les sessions RDP s’ouvrent par défaut dans un onglet MyXterm intégré, et l’application RDP du système reste une option&nbsp;; VNC s’ouvre dans le client du système. Un client du système ne reçoit jamais de mot de passe sur sa ligne de commande. Les adresses <code>rdp://</code> et <code>vnc://</code> fonctionnent dans la zone Connect.</li>
           <li>Run command on hosts&nbsp;: une commande sur de nombreux hôtes SSH avec aperçu, un hôte canari d’abord, PROD en dernier avec une case à cocher pour chacun, et un enregistrement d’audit.</li>
           <li>Boîte à outils réseau&nbsp;: ping, traceroute, résolution DNS, test de port TCP, Wake-on-LAN.</li>
           <li>FTP/FTPS&nbsp;: le cœur du protocole et le moteur de transfert sont en place (TLS explicite uniquement, sans rétrogradation, protégé contre l’injection)&nbsp;; l’intégration dans l’application est la prochaine étape.</li>

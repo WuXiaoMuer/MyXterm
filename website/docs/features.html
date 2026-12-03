@@ -97,7 +97,7 @@
         <div class="card"><h3>Terminal</h3><ul>
           <li>GPU-rendered terminal, local shells (zsh, bash, fish, PowerShell, WSL detection), tabs and split panes.</li>
           <li>A tab menu (rename, duplicate, disconnect but keep the tab, close other tabs, copy the SSH command); tabs reorder by drag or by keys.</li>
-          <li>Scrollback search, a paste guard (always on for PROD), working-directory tracking, per-pane font zoom.</li>
+          <li>Scrollback search, a paste guard (asks before multi-line pastes; on PROD before any paste with a line break), working-directory tracking, per-pane font zoom.</li>
           <li>Links that programs print (OSC 8) show their real address before anything opens; command marks (OSC 133) jump between prompts and copy the last command's output.</li>
           <li>Programs on a server can copy to your clipboard (OSC 52) only right after you typed in that pane; ⌘-click or Ctrl-click opens web addresses.</li>
           <li>Session logging with per-session settings (folder, file name template, append or new file, timestamps), and Save output to a text or HTML file.</li>
@@ -132,7 +132,7 @@
         <div class="card"><h3>More protocols and tools</h3><ul>
           <li>SSH tunnels (local / remote / SOCKS) with conflict detection. Listeners bind to loopback by default.</li>
           <li>Serial consoles, Telnet (marked unencrypted), mosh.</li>
-          <li>RDP and VNC open in the system client, with no password on the command line; <code>rdp://</code> and <code>vnc://</code> addresses work in the Connect box. RDP in a MyXterm tab is experimental and off by default.</li>
+          <li>RDP sessions open in a built-in MyXterm tab by default, and the system's RDP app stays an option; VNC opens in the system client. A system client never gets a password on its command line. <code>rdp://</code> and <code>vnc://</code> addresses work in the Connect box.</li>
           <li>Run command on hosts: one command on many SSH hosts with a preview, a canary host first, PROD last with a tick each, and an audit record.</li>
           <li>Network toolbox: ping, traceroute, DNS lookup, TCP port check, Wake-on-LAN.</li>
           <li>FTP/FTPS: the protocol core and transfer engine are in (explicit TLS only, no downgrade, injection-safe); the app integration is next.</li>

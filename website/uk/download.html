@@ -137,8 +137,8 @@ cargo run --release -p myxterm-desktop</code></pre>
 
       <h2 id="verify">Перш ніж довіряти збірці</h2>
       <ul data-i18n="fact">
-        <li>Збірка, яку ви компілюєте самі з перевіреного вами коміту,&nbsp;— сьогодні єдина, походження якої можна перевірити.</li>
-        <li>Метадані оновлень буде підписано ключем релізу ed25519, щойно з’являться релізи (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">проєкт системи оновлень</a>). Ключ підпису поки не використовується.</li>
+        <li>Кожен файл зі списку <code>SHA256SUMS</code> має атестацію походження збірки від GitHub: <code>gh attestation verify &lt;file&gt; --repo adramelech/MyXterm</code> показує запуск workflow, який його зібрав. Повністю перевірити можна лише збірку, яку ви самі скомпілювали з перевіреного коміту.</li>
+        <li>Метадані оновлення релізу (<code>latest.json</code>) підписано ключем релізів ed25519 власника (<code>latest.json.minisig</code>), і застосунок довіряє лише підписаним метаданим (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">устрій системи оновлень</a>). Підпис доводить, хто опублікував хеші, але не те, що програма нешкідлива.</li>
         <li>Знайшли проблему? Див. <a href="/uk/docs/security#report">як повідомити про вразливість</a>; будь ласка, не створюйте публічне завдання (issue) щодо проблем безпеки.</li>
       </ul>
       <script src="/assets/releases.js" defer></script>

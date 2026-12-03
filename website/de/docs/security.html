@@ -114,7 +114,7 @@
         <li>Host-Key-Karte mit Fingerprint; ein geänderter, widerrufener oder unlesbarer Host-Key führt zum harten Abbruch, bei dem nur Disconnect bleibt, und es wird nichts gesendet.</li>
         <li>Anmeldefragen (Passwort, Passphrase, keyboard-interactive) erscheinen als Karten im Bereich; eine Karte in einem Tab im Hintergrund wartet und nimmt nie den Fokus.</li>
         <li>Geheime Felder verwenden einen festen Puffer, der beim Freigeben überschrieben wird, ohne Kopieren und ohne Zugriff durch Eingabemethoden; gespeicherte Passwörter werden höchstens einmal pro Verbindung gesendet, und nur an den Prompt des Zielhosts selbst.</li>
-        <li>Einfügeschutz bei mehrzeiligen Inhalten und versteckten Zeichen, für PROD immer aktiv.</li>
+        <li>Einfügeschutz: Mehrzeiliges Einfügen oder Einfügen mit versteckten Zeichen wartet auf Enter; bei PROD gilt das für jedes Einfügen mit Zeilenumbruch, auch für einen einzelnen Befehl, der mit einem endet (nach RC1 behoben, <a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>). Eine einzelne Zeile ohne Zeilenumbruch wird sofort eingefügt.</li>
         <li>Das Schließen von Tabs mit aktiven Sessions fragt vorher nach; bei PROD bestätigt Enter nie. Bestätigungen für entferntes Kopieren, Verschieben, Löschen, Überschreiben und chmod nennen Host und Pfad und brauchen bei PROD einen zweiten Klick.</li>
         <li>Wird ein Produktiv-Host ausgewählt, erscheint <q>Connect to PROD</q> in Rot; ein einfacher Klick wählt einen Host nur aus, verbunden wird per Doppelklick oder Enter.</li>
         <li>Multi-Input schließt PROD-Bereiche standardmäßig aus.</li>

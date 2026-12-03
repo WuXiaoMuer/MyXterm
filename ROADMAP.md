@@ -6,11 +6,12 @@ Tiers come from `docs/design/UI_SPEC.md` §8. Nothing is released yet; dates are
 The public version of this summary is [myxterm.org/roadmap](https://myxterm.org/roadmap); statuses come from
 `docs/features.toml` (nothing is `verified` yet; most shipped items are `partial`).
 
-**Done (in unsigned preview builds):** local shells, tabs and splits, scrollback search, paste guard; SSH via system
-OpenSSH or the built-in engine (password, MFA, keys, agent, ProxyJump, changed host key = hard stop); SFTP Files panel
-bound to the tab's connection, two-panel Commander, SHA-256-verified transfers; 10k-session store; imports from
-MobaXterm (SSH), PuTTY, SecureCRT, OpenSSH config; secrets in the OS keychain or 1Password/Bitwarden/KeePassXC; tunnels,
-serial, Telnet, mosh; RDP/VNC in the system client and an experimental RDP tab; themes incl. high contrast, command
+**Done (in the release candidate and preview builds):** local shells, tabs and splits, scrollback search, paste
+guard; SSH via system OpenSSH or the built-in engine (password, MFA, keys, agent, ProxyJump, changed host key = hard
+stop); SFTP Files panel bound to the tab's connection, two-panel Commander, SHA-256-verified transfers; 10k-session
+store; imports from MobaXterm (SSH), PuTTY, SecureCRT, OpenSSH config; secrets in the OS keychain or
+1Password/Bitwarden/KeePassXC; tunnels, serial, Telnet, mosh; RDP in a built-in tab by default (the system client as an
+option), VNC in the system client; themes incl. high contrast, command
 palette, network toolbox, consented update checks, portable mode. Landed 2026-11-29: ML-KEM key exchange first
 (SSH-106), guarded OSC 52 clipboard, Cmd/Ctrl-click on web addresses, `rdp://` in Connect; SOCKS5/HTTP
 CONNECT/ProxyCommand proxies (SSH-010, #38); Run on N hosts with preview, canary, PROD ticks, audit record and TSV/JSON
