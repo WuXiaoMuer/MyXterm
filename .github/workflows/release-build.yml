@@ -490,7 +490,9 @@ jobs:
           echo "--- dpkg-deb -I"; dpkg-deb -I "$deb"
           echo "--- dpkg-deb -c"; dpkg-deb -c "$deb"
           if dpkg-deb -c "$deb" | grep -q 'MyXterm.portable'; then echo "::error::the .deb must not carry the portable marker"; exit 1; fi
-          if ! dpkg-deb -c "$deb" | grep -q 'hicolor/256x256/apps/org.myxterm.MyXterm.png'; then echo "::error::the .deb has no app icon"; exit 1; fi
+          # grep -c reads the whole listing: grep -q would close the pipe early, tar would fail with SIGPIPE and,
+          # under pipefail, the check would report a missing icon that is there.
+          if ! dpkg-deb -c "$deb" | grep -c 'hicolor/256x256/apps/org.myxterm.MyXterm.png' > /dev/null; then echo "::error::the .deb has no app icon"; exit 1; fi
           if ! dpkg-deb -c "$deb" | grep -q '\./usr/bin/myxterm-rdp-engine$'; then echo "::error::the .deb must carry the RDP helper"; exit 1; fi
           echo "PKG_DEB=$deb" >> "$GITHUB_ENV"
       - name: .rpm (unsigned)
@@ -501,7 +503,7 @@ jobs:
           echo "--- rpm -qip"; rpm -qip "$rpm"
           echo "--- rpm -qlp"; rpm -qlp "$rpm"
           if rpm -qlp "$rpm" | grep -q 'MyXterm.portable'; then echo "::error::the .rpm must not carry the portable marker"; exit 1; fi
-          if ! rpm -qlp "$rpm" | grep -q 'hicolor/256x256/apps/org.myxterm.MyXterm.png'; then echo "::error::the .rpm has no app icon"; exit 1; fi
+          if ! rpm -qlp "$rpm" | grep -c 'hicolor/256x256/apps/org.myxterm.MyXterm.png' > /dev/null; then echo "::error::the .rpm has no app icon"; exit 1; fi
           if ! rpm -qlp "$rpm" | grep -qx '/usr/bin/myxterm-rdp-engine'; then echo "::error::the .rpm must carry the RDP helper"; exit 1; fi
           echo "--- rpm -qp --requires"; rpm -qp --requires "$rpm"
           echo "PKG_RPM=$rpm" >> "$GITHUB_ENV"
