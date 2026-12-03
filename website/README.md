@@ -48,10 +48,10 @@ Nothing here is live yet. These are the owner's calls:
    update `privacy.html` first.
 4. **HSTS preload**: `_headers` sends `max-age=31536000` only. Add `includeSubDomains; preload` only if every
    subdomain will be HTTPS-only for good.
-5. **Release state sentence.** The hero, FAQ, comparison, download and docs pages say: "No signed release. Unsigned
-   preview builds for some platforms, or build from source." On the day of deploy, check it against
-   `gh release list`. If it no longer matches, change it in every page that carries it
-   (`grep -rl "No signed release." website`), then run `scripts/website/i18n.py extract`, update the translated text
+5. **Release state sentence.** Since 2026-12-03 the hero, FAQ, comparison, download and docs pages say: "Release
+   candidate v0.1.0-rc.1, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are
+   not code-signed yet." (plate `RC1`). Check it against `gh release list` whenever a release ships. If it no longer
+   matches, change it in every page that carries it (`grep -rl "Release candidate v0.1.0-rc.1" website`), then run `scripts/website/i18n.py extract`, update the translated text
    it marks stale in `website/i18n/<lang>.toml` (a stale fact fails the build) and run `scripts/website/news.py build`.
 6. **Crawler access:** Keep the existing crawler allow rules and check Cloudflare bot settings before launch.
 7. **Screenshots of a remote session** (SSH pane with identity strip, Files dock or Commander) would sell the product
@@ -295,6 +295,8 @@ keywords in visible text. The facts stay as they are: no claim gets stronger to 
 | `/electerm-alternative` | electerm alternative | native alternative to electerm; SSH client not built on Electron |
 | `/docs/guides/` | SSH and connection manager guides | none |
 | `/articles/` | MyXterm engineering blog | none |
+| `/articles/is-myxterm-safe-to-install` | is MyXterm safe | signed and notarized Mac app; check notarization with spctl; Windows protected your PC (SmartScreen); Microsoft Store; Homebrew cask; SHA256SUMS |
+| `/articles/free-ssh-connection-manager` | free SSH connection manager | free SSH client; open-source SSH client; SSH session manager; SSH client with SFTP; no subscription, no account |
 | `/articles/terminals-and-ssh-clients-2026` | terminal emulators and SSH clients 2026 | terminal emulator comparison; GPU terminal vs SSH client; AI terminal |
 | `/articles/what-is-a-connection-manager` | what is a connection manager | SSH connection manager; remote connection manager; connection manager vs terminal emulator |
 | `/docs/guides/manage-many-ssh-sessions` | manage many SSH sessions | organise SSH connections; ssh config Include; ProxyJump jump host; remote host identification has changed |

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Why our SSH engine cut off honest servers | MyXterm</title>
+  <meta name="description" content="Our SSH engine closed channels on honest fast servers: russh re-opened the window on arrival. The patch, its supply-chain cost, the tests and the numbers.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/articles/ssh-flow-control">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/ssh-flow-control">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:title" content="Why our SSH engine cut off honest servers | MyXterm">
+  <meta property="og:description" content="Our SSH engine closed channels on honest fast servers: russh re-opened the window on arrival. The patch, its supply-chain cost, the tests and the numbers.">
+  <meta property="og:url" content="https://myxterm.org/articles/ssh-flow-control">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Why our SSH engine cut off honest servers | MyXterm">
+  <meta name="twitter:description" content="Our SSH engine closed channels on honest fast servers: russh re-opened the window on arrival. The patch, its supply-chain cost, the tests and the numbers.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="MyXterm articles" href="/articles.xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://myxterm.org/articles/"}, {"@type": "ListItem", "position": 3, "name": "SSH flow control", "item": "https://myxterm.org/articles/ssh-flow-control"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Why our SSH engine cut off servers that did nothing wrong", "description": "Our SSH engine closed channels on honest fast servers: russh re-opened the window on arrival. The patch, its supply-chain cost, the tests and the numbers.", "datePublished": "2026-12-03", "dateModified": "2026-12-03", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/ssh-flow-control", "image": "https://myxterm.org/assets/og-card.png"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/">MyXterm</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="/docs/">Docs</a></li>
+          <li><a href="/articles/" aria-current="true">Articles</a></li>
+          <li><a href="/alternatives">Compare</a></li>
+          <li><a href="/faq">FAQ</a></li>
+          <li><a href="/roadmap">Roadmap</a></li>
+          <li><a href="/news">News</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English EN"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/articles/ssh-flow-control" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/ssh-flow-control" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/ssh-flow-control" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/ssh-flow-control" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/ssh-flow-control" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/articles/ssh-flow-control" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/download">Download</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="breadcrumbs"><a href="/">Home</a> / <a href="/articles/">Articles</a> / SSH flow control</p>
+      <article class="doc guide">
+      <h1>Why our SSH engine cut off servers that did nothing wrong</h1>
+      <p class="guide-meta">By Pavel Stegnii · Published <time datetime="2026-12-03">2026-12-03</time> · <a href="/articles/">All articles</a></p>
+      <div class="tldr">
+        <p><strong>Short version.</strong> MyXterm's built-in SSH engine closed a channel when the server sent data faster than the app took it: a shell after 16 MiB of unread output, an X11 window after 4 MiB. The server had done nothing wrong. The real cause sat in the SSH library we use, which re-opens a channel's receive window as soon as data arrives instead of when the reader takes it. We now carry a small, checked patch to that library, and a paused channel holds one 2 MiB window and stays open. Merged on 2 December 2026 in pull request #80.</p>
+      </div>
+
+      <nav class="on-this-page" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#window">How SSH says "slow down"</a></li><li><a href="#trap">The trap in the library</a></li><li><a href="#interim">Our first answer, and why it was wrong</a></li><li><a href="#fix">The fix: credit on consumption</a></li><li><a href="#cost">What a patched library costs</a></li><li><a href="#tests">How we tested it</a></li><li><a href="#numbers">Before and after</a></li><li><a href="#open">What is still open</a></li><li><a href="#sources">Sources</a></li></ul></nav>
+
+      <h2 id="window">How SSH says "slow down"</h2>
+      <p>One SSH connection carries many channels: your shell, an SFTP session, port forwards, X11 windows. They share a single TCP stream, so TCP's own flow control can't slow one of them down without stalling all of them. SSH solves this with a window per channel <a class="src" href="#s-rfc">[5]</a>. The receiver tells the sender how many bytes it may send. Each data packet uses up part of that allowance, and the receiver tops it up with a <code>WINDOW_ADJUST</code> message. A sender that has used up its window must wait.</p>
+      <p>The whole idea depends on one choice: <em>when</em> the receiver sends that top-up. Send it when the data has actually been read, and a slow reader slows the sender down. Send it when the data merely arrives, and the window never closes. The sender keeps going at full speed, and the bytes pile up somewhere in the receiver.</p>
+
+      <h2 id="trap">The trap in the library</h2>
+      <p>Our native engine is built on russh 0.65.4, a pure-Rust SSH library <a class="src" href="#s-adr">[2]</a>. Upstream russh re-opens a channel's window when data <em>arrives</em>, then hands the data to a bounded queue for that channel. If the application reads slower than the server writes, that queue fills, and the library's session loop waits until there is room. That loop serves every channel on the connection, so one unread channel freezes the shell, keepalives and even disconnect.</p>
+      <p>This is not a niche case for us. A terminal in a background tab parses output but doesn't draw it; a <code>cat</code> of a big log produces output faster than any screen can show; an X11 client can outrun a busy local X server. Upstream knows the mechanism: issue #829 describes it on the server side, and two pull requests have proposed a fix, #831 (open) and #730 (closed without merging) <a class="src" href="#s-patch">[3]</a>.</p>
+
+      <h2 id="interim">Our first answer, and why it was wrong</h2>
+      <p>When a design review of the engine pointed at the frozen loop on 27 November, we did what we could without touching the library. Every channel got its own pump task that always drained the library's queue into our own queue, capped in bytes. If a channel fell 16 MiB behind (4 MiB for X11), we closed that channel. One stuck channel no longer froze the others. We wrote that up as a fix.</p>
+      <p>It was only half of one. A code review on 2 December read the pump again and filed it as bug BUG-010, severity high <a class="src" href="#s-bugs">[4]</a>. Because the library still re-opened the window on arrival, the server never got told to slow down. An honest server sending a large log to a paused tab hit our cap and lost its channel. The cap was a memory limit dressed up as flow control. Raising it would only have moved the cutoff, and 16 MiB per channel times many tabs is already a lot of memory spent on bytes nobody is looking at.</p>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dgf-title dgf-desc" viewBox="0 0 720 320" xmlns="http://www.w3.org/2000/svg">
+          <title id="dgf-title">When the window re-opens: on arrival versus on consumption</title>
+          <desc id="dgf-desc">Before: the client re-opens the window as soon as data arrives, so the server never stops, the queue grows to 16 MiB and the channel is closed. After: the client re-opens the window only when the reader takes data, so the server stops after one 2 MiB window and the channel stays open.</desc>
+          <defs><marker id="dgf-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <text class="dg-head" x="20" y="28">Before: window re-opened on arrival</text>
+          <rect class="dg-box" x="20" y="44" width="150" height="64" rx="8"/>
+          <text class="dg-mono" x="36" y="72">Server</text>
+          <text class="dg-small" x="36" y="94">never told to stop</text>
+          <line class="dg-line" x1="170" y1="76" x2="262" y2="76" marker-end="url(#dgf-ah)"/>
+          <rect class="dg-box" x="264" y="44" width="190" height="64" rx="8"/>
+          <text class="dg-mono" x="280" y="72">Client queue</text>
+          <text class="dg-small" x="280" y="94">grows to 16 MiB</text>
+          <line class="dg-dash" x1="454" y1="76" x2="530" y2="76"/>
+          <rect class="dg-prod" x="532" y="44" width="168" height="64" rx="8"/>
+          <text class="dg-prod-text" x="548" y="72">Channel closed</text>
+          <text class="dg-small" x="548" y="94">reader was paused</text>
+          <text class="dg-head" x="20" y="178">After: window re-opened on consumption</text>
+          <rect class="dg-box" x="20" y="194" width="150" height="64" rx="8"/>
+          <text class="dg-mono" x="36" y="222">Server</text>
+          <text class="dg-small" x="36" y="244">waits after 2 MiB</text>
+          <line class="dg-line" x1="170" y1="226" x2="262" y2="226" marker-end="url(#dgf-ah)"/>
+          <rect class="dg-box" x="264" y="194" width="190" height="64" rx="8"/>
+          <text class="dg-mono" x="280" y="222">Client queue</text>
+          <text class="dg-small" x="280" y="244">at most one window</text>
+          <line class="dg-line" x1="454" y1="226" x2="530" y2="226" marker-end="url(#dgf-ah)"/>
+          <rect class="dg-ok" x="532" y="194" width="168" height="64" rx="8"/>
+          <text class="dg-ok-text" x="548" y="222">Reader takes data</text>
+          <text class="dg-small" x="548" y="244">then credit is sent</text>
+          <path class="dg-dash" d="M616,258 C616,300 95,300 95,262" marker-end="url(#dgf-ah)"/>
+          <text class="dg-small" x="250" y="292" data-i18n="skip">WINDOW_ADJUST</text>
+        </svg>
+        <figcaption>The same pause, before and after: the only difference is when the client sends <code>WINDOW_ADJUST</code>.</figcaption>
+      </figure>
+
+      <h2 id="fix">The fix: credit on consumption</h2>
+      <p>The right answer needed a change inside russh, so we carry one <a class="src" href="#s-patch">[3]</a>. It is a single patch file, about 340 changed lines including tests and comments, behind a client option that is off by default. With <code>consumer_window_adjust</code> on, incoming data only uses up the window:</p>
+      <pre data-i18n="skip"><code>if self.common.config.consumer_window_adjust {
+    // MyXterm: the window re-opens when the consumer credits it (WindowCredit).
+    enc.consume_window(channel_num, data.len());
+} else if enc.adjust_window_size(channel_num, &amp;data, target)? {</code></pre>
+      <p>The application gives the window back with <code>WindowCredit::consumed(bytes)</code>. That call is synchronous, never blocks and never allocates: it adds to a per-channel counter and wakes the session loop, which has one extra branch that sends a <code>WINDOW_ADJUST</code> for every channel with credit. A credit can never push the window above its configured size, a credit for a closed channel does nothing, and each channel has its own counter, so a stale handle can't top up a newer channel that reuses the same id.</p>
+      <p>Our engine credits when the reader <em>takes</em> data, in batches of a quarter window, with no timer. It also credits bytes it throws away on purpose and whatever is still queued when a reader goes away; forget one of those and a channel would stall forever. Each channel's window is 2 MiB. There are now three different close reasons instead of one: a server that sends more than it was allowed (a protocol violation), a memory backstop that an honest server can't reach, and the 64 KiB limit for X11 data before its cookie is checked.</p>
+      <p>Switching the window logic flushed out a second bug. When a request on a new channel failed (a refused <code>pty</code>, say), the engine dropped the channel without sending <code>CLOSE</code>. Under the old logic nobody noticed. Under the new one, the server side of that channel would block after 2 MiB and stay that way until the connection ended. That became BUG-011 and was fixed in the same pull request.</p>
+
+      <h2 id="cost">What a patched library costs</h2>
+      <p>Carrying a modified dependency is a supply-chain decision, so we wrote down what it costs <a class="src" href="#s-adr">[2]</a>. The copy lives in <code>third_party/russh</code>: the crates.io tarball, unmodified, plus the patch. A script rebuilds it from the checksummed tarball and fails CI on any drift, and the same CI job runs russh's own test suite against the copy.</p>
+      <p>The less obvious cost: cargo-deny and cargo-audit only match security advisories against registry packages. We checked with a fake advisory: reported for the registry lockfile, silent for the patched one. So a second script audits a copy of our lockfile with russh pointed back at crates.io, on every push and weekly. The exit plan is written down as well: re-vendor within 14 days of any upstream security release, and drop the copy when upstream ships an equivalent client-side mechanism. A public fork would have the same advisory blind spot, so it is not an exit. Proposing the patch upstream is the owner's decision and hasn't happened yet.</p>
+
+      <h2 id="tests">How we tested it</h2>
+      <p>The release gate is <code>crates/ssh/tests/flow_control.rs</code>, against an in-process test server that counts exactly what it sends <a class="src" href="#s-pr80">[1]</a>. The main test pauses a reader while the server floods it, keeps echoing through a shell on the same connection, and checks that:</p>
+      <ul>
+        <li>the server sent exactly one window, 2048 KiB, and then stopped;</li>
+        <li>the channel is still open, and the shell's echo stayed under 500 ms;</li>
+        <li>after the reader resumes, every byte arrives in order (16 MiB locally, 128 MiB with a 5 s pause in CI);</li>
+        <li>once everything is read, no <code>WINDOW_ADJUST</code> is sent while idle.</li>
+      </ul>
+      <p>Other tests cover 1-byte and 32-byte packet floods, a reader dropped with a full queue, credit arriving after close, a rekey every 1 MiB in the middle of a flood, a forward whose local peer stalls, and every channel kind moving more than three windows. A counting-allocator test checks that taking data and crediting it allocates nothing.</p>
+
+      <h2 id="numbers">Before and after</h2>
+      <p>Same binary, same machine, with a test-only switch between the old and new window logic <a class="src" href="#s-bench">[6]</a>. Loopback, debug build, one run each (SFTP: median of three):</p>
+      <pre data-i18n="skip"><code>mode       exec MiB/s  SFTP MiB/s  echo p50 / p99   paused 128 MiB flood after 3 s
+receipt        92         189      3.42 / 3.94 ms   closed: Overflow { cap: 16 MiB }
+consumer       93         190      3.48 / 3.98 ms   open, 2052 KiB queued</code></pre>
+      <p>Throughput and echo latency are the same within single-run noise. The difference is in the last column: the paused channel survives, and it holds one window instead of up to 16 MiB.</p>
+
+      <h2 id="open">What is still open</h2>
+      <ul>
+        <li><strong>Not verified by hand on Windows or Linux</strong>; those ran in CI only.</li>
+        <li><strong>Not tested against a real OpenSSH server at full volume</strong> in CI. A 256 MiB paused-flood test against the Docker OpenSSH fixtures exists, but it runs only by hand.</li>
+        <li><strong>No release-build numbers and no WAN latency numbers</strong> yet.</li>
+        <li><strong>BUG-012 is open</strong>: after we close a channel first, russh keeps its handle until the connection ends, so one parked task stays per closed channel. Found by reading the code, not yet reproduced.</li>
+      </ul>
+      <p>The lesson we keep relearning: a cap is not flow control. If the protocol has a way to say "slow down", the fix belongs where that signal is sent, even when that place is inside someone else's library.</p>
+
+      <h2 id="sources">Sources</h2>
+      <p data-i18n="fact" class="small muted">Read on 3 December 2026. Pull requests, commits, decision records and benchmark results are in the MyXterm repository.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-pr80">Pull request #80, <q>consumer-driven SSH flow control via a vendored russh patch</q>: <a href="https://github.com/adramelech/MyXterm/pull/80">github.com/adramelech/MyXterm/pull/80</a>, commits <a href="https://github.com/adramelech/MyXterm/commit/671f0f6">671f0f6</a> and <a href="https://github.com/adramelech/MyXterm/commit/e59108c">e59108c</a></li>
+        <li id="s-adr">ADR-0004, native SSH engine on russh, point 5 (flow control): <a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/adr/ADR-0004-native-ssh-russh.md">docs/architecture/adr/ADR-0004-native-ssh-russh.md</a></li>
+        <li id="s-patch">What the russh patch changes, and the related upstream issue and pull requests: <a href="https://github.com/adramelech/MyXterm/blob/main/third_party/russh/MYXTERM_PATCH.md">third_party/russh/MYXTERM_PATCH.md</a></li>
+        <li id="s-bugs">BUG-010, BUG-011 and BUG-012: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/bugs.toml">docs/bugs.toml</a></li>
+        <li id="s-rfc">RFC 4254, section 5.2, data transfer and window adjustment: <a href="https://www.rfc-editor.org/rfc/rfc4254#section-5.2">rfc-editor.org/rfc/rfc4254</a></li>
+        <li id="s-bench">Benchmark, 2 December 2026: <a href="https://github.com/adramelech/MyXterm/tree/main/benchmarks/results/2026-12-02-ssh-flow-control">benchmarks/results/2026-12-02-ssh-flow-control</a></li>
+      </ol>
+      <p class="updated">Last updated <time datetime="2026-12-03">2026-12-03</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/download">Download</a></li>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/alternatives">Compare</a></li>
+            <li><a href="/mobaxterm-alternative">MobaXterm alternative</a></li>
+            <li><a href="/docs/guides/">Guides</a></li>
+            <li><a href="/articles/">Articles</a></li>
+            <li><a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/news">News</a></li>
+            <li><a href="/roadmap">Roadmap</a></li>
+            <li><a href="/docs/security">Security</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Language">
+          <h2 class="footer-h">Language</h2>
+          <ul><li><a href="/articles/ssh-flow-control" hreflang="en" lang="en" aria-current="true">English</a></li><li><a href="/de/articles/ssh-flow-control" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/articles/ssh-flow-control" hreflang="es" lang="es">Español</a></li><li><a href="/fr/articles/ssh-flow-control" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/articles/ssh-flow-control" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/articles/ssh-flow-control" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/articles/ssh-flow-control" hreflang="uk" lang="uk">Українська</a></li></ul>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
+      <p>Rust and Cargo are trademarks of the Rust Foundation. Docker is a trademark of Docker, Inc.</p>
+      <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-12-03">2026-12-03</time></p>
+    </div>
+  </footer>
+</body>
+</html>

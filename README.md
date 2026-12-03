@@ -11,18 +11,26 @@ alternative that also runs natively on Mac and Linux.
 [![CI](https://github.com/adramelech/MyXterm/actions/workflows/ci.yml/badge.svg)](https://github.com/adramelech/MyXterm/actions/workflows/ci.yml)
 [![Security](https://github.com/adramelech/MyXterm/actions/workflows/security.yml/badge.svg)](https://github.com/adramelech/MyXterm/actions/workflows/security.yml)
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to/)
-![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)
+![Status: release candidate (v0.1.0-rc.1)](https://img.shields.io/badge/status-release%20candidate%20v0.1.0--rc.1-orange.svg)
 ![Rust 1.100](https://img.shields.io/badge/rust-1.100-dea584.svg)
 
 ![MyXterm connection manager: the Hosts page with saved SSH hosts tagged PROD, STG and LAB, dark theme](docs/screenshots/hosts-dark.png)
 
 </div>
 
-> **Status: pre-alpha.** MyXterm runs day to day on macOS (Apple Silicon). No signed release. Unsigned preview builds
-> for some platforms ([GitHub Releases](https://github.com/adramelech/MyXterm/releases),
-> [download page](https://myxterm.org/download)), or build from source. Windows and Linux builds compile in CI; one
-> Windows preview has been started by hand on a clean Windows Server 2022, Linux has not been tested by hand yet.
+> **Status: release candidate [v0.1.0-rc.1](https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.1)
+> (2026-12-03); no stable release yet.** MyXterm runs day to day on macOS (Apple Silicon). Builds for Windows, macOS
+> and Linux are on [GitHub Releases](https://github.com/adramelech/MyXterm/releases) and the
+> [download page](https://myxterm.org/download), or build from source. **macOS builds are signed with Developer ID and
+> notarized by Apple**, so they open without the "Open Anyway" step; on a Mac, `brew install --cask
+> adramelech/tap/myxterm@rc` installs the release candidate. Windows and Linux builds are not code-signed yet, so
+> Windows SmartScreen may warn. Windows was checked by hand on a clean Windows Server 2022 and in CI; Linux packages
+> are install-tested in CI on 10 distributions, not by hand on a desktop.
 > Everything shown here is synthetic demo data (RFC 5737 documentation addresses).
+
+**Homebrew (macOS):** for release candidates, `brew install --cask adramelech/tap/myxterm@rc`; once a stable release
+ships, `brew install --cask adramelech/tap/myxterm`. The casks are built from the `v*` releases on GitHub (never from
+preview builds) and appear with the first such release that has a `.dmg`.
 
 ## Why MyXterm
 
@@ -70,7 +78,8 @@ Each item works on macOS today. Most are partial against their full spec
 - GPU-rendered terminal, local shells (zsh, bash, fish, PowerShell, WSL detection), tabs and split panes.
 - A tab menu (rename, duplicate, disconnect but keep the tab, close other tabs, copy the SSH command); tabs reorder by
   drag or by keys.
-- Scrollback search, a paste guard (always on for PROD), working-directory tracking, per-pane font zoom.
+- Scrollback search, a paste guard (asks before multi-line pastes; on PROD before any paste with a line break),
+  working-directory tracking, per-pane font zoom.
 - Links that programs print (OSC 8) show their real address before anything opens; command marks (OSC 133) jump
   between prompts.
 - Session logging with per-session settings, Save output to a text or HTML file, output highlighting.
@@ -107,8 +116,8 @@ Each item works on macOS today. Most are partial against their full spec
 - SSH tunnels (local / remote / SOCKS) with conflict detection. Listeners bind to loopback by default.
 - Serial consoles, Telnet (marked unencrypted), mosh.
 - Run command on hosts: one command on many SSH hosts with a preview, a canary host first and PROD last.
-- RDP and VNC open in the system client, with no password on the command line. RDP in a MyXterm tab is experimental
-  and off by default.
+- RDP sessions open in a built-in MyXterm tab by default, and the system's RDP app stays an option; VNC opens in the
+  system client. A system client never gets a password on its command line.
 - Network toolbox: ping, traceroute, DNS lookup, TCP port check, Wake-on-LAN.
 - FTP/FTPS: the protocol core and transfer engine are in (explicit TLS only, no downgrade, injection-safe); the app
   integration is next.

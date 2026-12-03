@@ -66,6 +66,9 @@ INDEX = [
     ]),
     ("Articles (engineering blog)", [
         ("articles/index.html", "Articles: engineering notes from building MyXterm"),
+        ("articles/ssh-flow-control.html", "Why our SSH engine cut off servers that did nothing wrong"),
+        ("articles/is-myxterm-safe-to-install.html", "Is MyXterm safe to install? Signed and notarized on macOS, Microsoft Store on Windows"),
+        ("articles/free-ssh-connection-manager.html", "Free SSH connection manager: what to look for, and 12 tools compared"),
         ("articles/terminals-and-ssh-clients-2026.html", "Terminals and SSH clients in late 2026: who is good at what"),
         ("articles/macos-app-is-damaged.html", "\"MyXterm.app is damaged\": what macOS actually checks"),
         ("articles/windows-build-did-not-start.html", "Why our Windows build didn't start on a clean Windows"),
@@ -91,7 +94,7 @@ FULL_PAGES = ["index.html", "faq.html", "docs/features.html", "docs/security.htm
               "remote-desktop-manager-alternative.html", "tabby-alternative.html", "mremoteng-alternative.html",
               "remmina-alternative.html", "windterm-alternative.html", "electerm-alternative.html", "download.html", "download-windows.html", "download-macos.html", "download-linux.html",
               "docs/getting-started.html", "docs/guides/manage-many-ssh-sessions.html",
-              "docs/guides/network-engineer-ssh-serial-telnet.html", "articles/macos-app-is-damaged.html", "articles/windows-build-did-not-start.html", "articles/what-is-a-connection-manager.html", "articles/terminals-and-ssh-clients-2026.html"]
+              "docs/guides/network-engineer-ssh-serial-telnet.html", "articles/macos-app-is-damaged.html", "articles/windows-build-did-not-start.html", "articles/what-is-a-connection-manager.html", "articles/terminals-and-ssh-clients-2026.html", "articles/free-ssh-connection-manager.html", "articles/is-myxterm-safe-to-install.html", "articles/ssh-flow-control.html"]
 SKIP_TAGS = {"script", "noscript", "figure", "img", "picture", "nav", "style", "template"}
 SKIP_CLASSES = {"breadcrumbs", "area", "platforms", "docs-nav", "actions"}
 SKIP_IDS = {"release-status", "platforms", "release-list"}
@@ -337,9 +340,9 @@ def updated(wrap):
 def build_llms():
     t, wrap = load("index.html")
     lede = text(find(wrap, lambda n: "lede" in n.attrs.get("class", "").split()))
-    strip = text(find(wrap, lambda n: "hero-status" in n.attrs.get("class", "").split())).removeprefix("PRE-ALPHA ")
+    strip = text(find(wrap, lambda n: "hero-status" in n.attrs.get("class", "").split())).removeprefix("RC1 ")
     out = ["# MyXterm", "", "> " + lede, "",
-           f"Status (as of {updated(t.root)}): pre-alpha · {strip} Developer: Pavel Stegnii. "
+           f"Status (as of {updated(t.root)}): release candidate · {strip} Developer: Pavel Stegnii. "
            "Source code: https://github.com/adramelech/MyXterm. MyXterm is an independent project and is not "
            "affiliated with Mobatek or MobaXterm.", "",
            f"The full text of the main pages, as one Markdown file: {BASE}llms-full.txt", "",
@@ -358,7 +361,7 @@ def build_llms():
         out.append("")
     out += ["## Source", "",
             "- [GitHub repository](https://github.com/adramelech/MyXterm): code, issues, discussions and releases",
-            "- [GitHub Releases](https://github.com/adramelech/MyXterm/releases): unsigned preview builds; no signed release yet",
+            "- [GitHub Releases](https://github.com/adramelech/MyXterm/releases): release candidate v0.1.0-rc.1 (macOS signed and notarized; Windows and Linux not code-signed yet) and preview builds; no stable release yet",
             ""]
     return "\n".join(out)
 

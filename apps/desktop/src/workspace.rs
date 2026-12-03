@@ -40,6 +40,8 @@ const TRAFFIC_LIGHTS_W: f32 = 78.0;
 
 #[path = "command_bar.rs"]
 mod command_bar;
+#[path = "env_labels_page.rs"]
+mod env_labels_page;
 #[path = "settings_page.rs"]
 mod settings_page;
 #[path = "sidebar_tree.rs"]
@@ -62,7 +64,8 @@ use command_bar::MENU_IDS;
 
 struct PaletteState {
     input: Entity<TextInput>,
-    /// The row Enter acts on. A tab, a command or a typed `user@host` first is preselected; a saved host never is
+    /// The row Enter acts on. A tab, a command or a typed `user@host` first is preselected; a saved host only when the
+    /// filter left just that one and it isn't PROD (S5.07); otherwise not
     /// (it can be PROD, and Enter right after opening must never connect anywhere: UI_SPEC §5, design review R3 P3).
     selected: Option<usize>,
     /// The open-tab list (the tab bar's "N open" button, APP_REVIEW_R1 #6): only tabs, all of them, in bar order.
@@ -334,6 +337,8 @@ pub struct Workspace {
     /// "RDP client" in Settings (PROTO-003): the built-in tab (default) or the system app; a session can override it.
     rdp_client: crate::app_settings::RdpClient,
     rdp_clipboard: bool,
+    /// "Option as Meta" in Settings (S14.02); the terminals read the app-wide copy in `terminal_view`.
+    pub(crate) option_as_meta: crate::app_settings::OptionAsMeta,
     /// Saved session id of each RDP tab (by view entity).
     rdp_ids: std::collections::HashMap<gpui::EntityId, String>,
     /// The pending close is a quit (⌘Q / Ctrl+Shift+Q with live sessions).
@@ -361,6 +366,8 @@ pub struct Workspace {
     tab_nav: bool,
     /// The Settings page's search field (created when the page first opens).
     settings_search: Option<Entity<TextInput>>,
+    /// Settings > Hosts > Environment labels (discussion #86).
+    envl: env_labels_page::EnvLabelsState,
     close_focus: FocusHandle,
     /// Which close-dialog button the keyboard is on: false = Cancel (the default), true = Close.
     close_on_confirm: bool,
@@ -630,6 +637,11 @@ impl Workspace {
         } else {
             (store, banner)
         };
+        // Custom environment labels (discussion #86), before anything is drawn or gated.
+        let banner = match (load_env_labels(), banner) {
+            (Some(l), Some(b)) => Some(format!("{l} {b}")),
+            (l, b) => l.or(b),
+        };
         let imported = if demo {
             Vec::new()
         } else {
@@ -648,6 +660,10 @@ impl Workspace {
                 crate::rdp_view::set_clipboard_allowed(settings.rdp_clipboard);
                 settings.rdp_clipboard
             },
+            option_as_meta: {
+                crate::terminal_view::set_option_as_meta(settings.option_as_meta);
+                settings.option_as_meta
+            },
             rdp_ids: std::collections::HashMap::new(),
             palette: None,
             home_list: None,
@@ -661,6 +677,7 @@ impl Workspace {
             tab_mru: Vec::new(),
             tab_nav: false,
             settings_search: None,
+            envl: Default::default(),
             close_focus: cx.focus_handle(),
             close_on_confirm: false,
             pending_pane: None,
@@ -808,6 +825,8 @@ impl Workspace {
             Ok("updates") => ws.open_updates(window, cx),
             // AUTO-002 layout check: the Run on hosts tab (nothing runs until its buttons are pressed).
             Ok("run-on") => ws.open_run_on(window, cx),
+            // The About page (its app icon is checked in dark, light and high contrast).
+            Ok("about") => ws.open_about(window, cx),
             Ok("updates-sheet") => {
                 ws.open_updates(window, cx);
                 ws.upd_sheet = Some(update_view::UpdateSheet {
@@ -864,6 +883,16 @@ impl Workspace {
             // R1 N1: opening that one session is consent for that host: its cold tab connects in place.
             self.activate(i, window, cx);
             self.connect_cold(i, workspaces_view::Why::Asked, window, cx);
+            return;
+        }
+        // An RDP tab already open for this session at the same host, port and user is focused (UI_SPEC §3); never a
+        // tab of another session on the same host. Shift opens another. Checked before the credential read: focusing
+        // an open tab needs no keychain access.
+        if !force_new
+            && matches!(entry.kind, Kind::Rdp | Kind::Vnc)
+            && let Some(i) = self.rdp_tab_for(entry, cx)
+        {
+            self.activate(i, window, cx);
             return;
         }
         if entry.kind == Kind::Local {
@@ -1056,10 +1085,23 @@ impl Workspace {
             let mut cmd = target.command();
             #[cfg(unix)]
             let plan = crate::ssh_tab::system_sign_in(&target, entry.as_ref(), prod, &mut cmd);
+            #[cfg(not(unix))]
+            let plan: Result<(), String> =
+                Err("Windows OpenSSH can't hand its password prompt to MyXterm".into());
             let view = TerminalView::open(cmd, Identity::Ssh(target), cx)?;
-            #[cfg(unix)]
-            if let Some(plan) = plan {
-                view.update(cx, |v, cx| v.start_system_sign_in(plan, cx));
+            match plan {
+                #[cfg(unix)]
+                Ok(plan) => view.update(cx, |v, cx| v.start_system_sign_in(plan, cx)),
+                #[cfg(not(unix))]
+                Ok(()) => {}
+                // Said in the pane instead of a Remember box that would do nothing (BUG-020).
+                Err(why) => {
+                    if let Some(text) = crate::ssh_tab::unavailable_note(entry.as_ref(), &why) {
+                        view.update(cx, |v, cx| {
+                            v.add_note(myxterm_sshterm::NoteLevel::Info, text, cx)
+                        });
+                    }
+                }
             }
             return Ok(self.wire_pane(view, session, window, cx));
         }
@@ -1088,6 +1130,24 @@ impl Workspace {
                 )
             },
         )
+    }
+
+    /// The index of the RDP tab showing saved session `entry` at its current endpoint (see
+    /// [`crate::rdp_view::find_tab`]).
+    fn rdp_tab_for(&self, entry: &Entry, cx: &App) -> Option<usize> {
+        let want = crate::rdp_view::Endpoint::of(entry);
+        let mut index = Vec::new();
+        let mut tabs = Vec::new();
+        for (i, t) in self.tabs.iter().enumerate() {
+            if let Tab::Rdp(v) = t {
+                index.push(i);
+                tabs.push((
+                    self.rdp_ids.get(&v.entity_id()).map(String::as_str),
+                    v.read(cx).endpoint(),
+                ));
+            }
+        }
+        crate::rdp_view::find_tab(tabs, &entry.id, &want).map(|k| index[k])
     }
 
     /// Whether RDP tab `v` shows saved session `id` (kept here because `is_open` has no `App` to read the view).
@@ -2436,14 +2496,44 @@ impl Workspace {
         }
     }
 
+    /// Whether closing `tabs` needs the close guard: a live remote session, a running Run on hosts, or a local shell
+    /// that isn't idle at its prompt (S3.01). Asked once per close request, never while drawing; the local shells are
+    /// checked together (one `ps` on macOS) and only when nothing else already decided it.
+    fn close_asks(&self, tabs: &[usize], cx: &App) -> bool {
+        let mut shells = Vec::new();
+        for &i in tabs {
+            let (live, _) = self.live_panes(i, cx);
+            if live == 0 {
+                continue;
+            }
+            let Some(Tab::Terminal(t)) = self.tabs.get(i) else {
+                return true; // a live RDP tab or a running Run on hosts
+            };
+            for p in &t.panes {
+                let v = p.view.read(cx);
+                if v.exited() {
+                    continue;
+                }
+                match v.local_shell_pid() {
+                    Some(pid) => shells.push(pid),
+                    None => return true,
+                }
+            }
+        }
+        if shells.is_empty() {
+            return false;
+        }
+        let idle = crate::shell_idle::idle_of(&shells);
+        shells.iter().any(|pid| !idle.contains(pid))
+    }
+
     /// Closes tabs, asking first when any of them still has a live session (TERM-105 close guard).
     fn request_close(&mut self, mut tabs: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) {
         tabs.retain(|&i| i < self.tabs.len() && !matches!(self.tabs[i], Tab::Home));
         if tabs.is_empty() {
             return;
         }
-        let live: usize = tabs.iter().map(|&i| self.live_panes(i, cx).0).sum();
-        if live == 0 {
+        if !self.close_asks(&tabs, cx) {
             self.close_now(tabs, window, cx);
         } else {
             self.menu = None;
@@ -2801,6 +2891,17 @@ impl Workspace {
 
     /// "Remember this password" saved `credential` (already in the OS store): the saved session `session` now signs
     /// in with it. One update of the sessions file (an id, never a secret). A failure is a banner, never a retry.
+    /// A credential was added, changed or removed outside the Credentials tab: an open one re-reads the index.
+    fn credentials_changed(&mut self, cx: &mut Context<Self>) {
+        let usage = self.credential_usage();
+        for t in &self.tabs {
+            if let Tab::Credentials(v) = t {
+                v.update(cx, |v, cx| v.reload(usage.clone(), cx));
+            }
+        }
+        cx.notify();
+    }
+
     fn assign_remembered(
         &mut self,
         session: &str,
@@ -2916,6 +3017,15 @@ impl Workspace {
         match tab {
             Tab::Terminal(t) => self.pane_title(&t.panes[0], cx),
             Tab::Cold(t) => self.cold_title(t),
+            // Two RDP tabs on one host at different ports: each title names its port.
+            Tab::Rdp(v) => {
+                let me = v.read(cx);
+                let others = self.tabs.iter().filter_map(|t| match t {
+                    Tab::Rdp(o) if o.entity_id() != v.entity_id() => Some(o.read(cx).endpoint()),
+                    _ => None,
+                });
+                crate::rdp_view::tab_title(&me.title(), me.endpoint(), others)
+            }
             _ => tab.tool_title(cx),
         }
     }
@@ -3818,7 +3928,11 @@ impl Render for Workspace {
                 match ws.tabs.get(ws.active) {
                     Some(Tab::Terminal(t)) if t.panes.len() > 1 => {
                         let view = t.pane().view.clone();
-                        if view.read(cx).exited() {
+                        let idle_shell = view
+                            .read(cx)
+                            .local_shell_pid()
+                            .is_some_and(|pid| crate::shell_idle::idle_of(&[pid]).contains(&pid));
+                        if view.read(cx).exited() || idle_shell {
                             ws.close_pane_of(&view, window, cx)
                         } else {
                             // A live pane gets the same close guard as a tab.
@@ -4113,6 +4227,25 @@ fn demo_store() -> (Option<Store>, Option<String>) {
     }
 }
 
+/// Loads and installs the custom environment labels. A file that can't be read leaves every custom-labelled session
+/// treated as PROD (fail closed) and says so; returns that notice.
+pub(crate) fn load_env_labels() -> Option<String> {
+    use myxterm_sessions::env_labels;
+    let path = env_labels::path()?;
+    match env_labels::EnvLabels::load(&path) {
+        Ok(l) => {
+            env_labels::install(l);
+            None
+        }
+        Err(e) => {
+            env_labels::install_fail_closed();
+            Some(format!(
+                "Environment labels couldn't be read ({e}); environments.toml was left untouched. Until it is fixed, every session with a custom label is treated as PROD."
+            ))
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Pattern {
     Solid,
@@ -4120,11 +4253,39 @@ pub(crate) enum Pattern {
     Dotted,
 }
 
-/// Environment colour and band pattern. The pattern carries the meaning in greyscale too (UI_SPEC §5, §17).
+/// The theme role of a custom label's colour (discussion #86).
+pub(crate) fn label_role(colour: myxterm_sessions::env_labels::EnvColour) -> u32 {
+    use myxterm_sessions::env_labels::EnvColour;
+    match colour {
+        EnvColour::Blue => color::ENV_BLUE,
+        EnvColour::Violet => color::ENV_VIOLET,
+        EnvColour::Green => color::ENV_GREEN,
+        EnvColour::Orange => color::ENV_ORANGE,
+        EnvColour::Slate => color::ENV_SLATE,
+    }
+}
+
+/// Whether `role` is a custom label colour.
+fn is_label_role(role: u32) -> bool {
+    matches!(
+        role,
+        color::ENV_BLUE
+            | color::ENV_VIOLET
+            | color::ENV_GREEN
+            | color::ENV_ORANGE
+            | color::ENV_SLATE
+    )
+}
+
+/// Environment colour and band pattern. The pattern carries the meaning in greyscale too (UI_SPEC §5, §17). A
+/// production-like custom label is PROD here, as for every guard: red means "production" and nothing else.
 pub(crate) fn env_style(env: Option<&str>) -> Option<(u32, Pattern)> {
     let env = env?;
     if myxterm_sessions::is_prod_env(env) {
         return Some((color::PROD, Pattern::Solid));
+    }
+    if let Some(l) = myxterm_sessions::env_labels::installed().get(env) {
+        return Some((label_role(l.colour), Pattern::Dotted));
     }
     Some(match env.trim().to_lowercase().as_str() {
         "staging" | "stage" | "stg" => (color::STG, Pattern::Hatched),
@@ -4201,6 +4362,10 @@ pub(crate) fn mark_of(col: u32) -> u32 {
 }
 
 pub(crate) fn env_label(env: &str) -> String {
+    // A custom label is shown as its owner wrote it ("Acme DR").
+    if let Some(l) = myxterm_sessions::env_labels::installed().get(env) {
+        return l.name.clone();
+    }
     match env.to_lowercase().as_str() {
         "production" => "PROD".into(),
         "staging" | "stage" => "STG".into(),
@@ -4308,7 +4473,9 @@ pub(crate) fn list_mark(env: Option<&str>) -> ListMark {
     match env_style(env.map(str::trim).filter(|e| !e.is_empty())) {
         None => ListMark::Nothing,
         Some((color::PROD, _)) => ListMark::Plate,
-        Some((col, _)) if col == color::STG || col == color::LAB => ListMark::Square(mark_of(col)),
+        Some((col, _)) if col == color::STG || col == color::LAB || is_label_role(col) => {
+            ListMark::Square(mark_of(col))
+        }
         Some(_) => ListMark::Label,
     }
 }
@@ -5582,6 +5749,7 @@ impl Workspace {
             window,
             |ws, _, ev: &EditorEvent, window, cx| match ev {
                 EditorEvent::Cancel => ws.close_editor(window, cx),
+                EditorEvent::CredentialsChanged => ws.credentials_changed(cx),
                 EditorEvent::Save { entry, connect } => {
                     let entry = (**entry).clone();
                     let Some(store) = ws.store.as_mut() else {
@@ -5751,8 +5919,7 @@ impl Workspace {
     /// Asks before quitting when sessions are live (same guard as closing tabs). True: nothing live, go ahead.
     fn request_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let all: Vec<usize> = (0..self.tabs.len()).collect();
-        let live: usize = all.iter().map(|&i| self.live_panes(i, cx).0).sum();
-        if live == 0 {
+        if !self.close_asks(&all, cx) {
             return true;
         }
         self.pending_quit = true;
@@ -5850,6 +6017,7 @@ impl Workspace {
             rdp_client: self.rdp_client,
             rdp_clipboard: self.rdp_clipboard,
             restore_last_session: self.restore_last,
+            option_as_meta: self.option_as_meta,
             connect_restored: self.connect_restored,
             open_many_cold: self.open_many_cold,
         };
@@ -6652,14 +6820,14 @@ impl Workspace {
             &input,
             |ws, input, _: &crate::text_input::InputEvent, cx| {
                 let q = input.read(cx).text();
-                let sel = crate::palette::preselect(&ws.palette_items(&q, cx).0);
+                let sel = ws.palette_preselect(&q, cx);
                 if let Some(p) = ws.palette.as_mut() {
                     p.selected = sel;
                 }
                 cx.notify();
             },
         ));
-        let selected = crate::palette::preselect(&self.palette_items(text, cx).0);
+        let selected = self.palette_preselect(text, cx);
         self.palette = Some(PaletteState {
             input,
             selected,
@@ -6667,6 +6835,16 @@ impl Workspace {
             session: self.selected.clone(),
         });
         cx.notify();
+    }
+
+    /// The row Enter acts on for `query` (`palette::preselect`): a lone saved host only when it is not PROD.
+    fn palette_preselect(&self, query: &str, cx: &App) -> Option<usize> {
+        let prod = |id: &str| {
+            self.entry_by_id(id).is_some_and(|e| {
+                env_style(e.environment.as_deref()).is_some_and(|(col, _)| col == color::PROD)
+            })
+        };
+        crate::palette::preselect(&self.palette_items(query, cx).0, query, &prod)
     }
 
     /// Ranked palette rows for `query` and the number that matched (see `palette::items`).
@@ -7341,6 +7519,57 @@ fn no_client_fallback(
 
 #[cfg(test)]
 mod tests {
+    /// Discussion #86: a custom label is drawn in its own colour with the quiet list marker; a production-like one
+    /// is PROD everywhere (red plate, red edge, the PROD test), and its own name is shown, never upper-cased.
+    #[test]
+    fn custom_labels_take_their_colour_and_production_like_ones_are_prod() {
+        use myxterm_sessions::env_labels::{self, EnvColour, EnvLabel, EnvLabels};
+        // Names no other test uses (the installed labels are process-wide; only this desktop test installs).
+        let (calm, prodlike) = ("Zz Calm Label", "Zz Prod Label");
+        let labels = EnvLabels::new(vec![
+            EnvLabel {
+                name: calm.into(),
+                colour: EnvColour::Violet,
+                production_like: false,
+            },
+            EnvLabel {
+                name: prodlike.into(),
+                colour: EnvColour::Orange,
+                production_like: true,
+            },
+        ])
+        .unwrap();
+        assert_eq!(super::list_mark(Some(calm)), super::ListMark::Label);
+        env_labels::install(labels);
+        let style = super::env_style(Some(" zz calm label "));
+        assert!(matches!(
+            style,
+            Some((color::ENV_VIOLET, super::Pattern::Dotted))
+        ));
+        assert_eq!(
+            super::list_mark(Some(calm)),
+            super::ListMark::Square(color::ENV_VIOLET)
+        );
+        assert_eq!(super::env_label("ZZ CALM LABEL"), calm);
+        assert!(super::card_edge(Some(calm)).is_none());
+        assert!(matches!(
+            super::env_style(Some(prodlike)),
+            Some((color::PROD, super::Pattern::Solid))
+        ));
+        assert_eq!(super::list_mark(Some(prodlike)), super::ListMark::Plate);
+        assert_eq!(super::card_edge(Some(prodlike)), Some(color::PROD_MARK));
+        assert!(myxterm_sessions::is_prod_env(prodlike));
+        assert_eq!(
+            super::most_severe_env(
+                [Some(calm.to_string()), Some(prodlike.to_string())].into_iter()
+            ),
+            Some(prodlike.to_string())
+        );
+        env_labels::install(EnvLabels::default());
+        assert_eq!(super::list_mark(Some(calm)), super::ListMark::Label);
+        assert!(!myxterm_sessions::is_prod_env(prodlike));
+    }
+
     /// RC1 S7.04: Tab / Shift+Tab are workspace bindings (FocusNextControl / FocusPrevControl) that run before key
     /// handlers, so the close sheet must take those actions itself to move between Cancel and Close.
     #[test]

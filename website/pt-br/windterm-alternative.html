@@ -73,8 +73,8 @@
       <p data-i18n="fact" class="breadcrumbs"><a href="/pt-br/">Início</a> / <a href="/pt-br/alternatives">Alternativas</a> / Alternativa ao WindTerm</p>
       <h1>Uma alternativa ao WindTerm totalmente de código aberto</h1>
 
-      <p data-i18n="fact" class="lede">O MyXterm é um cliente SSH e gerenciador de conexões grátis e de código aberto (Apache-2.0) para macOS, Linux e Windows, hoje em pré-alfa. O WindTerm se descreve como um terminal SSH/SFTP/Shell/Telnet/Tmux/Serial profissional e multiplataforma, grátis para uso comercial e não comercial <a class="src" href="#s-windterm">[1]</a>. Os dois cobrem o mesmo terreno nos três sistemas; diferem em quão aberto é o código, na maturidade e no que cada um coloca em primeiro lugar.</p>
-      <p data-i18n="fact" class="strip" role="note"><span class="plate plate-warn">PRÉ-ALFA</span> <span><strong>Não há release assinado. Builds de prévia não assinados para algumas plataformas, ou compile a partir do código-fonte.</strong></span> <span>Desenvolvido e executado no macOS (Apple silicon); Windows e Linux verificados quase só no CI</span></p>
+      <p data-i18n="fact" class="lede">O MyXterm é um cliente SSH e gerenciador de conexões grátis e de código aberto (Apache-2.0) para macOS, Linux e Windows, hoje em release candidate (v0.1.0-rc.1). O WindTerm se descreve como um terminal SSH/SFTP/Shell/Telnet/Tmux/Serial profissional e multiplataforma, grátis para uso comercial e não comercial <a class="src" href="#s-windterm">[1]</a>. Os dois cobrem o mesmo terreno nos três sistemas; diferem em quão aberto é o código, na maturidade e no que cada um coloca em primeiro lugar.</p>
+      <p data-i18n="fact" class="strip" role="note"><span class="plate plate-warn">RC1</span> <span><strong>Release candidate v0.1.0-rc.1, ainda sem release estável. Os builds para macOS são assinados e notarizados; os builds para Windows e Linux ainda não têm assinatura de código.</strong></span> <span>Desenvolvido no macOS (Apple silicon); Windows verificado em um Windows Server 2022 limpo e na CI; pacotes Linux com instalação testada na CI em 10 distribuições, não manualmente em um desktop</span></p>
 
       <nav class="on-this-page" aria-label="Nesta página"><strong>Nesta página</strong><ul><li><a href="#glance">Visão geral</a></li><li><a href="#stay">Quem deve continuar com o WindTerm</a></li><li><a href="#differs">Onde o MyXterm é diferente</a></li><li><a href="#behind">Onde ele está atrás</a></li><li><a href="#move">Migrando suas sessões</a></li><li><a href="#faq">Perguntas frequentes</a></li><li><a href="#sources">Fontes</a></li></ul></nav>
 
@@ -86,8 +86,8 @@
           <tbody>
             <tr><th scope="row">Licença e preço</th><td data-label="WindTerm">Grátis para uso comercial e não comercial; um projeto de código aberto parcial: o código publicado é Apache-2.0, exceto o diretório de terceiros <a class="src" href="#s-windterm">[1]</a></td><td data-label="MyXterm">Grátis, Apache-2.0 para todo o código, uma edição, sem conta</td></tr>
             <tr><th scope="row">Roda em</th><td data-label="WindTerm">Windows, macOS e Linux <a class="src" href="#s-windterm">[1]</a></td><td data-label="MyXterm">macOS, Windows, Linux (somente desktop)</td></tr>
-            <tr><th scope="row">Estado dos releases</th><td data-label="WindTerm">2.7.0, publicado em 11 de março de 2025 <a class="src" href="#s-windterm-rel">[2]</a></td><td data-label="MyXterm">Pré-alfa; sem release assinado, builds de prévia não assinados</td></tr>
-            <tr><th scope="row">Protocolos</th><td data-label="WindTerm">SSH v2, Telnet, TCP raw, serial e shell local <a class="src" href="#s-windterm">[1]</a></td><td data-label="MyXterm">SSH <span class="st st-partial">parcial</span> <span class="id">SSH-001</span>, serial <span class="st st-partial">parcial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">parcial</span> <span class="id">PROTO-001</span>, mosh <span class="st st-partial">parcial</span> <span class="id">PROTO-002</span>, shell local; RDP e VNC no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span></td></tr>
+            <tr><th scope="row">Estado dos releases</th><td data-label="WindTerm">2.7.0, publicado em 11 de março de 2025 <a class="src" href="#s-windterm-rel">[2]</a></td><td data-label="MyXterm">Release candidate; assinado só no macOS, ainda sem release estável</td></tr>
+            <tr><th scope="row">Protocolos</th><td data-label="WindTerm">SSH v2, Telnet, TCP raw, serial e shell local <a class="src" href="#s-windterm">[1]</a></td><td data-label="MyXterm">SSH <span class="st st-partial">parcial</span> <span class="id">SSH-001</span>, serial <span class="st st-partial">parcial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">parcial</span> <span class="id">PROTO-001</span>, mosh <span class="st st-partial">parcial</span> <span class="id">PROTO-002</span>, shell local; RDP em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>, VNC no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span></td></tr>
             <tr><th scope="row">Arquivos</th><td data-label="WindTerm">Cliente SFTP e SCP integrado; XModem, YModem e ZModem <a class="src" href="#s-windterm">[1]</a></td><td data-label="MyXterm">Painel Files SFTP e Commander de dois painéis na própria conexão da aba <span class="st st-partial">parcial</span> <span class="id">SFTP-003</span> <span class="id">SFTP-005</span>; fallback para SCP <span class="st st-partial">parcial</span> <span class="id">SFTP-002</span>; ZMODEM <span class="st st-partial">parcial</span> <span class="id">XFER-101</span></td></tr>
             <tr><th scope="row">tmux</th><td data-label="WindTerm">Integração com tmux <a class="src" href="#s-windterm">[1]</a></td><td data-label="MyXterm">Reconectar a uma sessão tmux ou screen pelo nome <span class="st st-planned">planejado</span> <span class="id">SSH-108</span></td></tr>
             <tr><th scope="row">Como trazer os hosts</th><td data-label="WindTerm">O README não lista nenhum importador</td><td data-label="MyXterm">Importa do MobaXterm, PuTTY, SecureCRT e <code>~/.ssh/config</code> <span class="st st-partial">parcial</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SESS-008</span> <span class="id">SSH-011</span></td></tr>
@@ -97,7 +97,7 @@
 
       <h2 id="stay">Quem deve continuar com o WindTerm</h2>
       <ul data-i18n="fact">
-        <li><strong>Você quer uma ferramenta já lançada hoje.</strong> O WindTerm publica releases no GitHub desde 2019 <a class="src" href="#s-windterm-rel">[2]</a>; o MyXterm está em pré-alfa.</li>
+        <li><strong>Você quer uma ferramenta já lançada hoje.</strong> O WindTerm publica releases no GitHub desde 2019 <a class="src" href="#s-windterm-rel">[2]</a>; o MyXterm ainda não tem release estável.</li>
         <li data-status-of="SSH-108=planned"><strong>Você usa a integração com tmux ou XModem e YModem.</strong> O MyXterm não tem integração com tmux, e o suporte a ZMODEM dele ainda não cobre XModem nem YModem.</li>
         <li><strong>Código aberto só em parte não é problema para você,</strong> e o WindTerm já faz o que você precisa.</li>
       </ul>
@@ -108,13 +108,13 @@
         <li><strong>Um gerenciador de conexões para inventários grandes.</strong> Uma árvore de sessões com pastas, tags de ambiente e favoritos, pensada para mais de 10.000 sessões salvas, com importação do MobaXterm, PuTTY, SecureCRT e <code>~/.ssh/config</code>.</li>
         <li><strong>Segredos no chaveiro do sistema:</strong> Keychain do macOS, Gerenciador de Credenciais do Windows ou Secret Service do Linux.</li>
         <li><strong>SFTP vinculado à conexão.</strong> O painel Files reutiliza a própria conexão da aba SSH e não tem como ir parar em outro host; as transferências são verificadas com SHA-256.</li>
-        <li><strong>Marcação de produção.</strong> Uma faixa de identidade que não pode ser ocultada, PROD por escrito, uma proteção de colagem sempre ligada para PROD e bloqueio da conexão quando a chave de host muda.</li>
-        <li><strong>Área de trabalho remota na mesma árvore.</strong> As sessões RDP e VNC abrem o cliente do sistema.</li>
+        <li><strong>Marcação de produção.</strong> Uma faixa de identidade que não pode ser ocultada, PROD por escrito, uma proteção de colagem que, em PROD, pergunta antes de qualquer colagem com quebra de linha e bloqueio da conexão quando a chave de host muda.</li>
+        <li><strong>Área de trabalho remota na mesma árvore.</strong> As sessões RDP abrem em uma aba integrada; as sessões VNC abrem o cliente do sistema.</li>
       </ul>
 
       <h2 id="behind">Onde o MyXterm está atrás hoje</h2>
       <ul data-i18n="fact">
-        <li><strong>Maturidade:</strong> builds de prévia não assinados; o build para Windows só verificado manualmente no Windows Server 2022 (inicia e passa no autoteste), ainda não no Windows 10 ou 11; sem auditoria de segurança de terceiros.</li>
+        <li><strong>Maturidade:</strong> release candidate, assinado e notarizado no macOS, mas sem assinatura de código no Windows e no Linux; o build para Windows só verificado manualmente no Windows Server 2022 (inicia e passa no autoteste), ainda não no Windows 10 ou 11; sem auditoria de segurança de terceiros.</li>
         <li data-status-of="XFER-001=planned"><strong>Transferências:</strong> o ZMODEM funciona em abas SSH, Telnet e serial, mas XModem e YModem ainda não; a fila de transferências está planejada.</li>
         <li data-status-of="SSH-108=planned"><strong>tmux:</strong> sem integração; reconectar a uma sessão pelo nome está planejado.</li>
         <li data-status-of="APP-002=in_progress"><strong>Temas:</strong> existem esquemas de terminal escuro, claro e de alto contraste; a troca de tema da interface inteira está em andamento.</li>
@@ -208,7 +208,7 @@
       <p data-i18n="fact">O MyXterm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Este site usa o Google Analytics, que define cookies, para contar visitas (<a href="/pt-br/privacy#analytics">privacidade e desativação</a>); as páginas de download e de releases também consultam a API pública do GitHub para obter a lista de releases.</p>
       <p>WindTerm, Tabby e electerm são marcas registradas dos seus donos; o MyXterm não tem vínculo com nenhum deles, nem é endossado ou patrocinado por eles. Eles são citados apenas para descrever compatibilidade e diferenças.</p>
       <p>Apple e macOS são marcas registradas da Apple Inc. Windows é uma marca registrada da Microsoft Corporation. Linux é uma marca registrada de Linus Torvalds. Ícones da Apple e do Linux do <a href="https://simpleicons.org/">Simple Icons</a> (CC0); o ícone do Windows é uma janela genérica desenhada para este site.</p>
-      <p class="updated footer-updated">Última atualização: <time datetime="2026-12-01">01/12/2026</time></p>
+      <p class="updated footer-updated">Última atualização: <time datetime="2026-12-03">03/12/2026</time></p>
     </div>
   </footer>
 </body>

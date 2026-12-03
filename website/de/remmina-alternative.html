@@ -73,8 +73,8 @@
       <p data-i18n="fact" class="breadcrumbs"><a href="/de/">Start</a> / <a href="/de/alternatives">Alternativen</a> / Remmina-Alternative</p>
       <h1>Eine Remmina-Alternative für die Arbeit mit SSH, unter Linux, Mac und Windows</h1>
 
-      <p data-i18n="fact" class="lede">MyXterm ist ein kostenloser Open-Source-SSH-Client (Apache-2.0) und Verbindungsmanager für macOS, Linux und Windows, derzeit im Pre-Alpha-Stadium. Remmina ist ein kostenloser Remote-Desktop-Client mit Copyleft-Lizenz (GPLv2+), geschrieben mit GTK; er unterstützt RDP, VNC, SPICE, X2Go, SSH, WWW und EXEC <a class="src" href="#s-remmina">[1]</a>. Die beiden überschneiden sich weniger, als das Wort <q>Alternative</q> vermuten lässt: Remmina ist um Remotedesktops herum gebaut, MyXterm um Terminals. Unter Linux öffnet MyXterm RDP-Sessions sogar in Remmina, wenn es installiert ist.</p>
-      <p data-i18n="fact" class="strip" role="note"><span class="plate plate-warn">PRE-ALPHA</span> <span><strong>Kein signiertes Release. Unsignierte Vorschau-Builds für einige Plattformen oder Build aus dem Quellcode.</strong></span> <span>Entwickelt und genutzt unter macOS (Apple Silicon); Windows und Linux größtenteils nur in der CI geprüft</span></p>
+      <p data-i18n="fact" class="lede">MyXterm ist ein kostenloser Open-Source-SSH-Client (Apache-2.0) und Verbindungsmanager für macOS, Linux und Windows, derzeit ein Release Candidate (v0.1.0-rc.1). Remmina ist ein kostenloser Remote-Desktop-Client mit Copyleft-Lizenz (GPLv2+), geschrieben mit GTK; er unterstützt RDP, VNC, SPICE, X2Go, SSH, WWW und EXEC <a class="src" href="#s-remmina">[1]</a>. Die beiden überschneiden sich weniger, als das Wort <q>Alternative</q> vermuten lässt: Remmina ist um Remotedesktops herum gebaut, MyXterm um Terminals. Unter Linux öffnet MyXterm RDP-Sessions sogar in Remmina, wenn es installiert ist.</p>
+      <p data-i18n="fact" class="strip" role="note"><span class="plate plate-warn">RC1</span> <span><strong>Release Candidate v0.1.0-rc.1, noch kein stabiles Release. macOS-Builds sind signiert und notarisiert; Windows- und Linux-Builds sind noch nicht codesigniert.</strong></span> <span>Entwickelt unter macOS (Apple Silicon); Windows auf einem frischen Windows Server 2022 und in der CI geprüft; Linux-Pakete in der CI auf 10 Distributionen installationsgetestet, nicht von Hand auf einem Desktop</span></p>
 
       <nav class="on-this-page" aria-label="Auf dieser Seite"><strong>Auf dieser Seite</strong><ul><li><a href="#glance">Auf einen Blick</a></li><li><a href="#stay">Wer bei Remmina bleiben sollte</a></li><li><a href="#differs">Was MyXterm anders macht</a></li><li><a href="#behind">Wo es zurückliegt</a></li><li><a href="#move">Sessions übernehmen</a></li><li><a href="#faq">FAQ</a></li><li><a href="#sources">Quellen</a></li></ul></nav>
 
@@ -86,9 +86,9 @@
           <tbody>
             <tr><th scope="row">Lizenz und Preis</th><td data-label="Remmina">Kostenlos, GPLv2+ <a class="src" href="#s-remmina">[1]</a></td><td data-label="MyXterm">Kostenlos, Apache-2.0, eine Edition, kein Konto</td></tr>
             <tr><th scope="row">Läuft unter</th><td data-label="Remmina">Linux: Die Installationsanleitung nennt Flatpak, Snap und Pakete für viele Distributionen, dazu einen FreeBSD-Build aus dem Quellcode; Windows und macOS sind nicht aufgeführt <a class="src" href="#s-remmina-install">[2]</a></td><td data-label="MyXterm">macOS, Windows, Linux (nur Desktop)</td></tr>
-            <tr><th scope="row">Release-Stand</th><td data-label="Remmina">v1.4.44, veröffentlicht am 12.&nbsp;November 2026 <a class="src" href="#s-remmina-rel">[3]</a></td><td data-label="MyXterm">Pre-Alpha; kein signiertes Release, unsignierte Vorschau-Builds</td></tr>
+            <tr><th scope="row">Release-Stand</th><td data-label="Remmina">v1.4.44, veröffentlicht am 12.&nbsp;November 2026 <a class="src" href="#s-remmina-rel">[3]</a></td><td data-label="MyXterm">Release Candidate; nur unter macOS signiert, noch kein stabiles Release</td></tr>
             <tr><th scope="row">Protokolle</th><td data-label="Remmina">RDP, VNC, SPICE, X2Go, SSH, WWW (HTTP) und EXEC <a class="src" href="#s-remmina">[1]</a></td><td data-label="MyXterm">SSH <span class="st st-partial">teilweise</span> <span class="id">SSH-001</span>, SFTP <span class="st st-partial">teilweise</span> <span class="id">SFTP-001</span>, seriell <span class="st st-partial">teilweise</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">teilweise</span> <span class="id">PROTO-001</span>, mosh <span class="st st-partial">teilweise</span> <span class="id">PROTO-002</span>; SPICE und X2Go <span class="st st-planned">geplant</span> <span class="id">PROTO-108</span></td></tr>
-            <tr><th scope="row">Remotedesktop</th><td data-label="Remmina">RDP, VNC und SPICE innerhalb der App <a class="src" href="#s-remmina">[1]</a></td><td data-label="MyXterm">RDP und VNC öffnen sich im System-Client <span class="st st-partial">teilweise</span> <span class="id">SESS-111</span>; eingebettetes RDP <span class="st st-partial">teilweise</span> <span class="id">PROTO-003</span> (ein experimenteller RDP-Tab steckt in den Vorschau-Builds hinter einer Einstellung, siehe den <a href="/de/news/rdp-in-a-tab">News-Beitrag vom 28.&nbsp;November</a>); eingebettetes VNC <span class="st st-planned">geplant</span> <span class="id">PROTO-004</span>; unter Linux ist der System-Client Remmina oder FreeRDP</td></tr>
+            <tr><th scope="row">Remotedesktop</th><td data-label="Remmina">RDP, VNC und SPICE innerhalb der App <a class="src" href="#s-remmina">[1]</a></td><td data-label="MyXterm">RDP standardmäßig in einem integrierten Tab <span class="st st-partial">teilweise</span> <span class="id">PROTO-003</span>; VNC und, wenn Sie es wählen, RDP im Client des Systems <span class="st st-partial">teilweise</span> <span class="id">SESS-111</span>; eingebettetes VNC <span class="st st-planned">geplant</span> <span class="id">PROTO-004</span>; unter Linux ist der Client des Systems Remmina oder FreeRDP</td></tr>
             <tr><th scope="row">Arbeit im Terminal</th><td data-label="Remmina">SSH ist ein Protokoll-Plugin unter mehreren</td><td data-label="MyXterm">Tabs und geteilte Bereiche, ein Session-Baum für Tausende Hosts <span class="st st-partial">teilweise</span> <span class="id">SESS-001</span> <span class="id">SESS-002</span>, Jump-Host-Ketten <span class="st st-partial">teilweise</span> <span class="id">SSH-009</span>, Eingabe in mehrere Bereiche gleichzeitig <span class="st st-partial">teilweise</span> <span class="id">AUTO-003</span></td></tr>
           </tbody>
         </table>
@@ -96,9 +96,9 @@
 
       <h2 id="stay">Wer bei Remmina bleiben sollte</h2>
       <ul data-i18n="fact">
-        <li data-status-of="PROTO-003=partial"><strong>Ihr Arbeitstag besteht aus Remotedesktops.</strong> Remmina bettet RDP, VNC und SPICE ein, ist veröffentlicht und für viele Distributionen paketiert; der eigene RDP-Tab von MyXterm ist experimentell.</li>
+        <li data-status-of="PROTO-003=partial PROTO-004=planned"><strong>Ihr Tag besteht aus Remote-Desktops.</strong> Remmina bettet RDP, VNC und SPICE ein und ist veröffentlicht und für viele Distributionen paketiert; der eigene RDP-Tab von MyXterm ist noch teilweise umgesetzt, und einen eigenen VNC- oder SPICE-Viewer hat es nicht.</li>
         <li data-status-of="PROTO-108=planned"><strong>Sie nutzen SPICE oder X2Go.</strong> MyXterm hat noch keins von beiden.</li>
-        <li><strong>Sie möchten ein veröffentlichtes Tool aus dem Repository Ihrer Distribution.</strong> MyXterm ist Pre-Alpha mit unsignierten Vorschaupaketen.</li>
+        <li><strong>Sie möchten ein veröffentlichtes Tool aus dem Repository Ihrer Distribution.</strong> MyXterm hat noch kein stabiles Release, und seine Linux-Pakete sind nicht signiert.</li>
         <li><strong>Sie brauchen nur gelegentlich eine SSH-Shell.</strong> Remmina plus Ihr Terminal genügt; ein Verbindungsmanager bringt wenig dazu.</li>
       </ul>
 
@@ -114,7 +114,7 @@
 
       <h2 id="behind">Wo MyXterm heute zurückliegt</h2>
       <ul data-i18n="fact">
-        <li data-status-of="PROTO-003=partial PROTO-004=planned"><strong>Remotedesktop:</strong> Eingebettetes VNC ist geplant, und eingebettetes RDP ist ein experimenteller Tab, standardmäßig aus; außerhalb davon kann MyXterm keinen Desktop in einem Tab zeigen.</li>
+        <li data-status-of="PROTO-003=partial PROTO-004=planned"><strong>Remote Desktop:</strong> RDP öffnet sich standardmäßig in einem integrierten Tab, der noch teilweise umgesetzt ist; eingebettetes VNC ist geplant, daher öffnet sich ein VNC-Desktop im Client des Systems.</li>
         <li data-status-of="PROTO-108=planned PROTO-008=planned"><strong>SPICE, X2Go und Web-Sessions:</strong> SPICE und X2Go sind über externe Clients geplant; Web-Sessions sind nicht gebaut.</li>
         <li><strong>Pakete:</strong> in keinem Repository einer Distribution und noch kein Flatpak; unsignierte Vorschaupakete als .deb, .rpm, AppImage und .tar.gz.</li>
         <li><strong>Reife:</strong> Linux wird überwiegend in CI geprüft; kein Sicherheitsaudit durch Dritte.</li>
@@ -209,7 +209,7 @@
       <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
       <p>Remmina und FreeRDP sind Marken ihrer Inhaber; MyXterm steht mit keinem von ihnen in Verbindung und wird von keinem unterstützt oder gesponsert. Sie werden nur genannt, um Kompatibilität und Unterschiede zu beschreiben.</p>
       <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
-      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-02">02.12.2026</time></p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-03">03.12.2026</time></p>
     </div>
   </footer>
 </body>

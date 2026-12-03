@@ -27,7 +27,7 @@ catalog.
   (System Settings → Privacy &amp; Security), «Диспетчер облікових даних» (Credential Manager), «В’язка ключів»
   (Keychain), в’язка «Вхід» (login). These labels have not been checked on a Ukrainian system: a reviewer should
   confirm them.
-- Plates on the site: PREVIEW and PRE-ALPHA stay (PREVIEW matches the preview-… release tags).
+- Plates on the site: PREVIEW and RC1 stay (PREVIEW matches the preview-… release tags; RC1 is the release-candidate plate since 2026-12-03, replacing PRE-ALPHA).
 
 ## Fixed translations
 
@@ -39,7 +39,10 @@ catalog.
 | SSH manager | SSH-менеджер |
 | MobaXterm alternative | аналог MobaXterm (title, heading), альтернатива MobaXterm (running text) |
 | free, open-source | безкоштовний, з відкритим кодом (full: з відкритим вихідним кодом) |
-| pre-alpha | пре-альфа (на стадії пре-альфа) |
+| release candidate | реліз-кандидат (RC); «це реліз-кандидат», «перший реліз-кандидат» |
+| stable release | стабільний реліз |
+| code-signed / signed and notarized | підписаний (підпис коду) / підписаний і нотаризований Apple |
+| pre-alpha (only in news posts written before 2026-12-03; never for the current status) | пре-альфа |
 | unsigned preview build | непідписана попередня збірка |
 | signed release | підписаний реліз |
 | build from source | зібрати з вихідного коду; збирання з вихідного коду |

@@ -1,6 +1,6 @@
 # Contributing to MyXterm
 
-Thanks for your interest! MyXterm is pre-alpha: it runs on macOS and builds on Windows and Linux. The most useful
+Thanks for your interest! MyXterm is at its first release candidate (v0.1.0-rc.1): it is developed on macOS, and its Windows and Linux packages are built and checked in CI. The most useful
 contributions right now are bug reports, workflow descriptions from real infrastructure work, testing on Windows and
 Linux, and reviews of the design documents in `docs/`.
 

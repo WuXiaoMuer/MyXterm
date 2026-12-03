@@ -81,7 +81,7 @@
       <p data-i18n="fact" class="lede">MyXterm erfasst 210 Funktionen mit Abnahmekriterien. Beim oben genannten Commit ist 1 umgesetzt (portabler Modus für die Windows- und Linux-Archive), 73 sind teilweise umgesetzt (sie funktionieren in der App unter macOS, erfüllen ihre Spezifikation aber noch nicht vollständig), 1 ist in Arbeit und 135 sind geplant; keine ist bisher verifiziert.</p>
 
       <h2 id="numbers">Zahlen</h2>
-      <p data-i18n="fact">Erzeugt von <code>cargo xtask status</code> aus <code>features.toml</code>; die CI schlägt fehl, wenn sie veraltet sind. <q>Verifiziert</q> heißt: umgesetzt, und die Tests laufen auf jeder betroffenen Plattform durch. 0&nbsp;% verifiziert ist deshalb der ehrliche Stand einer Pre-Alpha, die unter Windows bisher nur erste Prüfungen von Hand hatte und unter Linux noch keine.</p>
+      <p data-i18n="fact">Erzeugt von <code>cargo xtask status</code> aus <code>features.toml</code>; die CI schlägt fehl, wenn sie veraltet sind. <q>Verifiziert</q> heißt: umgesetzt, und die Tests laufen auf jeder betroffenen Plattform durch. 0&nbsp;% verifiziert ist deshalb der ehrliche Stand eines ersten Release Candidate, der unter Windows bisher nur erste Prüfungen von Hand hatte und unter Linux noch keine.</p>
       <div data-i18n="fact" class="table-wrap" role="region" aria-label="Anzahl der Funktionen nach Stufe" tabindex="0">
         <table>
           <thead><tr><th scope="col">Stufe</th><th scope="col" class="num">Gesamt</th><th scope="col" class="num">Geplant</th><th scope="col" class="num">In Arbeit</th><th scope="col" class="num">Teilweise</th><th scope="col" class="num">Umgesetzt</th><th scope="col" class="num">Verifiziert</th></tr></thead>
@@ -101,7 +101,7 @@
         <div class="card"><h3>Terminal</h3><ul>
           <li>GPU-gerendertes Terminal, lokale Shells (zsh, bash, fish, PowerShell, WSL-Erkennung), Tabs und geteilte Bereiche.</li>
           <li>Ein Tab-Menü (umbenennen, duplizieren, trennen und den Tab behalten, andere Tabs schließen, den SSH-Befehl kopieren); Tabs lassen sich per Ziehen oder per Tastatur umsortieren.</li>
-          <li>Suche im Scrollback, ein Einfügeschutz (für PROD immer aktiv), Verfolgung des Arbeitsverzeichnisses, Schriftzoom pro Bereich.</li>
+          <li>Suche im Scrollback, ein Einfügeschutz (fragt vor mehrzeiligem Einfügen; bei PROD vor jedem Einfügen mit Zeilenumbruch), Verfolgung des Arbeitsverzeichnisses, Schriftzoom pro Bereich.</li>
           <li>Links, die Programme ausgeben (OSC 8), zeigen ihre echte Adresse, bevor sich etwas öffnet; Befehlsmarken (OSC 133) springen zwischen Prompts und kopieren die Ausgabe des letzten Befehls.</li>
           <li>Programme auf einem Server können nur unmittelbar, nachdem Sie in diesem Bereich getippt haben, in Ihre Zwischenablage kopieren (OSC 52); ⌘-Klick oder Ctrl-Klick öffnet Webadressen.</li>
           <li>Session-Logging mit Einstellungen pro Session (Ordner, Vorlage für den Dateinamen, Anhängen oder neue Datei, Zeitstempel) und Speichern der Ausgabe (Save output) in eine Text- oder HTML-Datei.</li>
@@ -136,7 +136,7 @@
         <div class="card"><h3>Weitere Protokolle und Werkzeuge</h3><ul>
           <li>SSH-Tunnel (lokal / entfernt / SOCKS) mit Konflikterkennung. Listener binden standardmäßig an Loopback.</li>
           <li>Serielle Konsolen, Telnet (als unverschlüsselt markiert), mosh.</li>
-          <li>RDP und VNC öffnen sich im Client des Systems, ohne Passwort in der Befehlszeile; Adressen mit <code>rdp://</code> und <code>vnc://</code> funktionieren im Connect-Feld. RDP in einem MyXterm-Tab ist experimentell und standardmäßig aus.</li>
+          <li>RDP-Sessions öffnen sich standardmäßig in einem integrierten MyXterm-Tab, und die RDP-App des Systems bleibt eine Option; VNC öffnet sich im Client des Systems. Ein Client des Systems bekommt nie ein Passwort auf seiner Befehlszeile. Adressen mit <code>rdp://</code> und <code>vnc://</code> funktionieren im Connect-Feld.</li>
           <li>Run command on hosts: ein Befehl auf vielen SSH-Hosts, mit Vorschau, zuerst einem Canary-Host, PROD zuletzt mit je einem Häkchen und einem Audit-Eintrag.</li>
           <li>Netzwerk-Werkzeugkasten: Ping, Traceroute, DNS-Abfrage, TCP-Port-Prüfung, Wake-on-LAN.</li>
           <li>FTP/FTPS: Protokollkern und Übertragungs-Engine sind vorhanden (nur explizites TLS, kein Downgrade, sicher gegen Injection); als Nächstes folgt die Integration in die App.</li>
@@ -616,7 +616,7 @@
       <p>© 2026 Pavel Stegnii und die Mitwirkenden von MyXterm · Lizenziert unter <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Entwickelt von Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
       <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
-      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-02">02.12.2026</time></p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-03">03.12.2026</time></p>
     </div>
   </footer>
 </body>

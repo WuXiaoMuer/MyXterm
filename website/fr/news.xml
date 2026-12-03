@@ -5,9 +5,93 @@
   <id>tag:myxterm.org,2026:news-fr</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/fr/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news"/>
-  <updated>2026-12-01T00:00:00Z</updated>
+  <updated>2026-12-03T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>MyXterm pour Mac est désormais signé et notarisé par Apple ; le Microsoft Store arrive avec RC1</title>
+    <id>tag:myxterm.org,2026-12-03:fr/news/mac-signed-and-notarized</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news/mac-signed-and-notarized"/>
+    <published>2026-12-03T00:00:00Z</published>
+    <updated>2026-12-03T00:00:00Z</updated>
+    <summary>Les builds Mac sont signés avec un Developer ID et notarisés par Apple : macOS les ouvre sans avertissement. Microsoft Store et Homebrew arrivent avec RC1.</summary>
+    <content type="html">&lt;p&gt;Jusqu’à aujourd’hui, chaque téléchargement de MyXterm pour Mac était non signé, et macOS le disait : « développeur non identifié », voire « endommagé ». C’est terminé. Tout ce qui suit décrit l’état au 3 décembre 2026.&lt;/p&gt;
+&lt;h2 id=&quot;les-nouveautés&quot;&gt;Les nouveautés&lt;/h2&gt;
+&lt;h3 id=&quot;signé-et-notarisé-sur-macos&quot;&gt;Signé et notarisé sur macOS&lt;/h3&gt;
+&lt;p&gt;Les builds Mac de la branche principale sont désormais signés avec l’Apple Developer ID du projet, &lt;strong&gt;Developer ID Application: Pavel Stegnii&lt;/strong&gt;, et notarisés par Apple (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/98&quot;&gt;#98&lt;/a&gt;). Nous avons vérifié le premier, le build 0bbbf8d, dans son journal : &lt;code&gt;spctl&lt;/code&gt; indique &lt;code&gt;source=Notarized Developer ID&lt;/code&gt; pour l’app comme pour le .dmg, et le ticket de notarisation est agrafé aux deux. Agrafé signifie que le Mac peut vérifier le ticket sans interroger Apple d’abord.&lt;/p&gt;
+&lt;p&gt;Pour vous, un double-clic ouvre MyXterm. La première fois, macOS demande une seule fois s’il faut ouvrir une app téléchargée depuis Internet, comme pour toute app hors de l’App Store. Plus besoin de passer par &lt;strong&gt;Confidentialité et sécurité&lt;/strong&gt; (Privacy &amp;amp; Security) pour cliquer sur &lt;strong&gt;Ouvrir quand même&lt;/strong&gt; (Open Anyway), ni de commande &lt;code&gt;xattr&lt;/code&gt;. Notre article &lt;a href=&quot;https://myxterm.org/fr/articles/is-myxterm-safe-to-install&quot;&gt;MyXterm est-il sûr à installer ?&lt;/a&gt; montre comment vérifier la signature vous-même dans le Terminal.&lt;/p&gt;
+&lt;p&gt;La nouvelle icône &lt;strong&gt;Trail&lt;/strong&gt; est aussi dans l’app : le Dock et le Finder l’affichent (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/96&quot;&gt;#96&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/108&quot;&gt;#108&lt;/a&gt;). La fenêtre About montre encore l’ancienne tuile ; ce correctif est en revue.&lt;/p&gt;
+&lt;h3 id=&quot;homebrew-avec-rc1&quot;&gt;Homebrew, avec RC1&lt;/h3&gt;
+&lt;p&gt;Un tap Homebrew est prêt. Une fois v0.1.0-rc.1 publiée, cette commande installera les versions candidates :&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;brew install --cask adramelech/tap/myxterm@rc&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Elle ne fonctionne pas encore : le tap reçoit son premier cask avec RC1.&lt;/p&gt;
+&lt;h3 id=&quot;microsoft-store-avec-rc1&quot;&gt;Microsoft Store, avec RC1&lt;/h3&gt;
+&lt;p&gt;Le compte développeur et le nom dans le Store sont en place. La tâche qui soumet chaque version au Store depuis le pipeline de publication est en revue. La première version partira chez Microsoft avec RC1. L’examen de Microsoft prend en général un à trois jours ouvrés. Après approbation, la page du Store sera apps.microsoft.com/detail/9P17PJMVCL8P. Elle n’est pas encore en ligne, et MyXterm n’est pas dans le Store aujourd’hui.&lt;/p&gt;
+&lt;p&gt;Pourquoi le Store compte : Microsoft signe ce qu’il distribue, donc une installation depuis le Store n’affiche aucun avertissement SmartScreen. Les fichiers .msi et .zip sur GitHub restent non signés pour l’instant, et Windows peut donc avertir à leur sujet.&lt;/p&gt;
+&lt;h2 id=&quot;corrigé&quot;&gt;Corrigé&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Les messages « endommagé » et « développeur non identifié » sur macOS, pour les builds à partir de 0bbbf8d.&lt;/li&gt;
+&lt;li&gt;L’icône vide dans le Dock sur le macOS le plus récent (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/88&quot;&gt;#88&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;pas-encore-testé&quot;&gt;Pas encore testé&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;La signature a été vérifiée dans le journal du build, pas encore en téléchargeant une préversion sur un Mac neuf pour l’ouvrir.&lt;/li&gt;
+&lt;li&gt;Les builds Mac sont réservés à Apple silicon. Il n’y a pas encore de build Intel.&lt;/li&gt;
+&lt;li&gt;La commande Homebrew et la fiche du Store ne pourront être testées qu’une fois RC1 disponible.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Chaque téléchargement est toujours accompagné d’un fichier &lt;code&gt;SHA256SUMS&lt;/code&gt;, et MyXterm reste gratuit, sans compte et sans télémétrie. Une question, ou un avertissement que vous voyez encore ? Dites-le-nous dans &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>Les premiers utilisateurs essaient MyXterm. Voici leurs demandes</title>
+    <id>tag:myxterm.org,2026-12-02:fr/news/first-user-feedback-and-plans</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news/first-user-feedback-and-plans"/>
+    <published>2026-12-02T00:00:00Z</published>
+    <updated>2026-12-02T00:00:00Z</updated>
+    <summary>RDP intégré par défaut, Copy on select et icône Mac : corrigés. Changement de mot de passe et étiquettes : en cours. Plus les résultats des tests RC et un plan.</summary>
+    <content type="html">&lt;p&gt;Des personnes extérieures au projet utilisent désormais les préversions et nous écrivent dans &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;. Six fils sont arrivés les 1er et 2 décembre 2026. Merci. Voici l’état au 3 décembre.&lt;/p&gt;
+&lt;h2 id=&quot;ce-que-les-testeurs-ont-demandé&quot;&gt;Ce que les testeurs ont demandé&lt;/h2&gt;
+&lt;div class=&quot;table-wrap&quot;&gt;&lt;table&gt;
+&lt;thead&gt;&lt;tr&gt;&lt;th scope=&quot;col&quot;&gt;Demande&lt;/th&gt;&lt;th scope=&quot;col&quot;&gt;Statut&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;Ouvrir les sessions RDP sur Mac sans l’application de Microsoft (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/89&quot;&gt;#89&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;&lt;strong&gt;Corrigé&lt;/strong&gt; dans &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/93&quot;&gt;#93&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Copy on select, comme dans PuTTY (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/90&quot;&gt;#90&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;&lt;strong&gt;Corrigé&lt;/strong&gt; dans &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/95&quot;&gt;#95&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Icône vide dans le Dock sur le macOS le plus récent (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/88&quot;&gt;#88&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;&lt;strong&gt;Corrigé&lt;/strong&gt; dans &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/96&quot;&gt;#96&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Changer ou oublier un mot de passe enregistré (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/87&quot;&gt;#87&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;En cours&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Vos propres étiquettes d’environnement à côté de PROD (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/86&quot;&gt;#86&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;En cours&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Un plugin Git (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/66&quot;&gt;#66&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;Viendra avec le système de plugins, plus tard&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;&lt;/div&gt;
+&lt;p&gt;Nous n’écrivons « corrigé » qu’une fois la pull request fusionnée.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;RDP.&lt;/strong&gt; On a demandé à un testeur d’installer Windows App, alors que MyXterm a son propre onglet RDP. Désormais, les sessions RDP s’ouvrent par défaut dans cet onglet. &lt;strong&gt;Settings → Remote desktop → RDP client&lt;/strong&gt; bascule entre Built-in et System app, et chaque session a son propre choix &lt;strong&gt;Open in&lt;/strong&gt;. Deux limites demeurent : une session via un tunnel SSH exige toujours l’application du système, et le VNC s’ouvre encore dans la visionneuse du système.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Copy on select&lt;/strong&gt; est un réglage, désactivé par défaut, avec en option le collage par bouton de souris ; le collage dans une session PROD demande toujours confirmation. L’&lt;strong&gt;icône Mac&lt;/strong&gt; adopte désormais le format qu’attendent les versions récentes de macOS ; nous n’avons pas vu l’icône vide sur notre macOS 26, l’auteur du fil confirmera donc le correctif. Les trois correctifs arriveront avec la prochaine préversion.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;En cours.&lt;/strong&gt; &lt;strong&gt;Change password&lt;/strong&gt; et &lt;strong&gt;Forget password&lt;/strong&gt; arrivent dans l’éditeur de session et la fenêtre Credentials. Les étiquettes personnalisées (DEV, QA, le nom d’un client) reçoivent une couleur et, en option, un indicateur « comme la production ». En attendant les plugins, &lt;code&gt;git&lt;/code&gt;, &lt;code&gt;lazygit&lt;/code&gt; et &lt;code&gt;tig&lt;/code&gt; fonctionnent dans n’importe quel onglet.&lt;/p&gt;
+&lt;h2 id=&quot;ce-qu-ont-trouvé-les-tests-de-la-version-candidate&quot;&gt;Ce qu’ont trouvé les tests de la version candidate&lt;/h2&gt;
+&lt;p&gt;Le premier build de version candidate a subi des tests manuels indépendants sous macOS, Windows et Linux. Ils ont révélé de vrais problèmes, et RC1 ne sortira pas avec eux :&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Sous macOS, enregistrer un identifiant pouvait figer l’application. &lt;strong&gt;Corrigé&lt;/strong&gt; dans &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/99&quot;&gt;#99&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Remember password&lt;/strong&gt; ne fonctionnait pas toujours. En cours.&lt;/li&gt;
+&lt;li&gt;Un des chemins de collage vers une session PROD contournait la protection du collage. En cours.&lt;/li&gt;
+&lt;li&gt;Les paquets Linux portables plantaient au démarrage. &lt;strong&gt;Corrigé&lt;/strong&gt; dans &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/107&quot;&gt;#107&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;Un onglet RDP ne se redessinait pas toujours après un redimensionnement. En cours.&lt;/li&gt;
+&lt;li&gt;Les dialogues PROD n’étaient pas entièrement utilisables au clavier. &lt;strong&gt;Corrigé&lt;/strong&gt; dans &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/104&quot;&gt;#104&lt;/a&gt;.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;téléchargements-mac-signés-en-cours&quot;&gt;Téléchargements Mac signés : en cours&lt;/h2&gt;
+&lt;p&gt;MyXterm dispose désormais d’un compte Apple Developer et d’un certificat Developer ID. La signature et la notarisation dans la CI sont fusionnées (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/98&quot;&gt;#98&lt;/a&gt;), mais aucun build signé n’a encore été vérifié. À partir du prochain build, les téléchargements Mac seront signés avec Developer ID et notarisés par Apple, et s’ouvriront sans l’avertissement « endommagé » ou « développeur non identifié ». Nous n’utiliserons pas le Mac App Store : son bac à sable bloque les shells, ssh-agent, les ports série et &lt;code&gt;~/.ssh&lt;/code&gt;. Nous prévoyons plutôt Homebrew.&lt;/p&gt;
+&lt;h2 id=&quot;la-suite-et-quand&quot;&gt;La suite, et quand&lt;/h2&gt;
+&lt;p&gt;Tout ceci est &lt;strong&gt;prévu&lt;/strong&gt;. Les dates sont approximatives, et les dates peuvent bouger.&lt;/p&gt;
+&lt;div class=&quot;table-wrap&quot;&gt;&lt;table&gt;
+&lt;thead&gt;&lt;tr&gt;&lt;th scope=&quot;col&quot;&gt;Quand (environ)&lt;/th&gt;&lt;th scope=&quot;col&quot;&gt;Quoi&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;Décembre 2026&lt;/td&gt;&lt;td&gt;&lt;strong&gt;RC1&lt;/strong&gt;, après les derniers correctifs ci-dessus.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Décembre 2026 ou janvier 2027&lt;/td&gt;&lt;td&gt;&lt;strong&gt;RC2&lt;/strong&gt;, pour tester les avis de mise à jour signés dans l’application. Les clés du propriétaire pour signer les mises à jour sont désormais intégrées (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/94&quot;&gt;#94&lt;/a&gt;), et RC1 pourra apprendre que RC2 existe.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;1er trimestre 2027&lt;/td&gt;&lt;td&gt;Le Microsoft Store ; Homebrew pour macOS.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;2027&lt;/td&gt;&lt;td&gt;Le système de plugins (et Git avec lui), un écran pour le coffre, le VNC intégré.&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;&lt;/div&gt;
+&lt;p&gt;La &lt;a href=&quot;https://myxterm.org/fr/roadmap&quot;&gt;feuille de route&lt;/a&gt; reprend le même plan.&lt;/p&gt;
+&lt;h2 id=&quot;dites-nous-ce-qui-manque&quot;&gt;Dites-nous ce qui manque&lt;/h2&gt;
+&lt;p&gt;Vous avez essayé une préversion ? Dites-nous ce qui a cassé ou manque dans &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;. Masquez les noms d’hôtes et adresses sur vos captures d’écran.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>Un menu d’onglet, des liens dans le terminal, ZMODEM et la journalisation par session</title>
     <id>tag:myxterm.org,2026-12-01:fr/news/tab-menu-terminal-links-and-zmodem</id>

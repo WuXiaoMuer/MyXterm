@@ -15,7 +15,8 @@ NAME=myxterm-rdp-bench
 export MYXTERM_RDP_BENCH_ROUNDS="${MYXTERM_RDP_BENCH_ROUNDS:-3}"
 export MYXTERM_RDP_BENCH_SIZES="${MYXTERM_RDP_BENCH_SIZES:-1920x1080,3840x2160}"
 sizes=$(echo "$MYXTERM_RDP_BENCH_SIZES" | tr ',' '\n' | wc -l)
-n=$((MYXTERM_RDP_BENCH_ROUNDS * sizes * 2))
+# One user per benchmark connection, and two more for the resize check (it takes the last two).
+n=$((MYXTERM_RDP_BENCH_ROUNDS * sizes * 2 + 2))
 users=$(seq -f 'bench%g' 1 "$n" | paste -sd, -)
 
 mkdir -p "$OUT"
@@ -46,15 +47,22 @@ done
 ss -ltn | grep '127.0.0.1:3389 '
 docker logs "$NAME" 2>&1 | grep -E '^(xrdp|xorgxrdp|ffmpeg)\s' || true
 
-MYXTERM_RDP_BENCH=1 MYXTERM_RDP_BENCH_USERS="$users" MYXTERM_RDP_TEST_PASSWORD="$pw" \
-MYXTERM_RDP_BENCH_CTL="$CTL" MYXTERM_RDP_BENCH_OUT="$OUT" \
-MYXTERM_RDP_BENCH_SERVER_LOG="docker exec $NAME cat /var/log/xrdp.log" \
-MYXTERM_RDP_BENCH_GFX_MARK="egfx created" \
-  cargo test --release --manifest-path "$ROOT/engines/rdp-engine/Cargo.toml" --locked \
-  ${CARGO_TARGET_DIR:+--target-dir "$CARGO_TARGET_DIR"} --test gfx_bench -- --ignored --nocapture
+# One test at a time (each is a separate run): the benchmark, then the resize check (RC1 S11.04), which must not
+# share the server's CPU with a measurement. The resize check runs even if a benchmark gate failed.
+status=0
+for t in gfx_vs_legacy a_resized_desktop_keeps_drawing; do
+  MYXTERM_RDP_BENCH=1 MYXTERM_RDP_BENCH_USERS="$users" MYXTERM_RDP_TEST_PASSWORD="$pw" \
+  MYXTERM_RDP_BENCH_CTL="$CTL" MYXTERM_RDP_BENCH_OUT="$OUT" \
+  MYXTERM_RDP_BENCH_SERVER_LOG="docker exec $NAME cat /var/log/xrdp.log" \
+  MYXTERM_RDP_BENCH_GFX_MARK="egfx created" \
+    cargo test --release --manifest-path "$ROOT/engines/rdp-engine/Cargo.toml" --locked \
+    ${CARGO_TARGET_DIR:+--target-dir "$CARGO_TARGET_DIR"} --test gfx_bench -- --ignored --nocapture --exact "$t" \
+    || status=1
+done
 
 # Which graphics path xrdp used, from its own log (codec choice, GFX capability confirm).
 docker exec "$NAME" cat /var/log/xrdp.log 2>/dev/null \
   | grep -iE 'gfx|egfx|codec|caps_confirm|rfx|progressive|bitmap' | sort | uniq -c | sort -rn | head -40 \
   > "$OUT/xrdp-graphics.txt" || true
 cat "$OUT/xrdp-graphics.txt"
+exit "$status"

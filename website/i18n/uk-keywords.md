@@ -57,6 +57,8 @@ times as natural sentences. No phrase makes a claim stronger than the English pa
 | /uk/termius-securecrt-alternative | альтернатива Termius і SecureCRT | альтернатива Royal TS; порівняння SSH-клієнтів |
 | /uk/alternatives | альтернативи PuTTY, Termius, SecureCRT | порівняння менеджерів SSH-підключень |
 | /uk/faq | question forms: «Чи MyXterm безкоштовний?», «Чи є MobaXterm для Mac або Linux?» | де зберігаються SSH-паролі |
+| /uk/articles/free-ssh-connection-manager | безкоштовний SSH-клієнт (paired with «менеджер SSH-підключень») | менеджер SSH-підключень; SSH-клієнт для Windows, Mac і Linux; аналог MobaXterm («Чи є аналог MobaXterm для Mac?», FAQ); аналог PuTTY / «Чи є PuTTY для Mac?»; SSH-клієнт із SFTP; з відкритим кодом; без підписки й без облікового запису |
+| /uk/articles/is-myxterm-safe-to-install | чи безпечно встановлювати MyXterm (title: «Чи безпечний MyXterm?», H1 and first FAQ question: «Чи безпечно встановлювати MyXterm?») | «Windows захистив ваш ПК» (SmartScreen title as used elsewhere on this site; exact Windows uk string not confirmed); «невстановлений розробник» / «пошкоджено» (macOS alerts, not checked on a Ukrainian system); підписаний і нотаризований застосунок для Mac; як перевірити нотаризацію (spctl, codesign); MyXterm у Microsoft Store / Homebrew (only «разом із RC1»); контрольна сума SHA256SUMS |
 
 ## To do with an account (owner)
 

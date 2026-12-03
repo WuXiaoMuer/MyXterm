@@ -23,7 +23,7 @@
 //! - **Resize**: a settled pane size (debounced) asks the server over Display Control; servers without it are scaled
 //!   to fit, aspect kept.
 
-use crate::rdp_files::{Download, Next, Offer, OfferedFile};
+use crate::rdp_files::{Download, Next, Offer, OfferedFile, Sending};
 use crate::secure_input::SecureInput;
 use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
@@ -597,6 +597,8 @@ struct Tile {
 
 pub struct RdpView {
     entry: Entry,
+    /// The endpoint this tab was opened for (the session as it was then).
+    endpoint: Endpoint,
     host: String,
     port: u16,
     prod: bool,
@@ -679,6 +681,12 @@ pub struct RdpView {
     offer_notice: Option<String>,
     /// Server file requests being read now.
     serving: usize,
+    /// Focus left the pane while the remote was reading the offer: it is withdrawn once that copy ends (finished,
+    /// failed or stalled), not in the middle of it (RC1: a large copy cut off by leaving the pane, silently).
+    withdraw_after_copy: bool,
+    /// Says so when a started copy to the remote gets no request for [`crate::rdp_files::SEND_STALL`]; replaced on
+    /// every piece, dropped when the copy ends (only armed while a copy is under way: no idle timer).
+    send_watch: Option<Task<()>>,
     /// An input-method composition in progress (pre-edit text; nothing of it is sent until committed).
     marked: Option<String>,
     /// A message for this pane outside the remote's pixels ("Remember" saved / failed), until dismissed or the
@@ -713,6 +721,63 @@ impl EventEmitter<RdpEvent> for RdpView {}
 impl Focusable for RdpView {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
+    }
+}
+
+/// What an RDP tab connects to: host (case and IPv6 brackets ignored), port and user name (case ignored). Two
+/// saved sessions on one host differ here, so a tab is found again only for its own endpoint, never by host alone
+/// (RC1: two sessions on one host with different ports).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Endpoint {
+    pub host: String,
+    pub port: u16,
+    pub user: String,
+}
+
+impl Endpoint {
+    pub fn of(entry: &Entry) -> Endpoint {
+        Endpoint {
+            host: entry
+                .host
+                .trim()
+                .trim_start_matches('[')
+                .trim_end_matches(']')
+                .to_ascii_lowercase(),
+            port: entry.port.unwrap_or(RDP_PORT),
+            user: entry.user.as_deref().unwrap_or("").trim().to_lowercase(),
+        }
+    }
+}
+
+/// The open RDP tab that already shows saved session `id` at `want`, given each tab's (session id, endpoint): the
+/// session id and the whole endpoint must match. A tab of another session on the same host, or of this session
+/// opened before its host, port or user was edited, is never it.
+pub fn find_tab<'a>(
+    tabs: impl IntoIterator<Item = (Option<&'a str>, &'a Endpoint)>,
+    id: &str,
+    want: &Endpoint,
+) -> Option<usize> {
+    if id.is_empty() {
+        return None;
+    }
+    tabs.into_iter()
+        .position(|(session, at)| session == Some(id) && at == want)
+}
+
+/// An RDP tab's title: the session name, with `:port` added while another open RDP tab is on the same host at a
+/// different port, so the two can be told apart in the tab strip.
+pub fn tab_title<'a>(
+    name: &str,
+    me: &Endpoint,
+    others: impl IntoIterator<Item = &'a Endpoint>,
+) -> String {
+    if others
+        .into_iter()
+        .any(|o| o.host == me.host && o.port != me.port)
+    {
+        format!("{name} :{}", me.port)
+    } else {
+        name.to_string()
     }
 }
 
@@ -777,6 +842,7 @@ impl RdpView {
             this.focus_card_field(window, cx)
         });
         RdpView {
+            endpoint: Endpoint::of(entry),
             entry: entry.clone(),
             host,
             port,
@@ -826,6 +892,8 @@ impl RdpView {
             offers: 0,
             offer_notice: None,
             serving: 0,
+            withdraw_after_copy: false,
+            send_watch: None,
             marked: None,
             notice: None,
             outbox: Outbox::default(),
@@ -852,6 +920,10 @@ impl RdpView {
 
     pub fn title(&self) -> String {
         self.entry.name.clone()
+    }
+
+    pub fn endpoint(&self) -> &Endpoint {
+        &self.endpoint
     }
 
     /// The host this tab connects to (tab menu "Copy host address").
@@ -948,8 +1020,13 @@ impl RdpView {
     fn release_keyboard(&mut self, cx: &mut Context<Self>) {
         // Focus left the pane: a PROD first press doesn't stay armed (UI_SPEC §5).
         self.armed = None;
-        // Files offered to the remote don't stay there once you leave the tab, unless it is reading them (R1 B5).
-        if self.serving == 0 {
+        // Files offered to the remote don't stay there once you leave the tab, unless it is reading them (R1 B5):
+        // then they go when that copy ends.
+        let copying =
+            self.serving > 0 || self.offer.as_ref().is_some_and(|o| o.sending.in_progress());
+        if copying {
+            self.withdraw_after_copy = true;
+        } else {
             self.withdraw_offer();
         }
         // A composition in progress is abandoned with the keyboard.
@@ -1462,10 +1539,14 @@ impl RdpView {
             return;
         }
         self.offers = self.offers.wrapping_add(1);
+        self.withdraw_after_copy = false;
+        self.send_watch = None;
+        let sending = Sending::new(&files);
         let offer = Offer {
             generation: self.offers,
             files,
             since: Instant::now(),
+            sending,
         };
         self.send(&[Command::OfferFiles {
             generation: offer.generation,
@@ -1489,6 +1570,8 @@ impl RdpView {
 
     /// Takes the files off the remote clipboard.
     fn withdraw_offer(&mut self) {
+        self.withdraw_after_copy = false;
+        self.send_watch = None;
         if self.offer.take().is_some() {
             self.send(&[Command::WithdrawFiles]);
         }
@@ -1509,7 +1592,8 @@ impl RdpView {
         }
     }
 
-    /// The server reads an offered file: checked against the offer, read on a background task (R1 B11).
+    /// The server reads an offered file: checked against the offer, read on a background task (R1 B11). Each piece
+    /// sent moves the progress notice; a piece that can't be read is a specific error, never silence.
     fn serve_chunk(
         &mut self,
         generation: u32,
@@ -1519,11 +1603,16 @@ impl RdpView {
         len: u32,
         cx: &mut Context<Self>,
     ) {
-        if self
+        let expired = self
             .offer
             .as_ref()
-            .is_some_and(|o| o.since.elapsed() > crate::rdp_files::OFFER_LIFETIME)
-        {
+            .is_some_and(|o| o.since.elapsed() > crate::rdp_files::OFFER_LIFETIME);
+        let name = self
+            .offer
+            .as_ref()
+            .filter(|o| o.generation == generation)
+            .map(|o| o.sending.name(index).to_string());
+        if expired {
             self.withdraw_offer();
         }
         let reader = self
@@ -1532,18 +1621,104 @@ impl RdpView {
             .and_then(|o| o.reader(generation, index, offset, len));
         let Some(r) = reader else {
             self.send(&[Command::FileChunk { stream, data: None }]);
+            if let Some(name) = name {
+                self.send_failed(crate::rdp_files::read_failed_text(&name, expired), cx);
+            }
             return;
         };
         self.serving += 1;
         let task = cx.background_spawn(async move { r.read() });
         cx.spawn(async move |this, cx| {
             let data = task.await;
-            let _ = this.update(cx, |v, _| {
+            let _ = this.update(cx, |v, cx| {
                 v.serving = v.serving.saturating_sub(1);
+                let ok = data.is_some();
                 v.send(&[Command::FileChunk { stream, data }]);
+                if ok {
+                    v.sent_piece(generation, index, offset, len, cx);
+                } else if let Some(name) = name {
+                    v.send_failed(crate::rdp_files::read_failed_text(&name, false), cx);
+                }
             });
         })
         .detach();
+    }
+
+    /// A piece of offered file `index` went to the remote: progress, the stall watch, and a deferred withdrawal
+    /// once the copy is done.
+    fn sent_piece(
+        &mut self,
+        generation: u32,
+        index: u32,
+        offset: u64,
+        len: u32,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(o) = self.offer.as_mut().filter(|o| o.generation == generation) else {
+            return;
+        };
+        o.sending.served(index, offset, len);
+        let copying = o.sending.in_progress();
+        if let Some(text) = o.sending.text() {
+            self.offer_notice = Some(text.clone());
+            self.notice = Some((text, false));
+        }
+        if copying {
+            let at = o.sending.totals();
+            self.send_watch = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(crate::rdp_files::SEND_STALL)
+                    .await;
+                let _ = this.update(cx, |v, cx| {
+                    let stalled = v.offer.as_ref().filter(|o| {
+                        o.generation == generation
+                            && o.sending.in_progress()
+                            && o.sending.totals() == at
+                    });
+                    if let Some(o) = stalled {
+                        let text = o.sending.stalled_text();
+                        v.send_failed(text, cx);
+                    }
+                });
+            }));
+        } else {
+            self.send_watch = None;
+            if self.withdraw_after_copy && self.serving == 0 {
+                // Withdrawing clears the offer's own notice; the "Copied" line stays as a plain notice.
+                let done = self.notice.clone();
+                self.withdraw_offer();
+                self.notice = done;
+            }
+        }
+        cx.notify();
+    }
+
+    /// A copy to the remote failed: says why (an error notice that outlives the offer), stops the stall watch, and
+    /// carries out a withdrawal that waited for the copy.
+    fn send_failed(&mut self, text: String, cx: &mut Context<Self>) {
+        self.send_watch = None;
+        if self.withdraw_after_copy {
+            self.withdraw_offer();
+        }
+        self.offer_notice = None;
+        self.notice = Some((text, true));
+        cx.notify();
+    }
+
+    /// The helper refused the server a piece of an offered file (see [`Event::ServeRefused`]).
+    fn serve_refused(
+        &mut self,
+        generation: u32,
+        index: u32,
+        why: myxterm_rdp::proto::ServeRefusal,
+        cx: &mut Context<Self>,
+    ) {
+        let name = self
+            .offer
+            .as_ref()
+            .filter(|o| o.generation == generation)
+            .map(|o| o.sending.name(index).to_string());
+        self.send_failed(crate::rdp_files::refusal_text(why, name.as_deref()), cx);
     }
 
     fn copy_remote(&mut self, text: String, cx: &mut Context<Self>) {
@@ -1556,6 +1731,7 @@ impl RdpView {
         window.focus(&self.focus, cx);
         if matches!(self.phase, Phase::Connected) && !self.captured {
             self.captured = true;
+            self.withdraw_after_copy = false;
             self.keyboard.begin_capture();
             self.offer_clipboard(false, cx);
             cx.notify();
@@ -2190,6 +2366,11 @@ impl RdpView {
                     offset,
                     len,
                 }) => self.serve_chunk(generation, stream, index, offset, len, cx),
+                Update::Event(Event::ServeRefused {
+                    generation,
+                    index,
+                    why,
+                }) => self.serve_refused(generation, index, why, cx),
                 Update::Event(Event::RemoteTextTooLarge) => {
                     self.notice = Some((
                         "The remote copied more than 1 MB of text: it wasn't transferred.".into(),
@@ -3522,6 +3703,64 @@ mod tests {
             shift,
             platform,
         }
+    }
+
+    fn rdp(id: &str, host: &str, port: Option<u16>, user: Option<&str>) -> myxterm_sessions::Entry {
+        myxterm_sessions::Entry {
+            id: id.into(),
+            name: id.into(),
+            kind: myxterm_sessions::Kind::Rdp,
+            host: host.into(),
+            port,
+            user: user.map(Into::into),
+            ..Default::default()
+        }
+    }
+
+    /// RC1: two saved sessions on one host with different ports (xrdp on 3390, Windows on 3389). Opening either finds
+    /// only its own tab; a tab is never found by host alone, and an edit of the port or user means a new tab.
+    #[test]
+    fn a_tab_is_found_by_session_and_whole_endpoint_never_by_host() {
+        use super::{Endpoint, find_tab};
+        let xrdp = rdp("s-xrdp", "lab.example", Some(3390), Some("me"));
+        let win = rdp("s-win", "lab.example", None, Some("me"));
+        let (ex, ew) = (Endpoint::of(&xrdp), Endpoint::of(&win));
+        assert_ne!(ex, ew);
+        assert_eq!(ew.port, 3389);
+        let tabs = [(Some("s-xrdp"), &ex), (None, &ew)];
+        assert_eq!(find_tab(tabs, "s-xrdp", &ex), Some(0));
+        // Only the xrdp tab is open: the Windows session opens its own tab, it isn't sent to the xrdp one.
+        assert_eq!(find_tab([(Some("s-xrdp"), &ex)], "s-win", &ew), None);
+        // The tab without a saved session at the same endpoint isn't the saved one either.
+        assert_eq!(find_tab(tabs, "s-win", &ew), None);
+        let both = [(Some("s-xrdp"), &ex), (Some("s-win"), &ew)];
+        assert_eq!(find_tab(both, "s-win", &ew), Some(1));
+        assert_eq!(find_tab(both, "s-xrdp", &ex), Some(0));
+        // The same session edited to another port or user: its old tab isn't reused.
+        let moved = Endpoint::of(&rdp("s-xrdp", "lab.example", Some(3391), Some("me")));
+        assert_eq!(find_tab(both, "s-xrdp", &moved), None);
+        let other_user = Endpoint::of(&rdp("s-xrdp", "lab.example", Some(3390), Some("admin")));
+        assert_eq!(find_tab(both, "s-xrdp", &other_user), None);
+        // Host case, IPv6 brackets, spaces and user case don't make a different endpoint.
+        assert_eq!(
+            Endpoint::of(&rdp("a", " LAB.example ", Some(3390), Some("ME"))),
+            ex
+        );
+        assert_eq!(
+            Endpoint::of(&rdp("a", "[fd00::1]", None, None)),
+            Endpoint::of(&rdp("a", "fd00::1", Some(3389), Some(" ")))
+        );
+        // Tab titles name the port only while another tab is on the same host at another port.
+        assert_eq!(super::tab_title("Lab xrdp", &ex, [&ew]), "Lab xrdp :3390");
+        assert_eq!(
+            super::tab_title("Lab Windows", &ew, [&ex]),
+            "Lab Windows :3389"
+        );
+        assert_eq!(super::tab_title("Lab xrdp", &ex, []), "Lab xrdp");
+        let elsewhere = Endpoint::of(&rdp("b", "other.example", Some(3391), None));
+        assert_eq!(super::tab_title("Lab xrdp", &ex, [&elsewhere]), "Lab xrdp");
+        // An unsaved session (no id) never matches a tab.
+        assert_eq!(find_tab([(Some(""), &ex)], "", &ex), None);
     }
 
     #[test]

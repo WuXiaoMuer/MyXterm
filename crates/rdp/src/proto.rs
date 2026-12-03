@@ -17,7 +17,7 @@ use std::io::{self, Read, Write};
 use zeroize::Zeroizing;
 
 /// Bumped on any layout change; the helper refuses a different version.
-pub const VERSION: u16 = 8;
+pub const VERSION: u16 = 9;
 /// Largest message in either direction (type byte included). A rect bigger than this arrives in strips.
 pub const MAX_MESSAGE: usize = 4 << 20;
 pub const MAX_STRING: usize = 4096;
@@ -467,6 +467,47 @@ pub enum Event {
         offset: u64,
         len: u32,
     },
+    /// The helper refused the server a request for offered file `index` of offer `generation` (0 = no offer was
+    /// current): the copy of that file on the remote can't finish. Why, for a specific message.
+    ServeRefused {
+        generation: u32,
+        index: u32,
+        why: ServeRefusal,
+    },
+}
+
+/// Why the helper refused a server's request for a local file (see [`Event::ServeRefused`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ServeRefusal {
+    /// The file isn't on offer any more (withdrawn, replaced by a newer copy, or never offered on that lock).
+    NotOffered,
+    /// The request was outside the offer: an index past the list.
+    OutOfRange,
+    /// The server asked for more pieces at once than the helper holds.
+    TooManyRequests,
+    /// This computer didn't read the piece in time.
+    TimedOut,
+}
+
+impl ServeRefusal {
+    fn code(self) -> u8 {
+        match self {
+            ServeRefusal::NotOffered => 1,
+            ServeRefusal::OutOfRange => 2,
+            ServeRefusal::TooManyRequests => 3,
+            ServeRefusal::TimedOut => 4,
+        }
+    }
+
+    fn from_code(c: u8) -> Option<ServeRefusal> {
+        Some(match c {
+            1 => ServeRefusal::NotOffered,
+            2 => ServeRefusal::OutOfRange,
+            3 => ServeRefusal::TooManyRequests,
+            4 => ServeRefusal::TimedOut,
+            _ => return None,
+        })
+    }
 }
 
 pub mod tag {
@@ -512,6 +553,7 @@ pub mod tag {
     pub const REMOTE_CHUNK: u8 = 0x96;
     pub const CHUNK_FAILED: u8 = 0x97;
     pub const NEED_CHUNK: u8 = 0x98;
+    pub const SERVE_REFUSED: u8 = 0x99;
 }
 
 #[derive(Debug)]
@@ -1131,6 +1173,15 @@ impl Event {
                     .u32(*len);
                 w.finish()
             }
+            Event::ServeRefused {
+                generation,
+                index,
+                why,
+            } => {
+                let mut w = Writer::new(SERVE_REFUSED);
+                w.u32(*generation).u32(*index).u8(why.code());
+                w.finish()
+            }
         }
     }
 
@@ -1226,6 +1277,11 @@ impl Event {
                     len,
                 }
             }
+            tag::SERVE_REFUSED => Event::ServeRefused {
+                generation: r.u32()?,
+                index: r.u32()?,
+                why: ServeRefusal::from_code(r.u8()?).ok_or(DecodeError("bad refusal"))?,
+            },
             _ => return Err(DecodeError("unknown event")),
         };
         r.end()?;
@@ -1588,11 +1644,43 @@ mod tests {
                 offset: 1 << 40,
                 len: 65536,
             },
+            Event::ServeRefused {
+                generation: 3,
+                index: 1,
+                why: ServeRefusal::NotOffered,
+            },
+            Event::ServeRefused {
+                generation: 0,
+                index: u32::MAX,
+                why: ServeRefusal::OutOfRange,
+            },
+            Event::ServeRefused {
+                generation: 1,
+                index: 0,
+                why: ServeRefusal::TooManyRequests,
+            },
+            Event::ServeRefused {
+                generation: 1,
+                index: 0,
+                why: ServeRefusal::TimedOut,
+            },
         ];
         for e in all {
             let bytes = e.encode();
             let (tag, payload) = frame(&bytes);
             assert_eq!(Event::decode(tag, &payload).unwrap(), e);
+        }
+    }
+
+    #[test]
+    fn an_unknown_refusal_is_malformed() {
+        let mut payload = Vec::new();
+        payload.extend_from_slice(&1u32.to_le_bytes());
+        payload.extend_from_slice(&0u32.to_le_bytes());
+        for code in [0u8, 5, 255] {
+            let mut p = payload.clone();
+            p.push(code);
+            assert!(Event::decode(tag::SERVE_REFUSED, &p).is_err(), "{code}");
         }
     }
 
