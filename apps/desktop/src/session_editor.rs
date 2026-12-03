@@ -97,6 +97,19 @@ const KINDS: [Kind; 7] = [
 
 const ENVIRONMENTS: [Option<&str>; 4] = [None, Some("prod"), Some("staging"), Some("lab")];
 
+/// Two environment tags are the same chip: case and surrounding spaces ignored, and a built-in's other spellings
+/// (`production`, `stage`, `stg`) are that built-in.
+fn same_env(a: &str, b: &str) -> bool {
+    fn canon(e: &str) -> String {
+        match e.trim().to_lowercase().as_str() {
+            "production" => "prod".into(),
+            "stage" | "stg" => "staging".into(),
+            other => other.to_string(),
+        }
+    }
+    canon(a) == canon(b)
+}
+
 pub struct SessionEditor {
     base: Entry,
     is_new: bool,
@@ -1595,8 +1608,20 @@ impl SessionEditor {
     /// Environment as a segmented control (DES-007 §5.7): the chosen environment takes its own tint, so picking
     /// PROD visibly turns the control red.
     fn env_chips(&self, cx: &mut Context<Self>) -> gpui::Div {
+        // Built-ins first, then the custom labels (Settings > Hosts > Environment labels), then a tag this session has
+        // that is neither (kept, never dropped by opening the editor).
+        let mut choices: Vec<Option<String>> =
+            ENVIRONMENTS.iter().map(|e| e.map(str::to_string)).collect();
+        let labels = myxterm_sessions::env_labels::installed();
+        choices.extend(labels.labels().iter().map(|l| Some(l.name.clone())));
+        if let Some(cur) = self.env.as_deref()
+            && !choices.iter().flatten().any(|c| same_env(c, cur))
+        {
+            choices.push(Some(cur.to_string()));
+        }
         let mut envs = div()
             .flex()
+            .flex_wrap()
             .p(px(2.0))
             .gap(px(2.0))
             .rounded(px(size::R_LG))
@@ -1605,9 +1630,14 @@ impl SessionEditor {
             } else {
                 color::APP
             }));
-        for env in ENVIRONMENTS {
-            let on = self.env.as_deref() == env;
+        for (i, env) in choices.into_iter().enumerate() {
+            let on = match (self.env.as_deref(), env.as_deref()) {
+                (None, None) => true,
+                (Some(a), Some(b)) => same_env(a, b),
+                _ => false,
+            };
             let col = env
+                .as_deref()
                 .and_then(|e| crate::workspace::env_style(Some(e)))
                 .map(|(col, _)| col);
             let text_col = match col {
@@ -1615,9 +1645,11 @@ impl SessionEditor {
                 Some(cl) => cl,
                 None => color::TEXT,
             };
-            let label = env.map_or_else(|| "None".to_string(), crate::workspace::env_label);
+            let label = env
+                .as_deref()
+                .map_or_else(|| "None".to_string(), crate::workspace::env_label);
             envs = envs.child(
-                crate::workspace::focusable(div().id(env.unwrap_or("none")))
+                crate::workspace::focusable(div().id(("env-chip", i)))
                     .h(px(24.0))
                     .px(px(10.0))
                     .flex()
@@ -1638,7 +1670,7 @@ impl SessionEditor {
                             .hover(|s| s.text_color(c(color::TEXT))),
                     })
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.env = env.map(str::to_string);
+                        this.env = env.clone();
                         cx.notify();
                     }))
                     .child(label),
@@ -3383,6 +3415,15 @@ fn vnc_remember_note() -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_tags_other_spellings_are_the_same_chip() {
+        assert!(super::same_env("prod", " PRODUCTION "));
+        assert!(super::same_env("Staging", "stg"));
+        assert!(super::same_env("Acme DR", " acme dr"));
+        assert!(!super::same_env("prod", "Acme DR"));
+        assert!(!super::same_env("lab", "staging"));
+    }
+
     use super::*;
 
     #[test]

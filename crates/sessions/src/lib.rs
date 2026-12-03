@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 pub mod demo;
+pub mod env_labels;
 pub mod mobaxterm;
 pub mod putty;
 pub mod securecrt;
@@ -645,12 +646,15 @@ pub struct Entry {
     pub origin: Origin,
 }
 
-/// Whether an environment tag means production: `prod` or `production`, any case, surrounding spaces ignored. The one
-/// PROD test for every gate (open-all, reconnect, restore, close sheets) and every plate, so what the user sees and
-/// what the app enforces can never disagree (WORKSPACES_R1 M1).
+/// Whether an environment tag means production: `prod` or `production`, any case, surrounding spaces ignored, or a
+/// custom label marked production-like ([`env_labels`], installed by the app). The one PROD test for every gate
+/// (open-all, reconnect, restore, close sheets, paste guard) and every plate, so what the user sees and what the app
+/// enforces can never disagree (WORKSPACES_R1 M1).
 pub fn is_prod_env(env: &str) -> bool {
     let e = env.trim();
-    e.eq_ignore_ascii_case("prod") || e.eq_ignore_ascii_case("production")
+    e.eq_ignore_ascii_case("prod")
+        || e.eq_ignore_ascii_case("production")
+        || env_labels::installed_production_like(e)
 }
 
 /// [`is_prod_env`] for an optional tag (`None` = unclassified, never PROD).
