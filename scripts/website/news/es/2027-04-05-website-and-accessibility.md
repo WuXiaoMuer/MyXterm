@@ -7,7 +7,7 @@ image: assets/crops/hosts-theme-high-contrast.png
 image_alt: Tarjetas de hosts en el tema de alto contraste con etiquetas de entorno.
 image_full: assets/shots1120/hosts-high-contrast.png
 image_caption: Tarjetas de hosts en el tema High contrast. Datos de demostración ficticios.
-source: fd2ac5ffeb20
+source: e8a93d3157e4
 ---
 
 Este sitio se publicó el 28 de noviembre de 2026 ([b10c857](https://github.com/adramelech/MyXterm/commit/b10c857)). Sigue las mismas reglas que la aplicación: nada oculto y nada afirmado que no esté en el repositorio.
@@ -18,7 +18,7 @@ El sitio es HTML y CSS sencillos, servido por Cloudflare Pages, con unos pocos s
 
 Unas pocas reglas lo mantienen honesto ([680e9db](https://github.com/adramelech/MyXterm/commit/680e9db)):
 
-- Una sola frase describe el estado de las versiones en todas partes: todavía no hay ninguna versión firmada. Las compilaciones preliminares se etiquetan como versiones preliminares sin firmar, nunca como descargas de una versión.
+- Una sola frase describe el estado de las versiones en todas partes. El 28 de noviembre era «todavía no hay ninguna versión firmada»; desde el 3 de diciembre nombra la primera versión candidata y dice qué compilaciones están firmadas. Las versiones preliminares se etiquetan como compilaciones de prueba, nunca como descargas de una versión.
 - Las tablas de funciones salen de `docs/features.toml`, y el registro de cambios de `CHANGELOG.md`.
 - Las páginas llevan una línea fechada de «última actualización».
 - El registro de desarrollo se genera a partir del historial de git, con un enlace a cada commit.

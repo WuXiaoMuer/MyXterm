@@ -1,16 +1,29 @@
 ---
-title: RDP und VNC: der System-Client und der neue Modus im Tab
+title: RDP und VNC: standardmäßig ein eingebauter RDP-Tab, auf Wunsch der System-Client
 slug: rdp-and-vnc
 publish: 2027-03-15
-summary: RDP- und VNC-Sessions öffnen im Client Ihres Systems, ohne Passwortübergabe. RDP geht auch in einem MyXterm-Tab: experimentell und standardmäßig aus.
-source: b12888da9dde
+summary: RDP-Sessions öffnen standardmäßig in einem eingebauten MyXterm-Tab, mit Zwischenablage und Zertifikats-Pinning. VNC und auf Wunsch RDP öffnen im System-Client.
+source: 48e5c561b919
 ---
 
-Wer Server verwaltet, verwaltet selten nur Linux. MyXterm speichert RDP- und VNC-Sessions neben SSH-Sessions und kann sie seit dem 27. November 2026 öffnen ([5c7f4b9](https://github.com/adramelech/MyXterm/commit/5c7f4b9)). Standardmäßig öffnen sie im Client Ihres Systems. Seit dem 28. November 2026 kann eine RDP-Session als experimentelle Option auch in einem MyXterm-Tab öffnen. Dieser Beitrag behandelt beides.
+Wer Server verwaltet, verwaltet selten nur Linux. MyXterm speichert RDP- und VNC-Sessions neben SSH-Sessions. Seit dem 2. Dezember 2026 öffnet eine RDP-Session standardmäßig **in einem MyXterm-Tab**, ein Mac braucht also keine App von Microsoft ([#93](https://github.com/adramelech/MyXterm/pull/93)). Der Client Ihres Systems ist nur eine Einstellung entfernt. Dieser Beitrag beschreibt den Stand bei RC1 am 3. Dezember 2026 sowie die Korrekturen, die danach folgten.
 
-## Die Vorgabe: der Client Ihres Systems
+## RDP im Tab, die Vorgabe
 
-RDP und VNC sind Kacheln im Session-Editor: Host, Port, ein RDP-Benutzername, Vollbild und Vertrauen bei der ersten Verbindung für FreeRDP. Sie haben eigene Symbole in der Seitenleiste, auf den Karten der Seite Hosts und in der Palette. Das Öffnen startet den Client der Plattform:
+Der Tab zeigt den Remote-Desktop mit demselben Identitätsstreifen und denselben Tastaturregeln wie ein SSH-Bereich ([erster Beitrag](/news/rdp-in-a-tab)).
+
+- Das Protokoll übernimmt [IronRDP](https://github.com/Devolutions/IronRDP) in einem eigenen Hilfsprozess pro Tab, ein fehlerhafter Server kostet also nur einen Tab.
+- MyXterm prüft das Zertifikat des Servers selbst. Bei der ersten Verbindung sehen Sie es mit seinem SHA-256-Fingerprint, bevor irgendetwas gesendet wird; danach ist es festgeschrieben, und ein geändertes Zertifikat führt zum harten Abbruch.
+- Windows meldet sich mit der Authentifizierung auf Netzwerkebene (NLA) an. Server ohne NLA wie xrdp funktionieren ebenfalls: Beim ersten Mal fragt eine Karte nach, bevor ein Passwort nur durch TLS geschützt gesendet wird. Die alte Standard RDP Security wird nie angeboten ([#28](https://github.com/adramelech/MyXterm/pull/28)).
+- Die Grafik-Pipeline, die neuere Windows- und GNOME-Server nutzen, wird unterstützt, mit Rückfall auf die ältere Bitmap-Grafik. H.264 ist nicht eingebaut.
+- Text und Dateien gehen in beide Richtungen über die Zwischenablage ([#74](https://github.com/adramelech/MyXterm/pull/74)); seit RC1 zeigen große Dateien ihren Fortschritt oder sagen, warum sie fehlgeschlagen sind ([#103](https://github.com/adramelech/MyXterm/pull/103)).
+- Zwei Sessions zum selben Host auf verschiedenen Ports bekommen getrennte Tabs ([#100](https://github.com/adramelech/MyXterm/pull/100)). Nach RC1 wird der Desktop außerdem nach einer Größenänderung neu gezeichnet ([#97](https://github.com/adramelech/MyXterm/pull/97)), und Benutzernamen mit Leerzeichen funktionieren ([#117](https://github.com/adramelech/MyXterm/pull/117)).
+
+Von Hand getestet von macOS aus gegen Windows Server 2022 und in der CI gegen xrdp, einschließlich Größenänderungen. Noch nicht da: Laufwerks- und Druckerfreigabe, Audio, mehrere Monitore, RD Gateway und automatisches Wiederverbinden.
+
+## Der System-Client, wenn Sie ihn wählen
+
+**Settings → Remote desktop → RDP client** wechselt zwischen Built-in und System app, und jede Session hat ihre eigene Auswahl **Open in**. Eine Session durch einen SSH-Tunnel nutzt immer den System-Client, weil der Tab noch keinen Tunnel nutzen kann. VNC öffnet immer im Viewer des Systems; eingebautes VNC gibt es noch nicht.
 
 | | RDP | VNC |
 |---|---|---|
@@ -18,22 +31,8 @@ RDP und VNC sind Kacheln im Session-Editor: Host, Port, ein RDP-Benutzername, Vo
 | Windows | `mstsc.exe` | TigerVNC, RealVNC, TightVNC oder UltraVNC |
 | Linux | Remmina oder FreeRDP | `vncviewer` oder Remmina |
 
-Ein Banner sagt, welcher Client geöffnet wurde, oder genau, warum keiner öffnen konnte und was zu installieren ist.
+Ist die System-App gewählt, aber keine installiert, öffnet eine direkte RDP-Session stattdessen im Tab, mit einem Hinweis.
 
-**An den Client wird nie ein Passwort geschrieben oder übergeben.** Die `.rdp`-Datei enthält nur Adresse, Benutzername und Bildschirmmodus. Sie liegt in einem privaten Ordner (0700, die Datei 0600) und wird nach dem Start gelöscht. Jeder Start bekommt einen eigenen Ordner, und die Datei ist nach der Session benannt, sodass der Titel des Remote-Fensters den Namen der Session zeigt ([86c81bb](https://github.com/adramelech/MyXterm/commit/86c81bb)). Produktiv-Sessions brauchen ein zweites Öffnen.
+**An den Client wird nie ein Passwort geschrieben oder übergeben.** Die `.rdp`-Datei enthält nur Adresse, Benutzername und Bildschirmmodus. Sie liegt in einem privaten Ordner (0700, die Datei 0600) und wird nach dem Start gelöscht ([86c81bb](https://github.com/adramelech/MyXterm/commit/86c81bb)). Produktiv-Sessions brauchen ein zweites Öffnen. Die Starts unter Windows und Linux sind durch Unit-Tests der erzeugten Argumente abgedeckt, aber noch nicht auf echten Maschinen geprüft.
 
-Eine optionale Einstellung „via SSH“ startet über eine gespeicherte SSH-Session eine lokale Weiterleitung mit der Tunnel-Engine und richtet den Client auf `127.0.0.1` aus.
-
-Auf dem Entwicklungs-Mac starteten Bildschirmfreigabe und Windows App mit den richtigen Adressen, und die `.rdp`-Datei war 22 Sekunden nach dem Start verschwunden. Stand 28. November 2026 sind die Starts unter Windows und Linux und der vollständige Weg „via SSH“ nur durch Unit-Tests der erzeugten Argumente abgedeckt, nicht auf echten Maschinen geprüft.
-
-## Neu: RDP in einem MyXterm-Tab (experimentell)
-
-Der [Modus im Tab](/news/rdp-in-a-tab) zeigt den Windows-Desktop in einem eigenen Tab, mit demselben Identitätsstreifen und denselben Tastaturregeln wie ein SSH-Bereich. Standardmäßig ist er aus: Schalten Sie ihn unter **Settings → Remote desktop → „Open RDP sessions in a tab“** ein oder pro Session mit **„Open in: MyXterm tab“**. VNC öffnet weiterhin im System-Client.
-
-- Das Protokoll übernimmt [IronRDP](https://github.com/Devolutions/IronRDP) in einem eigenen Hilfsprozess pro Tab, ein fehlerhafter Server kostet also einen Tab.
-- MyXterm prüft das Zertifikat des Servers selbst. Bei der ersten Verbindung sehen Sie es mit seinem SHA-256-Fingerprint, bevor irgendetwas gesendet wird; danach ist es festgeschrieben, und ein geändertes Zertifikat führt zum harten Abbruch.
-- Das Passwort wird erst gelesen, nachdem das Zertifikat akzeptiert wurde, und nur innerhalb der Authentifizierung auf Netzwerkebene (NLA), die standardmäßig Pflicht ist.
-- Getestet in der CI gegen xrdp und von Hand von macOS zu Windows Server 2022 am 28. November 2026; zwei dabei gefundene Tastaturfehler werden behoben. Noch nicht getestet: der Tab auf Windows- und Linux-Desktops.
-- Noch nicht da: Zwischenablage, Laufwerks- und Druckerfreigabe, Audio, mehrere Monitore, RD Gateway, automatisches Wiederverbinden und der Tab durch einen SSH-Tunnel (eine getunnelte Session öffnet im System-Client).
-
-Für alles, was der Tab noch nicht kann, bleibt der System-Client einen Klick entfernt.
+Schreiben Sie uns in [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions), was mit Ihren Servern funktioniert.

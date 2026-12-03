@@ -7,7 +7,7 @@ image: assets/crops/hosts-theme-high-contrast.png
 image_alt: Cartões de hosts no tema de alto contraste com marcas de ambiente.
 image_full: assets/shots1120/hosts-high-contrast.png
 image_caption: Cartões de hosts no tema High contrast. Dados de demonstração sintéticos.
-source: fd2ac5ffeb20
+source: e8a93d3157e4
 ---
 
 Este site entrou no ar em 28 de novembro de 2026 ([b10c857](https://github.com/adramelech/MyXterm/commit/b10c857)). Ele segue as regras do app: nada escondido, nada afirmado que não esteja no repositório.
@@ -18,7 +18,7 @@ O site é HTML e CSS simples no Cloudflare Pages, com alguns scripts pequenos no
 
 Algumas regras mantêm o site honesto ([680e9db](https://github.com/adramelech/MyXterm/commit/680e9db)):
 
-- Uma única frase descreve o estado dos releases em todo lugar: ainda não há release assinado. Os builds de prévia são identificados como prévias não assinadas, nunca como downloads de um release.
+- Uma única frase descreve o estado dos releases em todo lugar. Em 28 de novembro ela era "ainda não há release assinado"; desde 3 de dezembro ela cita o primeiro release candidate e diz quais builds são assinados. Os builds de prévia são identificados como builds de teste, nunca como downloads de um release.
 - As tabelas de recursos vêm do `docs/features.toml`, e o changelog do `CHANGELOG.md`.
 - As páginas trazem uma linha "Última atualização" com data.
 - O registro de desenvolvimento é gerado a partir do histórico do git, com link para cada commit.

@@ -36,21 +36,28 @@ flow control (BUG-010, #80); the owner's update signing public keys, so builds f
 notices (UPD-001, #94); application-wide threat model (#92); release checks (#84). Landed 2026-12-03: copy on select (TERM-124,
 #95); OS secret-store calls off the UI thread (BUG-019, #99); PROD dialogs by keyboard (BUG-022, #104); Linux
 portable packages start again (BUG-018, #107); new app icon (#96, #108); Developer ID signing and notarization (#98), checked on build 0bbbf8d
-(spctl: Notarized Developer ID, ticket stapled to app and .dmg).
+(spctl: Notarized Developer ID, ticket stapled to app and .dmg). **v0.1.0-rc.1 published 2026-12-03** (tag 98805c1; Mac
+signed and notarized, Windows/Linux unsigned, signed latest.json, Homebrew cask adramelech/tap/myxterm@rc). Landed after
+RC1 on 2026-12-03 (preview builds; in RC2, which is a draft): custom environment labels with a production-like flag
+(#105); change/forget stored passwords and Remember after a mistyped password (BUG-020, #101 via #116); PROD paste
+guard on any line break (BUG-021, #102); RDP redraw after a resize (BUG-014, #97), large RDP clipboard files (BUG-016,
+#103), RDP user names with spaces (BUG-028, #117); Shift+F10, Option as Meta, one-host palette Enter, Window-menu tab
+moves, plain-link card, idle-shell close (BUG-023, #106); Trail icon in About (#110).
 
 **In review:** damage-tracked rendering (TERM-002, #72); resizable splits (#4).
 
 **From user feedback (Discussions #86-#90, #66; state on 2026-12-03):** fixed: copy on select (#90, PR #95); saved RDP sessions open in the
-built-in RDP tab by default, so Microsoft's app is not needed on a Mac (Discussion #89, PR #93). Fixed: Dock icon on the newest macOS (#88, PRs #96, #108). In progress:
-change or forget a stored password (#87); custom environment labels with a production-like flag (#86). Git
+built-in RDP tab by default, so Microsoft's app is not needed on a Mac (Discussion #89, PR #93). Fixed: Dock icon on the newest macOS (#88, PRs #96, #108). Fixed after
+RC1: change or forget a stored password (#87, PR #101); custom environment labels with a production-like flag (#86, PR #105). Git
 integration (#66) comes with the plugin system (PLUG-001); Git works in a terminal tab today.
 
-**Found in independent manual testing of the first release-candidate build (fix before RC1):** fixed: a
-credential-save freeze on macOS (#99); portable Linux packages crashing on start (#107); PROD dialogs by keyboard
-(#104). In progress: Remember password; a PROD paste-guard gap; RDP redraw after a resize.
+**Found in independent manual testing of the build before RC1:** fixed in RC1: a credential-save freeze on macOS
+(#99); portable Linux packages crashing on start (#107); PROD dialogs by keyboard (#104). Fixed after RC1 (RC2):
+Remember password (#101); a PROD paste-guard gap (#102); RDP redraw after a resize (#97).
 
-**Planned (rough dates; dates may move):** December 2026: RC1 after the remaining fixes (#84 and #96 are merged). December 2026 or
-January 2027: RC2, to test signed in-app update notifications (keys built in by #94). With RC1: first Microsoft Store submission and a Homebrew cask (adramelech/tap/myxterm@rc); no Mac App
+**Planned (rough dates; dates may move):** done 2026-12-03: RC1. December 2026: RC2 with the post-RC1 fixes, to test
+signed in-app update notifications from RC1 (keys built in by #94). With RC1: first Microsoft Store submission (not in
+the Store yet); the Homebrew cask (adramelech/tap/myxterm@rc) is live; no Mac App
 Store (the sandbox blocks shells, ssh-agent, serial ports and ~/.ssh). 2027: the plugin system (PLUG-001) with Git, an encrypted
 vault UI, a built-in VNC client (PROTO-004).
 
