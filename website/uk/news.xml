@@ -14,7 +14,7 @@
     <link rel="alternate" type="text/html" href="https://myxterm.org/uk/news/first-user-feedback-and-plans"/>
     <published>2026-12-02T00:00:00Z</published>
     <updated>2026-12-02T00:00:00Z</updated>
-    <summary>Вбудований RDP за замовчуванням і Copy on select виправлено; значок для Mac, зміна пароля й власні мітки в роботі. А ще знахідки тестів RC і план.</summary>
+    <summary>Вбудований RDP за замовчуванням, Copy on select і значок для Mac виправлено; зміна пароля й власні мітки в роботі. А ще знахідки тестів RC і план.</summary>
     <content type="html">&lt;p&gt;Попередніми збірками почали користуватися люди поза проєктом, і вони пишуть нам у &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;. 1 і 2 грудня 2026 р. надійшло шість обговорень. Дякуємо. Нижче — стан справ на 3 грудня.&lt;/p&gt;
 &lt;h2 id=&quot;про-що-просили-тестувальники&quot;&gt;Про що просили тестувальники&lt;/h2&gt;
 &lt;div class=&quot;table-wrap&quot;&gt;&lt;table&gt;
@@ -22,7 +22,7 @@
 &lt;tbody&gt;
 &lt;tr&gt;&lt;td&gt;Відкривати RDP-сесії на Mac без застосунку Microsoft (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/89&quot;&gt;#89&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;&lt;strong&gt;Виправлено&lt;/strong&gt; в &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/93&quot;&gt;#93&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;Copy on select, як у PuTTY (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/90&quot;&gt;#90&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;&lt;strong&gt;Виправлено&lt;/strong&gt; в &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/95&quot;&gt;#95&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;
-&lt;tr&gt;&lt;td&gt;Порожній значок у Dock на найновішій macOS (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/88&quot;&gt;#88&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;У роботі, на рев’ю (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/96&quot;&gt;#96&lt;/a&gt;)&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Порожній значок у Dock на найновішій macOS (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/88&quot;&gt;#88&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;&lt;strong&gt;Виправлено&lt;/strong&gt; в &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/96&quot;&gt;#96&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;Змінити або забути збережений пароль (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/87&quot;&gt;#87&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;У роботі&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;Власні мітки середовищ поруч із PROD (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/86&quot;&gt;#86&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;У роботі&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;Плагін для Git (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/66&quot;&gt;#66&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;З’явиться разом із системою плагінів, пізніше&lt;/td&gt;&lt;/tr&gt;
@@ -30,8 +30,8 @@
 &lt;/table&gt;&lt;/div&gt;
 &lt;p&gt;«Виправлено» ми пишемо лише тоді, коли pull request злито.&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;RDP.&lt;/strong&gt; Тестувальнику запропонували встановити Windows App, хоча MyXterm має власну вкладку RDP. Тепер RDP-сесії за замовчуванням відкриваються в цій вкладці. Пункт &lt;strong&gt;Settings → Remote desktop → RDP client&lt;/strong&gt; перемикає між Built-in і System app, а кожна сесія має власний вибір &lt;strong&gt;Open in&lt;/strong&gt;. Лишилися два обмеження: сесії через SSH-тунель досі потрібен системний застосунок, а VNC поки відкривається в системному переглядачі.&lt;/p&gt;
-&lt;p&gt;&lt;strong&gt;Copy on select&lt;/strong&gt; — це налаштування, типово вимкнене, з необов’язковим вставленням кнопкою миші; вставлення в PROD-сесію, як і раніше, спершу питає підтвердження. Обидва виправлення увійдуть до наступної попередньої збірки.&lt;/p&gt;
-&lt;p&gt;&lt;strong&gt;У роботі.&lt;/strong&gt; Новий значок має формат, якого очікують новіші версії macOS. На нашій macOS 26 порожнього значка не було, тож виправлення підтвердить автор обговорення. &lt;strong&gt;Change password&lt;/strong&gt; і &lt;strong&gt;Forget password&lt;/strong&gt; з’являться в редакторі сесії та у вікні Credentials. Власні мітки (DEV, QA, назва замовника) отримають колір і необов’язкову позначку «як продакшн». Поки плагінів немає, &lt;code&gt;git&lt;/code&gt;, &lt;code&gt;lazygit&lt;/code&gt; і &lt;code&gt;tig&lt;/code&gt; працюють у будь-якій вкладці.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Copy on select&lt;/strong&gt; — це налаштування, типово вимкнене, з необов’язковим вставленням кнопкою миші; вставлення в PROD-сесію, як і раніше, спершу питає підтвердження. &lt;strong&gt;Значок для Mac&lt;/strong&gt; тепер має формат, якого очікують новіші версії macOS; на нашій macOS 26 порожнього значка не було, тож виправлення підтвердить автор обговорення. Усі три виправлення увійдуть до наступної попередньої збірки.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;У роботі.&lt;/strong&gt; &lt;strong&gt;Change password&lt;/strong&gt; і &lt;strong&gt;Forget password&lt;/strong&gt; з’являться в редакторі сесії та у вікні Credentials. Власні мітки (DEV, QA, назва замовника) отримають колір і необов’язкову позначку «як продакшн». Поки плагінів немає, &lt;code&gt;git&lt;/code&gt;, &lt;code&gt;lazygit&lt;/code&gt; і &lt;code&gt;tig&lt;/code&gt; працюють у будь-якій вкладці.&lt;/p&gt;
 &lt;h2 id=&quot;що-знайшло-тестування-реліз-кандидата&quot;&gt;Що знайшло тестування реліз-кандидата&lt;/h2&gt;
 &lt;p&gt;Першу збірку реліз-кандидата незалежно перевірили вручну на macOS, Windows і Linux. Знайшлися справжні проблеми, і з ними RC1 не вийде:&lt;/p&gt;
 &lt;ul&gt;
@@ -49,7 +49,7 @@
 &lt;div class=&quot;table-wrap&quot;&gt;&lt;table&gt;
 &lt;thead&gt;&lt;tr&gt;&lt;th scope=&quot;col&quot;&gt;Коли (приблизно)&lt;/th&gt;&lt;th scope=&quot;col&quot;&gt;Що&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
 &lt;tbody&gt;
-&lt;tr&gt;&lt;td&gt;Грудень 2026&lt;/td&gt;&lt;td&gt;&lt;strong&gt;RC1&lt;/strong&gt;, після решти виправлень вище й нового значка для Mac.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Грудень 2026&lt;/td&gt;&lt;td&gt;&lt;strong&gt;RC1&lt;/strong&gt;, після решти виправлень вище.&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;Грудень 2026 або січень 2027&lt;/td&gt;&lt;td&gt;&lt;strong&gt;RC2&lt;/strong&gt;, щоб перевірити підписані сповіщення про оновлення в самому застосунку. Ключі власника для підписування оновлень уже вбудовано (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/94&quot;&gt;#94&lt;/a&gt;), тож RC1 зможе дізнатися про вихід RC2.&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;I квартал 2027&lt;/td&gt;&lt;td&gt;Microsoft Store; Homebrew для macOS.&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;2027&lt;/td&gt;&lt;td&gt;Система плагінів (а з нею й Git), екран сховища, вбудований VNC.&lt;/td&gt;&lt;/tr&gt;

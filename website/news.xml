@@ -14,7 +14,7 @@
     <link rel="alternate" type="text/html" href="https://myxterm.org/news/first-user-feedback-and-plans"/>
     <published>2026-12-02T00:00:00Z</published>
     <updated>2026-12-02T00:00:00Z</updated>
-    <summary>Built-in RDP by default and copy on select are fixed; the Mac icon, password changes and custom labels are in progress. Plus RC test findings and a plan.</summary>
+    <summary>Built-in RDP by default, copy on select and the Mac icon are fixed; password changes and custom labels are in progress. Plus RC test findings and a plan.</summary>
     <content type="html">&lt;p&gt;People outside the project have started using the preview builds, and they write to us in &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;. Six threads came in on 1 and 2 December 2026. Thank you. This is the state on 3 December.&lt;/p&gt;
 &lt;h2 id=&quot;what-testers-asked-for&quot;&gt;What testers asked for&lt;/h2&gt;
 &lt;div class=&quot;table-wrap&quot;&gt;&lt;table&gt;
@@ -22,7 +22,7 @@
 &lt;tbody&gt;
 &lt;tr&gt;&lt;td&gt;Open RDP sessions on a Mac without Microsoft&#x27;s app (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/89&quot;&gt;#89&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;&lt;strong&gt;Fixed&lt;/strong&gt; in &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/93&quot;&gt;#93&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;Copy on select, as in PuTTY (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/90&quot;&gt;#90&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;&lt;strong&gt;Fixed&lt;/strong&gt; in &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/95&quot;&gt;#95&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;
-&lt;tr&gt;&lt;td&gt;Blank Dock icon on the newest macOS (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/88&quot;&gt;#88&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;In progress, in review (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/96&quot;&gt;#96&lt;/a&gt;)&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Blank Dock icon on the newest macOS (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/88&quot;&gt;#88&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;&lt;strong&gt;Fixed&lt;/strong&gt; in &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/96&quot;&gt;#96&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;Change or forget a stored password (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/87&quot;&gt;#87&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;In progress&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;Your own environment labels next to PROD (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/86&quot;&gt;#86&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;In progress&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;A Git plugin (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/66&quot;&gt;#66&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;Comes with the plugin system, later&lt;/td&gt;&lt;/tr&gt;
@@ -30,8 +30,8 @@
 &lt;/table&gt;&lt;/div&gt;
 &lt;p&gt;We write &quot;fixed&quot; only when the pull request is merged.&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;RDP.&lt;/strong&gt; A tester was told to install Windows App, although MyXterm has its own RDP tab. Now RDP sessions open in that tab by default. &lt;strong&gt;Settings → Remote desktop → RDP client&lt;/strong&gt; switches between Built-in and System app, and each session has its own &lt;strong&gt;Open in&lt;/strong&gt; choice. Two limits remain: a session through an SSH tunnel still needs the system app, and VNC still opens in the system viewer.&lt;/p&gt;
-&lt;p&gt;&lt;strong&gt;Copy on select&lt;/strong&gt; is a setting, off by default, with optional paste on a mouse button; pasting into PROD still asks first. Both fixes go into the next preview build.&lt;/p&gt;
-&lt;p&gt;&lt;strong&gt;In progress.&lt;/strong&gt; The new icon carries the format newer macOS versions expect. We have not seen the blank icon on our macOS 26, so the reporter will confirm. &lt;strong&gt;Change password&lt;/strong&gt; and &lt;strong&gt;Forget password&lt;/strong&gt; come to the session editor and the Credentials window. Custom labels (DEV, QA, a customer name) get a colour and an optional production-like flag. Until there are plugins, &lt;code&gt;git&lt;/code&gt;, &lt;code&gt;lazygit&lt;/code&gt; and &lt;code&gt;tig&lt;/code&gt; work in any tab.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Copy on select&lt;/strong&gt; is a setting, off by default, with optional paste on a mouse button; pasting into PROD still asks first. The &lt;strong&gt;Mac icon&lt;/strong&gt; now carries the format newer macOS versions expect; we have not seen the blank icon on our macOS 26, so the reporter will confirm the fix. All three fixes go into the next preview build.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;In progress.&lt;/strong&gt; &lt;strong&gt;Change password&lt;/strong&gt; and &lt;strong&gt;Forget password&lt;/strong&gt; come to the session editor and the Credentials window. Custom labels (DEV, QA, a customer name) get a colour and an optional production-like flag. Until there are plugins, &lt;code&gt;git&lt;/code&gt;, &lt;code&gt;lazygit&lt;/code&gt; and &lt;code&gt;tig&lt;/code&gt; work in any tab.&lt;/p&gt;
 &lt;h2 id=&quot;what-the-release-candidate-test-run-found&quot;&gt;What the release-candidate test run found&lt;/h2&gt;
 &lt;p&gt;The first release-candidate build went through independent manual testing on macOS, Windows and Linux. It found real problems, and RC1 will not ship with them:&lt;/p&gt;
 &lt;ul&gt;
@@ -49,7 +49,7 @@
 &lt;div class=&quot;table-wrap&quot;&gt;&lt;table&gt;
 &lt;thead&gt;&lt;tr&gt;&lt;th scope=&quot;col&quot;&gt;When (rough)&lt;/th&gt;&lt;th scope=&quot;col&quot;&gt;What&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
 &lt;tbody&gt;
-&lt;tr&gt;&lt;td&gt;December 2026&lt;/td&gt;&lt;td&gt;&lt;strong&gt;RC1&lt;/strong&gt;, after the remaining fixes above and the new Mac icon.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;December 2026&lt;/td&gt;&lt;td&gt;&lt;strong&gt;RC1&lt;/strong&gt;, after the remaining fixes above.&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;December 2026 or January 2027&lt;/td&gt;&lt;td&gt;&lt;strong&gt;RC2&lt;/strong&gt;, to test signed update notifications inside the app. The owner&#x27;s update signing keys are now built in (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/94&quot;&gt;#94&lt;/a&gt;), so RC1 can be told that RC2 exists.&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;Q1 2027&lt;/td&gt;&lt;td&gt;The Microsoft Store; Homebrew for macOS.&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;2027&lt;/td&gt;&lt;td&gt;The plugin system (and Git with it), a vault screen, built-in VNC.&lt;/td&gt;&lt;/tr&gt;

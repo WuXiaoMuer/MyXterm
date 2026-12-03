@@ -34,13 +34,13 @@ pipeline and GNOME servers (PROTO-003, #28) and copy and paste of text and files
 flow control (BUG-010, #80); the owner's update signing public keys, so builds from rc.1 on can receive signed update
 notices (UPD-001, #94); application-wide threat model (#92); release checks (#84). Landed 2026-12-03: copy on select (TERM-124,
 #95); OS secret-store calls off the UI thread (BUG-019, #99); PROD dialogs by keyboard (BUG-022, #104); Linux
-portable packages start again (BUG-018, #107); CI steps for Developer ID signing and notarization (#98, no signed build
+portable packages start again (BUG-018, #107); new app icon (#96, #108); CI steps for Developer ID signing and notarization (#98, no signed build
 checked yet).
 
-**In review:** new app icon (#96); damage-tracked rendering (TERM-002, #72); resizable splits (#4).
+**In review:** damage-tracked rendering (TERM-002, #72); resizable splits (#4).
 
 **From user feedback (Discussions #86-#90, #66; state on 2026-12-03):** fixed: copy on select (#90, PR #95); saved RDP sessions open in the
-built-in RDP tab by default, so Microsoft's app is not needed on a Mac (Discussion #89, PR #93). In progress: Dock icon on the newest macOS (#88, PR #96 in review);
+built-in RDP tab by default, so Microsoft's app is not needed on a Mac (Discussion #89, PR #93). Fixed: Dock icon on the newest macOS (#88, PRs #96, #108). In progress:
 change or forget a stored password (#87); custom environment labels with a production-like flag (#86). Git
 integration (#66) comes with the plugin system (PLUG-001); Git works in a terminal tab today.
 
@@ -48,7 +48,7 @@ integration (#66) comes with the plugin system (PLUG-001); Git works in a termin
 credential-save freeze on macOS (#99); portable Linux packages crashing on start (#107); PROD dialogs by keyboard
 (#104). In progress: Remember password; a PROD paste-guard gap; RDP redraw after a resize.
 
-**Planned (rough dates; dates may move):** December 2026: RC1 after those fixes, #96 and #84. December 2026 or
+**Planned (rough dates; dates may move):** December 2026: RC1 after the remaining fixes (#84 and #96 are merged). December 2026 or
 January 2027: RC2, to test signed in-app update notifications (keys built in by #94). Next build (CI steps merged in #98, no signed build checked yet): Mac downloads
 signed with Developer ID and notarized (no Mac App Store: the sandbox blocks shells, ssh-agent, serial ports and
 ~/.ssh). Q1 2027: the Microsoft Store listing, Homebrew for macOS. 2027: the plugin system (PLUG-001) with Git, an encrypted
