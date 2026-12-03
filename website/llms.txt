@@ -43,6 +43,7 @@ Language: these files are in English and cover the English pages only. Translate
 ## Articles (engineering blog)
 
 - [Articles: engineering notes from building MyXterm](https://myxterm.org/articles/): Engineering notes from building MyXterm, a free SSH client and connection manager: bugs we hunted down, how we test, design decisions.
+- [Why our SSH engine cut off servers that did nothing wrong](https://myxterm.org/articles/ssh-flow-control): Our SSH engine closed channels on honest fast servers: russh re-opened the window on arrival. The patch, its supply-chain cost, the tests and the numbers.
 - [Is MyXterm safe to install? Signed and notarized on macOS, Microsoft Store on Windows](https://myxterm.org/articles/is-myxterm-safe-to-install): How MyXterm is signed and notarized on macOS, why SmartScreen warns on Windows, the Store and Homebrew with RC1, and how to check a download yourself.
 - [Free SSH connection manager: what to look for, and 12 tools compared](https://myxterm.org/articles/free-ssh-connection-manager): What to look for in a free SSH connection manager, and an honest table of 12 tools: price, platforms, open source, SFTP, RDP/VNC, sync and accounts.
 - [Terminals and SSH clients in late 2026: who is good at what](https://myxterm.org/articles/terminals-and-ssh-clients-2026): Fast GPU terminals, SSH clients, all-in-one workstations and AI terminals in late 2026: strengths, weak spots, the key events, and where MyXterm fits.

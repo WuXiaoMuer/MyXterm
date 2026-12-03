@@ -5,7 +5,7 @@
   <id>tag:myxterm.org,2026:devlog</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/news"/>
-  <updated>2026-12-03T00:00:00Z</updated>
+  <updated>2026-12-03T07:35:40Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
@@ -335,11 +335,18 @@
   <!-- news:end -->
   <!-- devlog:begin (days, written by scripts/website/devlog.py) -->
   <entry>
+    <title>MyXterm devlog, 2026-12-03</title>
+    <id>tag:myxterm.org,2026-12-03:devlog</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news#d-2026-12-03"/>
+    <updated>2026-12-03T07:35:40Z</updated>
+    <summary>10 commits landed on 2026-12-03. (10 commits)</summary>
+  </entry>
+  <entry>
     <title>MyXterm devlog, 2026-12-02</title>
     <id>tag:myxterm.org,2026-12-02:devlog</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/news#d-2026-12-02"/>
-    <updated>2026-12-02T20:40:03Z</updated>
-    <summary>RDP in a tab with TLS without NLA, a graphics pipeline and copy and paste of text and files; named workspaces whose tabs connect only when you ask; settings and session files that survive a crash in the middle of a save; crash reports that stay on your computer; fixes for the scrollback view and for find after a resize; fuzz tests for the terminal and ZMODEM parsers, now on every CI run; SSH flow control, so fast output can&#x27;t flood a tab; the keys that sign update notices; a threat model for the whole application; Linux packages that build again; and two new articles on the website. (37 commits)</summary>
+    <updated>2026-12-02T21:58:40Z</updated>
+    <summary>RDP in a tab with TLS without NLA, a graphics pipeline and copy and paste of text and files; named workspaces whose tabs connect only when you ask; settings and session files that survive a crash in the middle of a save; crash reports that stay on your computer; fixes for the scrollback view and for find after a resize; fuzz tests for the terminal and ZMODEM parsers, now on every CI run; SSH flow control, so fast output can&#x27;t flood a tab; the keys that sign update notices; a threat model for the whole application; Linux packages that build again; and two new articles on the website. (51 commits)</summary>
   </entry>
   <entry>
     <title>MyXterm devlog, 2026-12-01</title>
