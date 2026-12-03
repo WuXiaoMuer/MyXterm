@@ -290,7 +290,7 @@ jobs:
         env:
           RUSTFLAGS: ""   # third-party tools: their warnings are not ours to deny
         run: |
-          sudo apt-get install -y -qq --no-install-recommends desktop-file-utils appstream tango-icon-theme
+          sudo apt-get install -y -qq --no-install-recommends desktop-file-utils appstream
           cargo install --locked --version "$CARGO_DEB_VERSION" cargo-deb
           cargo install --locked --version "$CARGO_GENERATE_RPM_VERSION" cargo-generate-rpm
           cargo deb --version
@@ -310,6 +310,7 @@ jobs:
           echo "--- dpkg-deb -I"; dpkg-deb -I "$deb"
           echo "--- dpkg-deb -c"; dpkg-deb -c "$deb"
           if dpkg-deb -c "$deb" | grep -q 'MyXterm.portable'; then echo "::error::the .deb must not carry the portable marker"; exit 1; fi
+          if ! dpkg-deb -c "$deb" | grep -q 'hicolor/256x256/apps/org.myxterm.MyXterm.png'; then echo "::error::the .deb has no app icon"; exit 1; fi
           if ! dpkg-deb -c "$deb" | grep -q '\./usr/bin/myxterm-rdp-engine$'; then echo "::error::the .deb must carry the RDP helper"; exit 1; fi
           echo "PKG_DEB=$deb" >> "$GITHUB_ENV"
       - name: .rpm (unsigned)
@@ -320,6 +321,7 @@ jobs:
           echo "--- rpm -qip"; rpm -qip "$rpm"
           echo "--- rpm -qlp"; rpm -qlp "$rpm"
           if rpm -qlp "$rpm" | grep -q 'MyXterm.portable'; then echo "::error::the .rpm must not carry the portable marker"; exit 1; fi
+          if ! rpm -qlp "$rpm" | grep -q 'hicolor/256x256/apps/org.myxterm.MyXterm.png'; then echo "::error::the .rpm has no app icon"; exit 1; fi
           if ! rpm -qlp "$rpm" | grep -qx '/usr/bin/myxterm-rdp-engine'; then echo "::error::the .rpm must carry the RDP helper"; exit 1; fi
           echo "--- rpm -qp --requires"; rpm -qp --requires "$rpm"
           echo "PKG_RPM=$rpm" >> "$GITHUB_ENV"
@@ -336,13 +338,6 @@ jobs:
           echo "${APPIMAGE_RUNTIME_SHA256}  $tools/runtime-x86_64" | sha256sum -c -
           chmod +x "$tools/appimagetool"
 
-          # No MyXterm logo yet (owner decision pending, docs/design/logo/): the AppImage format requires an icon file,
-          # so it carries Tango's generic "utilities-terminal" icon (Tango icons are public domain), the same theme icon
-          # the desktop file names.
-          icon=$(find /usr/share/icons/Tango -path '*scalable*' -name 'utilities-terminal.svg' | head -n1)
-          test -n "$icon"
-          echo "icon: $icon"; grep -i -m3 "public domain" /usr/share/doc/tango-icon-theme/copyright
-
           appdir="$RUNNER_TEMP/MyXterm.AppDir"
           install -Dm755 target/release/myxterm "$appdir/usr/bin/myxterm"
           install -Dm755 target/release/myxterm-rdp-engine "$appdir/usr/bin/myxterm-rdp-engine"
@@ -355,8 +350,13 @@ jobs:
           install -Dm644 packaging/linux/org.myxterm.MyXterm.metainfo.xml "$appdir/usr/share/metainfo/org.myxterm.MyXterm.metainfo.xml"
           install -Dm644 -t "$appdir/usr/share/doc/myxterm" LICENSE NOTICE THIRD_PARTY_LICENSES.md
           cp packaging/linux/org.myxterm.MyXterm.desktop "$appdir/"
-          install -Dm644 "$icon" "$appdir/utilities-terminal.svg"
-          cp "$appdir/utilities-terminal.svg" "$appdir/.DirIcon"
+          # The app icon (docs/design/APP_ICON.md): hicolor sizes for the desktop, and at the AppDir root under the
+          # name the desktop file's Icon= gives, plus .DirIcon, which the AppImage format requires.
+          for n in 16 32 64 256 512; do
+            install -Dm644 "packaging/icon/png/tile-$n.png" "$appdir/usr/share/icons/hicolor/${n}x${n}/apps/org.myxterm.MyXterm.png"
+          done
+          install -Dm644 packaging/icon/png/tile-256.png "$appdir/org.myxterm.MyXterm.png"
+          cp "$appdir/org.myxterm.MyXterm.png" "$appdir/.DirIcon"
           ln -s usr/bin/myxterm "$appdir/AppRun"
           find "$appdir" | sort
           if find "$appdir" -iname 'MyXterm.portable' | grep -q .; then echo "::error::the AppImage must not carry the portable marker"; exit 1; fi

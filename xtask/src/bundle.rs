@@ -7,6 +7,9 @@ use std::path::Path;
 use std::process::Command;
 
 const BUNDLE_ID: &str = "org.myxterm.MyXterm";
+/// Where the app icon lives in the repo, and the files copied into `Contents/Resources`.
+const ICON_DIR: &str = "packaging/icon/macos";
+const ICON_FILES: [&str; 2] = ["AppIcon.icns", "Assets.car"];
 
 pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
     let version = workspace_version(root)?;
@@ -44,6 +47,13 @@ pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
         macos.join("myxterm-rdp-engine"),
     )
     .map_err(|e| format!("copy RDP engine: {e}"))?;
+    // The app icon (docs/design/APP_ICON.md): macOS 26 draws the layered icon from Assets.car (CFBundleIconName);
+    // older systems read AppIcon.icns (CFBundleIconFile). With only the .icns, macOS 26 puts it on a grey plate at
+    // 16 and 32 px, so both are required.
+    for icon in ICON_FILES {
+        std::fs::copy(root.join(ICON_DIR).join(icon), resources.join(icon))
+            .map_err(|e| format!("copy {ICON_DIR}/{icon}: {e}"))?;
+    }
     for doc in ["LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md"] {
         let _ = std::fs::copy(root.join(doc), resources.join(doc));
     }
@@ -157,6 +167,8 @@ fn info_plist(version: &str, commit: &str) -> String {
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>{short}</string>
   <key>CFBundleVersion</key><string>{build}</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleIconName</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>
@@ -166,4 +178,27 @@ fn info_plist(version: &str, commit: &str) -> String {
 </plist>
 "#
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_plist_names_the_icon_for_both_old_and_new_macos() {
+        let plist = info_plist("1.2.3-beta.1", "abc1234");
+        assert!(plist.contains("<key>CFBundleIconFile</key><string>AppIcon</string>"));
+        assert!(plist.contains("<key>CFBundleIconName</key><string>AppIcon</string>"));
+        assert!(plist.contains("<key>CFBundleShortVersionString</key><string>1.2.3</string>"));
+    }
+
+    #[test]
+    fn the_icon_files_the_bundle_copies_are_in_the_repo() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        for icon in ICON_FILES {
+            let path = root.join(ICON_DIR).join(icon);
+            let len = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+            assert!(len > 0, "{} is missing or empty", path.display());
+        }
+    }
 }
