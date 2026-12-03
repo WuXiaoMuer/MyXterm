@@ -130,13 +130,15 @@ class NewsBuild(unittest.TestCase):
                 "production-safety.html",
                 "rdp-clipboard-and-linux-packages.html",
                 "rdp-in-a-tab.html",
+                "release-candidate-1.html",
+                "since-rc1-labels-and-password-changes.html",
                 "ssh-proxies-run-on-many-hosts-and-scp.html",
                 "tab-menu-terminal-links-and-zmodem.html",
                 "x11-forwarding-and-ssh-keys.html",
             ],
         )
         index = (self.site / "news.html").read_text(encoding="utf-8")
-        self.assertEqual(index.count('<li><article><h3><a href="/news/'), 9)
+        self.assertEqual(index.count('<li><article><h3><a href="/news/'), 11)
         self.assertLess(index.index("/news/production-safety"), index.index("/news/hosts-page-and-sessions-tree"))
         self.assertIn("Full development log", index)
         feed = ET.parse(self.site / "news.xml").getroot()
@@ -144,6 +146,8 @@ class NewsBuild(unittest.TestCase):
         ids = [e.find("a:id", ns).text for e in feed.findall("a:entry", ns)]
         self.assertEqual([i for i in ids if ":news/" in i],
                          ["tag:myxterm.org,2026-12-07:news/production-safety",
+                          "tag:myxterm.org,2026-12-03:news/since-rc1-labels-and-password-changes",
+                          "tag:myxterm.org,2026-12-03:news/release-candidate-1",
                           "tag:myxterm.org,2026-12-03:news/mac-signed-and-notarized",
                           "tag:myxterm.org,2026-12-02:news/first-user-feedback-and-plans",
                           "tag:myxterm.org,2026-12-01:news/tab-menu-terminal-links-and-zmodem",
@@ -156,7 +160,8 @@ class NewsBuild(unittest.TestCase):
         self.assertTrue(any(i.endswith(":devlog") for i in ids), "devlog entries are kept")
         locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
                 for u in ET.parse(self.site / "sitemap.xml").getroot()]
-        posts = ["production-safety", "mac-signed-and-notarized", "first-user-feedback-and-plans", "tab-menu-terminal-links-and-zmodem", "x11-forwarding-and-ssh-keys", "hosts-page-and-sessions-tree",
+        posts = ["production-safety", "since-rc1-labels-and-password-changes", "release-candidate-1",
+                 "mac-signed-and-notarized", "first-user-feedback-and-plans", "tab-menu-terminal-links-and-zmodem", "x11-forwarding-and-ssh-keys", "hosts-page-and-sessions-tree",
                  "ssh-proxies-run-on-many-hosts-and-scp",
                  "rdp-clipboard-and-linux-packages", "rdp-in-a-tab"]
         langs = sorted(l.folder for l in news.news_languages() if l.indexable)
@@ -176,14 +181,14 @@ class NewsBuild(unittest.TestCase):
             self.assertIn(a, en)
         self.assertIn('<link rel="alternate" hreflang="de" href="https://myxterm.org/de/news/production-safety">', en)
         self.assertIn('<time datetime="2026-12-07">7 декабря 2026 г.</time>', ru)
-        self.assertIn('href="/ru/news/mac-signed-and-notarized" rel="prev"', ru)
+        self.assertIn('href="/ru/news/since-rc1-labels-and-password-changes" rel="prev"', ru)
         self.assertIn('<a class="lang-link" href="/news/production-safety" hreflang="en" lang="en">English</a>', ru)
         self.assertIn('<a class="lang-link" href="/ru/news/production-safety" hreflang="ru" lang="ru">Русский</a>', en)
         self.assertNotIn('class="en-mark"', ru)
         index = (self.site / "ru/news.html").read_text(encoding="utf-8")
-        self.assertEqual(index.count('<li><article><h3><a href="/ru/news/'), 9)
+        self.assertEqual(index.count('<li><article><h3><a href="/ru/news/'), 11)
         feed = ET.parse(self.site / "ru/news.xml").getroot()
-        self.assertEqual(len(feed.findall("a:entry", ns)), 9)
+        self.assertEqual(len(feed.findall("a:entry", ns)), 11)
         self.assertIn("/ru/news/production-safety", ET.tostring(feed, encoding="unicode"))
         check_html(self, self.site / "ru/news/production-safety.html")
         self.assertEqual(len(locs), len(set(locs)))

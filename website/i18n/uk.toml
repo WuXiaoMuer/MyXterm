@@ -533,11 +533,11 @@ fact = true
 src = "<strong>Saved sessions tree</strong> with folders, favourites, recent hosts and search, designed for 10,000+ sessions; the command palette jumps to any host by name."
 tgt = "<strong>Дерево збережених сесій</strong> з теками, обраним, нещодавніми хостами й пошуком, розраховане на 10&nbsp;000+ сесій; палітра команд переходить до будь-якого хоста за назвою."
 
-[segments.6a3c22ccae63]
+[segments.2a4fbaeeb933]
 pages = ["index"]
 fact = true
-src = "<strong>Environment tags</strong> (PROD, staging, lab) shown in words on host cards and in the identity strip, so production is never just a colour."
-tgt = "<strong>Мітки середовищ</strong> (PROD, staging, lab) показано словами на картках хостів і в смузі ідентифікації, тож продакшн ніколи не позначено лише кольором."
+src = "<strong>Environment tags</strong> (PROD, staging, lab, and in preview builds after RC1 your own labels with a production-like switch) shown in words on host cards and in the identity strip, so production is never just a colour."
+tgt = "<strong>Мітки середовищ</strong> (PROD, staging, lab, а в попередніх збірках після RC1 і ваші власні мітки з перемикачем «як продакшн») показано словами на картках хостів і в смузі ідентифікації, тож продакшн ніколи не позначено лише кольором."
 
 [segments.ef4f74593de5]
 pages = ["index"]
@@ -592,6 +592,12 @@ pages = ["index"]
 fact = true
 src = "Tab menu (rename, duplicate, disconnect, close others); drag tabs to reorder"
 tgt = "Меню вкладки (перейменувати, дублювати, від’єднатися, закрити інші); перетягуйте вкладки, щоб змінити їхній порядок"
+
+[segments.cfb25711c359]
+pages = ["index"]
+fact = true
+src = "Copy on select and paste with a mouse button, both off by default"
+tgt = "Копіювання під час виділення і вставлення кнопкою миші, обидві функції типово вимкнені"
 
 [segments.4e699f93a9bc]
 pages = ["index"]
@@ -713,6 +719,18 @@ fact = true
 src = "Named credentials in the OS keychain; optional 1Password, Bitwarden, KeePassXC CLIs"
 tgt = "Іменовані облікові дані у сховищі ключів ОС; необов’язкові CLI 1Password, Bitwarden, KeePassXC"
 
+[segments.c30c5ef71883]
+pages = ["index"]
+fact = true
+src = "Workspaces: save tabs and splits by name, reopen them as tabs that connect only when you ask"
+tgt = "Робочі простори: вкладки й розділення зберігаються під назвою і знову відкриваються як вкладки, що підключаються лише на ваш запит"
+
+[segments.caa2b21616af]
+pages = ["index"]
+fact = true
+src = "Change or forget a stored password (in preview builds since RC1; next in RC2)"
+tgt = "Змінити або забути збережений пароль (у попередніх збірках після RC1; увійде в RC2)"
+
 [segments.10553ef03e0e]
 pages = ["index", "docs/features"]
 fact = true
@@ -773,11 +791,17 @@ fact = true
 src = "Searchable settings, toasts, JetBrains Mono bundled"
 tgt = "Налаштування з пошуком, спливні сповіщення, вбудований шрифт JetBrains Mono"
 
-[segments.1db0e3cf96d0]
+[segments.8452e25595c8]
 pages = ["index"]
 fact = true
-src = "Update check that asks first; portable mode for the Windows .zip and Linux .tar.gz"
-tgt = "Перевірка оновлень, яка спершу питає дозволу; портативний режим для Windows .zip і Linux .tar.gz"
+src = "Update check that asks first, with signed update notices; portable mode for the Windows .zip and Linux .tar.gz"
+tgt = "Перевірка оновлень, яка спершу питає дозволу, з підписаними сповіщеннями про оновлення; портативний режим для Windows .zip і Linux .tar.gz"
+
+[segments.68a8dca6af5c]
+pages = ["index"]
+fact = true
+src = "Crash reports that stay on your computer; nothing is sent"
+tgt = "Звіти про збої залишаються на вашому комп’ютері; нічого не надсилається"
 
 [segments.92895584b069]
 pages = ["index"]
@@ -785,11 +809,11 @@ fact = true
 src = "Planned, not there yet"
 tgt = "Заплановано, ще не готово"
 
-[segments.73c877334c47]
+[segments.1b6cb2729c2b]
 pages = ["index"]
 fact = true
-src = "Signed Windows and Linux builds and signed update metadata (macOS builds are already signed and notarized)"
-tgt = "Підписані збірки для Windows і Linux і підписані метадані оновлень (збірки для macOS уже підписані й нотаризовані)"
+src = "Signed Windows and Linux builds (macOS builds are already signed and notarized)"
+tgt = "Підписані збірки для Windows і Linux (збірки для macOS уже підписані й нотаризовані)"
 
 [segments.2123723248d0]
 pages = ["index"]
@@ -797,11 +821,11 @@ fact = true
 src = "Hands-on checks of most features on Windows and Linux (so far a Windows build started and passed its self-check on Windows Server 2022; Linux packages are install-tested in CI only)"
 tgt = "Ручна перевірка більшості функцій на Windows і Linux (поки що збірка для Windows запустилася й пройшла самоперевірку на Windows Server 2022; встановлення пакетів для Linux перевіряється лише в CI)"
 
-[segments.b55cac6978ef]
+[segments.d3daa5d6d629]
 pages = ["index"]
 fact = true
-src = "Workspaces, snippets and macros"
-tgt = "Робочі простори, сніпети й макроси"
+src = "Snippets and macros"
+tgt = "Сніпети й макроси"
 
 [segments.00929c5e3e49]
 pages = ["index"]
@@ -815,11 +839,11 @@ fact = true
 src = '''Everything else on the <a href="/docs/roadmap">roadmap</a>'''
 tgt = '''Усе інше&nbsp;— у <a href="/docs/roadmap">дорожній карті</a>'''
 
-[segments.e9755a63306f]
+[segments.71853f38ee48]
 pages = ["index"]
 fact = true
-src = '''Progress is tracked per feature with acceptance criteria. Of 210 tracked features, 1 is implemented (portable mode), 73 are partial, 1 is in progress and 135 are planned; none is verified yet, because <q>verified</q> means its tests pass on every applicable platform. <a href="/docs/features">Full feature status</a>'''
-tgt = '''Прогрес відстежується для кожної функції з критеріями приймання. Із 210 відстежуваних функцій 1 реалізовано (портативний режим), 73 реалізовано частково, 1 у роботі, 135 заплановано; жодну ще не перевірено, бо <q>перевірена</q> означає, що її тести проходять на кожній платформі, де вона застосовна. <a href="/docs/features">Повний стан функцій</a>'''
+src = '''Progress is tracked per feature with acceptance criteria. Of 211 tracked features, 2 are implemented (portable mode, copy on select), 76 are partial, 1 is in progress and 132 are planned; none is verified yet, because <q>verified</q> means its tests pass on every applicable platform. <a href="/docs/features">Full feature status</a>'''
+tgt = '''Прогрес відстежується для кожної функції з критеріями приймання. Із 211 відстежуваних функцій 2 реалізовано (портативний режим, копіювання під час виділення), 76 реалізовано частково, 1 у роботі, 132 заплановано; жодну ще не перевірено, бо <q>перевірена</q> означає, що її тести проходять на кожній платформі, де вона застосовна. <a href="/docs/features">Повний стан функцій</a>'''
 
 [segments.2b6022240ddb]
 pages = ["index"]
@@ -2137,11 +2161,11 @@ fact = true
 src = "<strong>macOS 13 Ventura or later</strong> is what the app declares as its minimum. It has only been run on macOS 26 so far; older versions are not checked."
 tgt = "<strong>macOS 13 Ventura або новіша</strong> — мінімальна версія, яку декларує застосунок. Поки його запускали лише на macOS 26; старіші версії не перевірено."
 
-[segments.9faab9f5b2c2]
+[segments.8facc500fde6]
 pages = ["download-macos"]
 fact = true
-src = "<strong>Optional:</strong> Microsoft's Windows App (or the older Microsoft Remote Desktop) for RDP sessions; <code>mosh</code> from Homebrew or MacPorts for mosh sessions."
-tgt = "<strong>Необов’язково:</strong> Windows App від Microsoft (або старіший Microsoft Remote Desktop) для RDP-сесій; <code>mosh</code> з Homebrew або MacPorts для сесій mosh."
+src = "<strong>Optional:</strong> Microsoft's Windows App (or the older Microsoft Remote Desktop), only if you prefer it to the built-in RDP tab or connect RDP through an SSH tunnel; <code>mosh</code> from Homebrew or MacPorts for mosh sessions."
+tgt = "<strong>Необов’язково:</strong> Windows App від Microsoft (або старіший Microsoft Remote Desktop), лише якщо ви віддаєте йому перевагу перед вбудованою вкладкою RDP або підключаєтеся до RDP через SSH-тунель; <code>mosh</code> з Homebrew або MacPorts для сесій mosh."
 
 [segments.39582ec979f3]
 pages = ["download-macos"]
@@ -4594,11 +4618,17 @@ fact = true
 src = '''<strong>Landed on 2 December:</strong> RDP in a tab, now with TLS without NLA, the graphics pipeline and GNOME servers <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; saved RDP sessions open in this built-in tab by default, and the system's RDP app stays an option (<a href="https://github.com/adramelech/MyXterm/pull/93">#93</a>); named workspaces that save tabs and splits and restore them as cold tabs, which connect only when you ask <span class="st st-partial">partial</span> <span class="id">WS-001</span>; copy and paste of text and files in RDP tabs (<a href="https://github.com/adramelech/MyXterm/pull/74">#74</a>); crash reports that stay on your computer (<a href="https://github.com/adramelech/MyXterm/pull/83">#83</a>); settings and session files that survive a crash in the middle of a save (<a href="https://github.com/adramelech/MyXterm/pull/73">#73</a>); SSH flow control, so a fast remote command can't flood a tab (<a href="https://github.com/adramelech/MyXterm/pull/80">#80</a>); the keys that sign update notices, so builds from the first release candidate on can receive them (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>); an application-wide threat model (<a href="https://github.com/adramelech/MyXterm/pull/92">#92</a>) and fuzzing of the terminal and ZMODEM parsers on every CI run (<a href="https://github.com/adramelech/MyXterm/pull/91">#91</a>); release checks for third-party notices, packaging and installs (<a href="https://github.com/adramelech/MyXterm/pull/84">#84</a>)'''
 tgt = '''<strong>Додано 2&nbsp;грудня:</strong> RDP у вкладці, тепер із TLS без NLA, графічним конвеєром і серверами GNOME <span class="st st-partial">частково</span> <span class="id">PROTO-003</span>; збережені RDP-сесії типово відкриваються в цій вбудованій вкладці, а системний RDP-застосунок лишається як варіант (<a href="https://github.com/adramelech/MyXterm/pull/93">#93</a>); іменовані робочі простори, які зберігають вкладки й розділення та відновлюють їх як «холодні» вкладки, що підключаються лише на ваш запит <span class="st st-partial">частково</span> <span class="id">WS-001</span>; копіювання та вставлення тексту й файлів у вкладках RDP (<a href="https://github.com/adramelech/MyXterm/pull/74">#74</a>); звіти про збої, які лишаються на вашому комп’ютері (<a href="https://github.com/adramelech/MyXterm/pull/83">#83</a>); файли налаштувань і сесій, які переживають збій посеред збереження (<a href="https://github.com/adramelech/MyXterm/pull/73">#73</a>); керування потоком SSH, тож швидка віддалена команда не може завалити вкладку виводом (<a href="https://github.com/adramelech/MyXterm/pull/80">#80</a>); ключі, якими підписуються сповіщення про оновлення, тож збірки, починаючи з першого реліз-кандидата, можуть їх отримувати (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>); модель загроз для всього застосунку (<a href="https://github.com/adramelech/MyXterm/pull/92">#92</a>) і фазинг парсерів термінала та ZMODEM під час кожного запуску CI (<a href="https://github.com/adramelech/MyXterm/pull/91">#91</a>); перевірки перед релізом: повідомлення про сторонні компоненти, пакування й встановлення (<a href="https://github.com/adramelech/MyXterm/pull/84">#84</a>)'''
 
-[segments.d0e8ba205bd6]
+[segments.922714b9049c]
 pages = ["roadmap"]
 fact = true
-src = '''<strong>Landed on 3 December:</strong> copy on select and paste with a mouse button, both off by default (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>); saving a credential no longer freezes the window on macOS (<a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>); PROD dialogs fully usable with the keyboard (<a href="https://github.com/adramelech/MyXterm/pull/104">#104</a>); portable Linux packages that start again (<a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>); a new app icon in the format the newest macOS versions expect, also in the Linux packages (<a href="https://github.com/adramelech/MyXterm/pull/96">#96</a>, <a href="https://github.com/adramelech/MyXterm/pull/108">#108</a>); Mac builds signed with the Developer ID and notarized by Apple, checked on build 0bbbf8d (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>, <a href="/news/mac-signed-and-notarized">news</a>)'''
-tgt = '''<strong>Додано 3&nbsp;грудня:</strong> Copy on select і вставлення кнопкою миші, обидва типово вимкнені (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>); збереження облікових даних більше не завішує вікно на macOS (<a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>); діалогами PROD можна повністю користуватися з клавіатури (<a href="https://github.com/adramelech/MyXterm/pull/104">#104</a>); портативні пакети для Linux знову запускаються (<a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>); новий значок застосунку у форматі, якого очікують найновіші версії macOS, зокрема в пакетах для Linux (<a href="https://github.com/adramelech/MyXterm/pull/96">#96</a>, <a href="https://github.com/adramelech/MyXterm/pull/108">#108</a>); збірки для Mac підписано Developer ID і нотаризовано Apple, перевірено на збірці 0bbbf8d (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>, <a href="/news/mac-signed-and-notarized">новина</a>)'''
+src = '''<strong>Landed on 3 December:</strong> copy on select and paste with a mouse button, both off by default (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>); saving a credential no longer freezes the window on macOS (<a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>); PROD dialogs fully usable with the keyboard (<a href="https://github.com/adramelech/MyXterm/pull/104">#104</a>); portable Linux packages that start again (<a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>); a new app icon in the format the newest macOS versions expect, also in the Linux packages (<a href="https://github.com/adramelech/MyXterm/pull/96">#96</a>, <a href="https://github.com/adramelech/MyXterm/pull/108">#108</a>); Mac builds signed with the Developer ID and notarized by Apple, checked on build 0bbbf8d (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>, <a href="/news/mac-signed-and-notarized">news</a>); the first release candidate, v0.1.0-rc.1, published with all of the above (<a href="/news/release-candidate-1">news</a>)'''
+tgt = '''<strong>Додано 3&nbsp;грудня:</strong> Copy on select і вставлення кнопкою миші, обидва типово вимкнені (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>); збереження облікових даних більше не завішує вікно на macOS (<a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>); діалогами PROD можна повністю користуватися з клавіатури (<a href="https://github.com/adramelech/MyXterm/pull/104">#104</a>); портативні пакети для Linux знову запускаються (<a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>); новий значок застосунку у форматі, якого очікують найновіші версії macOS, зокрема в пакетах для Linux (<a href="https://github.com/adramelech/MyXterm/pull/96">#96</a>, <a href="https://github.com/adramelech/MyXterm/pull/108">#108</a>); збірки для Mac підписано Developer ID і нотаризовано Apple, перевірено на збірці 0bbbf8d (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>, <a href="/news/mac-signed-and-notarized">новина</a>); перший реліз-кандидат v0.1.0-rc.1 опубліковано з усім переліченим (<a href="/news/release-candidate-1">новина</a>)'''
+
+[segments.8c3eddf046fd]
+pages = ["roadmap"]
+fact = true
+src = '''<strong>After RC1, on 3 December (in the preview builds, next in RC2):</strong> your own environment labels with a production-like switch (<a href="https://github.com/adramelech/MyXterm/pull/105">#105</a>); Change and Forget for stored passwords, and Remember that works after a mistyped password (<a href="https://github.com/adramelech/MyXterm/pull/101">#101</a>); on PROD, a question before any paste with a line break (<a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>); RDP tabs that redraw after a resize (<a href="https://github.com/adramelech/MyXterm/pull/97">#97</a>), large files over the RDP clipboard with progress (<a href="https://github.com/adramelech/MyXterm/pull/103">#103</a>) and RDP user names with spaces (<a href="https://github.com/adramelech/MyXterm/pull/117">#117</a>); Option as Meta, Shift+F10 in the terminal and other small fixes (<a href="https://github.com/adramelech/MyXterm/pull/106">#106</a>); the new icon in the About window (<a href="https://github.com/adramelech/MyXterm/pull/110">#110</a>) (<a href="/news/since-rc1-labels-and-password-changes">news</a>)'''
+tgt = '''<strong>Після RC1, 3&nbsp;грудня (у попередніх збірках, увійде в RC2):</strong> власні мітки середовищ із перемикачем «як продакшн» (<a href="https://github.com/adramelech/MyXterm/pull/105">#105</a>); Change і Forget для збережених паролів і Remember, що працює після помилково введеного пароля (<a href="https://github.com/adramelech/MyXterm/pull/101">#101</a>); на PROD&nbsp;— запитання перед будь-яким вставленням із розривом рядка (<a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>); вкладки RDP, що перемальовуються після зміни розміру (<a href="https://github.com/adramelech/MyXterm/pull/97">#97</a>), великі файли через буфер обміну RDP з індикатором поступу (<a href="https://github.com/adramelech/MyXterm/pull/103">#103</a>) та імена користувачів RDP із пробілами (<a href="https://github.com/adramelech/MyXterm/pull/117">#117</a>); Option як Meta, Shift+F10 у терміналі та інші дрібні виправлення (<a href="https://github.com/adramelech/MyXterm/pull/106">#106</a>); новий значок у вікні About (<a href="https://github.com/adramelech/MyXterm/pull/110">#110</a>) (<a href="/news/since-rc1-labels-and-password-changes">новина</a>)'''
 
 [segments.8b9d41912c4e]
 pages = ["roadmap"]
@@ -4654,17 +4684,17 @@ fact = true
 src = '''The app icon in the Dock on the newest macOS versions (<a href="https://github.com/adramelech/MyXterm/discussions/88">#88</a>): fixed in <a href="https://github.com/adramelech/MyXterm/pull/96">#96</a>'''
 tgt = '''Значок застосунку в Dock на найновіших версіях macOS (<a href="https://github.com/adramelech/MyXterm/discussions/88">#88</a>): виправлено в <a href="https://github.com/adramelech/MyXterm/pull/96">#96</a>'''
 
-[segments.a96dc569fff1]
+[segments.a63816829fa1]
 pages = ["roadmap"]
 fact = true
-src = '''Change or forget a stored password (<a href="https://github.com/adramelech/MyXterm/discussions/87">#87</a>): in progress'''
-tgt = '''Змінити або забути збережений пароль (<a href="https://github.com/adramelech/MyXterm/discussions/87">#87</a>): у роботі'''
+src = '''Change or forget a stored password (<a href="https://github.com/adramelech/MyXterm/discussions/87">#87</a>): fixed in <a href="https://github.com/adramelech/MyXterm/pull/101">#101</a>, after RC1'''
+tgt = '''Змінити або забути збережений пароль (<a href="https://github.com/adramelech/MyXterm/discussions/87">#87</a>): виправлено в <a href="https://github.com/adramelech/MyXterm/pull/101">#101</a>, після RC1'''
 
-[segments.9c0e85999112]
+[segments.7b5ca1e026a2]
 pages = ["roadmap"]
 fact = true
-src = '''Custom environment labels with a production-like flag (<a href="https://github.com/adramelech/MyXterm/discussions/86">#86</a>): in progress'''
-tgt = '''Власні мітки середовищ із позначкою «як продакшн» (<a href="https://github.com/adramelech/MyXterm/discussions/86">#86</a>): у роботі'''
+src = '''Custom environment labels with a production-like flag (<a href="https://github.com/adramelech/MyXterm/discussions/86">#86</a>): fixed in <a href="https://github.com/adramelech/MyXterm/pull/105">#105</a>, after RC1'''
+tgt = '''Власні мітки середовищ із позначкою «як продакшн» (<a href="https://github.com/adramelech/MyXterm/discussions/86">#86</a>): виправлено в <a href="https://github.com/adramelech/MyXterm/pull/105">#105</a>, після RC1'''
 
 [segments.3027cc42c623]
 pages = ["roadmap"]
@@ -4678,11 +4708,11 @@ fact = true
 src = "Found in release-candidate testing"
 tgt = "Знайдено під час тестування реліз-кандидата"
 
-[segments.b68ffa74b7e8]
+[segments.5bcb1c95b73a]
 pages = ["roadmap"]
 fact = true
-src = '''Independent manual testing of the first release-candidate build on macOS, Windows and Linux found these problems. All of them must be fixed before RC1 ships; "fixed" means the pull request is merged.'''
-tgt = "Незалежне ручне тестування першої збірки реліз-кандидата на macOS, Windows і Linux виявило ці проблеми. Усі їх треба виправити до виходу RC1; «виправлено» означає, що pull request злито."
+src = '''Independent manual testing of the build before RC1 on macOS, Windows and Linux found these problems. All of them are fixed: three in time for RC1, three right after it, so those come with RC2. "Fixed" means the pull request is merged.'''
+tgt = "Незалежне ручне тестування збірки, що передувала RC1, на macOS, Windows і Linux виявило ці проблеми. Усі їх виправлено: три&nbsp;— до виходу RC1, ще три&nbsp;— одразу після нього, тож вони ввійдуть у RC2. «Виправлено» означає, що pull request злито."
 
 [segments.26e6ef72a60e]
 pages = ["roadmap"]
@@ -4690,17 +4720,17 @@ fact = true
 src = '''On macOS, saving a credential could freeze the app: fixed in <a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>'''
 tgt = '''На macOS збереження облікових даних могло завісити застосунок: виправлено в <a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>'''
 
-[segments.6ca3793d48f4]
+[segments.1f871ce5890f]
 pages = ["roadmap"]
 fact = true
-src = "Remember password did not always work as it should: in progress"
-tgt = "Remember password не завжди працював як слід: у роботі"
+src = '''Remember password did not always work as it should: fixed in <a href="https://github.com/adramelech/MyXterm/pull/101">#101</a>, after RC1'''
+tgt = '''Remember password не завжди працював як слід: виправлено в <a href="https://github.com/adramelech/MyXterm/pull/101">#101</a>, після RC1'''
 
-[segments.1d68f86a6c22]
+[segments.65373a78e13d]
 pages = ["roadmap"]
 fact = true
-src = '''One paste path into a PROD session skipped the paste guard: fixed in <a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>'''
-tgt = '''Один зі шляхів вставлення в PROD-сесію оминав захист вставлення: виправлено в <a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>'''
+src = '''One paste path into a PROD session skipped the paste guard: fixed in <a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>, after RC1'''
+tgt = '''Один зі шляхів вставлення в PROD-сесію оминав захист вставлення: виправлено в <a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>, після RC1'''
 
 [segments.8d991648bef0]
 pages = ["roadmap"]
@@ -4708,11 +4738,11 @@ fact = true
 src = '''The portable Linux packages crashed on start: fixed in <a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>'''
 tgt = '''Портативні пакети для Linux падали під час запуску: виправлено в <a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>'''
 
-[segments.daefd7b86439]
+[segments.a4e2e482629d]
 pages = ["roadmap"]
 fact = true
-src = "An RDP tab did not always redraw correctly after a resize: in progress"
-tgt = "Вкладка RDP не завжди правильно перемальовувалася після зміни розміру: у роботі"
+src = '''An RDP tab did not always redraw correctly after a resize: fixed in <a href="https://github.com/adramelech/MyXterm/pull/97">#97</a>, after RC1'''
+tgt = '''Вкладка RDP не завжди правильно перемальовувалася після зміни розміру: виправлено в <a href="https://github.com/adramelech/MyXterm/pull/97">#97</a>, після RC1'''
 
 [segments.03cfdda29f09]
 pages = ["roadmap"]
@@ -4744,17 +4774,17 @@ fact = true
 src = "When (rough)"
 tgt = "Коли (приблизно)"
 
-[segments.7c05274264fb]
+[segments.d7eec74070f3]
 pages = ["roadmap"]
 fact = true
-src = "December 2026"
-tgt = "Грудень 2026"
+src = "3 December 2026 (done)"
+tgt = "3&nbsp;грудня 2026&nbsp;р. (виконано)"
 
-[segments.b3f6e18b487c]
+[segments.baf018f129cd]
 pages = ["roadmap"]
 fact = true
-src = '''RC1 (v0.1.0 release candidate 1), after the remaining fixes above, with signed and notarized Mac downloads; the release blockers in <a href="https://github.com/adramelech/MyXterm/pull/84">#84</a> are merged'''
-tgt = '''RC1 (реліз-кандидат&nbsp;1 версії v0.1.0), після решти виправлень вище, з підписаними й нотаризованими завантаженнями для Mac; блокери релізу з <a href="https://github.com/adramelech/MyXterm/pull/84">#84</a> уже злито'''
+src = '''RC1 (v0.1.0 release candidate 1) is published, with signed and notarized Mac downloads and a Homebrew cask for release candidates (<a href="/news/release-candidate-1">news</a>)'''
+tgt = '''RC1 (реліз-кандидат&nbsp;1 версії v0.1.0) опубліковано, з підписаними й нотаризованими завантаженнями для Mac і cask для Homebrew з реліз-кандидатами (<a href="/news/release-candidate-1">новина</a>)'''
 
 [segments.5c124b92f02e]
 pages = ["roadmap"]
@@ -4762,23 +4792,23 @@ fact = true
 src = "With RC1"
 tgt = "Разом із RC1"
 
-[segments.d48c97fd8f02]
+[segments.1a523f3ffd50]
 pages = ["roadmap"]
 fact = true
-src = "The first Microsoft Store submission (Microsoft's review usually takes one to three business days) and a Homebrew cask for release candidates; not available yet"
-tgt = "Перше надсилання до Microsoft Store (перевірка в Microsoft зазвичай триває від одного до трьох робочих днів) і cask для Homebrew з реліз-кандидатами; поки недоступно"
+src = "The first Microsoft Store submission (Microsoft's review usually takes one to three business days); MyXterm is not in the Store yet"
+tgt = "Перше надсилання до Microsoft Store (перевірка в Microsoft зазвичай триває від одного до трьох робочих днів); у Store MyXterm поки немає"
 
-[segments.637df1bc52bb]
+[segments.7c05274264fb]
 pages = ["roadmap"]
 fact = true
-src = "December 2026 or January 2027"
-tgt = "Грудень 2026 або січень 2027"
+src = "December 2026"
+tgt = "Грудень 2026"
 
-[segments.e7fdb25d56d4]
+[segments.55d89a4e76ab]
 pages = ["roadmap"]
 fact = true
-src = '''RC2, to test signed update notifications inside the app; the owner's update signing keys are now built in (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>), so RC1 can be told about RC2'''
-tgt = '''RC2, щоб перевірити підписані сповіщення про оновлення в самому застосунку; ключі власника для підписування оновлень уже вбудовано (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>), тож RC1 зможе дізнатися про RC2'''
+src = '''RC2, with the fixes made after RC1, and a test of signed update notifications inside the app: RC1 has the update signing keys built in (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>), so it can be told about RC2'''
+tgt = '''RC2 з виправленнями, зробленими після RC1, і перевірка підписаних сповіщень про оновлення в самому застосунку: у RC1 вбудовано ключі для підписування оновлень (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>), тож він зможе дізнатися про RC2'''
 
 [segments.5313e5bf1714]
 pages = ["roadmap"]
@@ -14377,11 +14407,11 @@ fact = true
 src = "Changelog"
 tgt = "Список змін"
 
-[segments.0d60b6cb7da5]
+[segments.0743a66b03e2]
 pages = ["docs/changelog"]
 fact = true
-src = '''Source: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, rendered at commit <code>d3c5c87</code>. There is no versioned release yet, so every entry sits under <q>Unreleased</q>. For a day-by-day view with commit links, see the <a href="/news">development log</a>.'''
-tgt = '''Джерело: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, згенеровано на коміті <code>d3c5c87</code>. Версійного релізу ще немає, тому всі записи стоять у розділі <q>Unreleased</q>. Подання за днями з посиланнями на коміти&nbsp;— у <a href="/news">журналі розробки</a>.'''
+src = '''Source: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, rendered at commit <code>d3c5c87</code> of 1 December 2026, before the first release candidate, so every entry sits under <q>Unreleased</q>. What came after, up to v0.1.0-rc.1 and beyond, is in the <a href="/news">news posts and the development log</a>.'''
+tgt = '''Джерело: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, згенеровано на коміті <code>d3c5c87</code> від 1&nbsp;грудня 2026&nbsp;р., до першого реліз-кандидата, тож усі записи стоять під <q>Unreleased</q>. Що з’явилося пізніше, аж до v0.1.0-rc.1 і далі, описано в <a href="/news">новинах і журналі розробки</a>.'''
 
 [segments.b24ae7d9bb00]
 pages = ["docs/changelog"]

@@ -67,6 +67,8 @@ Language: these files are in English and cover the English pages only. Translate
 
 ## News
 
+- [Since RC1: your own environment labels, password changes and more fixes](https://myxterm.org/news/since-rc1-labels-and-password-changes) (2026-12-03): Custom environment labels, Change and Forget for stored passwords, a stricter PROD paste guard and RDP fixes. In preview builds now, in RC2 next.
+- [MyXterm 0.1.0 release candidate 1 is out](https://myxterm.org/news/release-candidate-1) (2026-12-03): The first release candidate, v0.1.0-rc.1: a signed and notarized Mac app, packages for Windows and Linux, and everything that landed since 1 December.
 - [MyXterm for Mac is now signed and notarized by Apple; Microsoft Store comes with RC1](https://myxterm.org/news/mac-signed-and-notarized) (2026-12-03): Mac builds are now signed with a Developer ID and notarized by Apple, so macOS opens them without warnings. The Microsoft Store and Homebrew come with RC1.
 - [First users are trying MyXterm. Here is what they asked for](https://myxterm.org/news/first-user-feedback-and-plans) (2026-12-02): Built-in RDP by default, copy on select and the Mac icon are fixed; password changes and custom labels are in progress. Plus RC test findings and a plan.
 - [A tab menu, terminal links, ZMODEM and per-session logging](https://myxterm.org/news/tab-menu-terminal-links-and-zmodem) (2026-12-01): A tab menu with Disconnect, terminal links that show their real address, ZMODEM, per-session logging, remembered SSH passwords and a known_hosts fix.

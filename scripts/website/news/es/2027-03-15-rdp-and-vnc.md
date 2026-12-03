@@ -1,16 +1,29 @@
 ---
-title: RDP y VNC: el cliente del sistema y el nuevo modo en pestaña
+title: RDP y VNC: una pestaña RDP integrada por defecto, el cliente del sistema si se elige
 slug: rdp-and-vnc
 publish: 2027-03-15
-summary: RDP y VNC se abren en el cliente del sistema, sin pasarle ninguna contraseña. RDP también puede abrirse en una pestaña: experimental y desactivado por defecto.
-source: b12888da9dde
+summary: Las sesiones RDP se abren por defecto en una pestaña de MyXterm, con portapapeles y certificado fijado. VNC, y RDP si se prefiere, en el cliente del sistema.
+source: 48e5c561b919
 ---
 
-Quien administra servidores rara vez administra solo Linux. MyXterm guarda las sesiones RDP y VNC junto a las SSH, y desde el 27 de noviembre de 2026 puede abrirlas ([5c7f4b9](https://github.com/adramelech/MyXterm/commit/5c7f4b9)). Por defecto se abren en el cliente propio del sistema. Desde el 28 de noviembre de 2026 una sesión RDP también puede abrirse en una pestaña de MyXterm, de forma experimental.
+Quien administra servidores rara vez administra solo Linux. MyXterm guarda las sesiones RDP y VNC junto a las SSH. Desde el 2 de diciembre de 2026 una sesión RDP se abre por defecto **dentro de una pestaña de MyXterm**, así que un Mac no necesita ninguna aplicación de Microsoft ([#93](https://github.com/adramelech/MyXterm/pull/93)). El cliente propio del sistema sigue a un ajuste de distancia. Esta publicación describe el estado en RC1, el 3 de diciembre de 2026, más las correcciones que llegaron después.
 
-## Lo predeterminado: el cliente del sistema
+## RDP en una pestaña, lo predeterminado
 
-RDP y VNC son mosaicos en el editor de sesiones: host, puerto, un nombre de usuario RDP, pantalla completa y confianza en el primer uso para FreeRDP. Tienen sus propios iconos en la barra lateral, en las tarjetas de Hosts y en la paleta. Al abrir una se inicia el cliente de la plataforma:
+La pestaña muestra el escritorio remoto con la misma franja de identidad y las mismas reglas de teclado que un panel SSH ([primera publicación](/news/rdp-in-a-tab)).
+
+- El protocolo lo gestiona [IronRDP](https://github.com/Devolutions/IronRDP) en un proceso auxiliar independiente por pestaña, de modo que un servidor problemático cuesta una sola pestaña.
+- MyXterm comprueba él mismo el certificado del servidor. En la primera conexión se ven el certificado y su huella digital SHA-256 antes de enviar nada; después queda fijado, y un certificado cambiado detiene la conexión sin excepciones.
+- Windows inicia sesión con Network Level Authentication (NLA). Los servidores sin NLA, como xrdp, también funcionan: la primera vez, una tarjeta pregunta antes de enviar una contraseña solo sobre TLS. La antigua Standard RDP Security no se ofrece nunca ([#28](https://github.com/adramelech/MyXterm/pull/28)).
+- Se admite el pipeline gráfico que usan los servidores Windows y GNOME más recientes, con recurso a los gráficos de mapa de bits clásicos. H.264 no está incluido en la compilación.
+- El texto y los archivos van en ambos sentidos por el portapapeles ([#74](https://github.com/adramelech/MyXterm/pull/74)); desde RC1, los archivos grandes muestran el progreso o explican por qué fallaron ([#103](https://github.com/adramelech/MyXterm/pull/103)).
+- Dos sesiones al mismo host en puertos distintos tienen pestañas separadas ([#100](https://github.com/adramelech/MyXterm/pull/100)). Después de RC1, el escritorio también se redibuja tras cambiar de tamaño ([#97](https://github.com/adramelech/MyXterm/pull/97)) y los nombres de usuario con espacios funcionan ([#117](https://github.com/adramelech/MyXterm/pull/117)).
+
+Probado a mano desde macOS contra Windows Server 2022, y en la CI contra xrdp, cambios de tamaño incluidos. Todavía no disponible: uso compartido de unidades e impresoras, audio, varios monitores, RD Gateway y reconexión automática.
+
+## El cliente del sistema, si se elige
+
+**Settings → Remote desktop → RDP client** cambia entre Built-in y System app, y cada sesión tiene su propia opción **Open in**. Una sesión a través de un túnel SSH usa siempre el cliente del sistema, porque la pestaña todavía no puede usar un túnel. VNC se abre siempre en el visor del sistema; todavía no hay VNC integrado.
 
 | | RDP | VNC |
 |---|---|---|
@@ -18,22 +31,8 @@ RDP y VNC son mosaicos en el editor de sesiones: host, puerto, un nombre de usua
 | Windows | `mstsc.exe` | TigerVNC, RealVNC, TightVNC o UltraVNC |
 | Linux | Remmina o FreeRDP | `vncviewer` o Remmina |
 
-Un aviso indica qué cliente se abrió o por qué no se pudo abrir ninguno y qué instalar.
+Si se elige la aplicación del sistema pero no hay ninguna instalada, una sesión RDP directa se abre en la pestaña, con un aviso.
 
-**Nunca se escribe ni se pasa una contraseña al cliente.** El archivo `.rdp` contiene solo la dirección, el nombre de usuario y el modo de pantalla. Está en una carpeta privada (0700, el archivo 0600) y se borra después del arranque. Cada arranque tiene su propia carpeta y el archivo lleva el nombre de la sesión, así que el título de la ventana remota muestra el nombre de la sesión ([86c81bb](https://github.com/adramelech/MyXterm/commit/86c81bb)). Las sesiones de producción necesitan una segunda apertura.
+**Nunca se escribe ni se pasa una contraseña al cliente.** El archivo `.rdp` contiene solo la dirección, el nombre de usuario y el modo de pantalla. Está en una carpeta privada (0700, el archivo 0600) y se borra después del arranque ([86c81bb](https://github.com/adramelech/MyXterm/commit/86c81bb)). Las sesiones de producción necesitan una segunda apertura. Los arranques en Windows y Linux están cubiertos por pruebas unitarias de los argumentos generados, todavía sin comprobar en máquinas reales.
 
-Un ajuste opcional «via SSH» inicia un reenvío local a través de una sesión SSH guardada, con el motor de túneles, y dirige el cliente a `127.0.0.1`.
-
-En el Mac de desarrollo, Compartir Pantalla y Windows App se iniciaron con las direcciones correctas, y el archivo `.rdp` había desaparecido 22 segundos después del arranque. A 28 de noviembre de 2026, los arranques en Windows y Linux y el camino completo «via SSH» solo están cubiertos por pruebas unitarias de los argumentos generados, sin comprobar en máquinas reales.
-
-## Novedad: RDP en una pestaña de MyXterm (experimental)
-
-El [modo en pestaña](/news/rdp-in-a-tab) muestra el escritorio de Windows en su propia pestaña, con la misma franja de identidad y las mismas reglas de teclado que un panel SSH. Está desactivado por defecto: se activa en **Settings → Remote desktop → "Open RDP sessions in a tab"**, o por sesión con **"Open in: MyXterm tab"**. VNC sigue abriéndose en el cliente del sistema.
-
-- El protocolo lo gestiona [IronRDP](https://github.com/Devolutions/IronRDP) en un proceso auxiliar independiente por pestaña, de modo que un servidor problemático cuesta una sola pestaña.
-- MyXterm comprueba él mismo el certificado del servidor. En la primera conexión se ven el certificado y su huella digital SHA-256 antes de enviar nada; después queda fijado, y un certificado cambiado detiene la conexión sin excepciones.
-- La contraseña solo se lee después de aceptar el certificado, y solo dentro de Network Level Authentication, que es obligatoria por defecto.
-- Probado en la CI contra xrdp, y a mano desde macOS a Windows Server 2022 el 28 de noviembre de 2026; los dos fallos de teclado encontrados allí se están corrigiendo. Sin probar todavía: la pestaña en escritorios Windows y Linux.
-- Lo que falta: portapapeles, uso compartido de unidades e impresoras, audio, varios monitores, RD Gateway, reconexión automática y la pestaña a través de un túnel SSH (una sesión tunelizada se abre en el cliente del sistema).
-
-Para lo que la pestaña aún no hace, el cliente del sistema sigue a un clic.
+Cuéntenos qué funciona con sus servidores en [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions).

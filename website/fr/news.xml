@@ -9,6 +9,89 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>Depuis RC1 : vos étiquettes d’environnement, le changement de mot de passe et d’autres correctifs</title>
+    <id>tag:myxterm.org,2026-12-03:fr/news/since-rc1-labels-and-password-changes</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news/since-rc1-labels-and-password-changes"/>
+    <published>2026-12-03T00:00:00Z</published>
+    <updated>2026-12-03T00:00:00Z</updated>
+    <summary>Étiquettes d’environnement personnalisées, Change et Forget pour les mots de passe, collage PROD plus strict, correctifs RDP. En préversion, puis dans RC2.</summary>
+    <content type="html">&lt;p&gt;Tout ce qui suit a été fusionné dans la branche principale le 3 décembre 2026, après le build de &lt;a href=&quot;https://myxterm.org/fr/news/release-candidate-1&quot;&gt;RC1&lt;/a&gt;. C’est dans la préversion la plus récente, &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/preview-1843de1&quot;&gt;preview-1843de1&lt;/a&gt;, et ce sera dans RC2. RC2 est en préparation et n’est pas encore publiée. Deux de ces points avaient été demandés dans &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt; ; merci.&lt;/p&gt;
+&lt;h2 id=&quot;ajouté&quot;&gt;Ajouté&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Vos propres étiquettes d’environnement&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/105&quot;&gt;#105&lt;/a&gt;, demandé dans &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/86&quot;&gt;#86&lt;/a&gt;). &lt;strong&gt;Settings → Hosts → Environment labels&lt;/strong&gt; ajoute des étiquettes comme DEV, QA ou le nom d’un client, chacune avec une couleur et un interrupteur &lt;strong&gt;production-like&lt;/strong&gt;. Une étiquette « comme la production » reçoit toutes les protections de PROD : la protection du collage, pas de reconnexion automatique, la bande PROD. PROD reste intégrée. Si le fichier des étiquettes est illisible, chaque étiquette personnalisée compte comme « comme la production » jusqu’à ce qu’il redevienne lisible, et un avis le signale.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Changer et oublier un mot de passe enregistré&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/101&quot;&gt;#101&lt;/a&gt;, demandé dans &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/87&quot;&gt;#87&lt;/a&gt;). Dans l’éditeur de session, sous &lt;strong&gt;Sign in with&lt;/strong&gt; : &lt;strong&gt;Change password…&lt;/strong&gt; ouvre deux champs masqués, et &lt;strong&gt;Forget password&lt;/strong&gt; demande deux appuis et supprime le mot de passe du trousseau du système. La fenêtre Credentials nomme ses boutons de la même façon.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Option as Meta&lt;/strong&gt; sur macOS (touche Option gauche, droite ou les deux) et &lt;strong&gt;Alt as Meta&lt;/strong&gt; sous Windows et Linux, désactivés par défaut (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/106&quot;&gt;#106&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Move Tab Left&lt;/strong&gt; et &lt;strong&gt;Move Tab Right&lt;/strong&gt; dans le menu Window de macOS (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/106&quot;&gt;#106&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;corrigé&quot;&gt;Corrigé&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Remember this password après une faute de frappe.&lt;/strong&gt; Si vous aviez coché la case, tapé un mauvais mot de passe puis le bon, rien n’était enregistré. La case reste désormais cochée au second essai (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/101&quot;&gt;#101&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Protection du collage en PROD.&lt;/strong&gt; Une seule commande terminée par un saut de ligne partait directement dans une session PROD et s’y exécutait. Désormais, PROD demande avant tout collage contenant un saut de ligne, quel que soit le type de saut de ligne (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/102&quot;&gt;#102&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;RDP après un redimensionnement.&lt;/strong&gt; Un bureau xrdp pouvait rester noir après le redimensionnement de l’onglet (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/97&quot;&gt;#97&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Gros fichiers via le presse-papiers RDP.&lt;/strong&gt; Un fichier de 16 Mo n’arrivait jamais, sans aucun message d’erreur. Les gros fichiers arrivent désormais, l’onglet affiche la progression, et un échec indique le fichier et la raison (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/103&quot;&gt;#103&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Les noms d’utilisateur RDP avec des espaces&lt;/strong&gt; ou des lettres non latines, comme un compte Windows « John Smith », étaient refusés (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/117&quot;&gt;#117&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Shift+F10&lt;/strong&gt; atteint désormais le programme du terminal ; un &lt;strong&gt;Cmd-clic&lt;/strong&gt; sur une simple adresse web demande avant d’ouvrir ; un filtre qui ne laisse qu’un hôte enregistré l’ouvre avec &lt;strong&gt;Entrée&lt;/strong&gt;, sauf s’il est en PROD ; fermer un shell local inactif ne demande plus confirmation (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/106&quot;&gt;#106&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;La fenêtre About affiche la nouvelle icône Trail (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/110&quot;&gt;#110&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;pas-encore-testé&quot;&gt;Pas encore testé&lt;/h2&gt;
+&lt;p&gt;Ces points ont été vérifiés par des tests automatisés, pas à la main dans l’application en marche :&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;la page de réglages des étiquettes à l’écran, en thème sombre, clair et contraste élevé ;&lt;/li&gt;
+&lt;li&gt;Change et Forget, et la séquence Remember après une faute de frappe, avec chacun des deux moteurs SSH ;&lt;/li&gt;
+&lt;li&gt;la protection du collage dans une vraie session PROD, et sous Windows et Linux ;&lt;/li&gt;
+&lt;li&gt;la copie de gros fichiers vers un serveur Windows (le correctif de redimensionnement xrdp a été testé contre un vrai xrdp dans la CI) ;&lt;/li&gt;
+&lt;li&gt;Option as Meta sur un vrai clavier, et les noms d’utilisateur RDP avec des espaces dans le client propre à Windows et dans Remmina.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Vous avez essayé la préversion ? Dites-nous ce qui marche et ce qui ne marche pas dans &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>MyXterm 0.1.0 version candidate 1 est disponible</title>
+    <id>tag:myxterm.org,2026-12-03:fr/news/release-candidate-1</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news/release-candidate-1"/>
+    <published>2026-12-03T00:00:00Z</published>
+    <updated>2026-12-03T00:00:00Z</updated>
+    <summary>La première version candidate, v0.1.0-rc.1 : une app Mac signée et notarisée, des paquets Windows et Linux, et tout ce qui est arrivé depuis le 1er décembre.</summary>
+    <content type="html">&lt;p&gt;&lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.1&quot;&gt;MyXterm v0.1.0-rc.1&lt;/a&gt; a été publiée sur GitHub le 3 décembre 2026. Une version candidate est un build que nous livrerions comme 0.1.0 si les tests ne trouvent rien de grave. C’est encore une version préliminaire : il n’existe pas encore de version stable.&lt;/p&gt;
+&lt;h2 id=&quot;téléchargements&quot;&gt;Téléchargements&lt;/h2&gt;
+&lt;div class=&quot;table-wrap&quot;&gt;&lt;table&gt;
+&lt;thead&gt;&lt;tr&gt;&lt;th scope=&quot;col&quot;&gt;Système&lt;/th&gt;&lt;th scope=&quot;col&quot;&gt;Fichiers&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;macOS (Apple silicon)&lt;/td&gt;&lt;td&gt;&lt;code&gt;.dmg&lt;/code&gt;, &lt;code&gt;.zip&lt;/code&gt;, ou &lt;code&gt;brew install --cask adramelech/tap/myxterm@rc&lt;/code&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Windows (x64)&lt;/td&gt;&lt;td&gt;&lt;code&gt;.msi&lt;/code&gt;, &lt;code&gt;.zip&lt;/code&gt; portable&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Linux (x64)&lt;/td&gt;&lt;td&gt;&lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage, &lt;code&gt;.tar.gz&lt;/code&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;&lt;/div&gt;
+&lt;p&gt;L’app Mac est signée avec notre Developer ID et notarisée par Apple (&lt;a href=&quot;https://myxterm.org/fr/news/mac-signed-and-notarized&quot;&gt;actualité&lt;/a&gt;). Les fichiers Windows et Linux ne sont pas encore signés, donc Windows SmartScreen affiche un avertissement : &lt;strong&gt;Informations complémentaires&lt;/strong&gt; (More info), puis &lt;strong&gt;Exécuter quand même&lt;/strong&gt; (Run anyway). Vérifiez chaque fichier avec &lt;code&gt;SHA256SUMS&lt;/code&gt;. La version contient aussi un paquet Microsoft Store (&lt;code&gt;.msix&lt;/code&gt;) destiné à la soumission au Store ; MyXterm n’est pas encore dans le Store. Les sessions enregistrées, les réglages et les entrées du trousseau sont repris des préversions précédentes.&lt;/p&gt;
+&lt;h2 id=&quot;ajouté-depuis-nos-derniers-articles&quot;&gt;Ajouté depuis nos derniers articles&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Espaces de travail (workspaces) :&lt;/strong&gt; enregistrez onglets, volets divisés et titres sous un nom, puis rouvrez-les en onglets inactifs qui ne se connectent qu’à votre demande. En option : restaurer la dernière session au démarrage, et ouvrir d’un coup un dossier entier ou une sélection (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/70&quot;&gt;#70&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;RDP dans un onglet :&lt;/strong&gt; intégré par défaut, si bien qu’un Mac n’a besoin d’aucune application Microsoft (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/93&quot;&gt;#93&lt;/a&gt;) ; les serveurs sans NLA comme xrdp, et le pipeline graphique de GNOME (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/28&quot;&gt;#28&lt;/a&gt;) ; le copier-coller de texte et de fichiers (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/74&quot;&gt;#74&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Copy on select&lt;/strong&gt; et collage par un bouton de la souris, tous deux désactivés par défaut (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/95&quot;&gt;#95&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Des rapports de plantage&lt;/strong&gt; qui restent sur votre ordinateur, avec une note au démarrage suivant. Rien n’est envoyé nulle part (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/83&quot;&gt;#83&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Avis de mise à jour signés :&lt;/strong&gt; les clés de signature des mises à jour sont intégrées et les métadonnées de mise à jour de RC1 sont signées, si bien que RC1 pourra être informée de la version suivante (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/94&quot;&gt;#94&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;L’icône &lt;strong&gt;Trail&lt;/strong&gt; dans le Dock, le Finder, le menu Démarrer et les lanceurs Linux (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/96&quot;&gt;#96&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/108&quot;&gt;#108&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;En coulisses :&lt;/strong&gt; un modèle de menaces couvrant toute l’application (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/92&quot;&gt;#92&lt;/a&gt;), et le fuzzing des analyseurs du terminal et de ZMODEM à chaque exécution de la CI, qui a trouvé un bug de nom de fichier (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/85&quot;&gt;#85&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/91&quot;&gt;#91&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;corrigé&quot;&gt;Corrigé&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Contrôle de flux SSH.&lt;/strong&gt; Le moteur intégré fermait un canal quand un serveur rapide allait plus vite qu’un onglet occupé. Désormais, c’est le serveur qui attend (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/80&quot;&gt;#80&lt;/a&gt;). Les vérifications de phrase de passe ne bloquent plus les autres onglets (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/75&quot;&gt;#75&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Les fichiers enregistrés survivent à un plantage en pleine sauvegarde&lt;/strong&gt;, et un fichier de réglages endommagé est mis de côté au lieu d’être perdu (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/73&quot;&gt;#73&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Enregistrer un identifiant pouvait figer la fenêtre sous macOS (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/99&quot;&gt;#99&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Les dialogues PROD sont entièrement utilisables au clavier (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/104&quot;&gt;#104&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Les paquets Linux portables plantaient au démarrage (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/107&quot;&gt;#107&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Deux sessions RDP vers un même hôte sur des ports différents ouvrent désormais des onglets distincts (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/100&quot;&gt;#100&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;problèmes-connus-de-rc1&quot;&gt;Problèmes connus de RC1&lt;/h2&gt;
+&lt;p&gt;Les étiquettes d’environnement personnalisées, le changement ou l’oubli d’un mot de passe enregistré, et les correctifs de la protection du collage en PROD, du redimensionnement RDP, des gros fichiers via le presse-papiers RDP et des noms d’utilisateur RDP avec des espaces sont arrivés après RC1. Ils figurent dans les dernières préversions et seront dans RC2. L’&lt;a href=&quot;https://myxterm.org/fr/news/since-rc1-labels-and-password-changes&quot;&gt;article suivant&lt;/a&gt; les présente.&lt;/p&gt;
+&lt;h2 id=&quot;pas-encore-testé&quot;&gt;Pas encore testé&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Les fichiers RC1 sous Windows et Linux, à la main : pour l’instant, la CI les installe et les lance ; la série de tests manuels portait sur le build précédant RC1.&lt;/li&gt;
+&lt;li&gt;La commande &lt;code&gt;brew install&lt;/code&gt; sur un Mac neuf.&lt;/li&gt;
+&lt;li&gt;Un avis de mise à jour de RC1 vers une version plus récente : il faut RC2 pour cela.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Un problème ? Dites-le-nous dans &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>MyXterm pour Mac est désormais signé et notarisé par Apple ; le Microsoft Store arrive avec RC1</title>
     <id>tag:myxterm.org,2026-12-03:fr/news/mac-signed-and-notarized</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/fr/news/mac-signed-and-notarized"/>

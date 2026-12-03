@@ -17,7 +17,7 @@ The site is plain HTML and CSS, served by Cloudflare Pages, with a few small scr
 
 A few rules keep it honest ([680e9db](https://github.com/adramelech/MyXterm/commit/680e9db)):
 
-- One sentence describes the release state everywhere: there is no signed release yet. Preview builds are labelled as unsigned previews, never as downloads of a release.
+- One sentence describes the release state everywhere. On 28 November that was "there is no signed release yet"; since 3 December it names the first release candidate and says which builds are signed. Preview builds are labelled as test builds, never as downloads of a release.
 - The feature tables come from `docs/features.toml`, and the changelog from `CHANGELOG.md`.
 - Pages carry a dated "Last updated" line.
 - The development log is generated from the git history, with a link to every commit.
