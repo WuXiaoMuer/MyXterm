@@ -2,7 +2,7 @@
 //! links open in the system browser only on an explicit click.
 
 use crate::theme::{c, color, size};
-use gpui::{ClipboardItem, Context, FontWeight, Window, div, prelude::*, px};
+use gpui::{ClipboardItem, Context, FontWeight, Role, Window, div, img, prelude::*, px};
 
 pub const NAME: &str = "MyXterm";
 pub const DEVELOPER: &str = "Pavel Stegnii";
@@ -160,21 +160,16 @@ impl Render for AboutView {
                             .flex()
                             .items_center()
                             .gap_4()
+                            // The app icon (APP-102) as drawn: it has its own rounded tile and shading, so no
+                            // background, corners or shadow here. Dark in every theme by design.
                             .child(
                                 div()
+                                    .id("about-icon")
+                                    .role(Role::Image)
+                                    .aria_label(NAME)
                                     .size(px(56.0))
                                     .flex_none()
-                                    .rounded(px(size::R_XL))
-                                    .bg(c(color::ACCENT_FILL))
-                                    .shadow(crate::theme::elevation(2))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .font_family(crate::theme::MONO_FONT)
-                                    .text_size(px(22.0))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(c(color::ON_ACCENT))
-                                    .child(">_"),
+                                    .child(img(crate::assets::APP_ICON).size_full()),
                             )
                             .child(
                                 div()
