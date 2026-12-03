@@ -112,7 +112,7 @@ def generate(out: Path, xkb_license: Path) -> None:
         "",
         fenced(ROOT / "apps/desktop/assets/fonts/JetBrainsMono-OFL.txt"),
         "",
-        "### libxkbcommon, which libxkbcommon-x11 is part of (MIT and compatible notices)",
+        "### libxkbcommon and libxkbcommon-x11 (MIT and compatible notices)",
         "",
         fenced(xkb_license),
         "",

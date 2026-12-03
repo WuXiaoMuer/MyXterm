@@ -30,6 +30,11 @@ sign_app() { # <identity> <app>
   local id=$1 app=$2 ts=(--timestamp) kc=()
   if [[ "$id" == "-" ]]; then ts=(--timestamp=none); else kc=(--keychain "$keychain"); fi
   plutil -lint "$entitlements" > /dev/null
+  # Any dylib a later build bundles (none today), deepest first, then the helper engine, then the bundle.
+  local lib
+  while IFS= read -r lib; do
+    codesign --force --options runtime "${ts[@]}" ${kc[@]+"${kc[@]}"} --sign "$id" "$lib"
+  done < <(find "$app/Contents" -type f -name '*.dylib' | awk -F/ '{ print NF "\t" $0 }' | sort -rn -k1,1 | cut -f2-)
   codesign --force --options runtime "${ts[@]}" ${kc[@]+"${kc[@]}"} --sign "$id" "$app/$helper_rel"
   codesign --force --options runtime "${ts[@]}" ${kc[@]+"${kc[@]}"} --entitlements "$entitlements" --sign "$id" "$app"
   codesign --verify --deep --strict --verbose=2 "$app"
@@ -37,13 +42,22 @@ sign_app() { # <identity> <app>
   info=$(codesign -dvvv "$app" 2>&1)
   grep -E '^(Identifier|Authority|TeamIdentifier|flags|CodeDirectory|Timestamp|Signature)' <<< "$info" || true
   grep -Eq 'flags=0x[0-9a-f]+\(.*runtime.*\)' <<< "$info" || fail "the hardened runtime flag is missing on $app"
-  codesign -dvvv "$app/$helper_rel" 2>&1 | grep -Eq 'flags=0x[0-9a-f]+\(.*runtime.*\)' || fail "the hardened runtime flag is missing on the RDP helper"
-  codesign -d --entitlements - --xml "$app" 2> /dev/null | grep -q 'com.apple.security.automation.apple-events' \
-    || fail "the entitlements are missing on $app"
+  # Captured first: `codesign … | grep -q` can fail under pipefail when grep exits before codesign has written all.
+  info=$(codesign -dvvv "$app/$helper_rel" 2>&1)
+  grep -Eq 'flags=0x[0-9a-f]+\(.*runtime.*\)' <<< "$info" || fail "the hardened runtime flag is missing on the RDP helper"
+  info=$(codesign -d --entitlements - --xml "$app" 2> /dev/null)
+  grep -q 'com.apple.security.automation.apple-events' <<< "$info" || fail "the entitlements are missing on $app"
 }
 
-identity() { # the SHA-1 of the Developer ID Application identity in the temporary keychain
-  security find-identity -v -p codesigning "$keychain" | awk '/Developer ID Application/ {print $2; exit}'
+identity() { # the SHA-1 of the one valid Developer ID Application identity (of APPLE_TEAM_ID, when set) in the keychain
+  local ids team=""
+  [[ -n "${APPLE_TEAM_ID:-}" ]] && team="($APPLE_TEAM_ID)\""
+  ids=$(security find-identity -v -p codesigning "$keychain" \
+    | awk -v team="$team" 'index($0, "\"Developer ID Application: ") && index($0, team) { print $2 }' | sort -u)
+  if [[ $(grep -c . <<< "$ids") -gt 1 ]]; then
+    echo "::error::more than one Developer ID Application identity in the keychain" >&2; return 1
+  fi
+  echo "$ids"
 }
 
 have_notary_credentials() {
@@ -94,7 +108,7 @@ case "$cmd" in
     security unlock-keychain -p "$pw" "$keychain"
     security import "$p12" -k "$keychain" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security > /dev/null
     rm -f "$p12"
-    security set-key-partition-list -S apple-tool:,apple: -s -k "$pw" "$keychain" > /dev/null
+    security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$keychain" > /dev/null
     # codesign looks identities up through the search list: add ours, keep the existing ones.
     # shellcheck disable=SC2046
     security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
