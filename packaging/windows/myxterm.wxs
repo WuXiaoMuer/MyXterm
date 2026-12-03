@@ -22,7 +22,7 @@
   needs ICE43/ICE57 suppressions; pin MyXterm from Start instead.
 
   UNSIGNED: no Authenticode signature yet (owner gate); SmartScreen warns until it is signed.
-  TODO(logo): myxterm.ico is the interim "M" monogram (scripts/release/app_icon.py); the final logo is the owner's decision.
+  myxterm.ico is written by packaging/icon/build.sh (docs/design/APP_ICON.md).
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <?ifndef RdpEngine ?>
