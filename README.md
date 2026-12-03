@@ -18,11 +18,17 @@ alternative that also runs natively on Mac and Linux.
 
 </div>
 
-> **Status: pre-alpha.** MyXterm runs day to day on macOS (Apple Silicon). No signed release. Unsigned preview builds
-> for some platforms ([GitHub Releases](https://github.com/adramelech/MyXterm/releases),
-> [download page](https://myxterm.org/download)), or build from source. Windows and Linux builds compile in CI; one
-> Windows preview has been started by hand on a clean Windows Server 2022, Linux has not been tested by hand yet.
+> **Status: pre-alpha.** MyXterm runs day to day on macOS (Apple Silicon). No stable release yet. Preview builds for
+> Windows, macOS and Linux ([GitHub Releases](https://github.com/adramelech/MyXterm/releases),
+> [download page](https://myxterm.org/download)), or build from source. **macOS builds are signed with Developer ID and
+> notarized by Apple** (since 3 December 2026), so they open without the "Open Anyway" step; Windows and Linux builds
+> are not code-signed yet. Windows and Linux builds compile in CI; one Windows preview has been started by hand on a
+> clean Windows Server 2022, Linux has not been tested by hand yet.
 > Everything shown here is synthetic demo data (RFC 5737 documentation addresses).
+
+**Homebrew (macOS):** for release candidates, `brew install --cask adramelech/tap/myxterm@rc`; once a stable release
+ships, `brew install --cask adramelech/tap/myxterm`. The casks are built from the `v*` releases on GitHub (never from
+preview builds) and appear with the first such release that has a `.dmg`.
 
 ## Why MyXterm
 

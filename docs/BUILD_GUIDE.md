@@ -63,8 +63,9 @@ Notes:
 - CI checks each package: `dpkg-deb -I/-c`, `rpm -qip/-qlp/--requires`, the AppImage's `--version`, the dmg mounted
   with `hdiutil attach -nobrowse` and `--version` run from inside it, and the MSI installed, launched (`--version`)
   and uninstalled on the runner.
-- **Everything is unsigned** (no Apple Developer ID, Authenticode certificate or packaging GPG key: owner gate). Each
-  package says so in its description or notes.
+- **Signing**: on `main` and `v*` builds the macOS app and `.dmg` are signed with the Developer ID and notarized
+  (`docs/release/SIGNING.md`); their archives carry `SIGNED.txt`. Windows and Linux packages are unsigned (no
+  Authenticode certificate or packaging GPG key yet) and say so in their description or `UNSIGNED.txt`.
 - **Publishing**: a `v*` tag push ends with a job that creates a **draft pre-release** with every file and
   `SHA256SUMS` (`gh release create --draft --prerelease`; only that job gets `contents: write`). A draft is visible only
   to people with write access until the owner reviews and publishes it. Manual runs only upload workflow artifacts
