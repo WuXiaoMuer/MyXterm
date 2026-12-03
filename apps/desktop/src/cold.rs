@@ -6,9 +6,10 @@
 //! - Bulk connect (restore with "connect automatically", "Connect all eligible", Open all / Open selected) takes only
 //!   **eligible** tabs: no PROD pane (current entry *or* saved snapshot), no startup command, no unsaved destination,
 //!   nothing missing ([`exclusion`]). Everything else waits for its own Connect button.
-//! - Bulk connect goes through one [`ConnectQueue`]: at most [`MAX_CONCURRENT`] tabs signing in at once, a tab
-//!   waiting for the user holds its slot, and a tab that ends while signing in pauses the whole queue (an expired
-//!   password must not be tried thirty times: account lockout; R1 M3).
+//! - Bulk connect goes through one [`ConnectQueue`]: at most [`MAX_CONCURRENT`] tabs signing in at once. A started
+//!   tab holds its slot until it is signed in ([`pane_slot`]: connecting, waiting for the user and checking an answer
+//!   all count), and a tab that fails or ends while signing in pauses the whole queue (an expired password must not
+//!   be tried thirty times: account lockout; R1 M3, RC2 S12.07).
 
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -151,6 +152,32 @@ pub(crate) fn may_start(trigger: Trigger, local_only: bool, exclusion: Option<Ex
     }
 }
 
+/// Where the keyboard is on a cold tab's card: the card itself, or its Connect button.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CardFocus {
+    Body,
+    Connect,
+}
+
+/// Where a cold tab's keyboard starts: Connect (one Enter connects) unless PROD, which starts on the card so that
+/// Enter alone does nothing ("PROD: Tab to Connect, then ↩", RC2 S7.06).
+pub(crate) fn card_start(prod: bool) -> CardFocus {
+    if prod {
+        CardFocus::Body
+    } else {
+        CardFocus::Connect
+    }
+}
+
+/// Tab and Shift+Tab on a cold card: the card and its Connect button are the only two stops, so focus never leaves
+/// the card for another control (RC2 S7.06: Tab used to land on "New session", and Enter opened the editor).
+pub(crate) fn card_tab(at: CardFocus) -> CardFocus {
+    match at {
+        CardFocus::Body => CardFocus::Connect,
+        CardFocus::Connect => CardFocus::Body,
+    }
+}
+
 /// How many of `total` sessions open at once (at most `cap`), and whether to ask first (more than [`ASK_ABOVE`]).
 pub(crate) fn open_many_plan(total: usize, cap: usize) -> (usize, bool) {
     let n = total.min(cap);
@@ -188,6 +215,92 @@ pub(crate) enum Slot {
     Done,
     /// Ended while signing in: frees the slot and pauses the queue.
     Failed,
+}
+
+/// A system-ssh pane that nothing confirms as signed in (it rides another tab's connection, or runs without a
+/// control master, or asks in the terminal) holds its place this long after its last sign-in question.
+pub(crate) const SETTLE: Duration = Duration::from_secs(10);
+
+/// What a pane's in-pane sign-in knows (SSH panes; read from the sign-in cards).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct AuthFacts {
+    /// A card waits for the user (password, host key, passphrase).
+    pub card: bool,
+    /// The sign-in failed (wrong password too often, host key refused).
+    pub failed: bool,
+    /// Signed in: the built-in engine connected, or OpenSSH confirmed it.
+    pub signed_in: bool,
+    /// System OpenSSH through MyXterm's askpass: a sign-in is confirmed only when the pane's own control master
+    /// comes up, so there may be no confirmation at all.
+    pub system: bool,
+    /// Since the pane opened or a card was last shown or answered.
+    pub quiet: Duration,
+}
+
+/// One pane of a tab the queue started, as the workspace reads it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct PaneState {
+    pub exited: bool,
+    /// The user disconnected it (not a failure).
+    pub by_user: bool,
+    /// Another question waits for the user in the pane (a ZMODEM card).
+    pub attention: bool,
+    pub auth: Option<AuthFacts>,
+    /// An SSH or mosh pane without in-pane sign-in: ssh asks in the terminal and nothing reports the outcome.
+    pub unreported_ssh: bool,
+    /// Since the pane opened.
+    pub age: Duration,
+}
+
+/// How one started pane holds its tab's place in the queue (RC2 S12.07): until it is signed in, a tab is still
+/// connecting and keeps its slot, so no more than [`MAX_CONCURRENT`] tabs reach their servers before signing in.
+/// A pane that ends or fails before it was signed in is a failure, which pauses the queue.
+pub(crate) fn pane_slot(p: &PaneState) -> Slot {
+    let signed_in = p.auth.is_some_and(|a| a.signed_in);
+    if p.auth.is_some_and(|a| a.failed) {
+        return Slot::Failed;
+    }
+    if p.exited {
+        return if p.by_user || signed_in {
+            Slot::Done
+        } else {
+            Slot::Failed
+        };
+    }
+    if p.attention || p.auth.is_some_and(|a| a.card) {
+        return Slot::Busy;
+    }
+    if signed_in {
+        return Slot::Done;
+    }
+    let settled = |since: Duration| {
+        if since >= SETTLE {
+            Slot::Done
+        } else {
+            Slot::Busy
+        }
+    };
+    match p.auth {
+        // The built-in engine says when it is signed in or failed.
+        Some(a) if !a.system => Slot::Busy,
+        Some(a) => settled(a.quiet),
+        None if p.unreported_ssh => settled(p.age),
+        // Local shells, serial and telnet: nothing to sign in to here ([`MIN_SLOT`] still applies).
+        None => Slot::Done,
+    }
+}
+
+/// A tab's slot from its panes: any failure fails it, any pane still signing in keeps it busy.
+pub(crate) fn tab_slot(panes: impl IntoIterator<Item = Slot>) -> Slot {
+    let mut out = Slot::Done;
+    for s in panes {
+        match s {
+            Slot::Failed => return Slot::Failed,
+            Slot::Busy => out = Slot::Busy,
+            Slot::Done => {}
+        }
+    }
+    out
 }
 
 /// The bulk-connect queue (tab keys).
@@ -485,6 +598,200 @@ mod tests {
             [5, 6]
         );
         assert_eq!(q.cancel(), 0);
+    }
+
+    fn ssh(system: bool) -> PaneState {
+        PaneState {
+            auth: Some(AuthFacts {
+                system,
+                ..AuthFacts::default()
+            }),
+            age: Duration::from_secs(1),
+            ..PaneState::default()
+        }
+    }
+
+    fn with(mut p: PaneState, f: impl FnOnce(&mut AuthFacts)) -> PaneState {
+        if let Some(a) = p.auth.as_mut() {
+            f(a);
+        }
+        p
+    }
+
+    /// RC2 S12.07: a started tab keeps its place until it is signed in, not until 1.5 s passed or its first card
+    /// was answered. Failing or ending before the sign-in is a failure; ending after it, or by the user, is not.
+    #[test]
+    fn a_tab_holds_its_slot_until_signed_in() {
+        // Built-in engine: connecting, then a card, then the answer is being checked: busy all along.
+        let connecting = ssh(false);
+        assert_eq!(pane_slot(&connecting), Slot::Busy);
+        assert_eq!(
+            pane_slot(&with(ssh(false), |a| a.quiet = Duration::from_secs(60))),
+            Slot::Busy,
+            "the engine says when it is signed in; time alone never frees the slot"
+        );
+        assert_eq!(pane_slot(&with(ssh(false), |a| a.card = true)), Slot::Busy);
+        assert_eq!(
+            pane_slot(&with(ssh(false), |a| a.signed_in = true)),
+            Slot::Done
+        );
+        // Wrong password too often, or a refused host key: failed.
+        assert_eq!(
+            pane_slot(&with(ssh(false), |a| a.failed = true)),
+            Slot::Failed
+        );
+        // Ended before signing in: failed; after signing in, or by the user: done.
+        let ended = PaneState {
+            exited: true,
+            ..ssh(false)
+        };
+        assert_eq!(pane_slot(&ended), Slot::Failed);
+        assert_eq!(pane_slot(&with(ended, |a| a.signed_in = true)), Slot::Done);
+        assert_eq!(
+            pane_slot(&PaneState {
+                by_user: true,
+                ..ended
+            }),
+            Slot::Done
+        );
+        // System OpenSSH: confirmed by OpenSSH, or settled once no question came for a while.
+        assert_eq!(pane_slot(&ssh(true)), Slot::Busy);
+        assert_eq!(
+            pane_slot(&with(ssh(true), |a| a.signed_in = true)),
+            Slot::Done
+        );
+        assert_eq!(
+            pane_slot(&with(ssh(true), |a| a.quiet = SETTLE - Duration::from_millis(1))),
+            Slot::Busy
+        );
+        assert_eq!(
+            pane_slot(&with(ssh(true), |a| a.quiet = SETTLE)),
+            Slot::Done
+        );
+        assert_eq!(
+            pane_slot(&with(ssh(true), |a| {
+                a.quiet = SETTLE * 3;
+                a.card = true;
+            })),
+            Slot::Busy,
+            "a card up always holds"
+        );
+        // ssh asking in the terminal (no in-pane sign-in): held for a while from the start.
+        let plain = PaneState {
+            unreported_ssh: true,
+            age: Duration::from_secs(2),
+            ..PaneState::default()
+        };
+        assert_eq!(pane_slot(&plain), Slot::Busy);
+        assert_eq!(
+            pane_slot(&PaneState {
+                age: SETTLE,
+                ..plain
+            }),
+            Slot::Done
+        );
+        // A local shell, serial or telnet: nothing to sign in to; a ZMODEM question still holds.
+        assert_eq!(pane_slot(&PaneState::default()), Slot::Done);
+        assert_eq!(
+            pane_slot(&PaneState {
+                attention: true,
+                ..PaneState::default()
+            }),
+            Slot::Busy
+        );
+        assert_eq!(
+            pane_slot(&PaneState {
+                exited: true,
+                ..PaneState::default()
+            }),
+            Slot::Failed
+        );
+        // A tab: any failure fails it, any pane signing in keeps it.
+        assert_eq!(tab_slot([Slot::Done, Slot::Busy]), Slot::Busy);
+        assert_eq!(tab_slot([Slot::Busy, Slot::Failed]), Slot::Failed);
+        assert_eq!(tab_slot([Slot::Done, Slot::Done]), Slot::Done);
+        assert_eq!(tab_slot([]), Slot::Done);
+    }
+
+    /// RC2 S12.07, as the tester ran it: eight tabs queued behind four slots, every server slow to sign in. No fifth
+    /// tab starts while the first four are still signing in, however long that takes; the first tab that runs out of
+    /// password attempts pauses the rest (with Resume / Cancel the rest on the bar), and only Resume goes on.
+    #[test]
+    fn open_all_signs_in_four_at_a_time_and_a_failed_sign_in_pauses() {
+        let mut q = ConnectQueue::default();
+        q.push(1..=8);
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        // Each started tab's one pane, by tab key.
+        let mut panes: std::collections::HashMap<u64, PaneState> = Default::default();
+        let step =
+            |q: &mut ConnectQueue, now, panes: &std::collections::HashMap<u64, PaneState>| {
+                q.step(
+                    now,
+                    |k| panes.get(&k).map_or(Slot::Done, pane_slot),
+                    |k| format!("lab-{k:02}"),
+                )
+            };
+        let first = step(&mut q, t0, &panes);
+        assert_eq!(first, [1, 2, 3, 4]);
+        for k in &first {
+            panes.insert(*k, ssh(false));
+        }
+        // Well past the minimum slot: the four are still connecting or waiting at their password cards.
+        for k in 1..=4 {
+            panes.insert(k, with(ssh(false), |a| a.card = k % 2 == 0));
+        }
+        for s in [2, 5, 30] {
+            assert!(
+                step(&mut q, at(s), &panes).is_empty(),
+                "nothing more reaches a server while four sign in ({s} s)"
+            );
+        }
+        assert_eq!(q.waiting(), 4);
+        // Tab 2 signed in: exactly one more starts.
+        panes.insert(2, with(ssh(false), |a| a.signed_in = true));
+        assert_eq!(step(&mut q, at(31), &panes), [5]);
+        panes.insert(5, ssh(false));
+        // Tab 1 ran out of password attempts: the queue pauses with three still waiting.
+        panes.insert(1, with(ssh(false), |a| a.failed = true));
+        assert!(step(&mut q, at(40), &panes).is_empty());
+        let why = q.paused().expect("paused");
+        assert!(
+            why.starts_with("Paused: \u{201c}lab-01\u{201d} ended while signing in"),
+            "{why}"
+        );
+        assert_eq!(q.waiting(), 3);
+        // Others signing in meanwhile doesn't resume it.
+        for k in [3, 4, 5] {
+            panes.insert(k, with(ssh(false), |a| a.signed_in = true));
+        }
+        assert!(step(&mut q, at(50), &panes).is_empty());
+        q.resume();
+        assert_eq!(step(&mut q, at(51), &panes), [6, 7, 8]);
+    }
+
+    /// RC2 S7.06: a PROD cold tab starts on the card (Enter alone does nothing); Tab and Shift+Tab move between the
+    /// card and Connect only, never to another control, so "Tab to Connect, then ↩" connects.
+    #[test]
+    fn a_prod_cold_card_is_tab_then_enter() {
+        assert_eq!(card_start(true), CardFocus::Body);
+        assert_eq!(card_start(false), CardFocus::Connect);
+        assert_eq!(card_tab(CardFocus::Body), CardFocus::Connect);
+        assert_eq!(card_tab(CardFocus::Connect), CardFocus::Body);
+        let src = include_str!("workspaces_view.rs");
+        let card = src
+            .split("pub(super) fn cold_card(")
+            .nth(1)
+            .and_then(|b| b.split("\n    pub(super) fn ").next())
+            .expect("fn cold_card");
+        // Tab / Shift+Tab are workspace actions that run before key handlers: the card must take them itself.
+        assert!(card.contains("_: &FocusNextControl"));
+        assert!(card.contains("_: &FocusPrevControl"));
+        assert!(card.contains("ws.cold_card_tab(key, window, cx)"));
+        assert!(
+            card.contains("\"PROD: Tab to Connect, then \\u{21a9}. Nothing connects by itself.\""),
+            "the card says how"
+        );
     }
 
     #[test]

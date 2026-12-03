@@ -6,10 +6,11 @@
 //! - Reconnect re-resolves the pane's **stored session id** (or, for an unsaved tab, the identity the pane was opened
 //!   with). Nothing is read from screen text, and a saved session that now points somewhere else is refused, never
 //!   silently followed.
-//! - In the pane, R, N or a click on the bar's button is the deliberate choice and runs at once, PROD included (RC1
-//!   S7.04: R had to be pressed twice). Enter never reconnects a PROD pane: there is no keyboard default there.
-//!   "Reconnect this tab" from the tab menu reaches PROD panes only after a second request (it acts on panes the
-//!   user isn't looking at). There is no auto-reconnect.
+//! - PROD panes need a second, deliberate press (like PROD multi-input and PROD remote desktops; RC2 S7.02 / S7.04):
+//!   the first R, N, click on the bar's button or "Reconnect this tab" only arms and the bar says "PROD: press R
+//!   again or click Reconnect to connect to …"; the same press again connects. Enter never reconnects a PROD pane
+//!   (no keyboard default there; Enter on a focused bar button is that button's press). Esc disarms. A non-PROD pane
+//!   runs on one press. There is no auto-reconnect.
 //! - Built-in-engine panes get a new connection with its own broker: the in-pane sign-in runs again and stored
 //!   credentials go through the normal release rules. Nothing typed into the earlier connection is kept or resent.
 
@@ -150,20 +151,10 @@ impl Link {
         }
     }
 
-    /// A bar button or its key (R, N) in the pane: the user's explicit choice, run at once, PROD included. Only
-    /// while the bar shows.
+    /// A bar button or its key (R, N) in the pane, or "Reconnect this tab" from the tab menu. Only while the bar
+    /// shows. Close never needs arming (the session is already gone); Reconnect and Duplicate connect somewhere, so on
+    /// PROD the first press arms (the bar says so) and only the same press again runs it (RC2 S7.02).
     pub fn press(&mut self, ask: Ask) -> Press {
-        if !self.is_down() {
-            return Press::Ignored;
-        }
-        self.armed = None;
-        Press::Run(ask)
-    }
-
-    /// The same request from outside the pane ("Reconnect this tab" in the tab menu, which may hold panes the user
-    /// isn't looking at): on PROD the first request arms and says so in the pane; a second request, R or the
-    /// button runs it. Close never needs arming (the session is already gone).
-    pub fn press_from_menu(&mut self, ask: Ask) -> Press {
         if !self.is_down() {
             return Press::Ignored;
         }
@@ -179,8 +170,9 @@ impl Link {
         Press::Run(ask)
     }
 
-    /// A plain key (no Ctrl/Alt/Cmd) in the pane while the bar shows: R reconnects, N duplicates as a new tab (one
-    /// press each, PROD included), Enter reconnects except on PROD (no keyboard default there), Esc disarms.
+    /// A plain key (no Ctrl/Alt/Cmd) in the pane while the bar shows: R reconnects, N duplicates as a new tab (PROD:
+    /// the first press arms, the second runs), Enter reconnects except on PROD (no keyboard default there), Esc
+    /// disarms.
     pub fn key(&mut self, key: &str) -> Press {
         if !self.is_down() {
             return Press::Ignored;
@@ -237,8 +229,8 @@ impl Link {
         self.by_user
     }
 
-    /// [`Link::key`] with the Shift state. After the user's own Disconnect only a plain R reconnects (one press, PROD
-    /// included); every other key, Enter and N included, does nothing. A dropped connection keeps the full set.
+    /// [`Link::key`] with the Shift state. After the user's own Disconnect only a plain R reconnects (PROD: R arms,
+    /// then R again); every other key, Enter and N included, does nothing. A dropped connection keeps the full set.
     pub fn key_with(&mut self, key: &str, shift: bool) -> Press {
         if self.by_user && self.is_down() {
             return match key {
@@ -482,6 +474,20 @@ pub fn launch(
     })
 }
 
+/// What the bar says while a PROD press is armed: the second press it waits for and where it connects (RC2 S7.04:
+/// "PROD: press R again or click Reconnect to connect to …"). `None` for Close, which is never armed.
+pub fn armed_text(ask: Ask, dest: &str) -> Option<String> {
+    match ask {
+        Ask::Reconnect => Some(format!(
+            "PROD: press R again or click Reconnect to connect to {dest}"
+        )),
+        Ask::Duplicate => Some(format!(
+            "PROD: press N again or click Duplicate to open {dest} in a new tab"
+        )),
+        Ask::Close => None,
+    }
+}
+
 /// Tab order of the reconnect bar (RC1 S7.04): from the terminal (`None`) Tab goes to the first button and
 /// Shift+Tab to the last; from button `i` Tab goes to the next and past the last back to the terminal (`None`).
 pub fn bar_tab(from: Option<usize>, back: bool, n: usize) -> Option<usize> {
@@ -516,7 +522,7 @@ pub fn marker(identity: &Identity, hhmm: &str) -> String {
 #[cfg(test)]
 mod tests {
     /// After the user's Disconnect the pane is down with its own reason, nothing is armed, and Reconnect runs at
-    /// once (PROD included: the pane's R and button are explicit), exactly like a dropped connection.
+    /// once for a non-PROD pane (twice for PROD), exactly like a dropped connection.
     #[test]
     fn a_user_disconnect_is_a_down_state_with_its_own_reason() {
         let mut l = Link::default();
@@ -533,11 +539,12 @@ mod tests {
         let mut p = Link::default();
         p.bind(Some("db".into()), true);
         p.disconnected_by_user();
+        assert_eq!(p.press(Ask::Reconnect), Press::Armed(Ask::Reconnect));
         assert_eq!(p.press(Ask::Reconnect), Press::Run(Ask::Reconnect));
     }
 
-    /// Owner test 2026-12-01: after a deliberate Disconnect, typing must not reconnect. Only a plain R does (one
-    /// press, PROD included); Enter, N, Shift+R and any other key do nothing.
+    /// Owner test 2026-12-01: after a deliberate Disconnect, typing must not reconnect. Only a plain R does (PROD:
+    /// R arms, R again connects); Enter, N, Shift+R and any other key do nothing.
     #[test]
     fn after_a_user_disconnect_only_plain_r_reconnects() {
         let mut l = Link::default();
@@ -555,10 +562,12 @@ mod tests {
         l.dropped(Some("Connection reset by peer".into()));
         assert!(!l.is_by_user());
         assert_eq!(l.key_with("enter", false), Press::Run(Ask::Reconnect));
-        // PROD: one R runs; Enter never does.
+        // PROD: R arms, R again runs; Enter never confirms.
         let mut p = Link::default();
         p.bind(Some("db".into()), true);
         p.disconnected_by_user();
+        assert_eq!(p.key_with("enter", false), Press::Ignored);
+        assert_eq!(p.key_with("r", false), Press::Armed(Ask::Reconnect));
         assert_eq!(p.key_with("enter", false), Press::Ignored);
         assert_eq!(p.key_with("r", false), Press::Run(Ask::Reconnect));
     }
@@ -720,57 +729,73 @@ mod tests {
         assert_eq!(quick.begin().expect("request").session, None);
     }
 
-    /// RC1 S7.04: on PROD the pane's R, N and buttons run with one press; Enter never reconnects (no keyboard default).
-    /// "Reconnect this tab" from the tab menu still needs a second request for a PROD pane.
+    /// RC2 S7.02 / S7.04 (UI_SPEC §5): a PROD pane never reconnects on one press. The first R, N, click on the bar's
+    /// button or "Reconnect this tab" only arms (the bar says what the second press does); the same press again
+    /// runs it, by keyboard and by mouse alike. Enter never confirms on PROD, Esc disarms, a new drop starts unarmed.
     #[test]
-    fn prod_runs_on_one_explicit_press_and_enter_never_confirms() {
+    fn prod_needs_a_second_press_and_enter_never_confirms() {
+        // Keyboard: R arms, R again connects.
         let mut l = down(true);
         assert_eq!(l.key("enter"), Press::Ignored, "Enter is no choice on PROD");
         assert_eq!(l.armed(), None);
-        assert_eq!(l.key("r"), Press::Run(Ask::Reconnect), "one R");
-        let mut l = down(true);
-        assert_eq!(l.key("n"), Press::Run(Ask::Duplicate), "one N");
-        let mut l = down(true);
+        assert_eq!(l.key("r"), Press::Armed(Ask::Reconnect), "first R arms");
+        assert_eq!(l.armed(), Some(Ask::Reconnect));
+        assert_eq!(l.phase(), Phase::Dropped, "nothing connects on the first R");
         assert_eq!(
-            l.press(Ask::Reconnect),
-            Press::Run(Ask::Reconnect),
-            "one click"
+            l.key("enter"),
+            Press::Ignored,
+            "Enter can't confirm on PROD"
         );
+        assert_eq!(l.key("r"), Press::Run(Ask::Reconnect), "second R connects");
+        // Mouse: the first click on Reconnect arms, the second connects (RC2 S7.02).
+        let mut l = down(true);
+        assert_eq!(l.press(Ask::Reconnect), Press::Armed(Ask::Reconnect));
+        assert!(l.is_down(), "the first click doesn't connect");
+        assert_eq!(l.press(Ask::Reconnect), Press::Run(Ask::Reconnect));
         assert!(l.begin().is_some());
-        // From the tab menu: the first request arms (the bar says so), Enter still can't confirm, R runs.
+        // Mixed: R arms, a click confirms (the bar says "press R again or click Reconnect").
         l.started();
         l.dropped(None);
-        assert_eq!(
-            l.press_from_menu(Ask::Reconnect),
-            Press::Armed(Ask::Reconnect)
-        );
-        assert_eq!(l.armed(), Some(Ask::Reconnect));
-        assert_eq!(l.key("enter"), Press::Ignored);
+        assert_eq!(l.armed(), None, "a new drop starts unarmed");
+        assert_eq!(l.key("r"), Press::Armed(Ask::Reconnect));
+        assert_eq!(l.press(Ask::Reconnect), Press::Run(Ask::Reconnect));
+        // Esc disarms; another action re-arms for itself instead of running.
+        let mut l = down(true);
+        assert_eq!(l.key("r"), Press::Armed(Ask::Reconnect));
         assert_eq!(l.key("escape"), Press::Ignored);
         assert_eq!(l.armed(), None, "Esc disarms");
-        assert_eq!(
-            l.press_from_menu(Ask::Reconnect),
-            Press::Armed(Ask::Reconnect)
-        );
-        assert_eq!(
-            l.press_from_menu(Ask::Reconnect),
-            Press::Run(Ask::Reconnect)
-        );
+        assert_eq!(l.key("r"), Press::Armed(Ask::Reconnect));
+        assert_eq!(l.key("n"), Press::Armed(Ask::Duplicate));
+        assert_eq!(l.key("n"), Press::Run(Ask::Duplicate));
+        // The tab menu's "Reconnect this tab" is the same press: it arms, R in the pane then connects.
+        let mut l = down(true);
+        assert_eq!(l.press(Ask::Reconnect), Press::Armed(Ask::Reconnect));
+        assert_eq!(l.key("r"), Press::Run(Ask::Reconnect));
         // Close is never armed: the session is already gone.
         let mut l = down(true);
-        assert_eq!(l.press_from_menu(Ask::Close), Press::Run(Ask::Close));
         assert_eq!(l.press(Ask::Close), Press::Run(Ask::Close));
         // Non-PROD: one press, and Enter reconnects.
         let mut dev = down(false);
-        assert_eq!(
-            dev.press_from_menu(Ask::Reconnect),
-            Press::Run(Ask::Reconnect)
-        );
+        assert_eq!(dev.press(Ask::Reconnect), Press::Run(Ask::Reconnect));
         let mut dev = down(false);
         assert_eq!(dev.key("enter"), Press::Run(Ask::Reconnect));
         let mut dev = down(false);
         assert_eq!(dev.key("r"), Press::Run(Ask::Reconnect));
         assert_eq!(dev.key("x"), Press::Ignored);
+    }
+
+    /// RC2 S7.04: the armed bar names the second press and the destination; Close has no armed text.
+    #[test]
+    fn the_armed_bar_says_press_again() {
+        assert_eq!(
+            armed_text(Ask::Reconnect, "db1.example").as_deref(),
+            Some("PROD: press R again or click Reconnect to connect to db1.example")
+        );
+        assert_eq!(
+            armed_text(Ask::Duplicate, "db1.example").as_deref(),
+            Some("PROD: press N again or click Duplicate to open db1.example in a new tab")
+        );
+        assert_eq!(armed_text(Ask::Close, "db1.example"), None);
     }
 
     #[test]

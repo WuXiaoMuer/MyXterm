@@ -39,10 +39,9 @@ pub(super) struct ColdTab {
 impl ColdTab {
     /// Where the keyboard goes when the tab is shown: Connect (one Enter) unless PROD, which needs Tab then Enter.
     pub fn default_focus(&self) -> FocusHandle {
-        if self.prod {
-            self.body_focus.clone()
-        } else {
-            self.connect_focus.clone()
+        match cold::card_start(self.prod) {
+            cold::CardFocus::Body => self.body_focus.clone(),
+            cold::CardFocus::Connect => self.connect_focus.clone(),
         }
     }
 
@@ -594,16 +593,13 @@ impl Workspace {
         let mut states: std::collections::HashMap<u64, (Slot, String)> = Default::default();
         for tab in &self.tabs {
             if let Tab::Terminal(t) = tab {
-                let slot = if t.panes.iter().any(|p| p.view.read(cx).needs_attention(cx)) {
-                    Slot::Busy
-                } else if t.panes.iter().all(|p| {
-                    let v = p.view.read(cx);
-                    v.exited() && !v.link().is_by_user()
-                }) {
-                    Slot::Failed
-                } else {
-                    Slot::Done
-                };
+                // RC2 S12.07: a tab holds its slot until every pane is signed in (not just until its first card
+                // is answered), and a pane that fails or ends before signing in pauses the queue.
+                let slot = cold::tab_slot(
+                    t.panes
+                        .iter()
+                        .map(|p| cold::pane_slot(&p.view.read(cx).queue_state(cx))),
+                );
                 states.insert(t.uid, (slot, self.tab_label(tab, cx)));
             }
         }
@@ -1618,7 +1614,8 @@ impl Workspace {
 
     /// One bar per restore or bulk open (R1 Q3): what isn't connected, what can connect in bulk, what stays manual.
     pub(super) fn restore_bar(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        if !self.wsp.bar {
+        // A paused queue always shows its Resume / Cancel the rest, even after the bar was closed (RC2 S12.07).
+        if !self.wsp.bar && self.wsp.queue.paused().is_none() {
             return None;
         }
         let s = self.cold_summary(cx);
@@ -1720,6 +1717,26 @@ impl Workspace {
     }
 
     // ---------------------------------------------------------------- cold card
+
+    /// Tab or Shift+Tab on cold tab `key`'s card: focus moves between the card and its Connect button and never
+    /// leaves the card (RC2 S7.06). Enter then presses Connect only where Connect has the focus ring.
+    fn cold_card_tab(&mut self, key: u64, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(Tab::Cold(t)) = self.tab_index(key).and_then(|i| self.tabs.get(i)) {
+            let at = if t.connect_focus.is_focused(window) {
+                cold::CardFocus::Connect
+            } else {
+                cold::CardFocus::Body
+            };
+            let target = match cold::card_tab(at) {
+                cold::CardFocus::Connect => t.connect_focus.clone(),
+                cold::CardFocus::Body => t.body_focus.clone(),
+            };
+            window.focus(&target, cx);
+            // Keyboard navigation: the focus ring shows (R3 C5).
+            self.tab_nav = true;
+            cx.notify();
+        }
+    }
 
     /// The content of a cold tab: what it will connect to, pane by pane, and its Connect button. Keys are dropped
     /// here, never kept for the session (R1 M8).
@@ -1902,22 +1919,15 @@ impl Workspace {
                     .track_focus(&body_focus)
                     .key_context("ColdTab")
                     // R1 M8: there is no terminal behind a cold tab, so typed keys reach nothing and nothing is kept
-                    // for later. Tab moves between the card and Connect; every other key goes on to app shortcuts.
-                    .on_key_down(cx.listener(move |ws, ev: &KeyDownEvent, window, cx| {
-                        let k = &ev.keystroke;
-                        if k.key != "tab" || k.modifiers.modified() {
-                            return;
-                        }
-                        if let Some(Tab::Cold(t)) = ws.tab_index(key).and_then(|i| ws.tabs.get(i)) {
-                            let target = if t.connect_focus.is_focused(window) {
-                                t.body_focus.clone()
-                            } else {
-                                t.connect_focus.clone()
-                            };
-                            window.focus(&target, cx);
-                            cx.notify();
-                        }
-                        cx.stop_propagation();
+                    // for later. Tab / Shift+Tab move between the card and Connect; every other key goes on to app
+                    // shortcuts. Tab is the workspace's FocusNextControl binding, which runs before key handlers and
+                    // used to move focus out of the card to "New session" (RC2 S7.06: "Tab to Connect", then Enter
+                    // opened the session editor), so the card takes those actions itself.
+                    .on_action(cx.listener(move |ws, _: &FocusNextControl, window, cx| {
+                        ws.cold_card_tab(key, window, cx)
+                    }))
+                    .on_action(cx.listener(move |ws, _: &FocusPrevControl, window, cx| {
+                        ws.cold_card_tab(key, window, cx)
                     }))
                     .w(px(560.0))
                     .max_w(gpui::relative(0.92))
