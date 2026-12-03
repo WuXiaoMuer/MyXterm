@@ -206,6 +206,12 @@ pub struct CredentialsView {
     /// A row whose "may be sent unencrypted" is about to be turned on (second click confirms).
     confirm_unencrypted: Option<String>,
     notice: Option<String>,
+    /// A secret-store operation is running on the vault thread (BUG-019): what it is doing ("Saving ... in the macOS
+    /// Keychain…"), later why it is slow. Save, Delete and the toggles wait while it is set.
+    busy: Option<String>,
+    /// The last secret-store operation failed: shown in the warning colour, never hidden by a later notice.
+    failure: Option<String>,
+    _job: Option<Task<()>>,
     /// Linux without a Secret Service provider: why nothing can be stored (never a plaintext fallback).
     keyring_problem: Option<String>,
     focus: FocusHandle,
@@ -280,6 +286,9 @@ impl CredentialsView {
             confirm_delete: None,
             confirm_unencrypted: None,
             notice: None,
+            busy: None,
+            failure: None,
+            _job: None,
             keyring_problem: None,
             focus: cx.focus_handle(),
             _probe: probe,
@@ -295,33 +304,116 @@ impl CredentialsView {
 
     /// Turns "may be sent unencrypted" on (after a second click) or off for credential `id`. The flag lives in the
     /// keychain record (authoritative) and as a hint in the index.
-    fn toggle_unencrypted(&mut self, id: &str, cx: &mut Context<Self>) {
-        let Ok(store) = self.store.as_mut() else {
+    fn toggle_unencrypted(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Ok(store) = self.store.as_ref() else {
             return;
         };
-        let current = store.get(id).is_some_and(|e| e.unencrypted);
+        let Some(row) = store.get(id) else {
+            return;
+        };
+        let current = row.unencrypted;
+        let label = row.label.clone();
         if !current && self.confirm_unencrypted.as_deref() != Some(id) {
             self.confirm_unencrypted = Some(id.to_string());
             cx.notify();
             return;
         }
         self.confirm_unencrypted = None;
-        let result = store.details(id).and_then(|mut c| {
-            c.allow_unencrypted = !current;
-            let label = c.label.clone();
-            store.update(id, c).map(|_| label)
+        let id = id.to_string();
+        self.store_job(
+            format!("Updating \u{201c}{label}\u{201d} in the {}\u{2026}", store_name()),
+            move |store| {
+                let mut c = store.details(&id).map_err(|e| e.to_string())?;
+                c.allow_unencrypted = !current;
+                store.update(&id, c).map_err(|e| e.to_string())?;
+                if let Ok(c) = store.details(&id) {
+                    crate::vault_io::remember_details(&c);
+                }
+                Ok(())
+            },
+            move |v, r, _, cx| {
+                match r {
+                    Ok(()) if current => {
+                        v.notice = Some(format!(
+                            "\u{201c}{label}\u{201d} is sent only over encrypted connections again."
+                        ))
+                    }
+                    Ok(()) => v.notice = Some(format!(
+                        "\u{201c}{label}\u{201d} may now be sent over plain FTP, Telnet and serial to its allowed hosts (never to PROD sessions). The identity strip says so whenever it is used."
+                    )),
+                    Err(e) => v.failure = Some(format!("Couldn't change \u{201c}{label}\u{201d}: {e}")),
+                }
+                cx.emit(CredentialsEvent::Changed);
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Runs `job` with a freshly opened store on the vault thread, never on the UI thread (BUG-019: RC1 froze in
+    /// `SecItemAdd`). While it runs, `busy` is shown and the store's buttons wait; after
+    /// [`crate::vault_io::STORE_TIMEOUT`] the text says the store hasn't answered and the job keeps waiting. `done`
+    /// gets the outcome on the UI thread, after the index was re-read. One job at a time; writes are serialized with
+    /// "Remember this password". Nothing falls back to another store (ADR-0008).
+    fn store_job<T: Send + 'static>(
+        &mut self,
+        busy: String,
+        job: impl FnOnce(&mut Store) -> Result<T, String> + Send + 'static,
+        done: impl FnOnce(&mut Self, Result<T, String>, &mut Window, &mut Context<Self>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.busy.is_some() {
+            return;
+        }
+        self.busy = Some(busy);
+        self.notice = None;
+        self.failure = None;
+        let rx = crate::vault_io::spawn(move || {
+            let _one_at_a_time = crate::vault_io::write_lock();
+            let mut store = open_store()?;
+            job(&mut store)
         });
-        self.notice = Some(match result {
-            Ok(label) if current => {
-                format!("\u{201c}{label}\u{201d} is sent only over encrypted connections again.")
-            }
-            Ok(label) => format!(
-                "\u{201c}{label}\u{201d} may now be sent over plain FTP, Telnet and serial to its allowed hosts (never to PROD sessions). The identity strip says so whenever it is used."
-            ),
-            Err(e) => format!("Couldn't change it: {e}"),
-        });
-        cx.emit(CredentialsEvent::Changed);
+        self._job = Some(cx.spawn_in(window, async move |this, cx| {
+            let timer = cx
+                .background_executor()
+                .timer(crate::vault_io::STORE_TIMEOUT);
+            let result = match crate::vault_io::first_or_late(rx, timer).await {
+                crate::vault_io::Waited::Done(r) => r,
+                crate::vault_io::Waited::Late(rx) => {
+                    let _ = this.update(cx, |v, cx| {
+                        v.busy = Some(crate::vault_io::slow_text(store_name()));
+                        cx.notify();
+                    });
+                    rx.await.ok()
+                }
+            };
+            let result = result.unwrap_or_else(|| Err(crate::vault_io::LOST.to_string()));
+            let _ = this.update_in(cx, |v, window, cx| {
+                v.busy = None;
+                v._job = None;
+                // Another write may have changed the index too (a remembered password): re-read it, keeping the
+                // confirmed password-manager programs.
+                v.reload_index();
+                done(v, result, window, cx);
+                cx.notify();
+            });
+        }));
         cx.notify();
+    }
+
+    /// Re-reads the index (no keychain access), keeping this view's providers (confirmed programs).
+    fn reload_index(&mut self) {
+        let providers = self.store.as_ref().ok().map(|s| s.providers().clone());
+        self.store = open_store().map(|s| match providers {
+            Some(p) => s.with_providers(p),
+            None => s,
+        });
+    }
+
+    /// Whether a secret-store operation is running (the form's Save and the rows' buttons wait).
+    fn is_busy(&self) -> bool {
+        self.busy.is_some()
     }
 
     pub fn set_usage(&mut self, usage: HashMap<String, usize>, cx: &mut Context<Self>) {
@@ -467,31 +559,54 @@ impl CredentialsView {
         let Some(form) = self.form.as_mut() else {
             return;
         };
-        let Ok(store) = self.store.as_mut() else {
-            return;
-        };
-        let result = Self::credential_from(form, cx).and_then(|mut cred| {
+        let cred = match Self::credential_from(form, cx).and_then(|mut cred| {
             cred.source = form.external_ref(cx)?;
-            let provider = cred.source.as_ref().map(ExternalRef::kind);
-            let label = cred.label.clone();
-            store.add_external(cred).map_err(|e| e.to_string())?;
-            Ok(format!(
-                "Saved \u{201c}{label}\u{201d}. The secret stays in {} and is fetched only when a session connects.",
-                provider.map_or("the password manager", ProviderKind::name)
-            ))
-        });
-        match result {
-            Ok(msg) => {
-                if let Some(f) = self.form.take() {
-                    f.discard(cx);
-                }
-                self.notice = Some(msg);
-                cx.emit(CredentialsEvent::Changed);
-                window.focus(&self.focus, cx);
+            Ok(cred)
+        }) {
+            Ok(c) => c,
+            Err(e) => {
+                form.error = Some(e);
+                cx.notify();
+                return;
             }
-            Err(e) => form.error = Some(e),
+        };
+        form.error = None;
+        let provider = cred.source.as_ref().map(ExternalRef::kind);
+        let label = cred.label.clone();
+        self.store_job(
+            format!("Saving \u{201c}{label}\u{201d}\u{2026}"),
+            move |store| {
+                let id = store.add_external(cred).map_err(|e| e.to_string())?;
+                if let Ok(c) = store.details(&id) {
+                    crate::vault_io::remember_details(&c);
+                }
+                Ok(())
+            },
+            move |v, r, window, cx| match r {
+                Ok(()) => {
+                    if let Some(f) = v.form.take() {
+                        f.discard(cx);
+                    }
+                    v.notice = Some(format!(
+                        "Saved \u{201c}{label}\u{201d}. The secret stays in {} and is fetched only when a session connects.",
+                        provider.map_or("the password manager", ProviderKind::name)
+                    ));
+                    cx.emit(CredentialsEvent::Changed);
+                    window.focus(&v.focus, cx);
+                }
+                Err(e) => v.fail_form(format!("Not saved: {e}."), cx),
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// A failed save: shown on the form if it is still open, else as the page's failure line.
+    fn fail_form(&mut self, msg: String, _cx: &mut Context<Self>) {
+        match self.form.as_mut() {
+            Some(f) => f.error = Some(msg),
+            None => self.failure = Some(msg),
         }
-        cx.notify();
     }
 
     /// Test: is the program the confirmed one, is it installed, does fetching work? Nothing runs before the user
@@ -531,7 +646,47 @@ impl CredentialsView {
             cx.notify();
             return;
         }
-        match store.provider_status(r.kind()) {
+        let kind = r.kind();
+        // The confirmed program lives in the OS store: read it on the vault thread (BUG-019), into the same providers
+        // this view's store uses.
+        let providers = store.providers().clone();
+        form.test = TestState::Running;
+        let rx = crate::vault_io::spawn(move || {
+            open_store().map(|s| s.with_providers(providers).provider_status(kind))
+        });
+        form._test = Some(cx.spawn(async move |this, cx| {
+            let status = rx
+                .await
+                .unwrap_or_else(|_| Err(crate::vault_io::LOST.to_string()));
+            let _ = this.update(cx, |v, cx| {
+                if let Some(f) = v.form.as_mut() {
+                    f.test = TestState::Idle;
+                    f._test = None;
+                }
+                match status {
+                    Ok(status) => v.after_provider_status(r, status, cx),
+                    Err(e) => {
+                        if let Some(f) = v.form.as_mut() {
+                            f.test = TestState::Done(Err(TestError::plain(e)));
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
+    fn after_provider_status(
+        &mut self,
+        r: ExternalRef,
+        status: Result<ExecIdentity, VaultError>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(form) = self.form.as_mut() else {
+            return;
+        };
+        match status {
             Ok(_) => self.start_test(r, cx),
             Err(VaultError::Untrusted(u))
                 if matches!(
@@ -569,11 +724,50 @@ impl CredentialsView {
             return;
         };
         let found = (**found).clone();
-        if let Err(e) = store.confirm_provider(&found) {
-            form.test = TestState::Done(Err(TestError::from_vault(&e, Some(&found))));
-            cx.notify();
+        // Remembered in the OS store: written on the vault thread (BUG-019), into the same providers this view's
+        // store uses.
+        let providers = store.providers().clone();
+        form.test = TestState::Running;
+        let f2 = found.clone();
+        let rx = crate::vault_io::spawn(move || {
+            let _one_at_a_time = crate::vault_io::write_lock();
+            open_store().and_then(|s| {
+                s.with_providers(providers)
+                    .confirm_provider(&f2)
+                    .map_err(|e| e.to_string())
+            })
+        });
+        form._test = Some(cx.spawn(async move |this, cx| {
+            let r = rx
+                .await
+                .unwrap_or_else(|_| Err(crate::vault_io::LOST.to_string()));
+            let _ = this.update(cx, |v, cx| {
+                if let Some(f) = v.form.as_mut() {
+                    f._test = None;
+                    match r {
+                        Ok(()) => {
+                            f.test = TestState::Idle;
+                            v.test_after_confirm(cx);
+                        }
+                        Err(e) => {
+                            f.test = TestState::Done(Err(TestError {
+                                message: e,
+                                program: Some(found.executed.display().to_string()),
+                                cli_text: None,
+                            }))
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
+    fn test_after_confirm(&mut self, cx: &mut Context<Self>) {
+        let Some(form) = self.form.as_mut() else {
             return;
-        }
+        };
         match form.external_ref(cx) {
             Ok(Some(r)) => self.start_test(r, cx),
             Ok(None) => {}
@@ -666,9 +860,9 @@ impl CredentialsView {
         if matches!(form.mode, FormMode::Add) && form.source.is_some() {
             return self.submit_external(window, cx);
         }
-        let Ok(store) = self.store.as_mut() else {
+        if self.busy.is_some() || self.store.is_err() {
             return;
-        };
+        }
         // Read the two secret fields and clear them immediately, whatever happens next.
         let secret = form.secret.update(cx, |t, cx| t.take_text(cx));
         let again = form.confirm.update(cx, |t, cx| t.take_text(cx));
@@ -685,7 +879,9 @@ impl CredentialsView {
         }
         let secret = Secret::from(secret);
         drop(again);
-        let result = match &form.mode {
+        form.error = None;
+        let store = store_name();
+        match form.mode {
             FormMode::Add => {
                 let cred = match Self::credential_from(form, cx) {
                     Ok(c) => c,
@@ -696,18 +892,69 @@ impl CredentialsView {
                     }
                 };
                 let label = cred.label.clone();
-                store
-                    .add(cred, &secret)
-                    .map(|_| format!("Saved \u{201c}{label}\u{201d} in the {}.", store_name()))
+                self.store_job(
+                    format!("Saving \u{201c}{label}\u{201d} in the {store}\u{2026}"),
+                    move |s| {
+                        let id = s.add(cred, &secret).map_err(|e| e.to_string())?;
+                        if let Ok(c) = s.details(&id) {
+                            crate::vault_io::remember_details(&c);
+                        }
+                        Ok(())
+                    },
+                    move |v, r, window, cx| {
+                        v.saved(
+                            r,
+                            format!("Saved \u{201c}{label}\u{201d} in the {store}."),
+                            None,
+                            window,
+                            cx,
+                        )
+                    },
+                    window,
+                    cx,
+                );
             }
-            FormMode::Rotate { id, label } => store.rotate(id, &secret).map(|_| {
-                // A new secret may be released again (it was rejected only as the old value).
-                crate::ssh_tab::clear_rejected(id);
-                format!("Updated the secret of \u{201c}{label}\u{201d}.")
-            }),
-        };
-        match result {
-            Ok(msg) => {
+            FormMode::Rotate { ref id, ref label } => {
+                let (id, label) = (id.clone(), label.clone());
+                let id2 = id.clone();
+                self.store_job(
+                    format!(
+                        "Saving the new secret of \u{201c}{label}\u{201d} in the {store}\u{2026}"
+                    ),
+                    move |s| s.rotate(&id2, &secret).map_err(|e| e.to_string()),
+                    move |v, r, window, cx| {
+                        v.saved(
+                            r,
+                            format!("Updated the secret of \u{201c}{label}\u{201d}."),
+                            Some(id),
+                            window,
+                            cx,
+                        )
+                    },
+                    window,
+                    cx,
+                );
+            }
+        }
+        cx.notify();
+    }
+
+    /// The outcome of Save: close the form and say where it went, or keep the form open with why it failed (its
+    /// secret fields were already wiped; type them again). `rotated`: a new secret may be released again (it was
+    /// rejected only as the old value).
+    fn saved(
+        &mut self,
+        r: Result<(), String>,
+        msg: String,
+        rotated: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match r {
+            Ok(()) => {
+                if let Some(id) = rotated {
+                    crate::ssh_tab::clear_rejected(&id);
+                }
                 if let Some(f) = self.form.take() {
                     f.discard(cx);
                 }
@@ -715,31 +962,60 @@ impl CredentialsView {
                 cx.emit(CredentialsEvent::Changed);
                 window.focus(&self.focus, cx);
             }
-            Err(e) => {
-                if let Some(f) = self.form.as_mut() {
-                    f.error = Some(e.to_string());
-                }
-            }
+            Err(e) => self.fail_form(
+                format!(
+                    "Not saved: {e}. Nothing was written anywhere else; type the secret again to retry."
+                ),
+                cx,
+            ),
         }
-        cx.notify();
     }
 
-    fn delete(&mut self, id: &str, cx: &mut Context<Self>) {
+    fn delete(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_busy() {
+            return;
+        }
         if self.confirm_delete.as_deref() != Some(id) {
             self.confirm_delete = Some(id.to_string());
             cx.notify();
             return;
         }
         self.confirm_delete = None;
-        if let Ok(store) = self.store.as_mut() {
-            self.notice = Some(match store.delete(id) {
-                Ok(true) => "Deleted. The secret was removed from the system store.".into(),
-                Ok(false) => "Already gone.".into(),
-                Err(e) => format!("Couldn't delete: {e}"),
-            });
-            cx.emit(CredentialsEvent::Changed);
-        }
-        cx.notify();
+        let label = self
+            .store
+            .as_ref()
+            .ok()
+            .and_then(|s| s.get(id))
+            .map_or_else(|| id.to_string(), |r| r.label.clone());
+        let id = id.to_string();
+        self.store_job(
+            format!(
+                "Deleting \u{201c}{label}\u{201d} from the {}\u{2026}",
+                store_name()
+            ),
+            move |s| {
+                let gone = s.delete(&id).map_err(|e| e.to_string())?;
+                crate::vault_io::forget_details(&id);
+                Ok(gone)
+            },
+            move |v, r, _, cx| {
+                match r {
+                    Ok(true) => {
+                        v.notice = Some(format!(
+                            "Deleted \u{201c}{label}\u{201d}. The secret was removed from the {}.",
+                            store_name()
+                        ))
+                    }
+                    Ok(false) => v.notice = Some("Already gone.".into()),
+                    Err(e) => {
+                        v.failure = Some(format!("Couldn't delete \u{201c}{label}\u{201d}: {e}"))
+                    }
+                }
+                cx.emit(CredentialsEvent::Changed);
+            },
+            window,
+            cx,
+        );
     }
 
     fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -1206,7 +1482,9 @@ impl CredentialsView {
                     Workspace::button(
                         "cred-save",
                         "lock",
-                        if adding && form.source.is_some() {
+                        if self.is_busy() {
+                            "Saving\u{2026}"
+                        } else if adding && form.source.is_some() {
                             "Save reference"
                         } else {
                             "Save to system store"
@@ -1386,6 +1664,37 @@ impl Render for CredentialsView {
                     )),
             );
         }
+        if let Some(b) = &self.busy {
+            // The secret-store operation in progress (BUG-019): the window stays usable meanwhile.
+            body = body.child(
+                div()
+                    .id("cred-busy")
+                    .role(gpui::Role::Status)
+                    .aria_label(b.clone())
+                    .px_3()
+                    .py_2()
+                    .rounded(px(6.0))
+                    .bg(c(color::SURFACE))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(b.clone()),
+            );
+        }
+        if let Some(f) = &self.failure {
+            body = body.child(
+                div()
+                    .id("cred-failure")
+                    .role(gpui::Role::Alert)
+                    .aria_label(f.clone())
+                    .px_3()
+                    .py_2()
+                    .rounded(px(6.0))
+                    .bg(c(color::SURFACE))
+                    .border_1()
+                    .border_color(c(color::WARN))
+                    .text_color(c(color::WARN))
+                    .child(f.clone()),
+            );
+        }
         if let Some(n) = &self.notice {
             body = body.child(
                 div()
@@ -1502,7 +1811,7 @@ impl Render for CredentialsView {
                                     .id(("unenc", i))
                                     .h(px(28.0))
                                     .when(asking, |d| d.text_color(c(color::WARN)))
-                                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_unencrypted(&id3, cx))),
+                                    .on_click(cx.listener(move |this, _, window, cx| this.toggle_unencrypted(&id3, window, cx))),
                                 )
                             })
                             // An external secret is changed in its password manager, not here.
@@ -1530,7 +1839,7 @@ impl Render for CredentialsView {
                                 .id(("del", i))
                                 .h(px(28.0))
                                 .when(confirming, |d| d.text_color(c(color::ERROR)))
-                                .on_click(cx.listener(move |this, _, _, cx| this.delete(&id2, cx))),
+                                .on_click(cx.listener(move |this, _, window, cx| this.delete(&id2, window, cx))),
                             ),
                     );
                 }
