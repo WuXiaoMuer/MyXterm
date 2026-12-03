@@ -418,6 +418,9 @@ pub struct Workspace {
     highlight: bool,
     /// The Rich highlighting profile (ENV_COLOUR_R1 §4.2), app-wide.
     highlight_rich: bool,
+    /// "Copy on select" and "Paste with the mouse" (TERM-124), app-wide, both off by default.
+    copy_on_select: bool,
+    mouse_paste: crate::app_settings::MousePaste,
     /// Session logging preferences (TERM-014).
     log_settings: crate::app_settings::LogSettings,
     /// The Settings page's log folder and file name fields (created with the page).
@@ -544,12 +547,10 @@ pub(crate) fn assign_credential(
 fn target_of(e: &Entry) -> Result<SshTarget, String> {
     if e.user.is_none()
         && let Some(id) = &e.credential
-        && let Some(user) = crate::credentials_view::open_store()
-            .ok()
-            .and_then(|s| s.details(id).ok())
-            .and_then(|c| c.username)
+        && let Some(user) = crate::vault_io::cached(id).and_then(|c| c.username)
     {
-        // The credential's login name (read from the keychain record, the authoritative copy).
+        // The credential's login name (from the keychain record, the authoritative copy, read off the UI thread
+        // before the session opens: BUG-019).
         let mut e = e.clone();
         e.user = Some(user);
         return target_of(&e);
@@ -697,6 +698,14 @@ impl Workspace {
             highlight_rich: {
                 crate::terminal_view::set_highlight_rich(settings.highlight_rich);
                 settings.highlight_rich
+            },
+            copy_on_select: {
+                crate::terminal_view::set_copy_on_select(settings.copy_on_select);
+                settings.copy_on_select
+            },
+            mouse_paste: {
+                crate::terminal_view::set_mouse_paste(settings.mouse_paste);
+                settings.mouse_paste
             },
             log_settings: settings.logging.clone(),
             log_inputs: None,
@@ -873,6 +882,66 @@ impl Workspace {
             );
             return;
         }
+        // The credential's keychain record (login name, scope, source) is read off the UI thread first: the keychain
+        // can wait on a dialog for as long as the user takes (BUG-019). The session opens when the read is done.
+        if matches!(entry.kind, Kind::Ssh | Kind::Rdp) {
+            let jumps = self.jump_sessions(entry.jump.as_deref());
+            let unread = crate::vault_io::uncached_for(entry, &jumps);
+            if !unread.is_empty() {
+                self.read_credentials_then_open(entry.clone(), unread, window, cx);
+                return;
+            }
+        }
+        self.open_entry_ready(entry, window, cx);
+    }
+
+    /// Reads the keychain records a session's sign-in plan needs (on the vault thread), then opens it. A slow store
+    /// gets a banner after [`crate::vault_io::STORE_TIMEOUT`]. A failed read is shown and the session opens anyway
+    /// without the stored credential's details (it asks for what it needs, as with no credential).
+    fn read_credentials_then_open(
+        &mut self,
+        entry: Entry,
+        ids: Vec<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let store = crate::credentials_view::store_name();
+        let rx = crate::vault_io::spawn(move || crate::vault_io::read_details_blocking(&ids));
+        cx.spawn_in(window, async move |this, cx| {
+            let timer = cx
+                .background_executor()
+                .timer(crate::vault_io::STORE_TIMEOUT);
+            let result = match crate::vault_io::first_or_late(rx, timer).await {
+                crate::vault_io::Waited::Done(r) => r,
+                crate::vault_io::Waited::Late(rx) => {
+                    let _ = this.update(cx, |ws, cx| {
+                        ws.banner = Some(format!(
+                            "Opening \"{}\": {}",
+                            entry.name,
+                            crate::vault_io::slow_text(store)
+                        ));
+                        cx.notify();
+                    });
+                    rx.await.ok()
+                }
+            };
+            let _ = this.update_in(cx, |ws, window, cx| {
+                ws.banner = match result {
+                    Some(Ok(())) => None,
+                    Some(Err(e)) => {
+                        Some(format!("\"{}\": {e}; signing in without it.", entry.name))
+                    }
+                    None => Some(format!("\"{}\": {}", entry.name, crate::vault_io::LOST)),
+                };
+                ws.open_entry_ready(&entry, window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Opens `entry` once its credential records are read (see [`Self::open_entry`]).
+    fn open_entry_ready(&mut self, entry: &Entry, window: &mut Window, cx: &mut Context<Self>) {
         match entry.kind {
             Kind::Rdp | Kind::Vnc => {
                 // An RDP tab already open for this session at the same host, port and user is focused (UI_SPEC §3);
@@ -5794,6 +5863,8 @@ impl Workspace {
             files_auto_open: self.files_auto,
             highlight_output: self.highlight,
             highlight_rich: self.highlight_rich,
+            copy_on_select: self.copy_on_select,
+            mouse_paste: self.mouse_paste,
             recent: self.recent.clone(),
             logging: self.log_settings.clone(),
             collapsed_folders: self.tree.collapsed_for_settings(),

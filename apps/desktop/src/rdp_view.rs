@@ -1989,6 +1989,8 @@ impl RdpView {
         };
         let (name, host) = (self.entry.name.clone(), self.host.clone());
         let write = cx.background_executor().spawn(async move {
+            // Off the UI thread, serialized with every other credential write (BUG-019).
+            let _one_at_a_time = crate::vault_io::write_lock();
             let saved = crate::credentials_view::open_store().and_then(|mut store| {
                 save_rdp_credential(&mut store, &name, &host, &p.username, &p.password)
             });
