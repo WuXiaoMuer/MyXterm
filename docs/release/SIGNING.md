@@ -1,13 +1,15 @@
 # Code signing: getting MyXterm past SmartScreen and Gatekeeper
 
-Status 2026-11-28: **every build is unsigned.** On Windows, SmartScreen says "Windows protected your PC… Unknown
+Status 2026-12-02: **every build is unsigned** (macOS: ad-hoc signature only). The signing steps are in the release
+workflow and switch on by themselves when the secrets listed under "Secrets to add" exist; until then each run prints
+a notice saying signing was skipped. On Windows, SmartScreen says "Windows protected your PC… Unknown
 publisher" (seen on a lab Windows Server 2022 with `preview-2396081`). On macOS, Gatekeeper refuses to open a
 downloaded MyXterm.app until the user goes to System Settings → Privacy & Security → Open Anyway. Linux has no such
 gate.
 
 Only a signature from a certificate the OS trusts removes the warning. Each route below needs the owner's identity
-(and, for Apple, money), so **applying is an owner action**. Everything on the build side is prepared so signing turns
-on as soon as a certificate or approval exists. Prices and terms are as remembered on 2026-11-28: **check them when
+(and, for Apple, money), so **applying is an owner action**. The build side is in place (see "What CI does"), so signing
+turns on as soon as a certificate exists. Prices and terms are as remembered on 2026-11-28: **check them when
 applying.**
 
 ## Recommended plan
@@ -32,7 +34,9 @@ off; "More info → Run anyway" / "Open Anyway" is acceptable for preview builds
 ## Owner steps
 
 ### 1. SignPath Foundation (Windows, free)
-**Status: application submitted 2026-11-28** (download URL left empty: the download page may only claim SignPath signing once approved).
+**Status: applied 2026-11-28, declined.** Re-apply once the project has public use. Until then the Microsoft Store
+package is the signed Windows route and the `.msi` / `.zip` stay marked unsigned, unless a certificate from
+"Alternatives" above is bought. The steps below are kept for the re-application.
 1. Go to SignPath's open-source programme page (signpath.org) and apply for the project.
 2. Paste the application text from the section below; repository `https://github.com/adramelech/MyXterm`.
 3. When approved, SignPath gives an organisation ID, a project slug and a CI user API token. Add them as GitHub
@@ -52,22 +56,88 @@ Not urgent: buy it when the first real release is close.
 2. In Certificates, Identifiers & Profiles, create a **Developer ID Application** certificate; export it as `.p12`
    with a strong password.
 3. Create an **app-specific password** (appleid.apple.com) or an App Store Connect API key for notarization.
-4. Add GitHub secrets: `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, `APPLE_TEAM_ID`, `APPLE_ID`,
-   `APPLE_APP_PASSWORD` (or `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`).
+4. Add the GitHub secrets listed under "Secrets to add" below.
 
-## What CI does once the secrets exist
+## Secrets to add
 
-- **Windows**: after the release build, upload `myxterm.exe` (and the MSI when it exists) to SignPath through its
-  GitHub action, wait for the signed artifact, verify the signature (`Get-AuthenticodeSignature` must be `Valid`),
-  then package. Skipped, with a notice, when the secrets are absent.
-- **macOS**: import the `.p12` into a temporary keychain; `codesign --options runtime --timestamp` every binary,
-  then the `.app`; `xcrun notarytool submit --wait`; `xcrun stapler staple`; verify with `spctl -a -vv` and
-  `codesign --verify --deep --strict`. Skipped when the secrets are absent.
+GitHub → repository → Settings → Secrets and variables → Actions → **New repository secret**. Names are exact.
+Nothing else has to change: the next `release-build` run on `main`, on a tag or started by hand signs. Pull requests
+never sign (and never see the secrets).
+
+**macOS (Developer ID + notarization)**
+
+| Secret | Value |
+|---|---|
+| `MACOS_CERT_P12_BASE64` | the **Developer ID Application** certificate with its private key, exported from Keychain Access as `.p12`, then `base64 -i cert.p12 \| pbcopy`. Its presence is what turns macOS signing on |
+| `MACOS_CERT_PASSWORD` | the password chosen when exporting the `.p12` |
+| `APPLE_TEAM_ID` | the 10-character Team ID (developer.apple.com → Membership). The build refuses a certificate of another team |
+
+and, for notarization, **one** of these two sets (the API key is preferred: it is not tied to the Apple ID's password
+and can be revoked on its own):
+
+| Secret | Value |
+|---|---|
+| `ASC_KEY_ID` | App Store Connect → Users and Access → Integrations → Team Keys: the key's ID (role "Developer" is enough) |
+| `ASC_ISSUER_ID` | the Issuer ID shown on the same page |
+| `ASC_KEY_P8_BASE64` | the downloaded `AuthKey_<id>.p8`, base64-encoded (`base64 -i AuthKey_XXXX.p8 \| pbcopy`) |
+
+| Secret | Value |
+|---|---|
+| `APPLE_ID` | the Apple ID e-mail of the developer account |
+| `APPLE_APP_PASSWORD` | an app-specific password made at account.apple.com for that Apple ID |
+
+With the certificate but neither notarization set, the app is signed and **not** notarized; the run says so in a
+warning, and Gatekeeper still warns users.
+
+**Windows (Authenticode), only if a certificate is bought**
+
+| Secret / variable | Value |
+|---|---|
+| `WINDOWS_CERT_PFX_BASE64` (secret) | a code-signing certificate with its private key as `.pfx`, base64-encoded. Its presence turns Windows signing on |
+| `WINDOWS_CERT_PASSWORD` (secret) | the `.pfx` password |
+| `WINDOWS_TIMESTAMP_URL` (variable, optional) | the RFC 3161 timestamp server of the certificate's issuer; default `http://timestamp.digicert.com` |
+
+Certificates issued since June 2023 live on a hardware token or in the issuer's cloud and cannot be exported as a
+`.pfx`. For such a certificate (Azure Trusted Signing, Certum SimplySign, SignPath) the provider's call goes into
+`Sign-Files` in `scripts/release/windows-sign.ps1` behind its own secrets; that part is **not written yet**, because the
+route is not chosen. The `.pfx` path is what exists and is tested (with a throw-away certificate) today.
+
+**Not secrets of this workflow:** the update-signing keys (`UPDATE_KEYS.md`) and the Store identity
+(`MICROSOFT_STORE.md`) are separate.
+
+## What CI does
+
+All of it is in `.github/workflows/release-build.yml`; the scripts are `scripts/release/macos-sign.sh` and
+`scripts/release/windows-sign.ps1`.
+
+- **macOS, every run:** a rehearsal signs a *copy* of `MyXterm.app` ad hoc with the same options a Developer ID build
+  gets (hardened runtime, `packaging/macos/entitlements.plist`) and starts it (`--version`, `--self-check`). This proves
+  the options and the entitlements file; it does not prove that the window and a shell work under the hardened
+  runtime (that needs a person: manual checklist).
+- **macOS, with the secrets:** import the `.p12` into a temporary keychain with a random password; sign the RDP
+  helper, then the app, with `codesign --options runtime --timestamp` (no `--deep`); `notarytool submit --wait`;
+  `stapler staple`; the step fails unless `spctl` reports `Notarized Developer ID`. The `.zip` and the `.dmg` are
+  made from the stapled app; the `.dmg` is then signed, notarized and stapled itself. The keychain is deleted at the
+  end, also after a failure. The note inside the archives becomes `SIGNED.txt`.
+- **Entitlements:** one, `com.apple.security.automation.apple-events`, so that a program started in a tab
+  (`osascript`, for example) can ask to control another app; macOS asks the user per app. No JIT, no unsigned
+  executable memory, no disabled library validation, no camera or microphone. The file explains each choice.
+- **Windows, every run:** both programs are linked with Control Flow Guard (`/guard:cf`), ASLR, high-entropy VA and
+  NX, and the build checks the PE header for them. A self-test signs copies of both programs with a throw-away
+  self-signed certificate and checks the signature, so the hook is known to work before a real certificate exists.
+- **Windows, with the secrets:** `myxterm.exe` and `myxterm-rdp-engine.exe` are signed (SHA-256, RFC 3161 timestamp)
+  before anything packs them, so the `.zip`, the `.msi` and the Store `.msix` carry signed programs; then the `.msi`
+  is signed. Every file must verify as `Valid` with a timestamp (`Get-AuthenticodeSignature`) or the build fails.
 - **Store**: done (ADR-0012): the release workflow's `msix` job packs the release `myxterm.exe` into an unsigned
   MSIX for Store upload and tests a test-signed copy on the runner; the publisher comes from
   `packaging/msix/store-identity.json` (step 2.3). Submission stays manual: `MICROSOFT_STORE.md`.
 - **winget**: a manifest pointing at the GitHub release asset and its SHA-256, submitted as a PR to
   `microsoft/winget-pkgs` after each real release.
+
+Not verified, because no certificate exists yet: the Developer ID path (import, notarization, stapling) and the
+real Authenticode path (timestamp server, `Valid` status) have never run. Expect to fix small things on the first
+signed run. When signing is on, the words "unsigned" in the release title, the preview notes and on the website's
+download pages must be changed by hand.
 
 ## SignPath application text (ready to paste)
 
