@@ -68,6 +68,7 @@ times as natural sentences. No phrase makes a claim stronger than the English pa
 | /ru/docs/security | модель безопасности SSH-клиента | где хранятся пароли; ключ хоста |
 | /ru/docs/getting-started | сборка из исходников | MyXterm на macOS, Linux, Windows |
 | /ru/news | новости MyXterm | журнал разработки |
+| /ru/articles/free-ssh-connection-manager | бесплатный SSH-клиент (paired with «менеджер SSH-подключений») | менеджер SSH-подключений; SSH-клиент для Windows, Mac и Linux; аналог MobaXterm (FAQ: «Есть ли аналог MobaXterm для Mac?»); аналог PuTTY / PuTTY для Mac; SSH-клиент с SFTP; с открытым исходным кодом; без подписки и без аккаунта |
 
 All of the rows added after /ru/faq are guesses by the same pattern («аналог X»); none was checked against a source.
 

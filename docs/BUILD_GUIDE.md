@@ -55,9 +55,10 @@ Notes:
   file name keeps `<ver>`. The MSI version is the numeric part only (`0.4.0`; branch builds `0.0.0`).
 - Linux desktop integration lives in `packaging/linux/`: `org.myxterm.MyXterm.desktop` and the AppStream
   `org.myxterm.MyXterm.metainfo.xml`, both validated in CI. The app id `org.myxterm.MyXterm` is also the window's
-  Wayland app_id / X11 WM_CLASS. There is no logo yet (owner decision, `docs/design/logo/`): the desktop file uses the
-  theme icon `utilities-terminal`, and the AppImage (whose format needs an icon file) carries Tango's public-domain icon
-  of that name.
+  Wayland app_id / X11 WM_CLASS, and the desktop file's icon name: the `.deb`, the `.rpm` and the AppImage install
+  `packaging/icon/png/tile-<n>.png` as `usr/share/icons/hicolor/<n>x<n>/apps/org.myxterm.MyXterm.png` (16 to 512), and
+  the AppImage also carries the 256 px tile at its root and as `.DirIcon`. The macOS bundle carries
+  `packaging/icon/macos/Assets.car` and `AppIcon.icns` (`CFBundleIconName` and `CFBundleIconFile` both `AppIcon`).
 - The AppImage holds only the binary and uses the system's graphics, input and font libraries (as the tarball does).
 - CI checks each package: `dpkg-deb -I/-c`, `rpm -qip/-qlp/--requires`, the AppImage's `--version`, the dmg mounted
   with `hdiutil attach -nobrowse` and `--version` run from inside it, and the MSI installed, launched (`--version`)

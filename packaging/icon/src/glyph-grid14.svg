@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- MyXterm app icon, the 16 px tile drawing (14 px body): chevron, blue cursor bar, blue node dot (the trail drops out).
+       Drawn on a 14 x 14 pixel grid (one pixel = 73.143 units). Raster sizes only, never in the layered .icon. -->
+  <path fill="#F2F4FA" d="M310.31 201.69 L566.31 457.69 A76.8 76.8 0 0 1 566.31 566.31 L310.31 822.31 A76.8 76.8 0 0 1 201.69 713.69 L403.39 512 L201.69 310.31 A76.8 76.8 0 0 1 310.31 201.69 Z"/>
+  <rect fill="#8FA6FF" x="585.14" y="658.29" width="219.43" height="146.29" rx="29.26"/>
+  <rect fill="#8FA6FF" x="731.43" y="219.43" width="146.29" height="146.29" rx="43.89"/>
+</svg>
