@@ -66,6 +66,7 @@ INDEX = [
     ]),
     ("Articles (engineering blog)", [
         ("articles/index.html", "Articles: engineering notes from building MyXterm"),
+        ("articles/free-ssh-connection-manager.html", "Free SSH connection manager: what to look for, and 12 tools compared"),
         ("articles/terminals-and-ssh-clients-2026.html", "Terminals and SSH clients in late 2026: who is good at what"),
         ("articles/macos-app-is-damaged.html", "\"MyXterm.app is damaged\": what macOS actually checks"),
         ("articles/windows-build-did-not-start.html", "Why our Windows build didn't start on a clean Windows"),
@@ -91,7 +92,7 @@ FULL_PAGES = ["index.html", "faq.html", "docs/features.html", "docs/security.htm
               "remote-desktop-manager-alternative.html", "tabby-alternative.html", "mremoteng-alternative.html",
               "remmina-alternative.html", "windterm-alternative.html", "electerm-alternative.html", "download.html", "download-windows.html", "download-macos.html", "download-linux.html",
               "docs/getting-started.html", "docs/guides/manage-many-ssh-sessions.html",
-              "docs/guides/network-engineer-ssh-serial-telnet.html", "articles/macos-app-is-damaged.html", "articles/windows-build-did-not-start.html", "articles/what-is-a-connection-manager.html", "articles/terminals-and-ssh-clients-2026.html"]
+              "docs/guides/network-engineer-ssh-serial-telnet.html", "articles/macos-app-is-damaged.html", "articles/windows-build-did-not-start.html", "articles/what-is-a-connection-manager.html", "articles/terminals-and-ssh-clients-2026.html", "articles/free-ssh-connection-manager.html"]
 SKIP_TAGS = {"script", "noscript", "figure", "img", "picture", "nav", "style", "template"}
 SKIP_CLASSES = {"breadcrumbs", "area", "platforms", "docs-nav", "actions"}
 SKIP_IDS = {"release-status", "platforms", "release-list"}

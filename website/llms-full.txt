@@ -3028,6 +3028,182 @@ All sources read on 2 December 2026. Projects change their pages, prices and lic
 22. electerm issue 3832, opened 9 March 2025: [github.com/electerm/electerm/issues/3832](https://github.com/electerm/electerm/issues/3832)
 23. Warp installation and system requirements: [docs.warp.dev/getting-started/readme/installation-and-setup](https://docs.warp.dev/getting-started/readme/installation-and-setup)
 
+## Free SSH connection manager: what to look for, and 12 tools compared
+
+URL: https://myxterm.org/articles/free-ssh-connection-manager · Last updated: 2026-12-02
+
+By Pavel Stegnii · Published 2026-12-02 · [All articles](https://myxterm.org/articles/)
+
+**Short answer.** A good SSH connection manager keeps hundreds of saved sessions in folders, opens them in tabs, puts SFTP next to the terminal, stores passwords in the system keychain instead of a file, and gets through jump hosts without hand-written config. Price, accounts and platforms are where the twelve tools below differ most. MyXterm is our free, open-source one (Apache-2.0; macOS, Windows, Linux). It is pre-alpha, so this page also says where the others are ahead.
+
+We build MyXterm, so we aren't neutral. To keep this fair, every statement about another tool was read on its own site or repository on 2 December 2026 and links there. Where a vendor's page doesn't say, the table says "not mentioned" instead of guessing. MyXterm's own claims carry the status from our [feature list](https://myxterm.org/docs/features): “partial” means it works but not everything in its specification does.
+
+Why "connection manager" and not just "SSH client"? Because `ssh` in a terminal is already a fine client. The trouble starts at about fifty hosts: which one was the staging database, which user, through which bastion? Remembering that is the manager's job. The background is in [What is a connection manager?](https://myxterm.org/articles/what-is-a-connection-manager)
+
+### What to look for in an SSH connection manager
+
+Nine things, roughly in the order they start to hurt. Under each one: what to check in any tool, then how MyXterm handles it today.
+
+#### 1. Saved sessions, folders and search
+
+Count your hosts, then multiply by three, because inventories only grow. Ask three things of any tool. Can sessions live in nested folders? Can a folder set the user, key and jump host for everything inside it? Can you find a host by typing a piece of its name?
+
+Check for a hard cap too. MobaXterm's free Home edition stops at 12 saved sessions [2], and the free Lite tier of Royal TSX at 10 connections [6]. PuTTY keeps its saved sessions in the Windows Registry [7], and KiTTY, a fork of it, adds a session filter on top [8].
+
+**MyXterm:** a session tree with folders, favourites and environment tags (PROD, STG, LAB), in a store built for 10,000+ hosts with a filter that matches as you type [partial] `SESS-001` `SESS-002`. It imports `~/.ssh/config` and SSH sessions with their folders from MobaXterm, PuTTY and SecureCRT [partial] `SSH-011` `SESS-005` `SESS-006`. The guide [Managing hundreds of SSH sessions](https://myxterm.org/docs/guides/manage-many-ssh-sessions) shows a folder layout that holds up.
+
+#### 2. Tabs and splits for a long day
+
+Ten to a hundred open tabs is an ordinary day for a network or operations team. Look for tabs you can rename, reorder and duplicate, for split panes, and for a mark on every pane that says which host it is. The expensive mistake in this job is typing the right command into the wrong window.
+
+**MyXterm:** a tab menu with duplicate, rename and "disconnect but keep the output", tabs that reorder by drag, and split panes [partial] `TERM-003` `TERM-004`. Every remote pane has an identity strip that can't be hidden, and multi-line paste into a PROD host always asks first [partial] `TERM-017` `TERM-009`.
+
+#### 3. SFTP beside the terminal
+
+The thing people miss most after MobaXterm is the file browser that appears next to an SSH session [1]. Tools differ more here than anywhere else. Termius, WindTerm and electerm include SFTP [4] [12] [13]. SecureCRT has an SFTP tab, and SecureFX, the graphical file transfer client, is a separate product with its own price [5]. Xshell hands graphical transfers to Xftp, a separate product [11]. PuTTY ships the command-line tools PSFTP and PSCP [7].
+
+One more check: is the file panel tied to the tab's own connection, or does it guess the host from the prompt? After `sudo` or a second `ssh` hop, a guess is wrong, and a wrong guess is how a file lands on the wrong server.
+
+**MyXterm:** a Files panel bound to the connection of its tab, a two-panel Commander, and transfers that go to a temporary file and are checked with SHA-256 before they count as done [partial] `SFTP-003` `SFTP-005` `XFER-002`. Devices without SFTP get SCP for single files [partial] `SFTP-002`.
+
+#### 4. Where passwords and keys live
+
+A saved password belongs in the operating system's keychain or an encrypted vault, with only a reference in the session file. Then the session list can be backed up, synced or shared without leaking anything. PuTTY refuses to remember passwords at all, on purpose [7]. Termius keeps a local vault in the free plan and a cloud vault in the paid ones [3]. Ásbrú can read from KeePassXC [15]. For any tool, find the file and ask what a copy of it would reveal.
+
+**MyXterm:** secrets go only to the OS keychain or to an encrypted vault file you opt into, and 1Password, Bitwarden or KeePassXC can be asked at connect time [partial] `VAULT-001` `VAULT-002` `VAULT-102`. A changed host key is a hard stop, not a dialog to click through [partial] `SSH-008`. FIDO2 hardware keys are [planned] `SSH-007`. More in the [security model](https://myxterm.org/docs/security).
+
+#### 5. Jump hosts and proxies
+
+If your servers sit behind a bastion, the manager has to chain through it without a `ProxyCommand` written by hand for every host. Test with two hops, not one, and with a SOCKS or HTTP proxy in front if your office has one. Tabby lists automatic jump host management [10]; WindTerm lists ProxyJump, ProxyCommand, HTTP and SOCKS5 [12].
+
+**MyXterm:** jump host chains, shown hop by hop on the pane [partial] `SSH-009`; SOCKS5, HTTP CONNECT and proxy commands, also in front of a jump host [partial] `SSH-010`; local, remote and dynamic tunnels [partial] `TUN-001`.
+
+#### 6. The same tool on every system
+
+Mixed teams are the rule. MobaXterm, Xshell, mRemoteNG and KiTTY are Windows programs [1] [11] [9] [8]. Remmina and Ásbrú are Linux tools [14] [15]. Termius, SecureCRT, Tabby, WindTerm and electerm run on Windows, macOS and Linux [3] [5] [10] [12] [13]. If you need a phone as well, Termius, electerm and Royal Apps have mobile apps [3] [13] [6].
+
+**MyXterm:** one native app, written in Rust, for macOS, Windows and Linux. The honest status: it is developed and run daily on macOS, while the Windows and Linux builds pass CI and have had only first hands-on checks. Desktop only; there is no mobile app. Downloads: [Windows](https://myxterm.org/download-windows), [Mac](https://myxterm.org/download-macos), [Linux](https://myxterm.org/download-linux).
+
+#### 7. Price, subscription and account
+
+Three questions: what does it cost, does the cost come back every year, and do you have to sign in? Termius is free to start and $10 a month for Pro when paid annually; sync between devices is in the paid plans, and the app also works locally without an account [3] [4]. SecureCRT is $119 with a year of updates [5]. Xshell is $119 as a perpetual licence and free for personal and educational, non-commercial use [11]. Royal TSX is €49 for one user today, and Royal Apps has announced that annual subscriptions are coming, with a perpetual licence that costs more upfront than a subscription [6]. PuTTY, mRemoteNG, Tabby, electerm, Remmina and Ásbrú are open source and free for everyone.
+
+**MyXterm:** free under Apache-2.0, in one edition, companies included. There is no account to create, no licence key and no telemetry. That is a rule of the project, not a launch offer.
+
+#### 8. Who still maintains it
+
+Free tools die quietly, so look at the date of the last stable release before you move three hundred sessions. On 2 December 2026: PuTTY 0.85 is from August 2026 [7], Tabby v1.0.238 from October 2026 [10], Remmina 1.4.44 from November 2026 [14] and electerm 6.0.6 from 1 December 2026 [13]. The latest stable mRemoteNG is still 1.76.20 from April 2019, and newer work is only in nightly pre-releases [9]. KiTTY's last release is from September 2023 [8] and WindTerm's from March 2025 [12]. Ásbrú shipped 6.4.1 in April 2026, more than three years after 6.4.0 [15].
+
+**MyXterm** is the youngest tool here and has no stable release at all, only unsigned preview builds after every merge. The [roadmap](https://myxterm.org/roadmap) says what is planned and roughly when.
+
+#### 9. RDP and VNC, for the one Windows box
+
+Most SSH people still look after a few Windows servers. MobaXterm, Royal TS, mRemoteNG, Remmina and electerm show RDP and VNC inside the app [1] [6] [9] [14] [13]. SecureCRT and Xshell list RDP, SecureCRT on Windows only [5] [11]. PuTTY, Tabby and WindTerm list no remote desktop protocol.
+
+**MyXterm:** saved RDP sessions open in a built-in RDP tab by default, with copy and paste of text and files; the system's own RDP app stays an option [partial] `PROTO-003`. A session that goes through an SSH tunnel still needs the system app. VNC sessions open in the system viewer [partial] `SESS-111`, and a built-in VNC client is [planned] `PROTO-004`.
+
+### Twelve tools and MyXterm, side by side
+
+Read on each vendor's site or repository on 2 December 2026; the numbers lead to the Sources. "Not mentioned" and "none mentioned" mean the pages we read don't say, not that the feature is missing; no open-source tool in the table asks for an account as far as its pages show. Prices and licences change, so check the source before you decide. Tool names link to a longer comparison with MyXterm.
+
+| Tool | Price, as published | Runs on | Open source | SFTP | RDP / VNC | Sync | Account |
+|---|---|---|---|---|---|---|---|
+| [MobaXterm](https://myxterm.org/mobaxterm-alternative) | Free Home edition (12 sessions, 2 SSH tunnels, 4 macros); Professional $69 / 49€ per user [2] | Windows [1] | No | Yes, a browser in the sidebar of an SSH session [1] | Both built in [1] | None mentioned | None mentioned |
+| [Termius](https://myxterm.org/termius-alternative) | Free Starter; Pro $10 per month, Team $20 and Business $30 per seat per month, paid annually [3] | Mac, Windows, Linux, iOS, Android [3] | No licence published on its site | Yes, also in the free plan [4] | Not mentioned | Vendor cloud, paid plans only [4] | Optional: works locally without one [4] |
+| [SecureCRT](https://myxterm.org/securecrt-alternative) | $119 with 1 year of updates, $190 with 3 years [5] | Windows, macOS, Linux [5] | No | An SFTP tab; the graphical SecureFX is a separate product [5] | RDP on Windows only; VNC not mentioned [5] | None mentioned | None mentioned |
+| [Royal TSX / TS](https://myxterm.org/royal-ts-alternative) | Free Lite (10 connections, 10 credentials); Individual €49. A move to annual subscriptions is announced [6] | macOS (TSX), Windows (TS), iOS, Android [6] | No | Yes: FTP, SFTP and SCP connections [6] | Both built in [6] | A shared document file on a network or cloud drive; no vendor cloud [6] | No registration needed [6] |
+| [PuTTY / KiTTY](https://myxterm.org/putty-alternative) | Free [7] [8] | PuTTY: Windows and Unix [7]. KiTTY: Windows [8] | Yes: PuTTY under MIT [7]; KiTTY's source is on GitHub [8] | Command-line tools only (PSFTP, PSCP) [7]; KiTTY can start WinSCP [8] | Not mentioned | None; sessions live in the Windows Registry [7] | None mentioned |
+| [mRemoteNG](https://myxterm.org/mremoteng-alternative) | Free [9] | Windows [9] | Yes, GPL-2.0 [9] | Not mentioned | Both built in [9] | None mentioned | None mentioned |
+| [Tabby](https://myxterm.org/tabby-alternative) | Free [10] | Windows, macOS, Linux, and a web app [10] | Yes, MIT [10] | Yes, an SFTP panel in SSH tabs, and ZMODEM [10] | Not mentioned | A community plugin syncs the config to a GitHub Gist or Gitee [10] | None mentioned |
+| [Xshell](https://myxterm.org/xshell-alternative) | $119 perpetual with 1 year of maintenance; free for personal and educational, non-commercial use [11] | Windows [11] | No | SFTP protocol; graphical transfers in Xftp, a separate product [11] | RDP listed; VNC not mentioned [11] | None mentioned | None mentioned |
+| [WindTerm](https://myxterm.org/windterm-alternative) | Free, also for commercial use [12] | Windows, macOS, Linux [12] | Partly: the published source is Apache-2.0 [12] | Yes, SFTP and SCP [12] | Not mentioned | None mentioned | None mentioned |
+| [electerm](https://myxterm.org/electerm-alternative) | Free [13] | Windows, macOS, Linux, Android, iOS [13] | Yes, MIT [13] | Yes, SFTP and FTP [13] | Both built in, and SPICE [13] | To your own GitHub or Gitee gist, WebDAV, a custom server or electerm cloud [13] | None mentioned |
+| [Remmina](https://myxterm.org/remmina-alternative) | Free [14] | Linux [14] | Yes, GPLv2+ [14] | Yes, an SFTP plugin [14] | Both, as plugins; also SPICE and X2Go [14] | None mentioned | None mentioned |
+| Ásbrú | Free [15] | Linux; Windows through WSL [15] | Yes, GPL-3.0 [15] | Not mentioned | RDP is documented; VNC not mentioned [15] | None mentioned | None mentioned |
+| MyXterm (pre-alpha) | Free, Apache-2.0, one edition | macOS, Windows, Linux | Yes, Apache-2.0 | Yes, a Files panel bound to the tab's connection [partial] `SFTP-003` | RDP in a built-in tab by default [partial] `PROTO-003`; VNC in the system viewer [partial] `SESS-111` | None yet; through files or git you control [planned] `SESS-003` | None exists |
+
+The [comparison page](https://myxterm.org/alternatives) has the same tools with what MyXterm can import from each.
+
+### Where the others are better
+
+A comparison written by one of the contestants owes you this list.
+
+- **They are finished.** Every tool in the table has a stable release. MyXterm has unsigned previews and a feature list full of "partial". If it must not break this month, pick a released tool.
+- **Phones and tablets.** Termius and electerm have mobile apps, and so does Royal Apps [3] [13] [6]. MyXterm is desktop only.
+- **Sync today.** Termius syncs through its cloud on paid plans [4], electerm to a gist or WebDAV server you own [13], Royal through a document file on a shared drive [6]. MyXterm has no sync; sync through files or git that you control is [planned] `SESS-003` `SESS-108`.
+- **An X server in the box.** MobaXterm bundles one for Windows [1]. MyXterm forwards X11 but uses an X server you install yourself [partial] `SSH-018`.
+- **Scripting and vendor support.** SecureCRT sells both [5], and Ásbrú automates logins with Expect [15]. A scripting interface for MyXterm is [planned] `API-101`.
+- **Remote desktops as the main job.** Royal TS, mRemoteNG and Remmina are built around RDP and VNC. So is Devolutions Remote Desktop Manager, which has a free edition for individual use [16]; it is left out of the table because SSH is a small part of it.
+- **Plugins.** Tabby has a plugin ecosystem [10]. A plugin system for MyXterm is [planned] `PLUG-001`.
+- **Nothing to learn.** PuTTY is small, free and already familiar to everyone on the team.
+
+### Which one to pick
+
+- A few Windows-to-Linux logins and nothing else: [PuTTY](https://myxterm.org/putty-alternative).
+- One Windows app with an X server, RDP and SFTP, and at most 12 sessions or a paid licence: [MobaXterm](https://myxterm.org/mobaxterm-alternative).
+- The same hosts on a laptop and a phone, and a subscription is fine: [Termius](https://myxterm.org/termius-alternative).
+- Network gear, scripts and a vendor to call: [SecureCRT](https://myxterm.org/securecrt-alternative), or [Xshell](https://myxterm.org/xshell-alternative) on Windows.
+- Mostly RDP with some SSH: [Royal TS](https://myxterm.org/royal-ts-alternative) or [mRemoteNG](https://myxterm.org/mremoteng-alternative) on Windows, [Remmina](https://myxterm.org/remmina-alternative) on Linux.
+- Free, released and on all three desktops: [Tabby](https://myxterm.org/tabby-alternative), [WindTerm](https://myxterm.org/windterm-alternative) or [electerm](https://myxterm.org/electerm-alternative).
+- Free, fully open source, native, built for large inventories with production marked on every pane, and you can live with a pre-alpha: MyXterm. [Download a preview build](https://myxterm.org/download) and try it on test hosts first.
+
+Network engineers who also need serial consoles and Telnet will find those in [the guide for network engineers](https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet). If something you rely on is missing, tell us in [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions); the [first requests from users](https://myxterm.org/news/first-user-feedback-and-plans) are already being worked on.
+
+### FAQ
+
+#### Which free SSH client should I use on Windows, Mac or Linux?
+
+It depends on what you need next to SSH. PuTTY is enough for a handful of hosts on Windows. Tabby, WindTerm and electerm are free, released and run on Windows, macOS and Linux. Termius has a free plan without sync. MyXterm is free and open source on all three, but it is pre-alpha with unsigned preview builds.
+
+#### Is there a MobaXterm equivalent for Mac?
+
+MobaXterm is a Windows application; Mobatek offers no Mac or Linux version on its site. On a Mac, the closest free tools with saved sessions, tabs and SFTP in one window are Tabby, WindTerm, electerm and Termius, and MyXterm if a pre-alpha is acceptable. None of them bundles an X server the way MobaXterm does.
+
+#### Is there a PuTTY for Mac?
+
+No. PuTTY publishes Windows builds and Unix source code, and its FAQ says the core team doubts it will ever finish a Mac version. On macOS people use the built-in ssh command, or a connection manager when they want saved sessions and tabs.
+
+#### Is Termius free, and does it need an account?
+
+Termius has a free Starter plan with SSH and SFTP, and its site says the app can be used locally without an account. Sync between devices is part of the paid plans, which start at $10 a month when paid annually.
+
+#### What is the difference between an SSH client and an SSH connection manager?
+
+An SSH client makes one connection. A connection manager keeps the list of hosts with their users, keys, jump hosts and folders, and opens the right one in a tab. Most tools in this comparison do both.
+
+#### Is it safe to save SSH passwords in a connection manager?
+
+It is reasonable when the password goes to the operating system keychain or an encrypted vault and the session file holds only a reference. Avoid tools that write passwords into a plain settings file, because every backup and copy of that file then carries them. Keys with a passphrase and an agent are safer still.
+
+#### Is Remote Desktop Manager free?
+
+Devolutions offers a Free edition of Remote Desktop Manager for individual use and a paid Team edition. It is a remote desktop and credential tool first, with SSH as one of many connection types, so it is not in the table above.
+
+#### Is MyXterm ready to replace my SSH client?
+
+Not for everyone. MyXterm is pre-alpha: there is no signed release, only unsigned preview builds, and most features are marked partial. It is fine for trying on test hosts. For work that must not break, stay with a released tool for now.
+
+### Sources
+
+All sources read on 2 December 2026. Vendors change their pages, prices and licences; check the source before you decide. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. MobaXterm home and features pages: [mobaxterm.mobatek.net](https://mobaxterm.mobatek.net/), [mobaxterm.mobatek.net/features.html](https://mobaxterm.mobatek.net/features.html)
+2. MobaXterm editions and prices: [mobaxterm.mobatek.net/download.html](https://mobaxterm.mobatek.net/download.html)
+3. Termius home and pricing pages: [termius.com](https://termius.com/), [termius.com/pricing](https://termius.com/pricing)
+4. Termius, free SSH client for Windows (SFTP, sync, account): [termius.com/free-ssh-client-for-windows](https://termius.com/free-ssh-client-for-windows)
+5. SecureCRT product, features and pricing pages: [vandyke.com/products/securecrt](https://www.vandyke.com/products/securecrt/), [vandyke.com/products/securecrt/features.html](https://www.vandyke.com/products/securecrt/features.html), [vandyke.com/pricing](https://www.vandyke.com/pricing/)
+6. Royal TSX and Royal TS features, editions and download pages, and the licensing announcement: [royalapps.com/ts/mac/features](https://www.royalapps.com/ts/mac/features), [royalapps.com/ts/win/features](https://www.royalapps.com/ts/win/features), [royalapps.com/ts/mac/download](https://www.royalapps.com/ts/mac/download), [royalapps.com/blog/an-update-to-our-licensing-model](https://www.royalapps.com/blog/an-update-to-our-licensing-model)
+7. PuTTY home page, licence, latest release and FAQ: [chiark.greenend.org.uk/~sgtatham/putty](https://www.chiark.greenend.org.uk/~sgtatham/putty/), [licence.html](https://www.chiark.greenend.org.uk/~sgtatham/putty/licence.html), [latest.html](https://www.chiark.greenend.org.uk/~sgtatham/putty/latest.html), [faq.html](https://www.chiark.greenend.org.uk/~sgtatham/putty/faq.html)
+8. KiTTY repository, README and releases: [github.com/cyd01/KiTTY](https://github.com/cyd01/KiTTY)
+9. mRemoteNG site, repository and releases: [mremoteng.org](https://mremoteng.org/), [github.com/mRemoteNG/mRemoteNG](https://github.com/mRemoteNG/mRemoteNG), [github.com/mRemoteNG/mRemoteNG/releases](https://github.com/mRemoteNG/mRemoteNG/releases)
+10. Tabby repository, README, releases and the SFTP panel in its source: [github.com/Eugeny/tabby](https://github.com/Eugeny/tabby), [github.com/Eugeny/tabby/tree/master/tabby-ssh/src/components](https://github.com/Eugeny/tabby/tree/master/tabby-ssh/src/components)
+11. Xshell product, features, free-licence and download pages: [netsarang.com/en/xshell](https://www.netsarang.com/en/xshell/), [netsarang.com/en/xshell-all-features](https://www.netsarang.com/en/xshell-all-features/), [netsarang.com/en/free-for-home-school](https://www.netsarang.com/en/free-for-home-school/), [netsarang.com/en/xshell-download](https://www.netsarang.com/en/xshell-download/)
+12. WindTerm repository, README and releases: [github.com/kingToolbox/WindTerm](https://github.com/kingToolbox/WindTerm)
+13. electerm site, repository and releases: [electerm.org](https://electerm.org/), [github.com/electerm/electerm](https://github.com/electerm/electerm)
+14. Remmina site, features, install guide and repository: [remmina.org](https://remmina.org/), [remmina.org/remmina-features](https://remmina.org/remmina-features/), [remmina.org/how-to-install-remmina](https://remmina.org/how-to-install-remmina/), [gitlab.com/Remmina/Remmina](https://gitlab.com/Remmina/Remmina)
+15. Ásbrú Connection Manager repository, releases and documentation: [github.com/asbru-cm/asbru-cm](https://github.com/asbru-cm/asbru-cm), [docs.asbru-cm.net](https://docs.asbru-cm.net/)
+16. Remote Desktop Manager product page: [devolutions.net/remote-desktop-manager](https://devolutions.net/remote-desktop-manager/)
+
 ---
 
 MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. Apache-2.0. © 2026 Pavel Stegnii and MyXterm contributors.
