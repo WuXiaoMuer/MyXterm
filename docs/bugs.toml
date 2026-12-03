@@ -2554,3 +2554,17 @@ verification = "unverified"
 severity = "high"
 status = "fixed"
 regression = "REG-078"
+
+[[bug]]
+id = "BUG-029"
+title = "Flaky on Windows CI: myxterm-sessionlog test `observing_allocates_nothing_in_steady_state` (tests/tap_alloc.rs) counted 1 allocation on the observing thread where 0 are required"
+source = "CI: ci run 47069335649, windows-latest, PR #103 (which does not touch crates/sessionlog); passed on the next run of the same code after a merge of main"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.2"
+verification = "unverified"
+severity = "low"
+status = "open"
+# Not root-caused. Suspected: on Windows `thread::sleep(1 ms)` lasts ~15 ms, so the writer thread can fall behind after
+# the 50-round warm-up and a queue buffer grows once more inside the measured loop. If so, the steady state is still
+# allocation-free but the warm-up is too short for Windows timer resolution; the fix belongs in the test or in a
+# capacity reserved up front, never in loosening the assertion.
