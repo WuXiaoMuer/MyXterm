@@ -46,13 +46,6 @@ pub fn clear_rejected(id: &str) {
     myxterm_sshterm::system::clear_incomplete(id);
 }
 
-/// "Remember this password" writes are serialized: each one loads the index, adds one row and saves it, so two tabs
-/// remembering at the same moment must not overwrite each other's row.
-fn remember_lock() -> std::sync::MutexGuard<'static, ()> {
-    static L: Mutex<()> = Mutex::new(());
-    L.lock().unwrap_or_else(|p| p.into_inner())
-}
-
 /// Releases a stored credential for an explicit destination (Telnet / serial: unencrypted), with the rejected marks.
 /// Blocks on the OS store: call it off the UI thread.
 pub fn release_to(
@@ -102,10 +95,16 @@ impl Vault for AppVault {
         &self,
         held: myxterm_vault::remember::Held,
     ) -> Result<(String, String), myxterm_vault::Error> {
-        let _one_at_a_time = remember_lock();
+        // Runs on the blocking pool (never the UI thread). Writes are serialized with the Credentials window's: each
+        // one loads the index, adds one row and saves it.
+        let _one_at_a_time = crate::vault_io::write_lock();
         let mut store =
             crate::credentials_view::open_store().map_err(myxterm_vault::Error::Unavailable)?;
-        held.store(&mut store)
+        let (id, label) = held.store(&mut store)?;
+        if let Ok(c) = store.details(&id) {
+            crate::vault_io::remember_details(&c);
+        }
+        Ok((id, label))
     }
 
     fn store_name(&self) -> String {
@@ -132,11 +131,12 @@ fn restricts_hosts(hosts: &[String]) -> bool {
     })
 }
 
-/// A proxy's stored credential, read before connecting (no secret): its plan and whether its host scope is set.
+/// A proxy's stored credential, read before connecting (no secret): its plan and whether its host scope is set. The
+/// keychain record's details come from [`crate::vault_io::cached`] (read off the UI thread before connecting).
 fn proxy_credential(id: &str) -> Option<myxterm_sshterm::ProxyCredential> {
     let store = crate::credentials_view::open_store().ok()?;
     let row = store.get(id)?.clone();
-    let details = store.details(id).ok()?;
+    let details = crate::vault_io::cached(id)?;
     Some(myxterm_sshterm::ProxyCredential {
         scoped: restricts_hosts(&details.hosts),
         password: row.kind == myxterm_vault::Kind::Password,
@@ -151,12 +151,14 @@ fn proxy_credential(id: &str) -> Option<myxterm_sshterm::ProxyCredential> {
 }
 
 /// The saved session's credential, read before connecting: index row plus the user name and source kind from the
-/// keychain record. No secret is read here.
+/// keychain record. No secret is read here, and the keychain isn't touched: the record's details come from
+/// [`crate::vault_io::cached`], read off the UI thread before the connection was opened (BUG-019). Not cached yet
+/// (the read failed): the plan has no user name, and the vault re-reads the record at release anyway.
 fn plan_for(entry: &Entry) -> Option<CredentialPlan> {
     let id = entry.credential.as_deref()?;
     let store = crate::credentials_view::open_store().ok()?;
     let row = store.get(id)?.clone();
-    let details = store.details(id).ok();
+    let details = crate::vault_io::cached(id);
     Some(CredentialPlan {
         id: row.id,
         label: row.label,
