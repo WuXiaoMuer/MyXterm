@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 29] = [
+pub(crate) const SETTINGS: [SettingDef; 30] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -229,6 +229,26 @@ pub(crate) const SETTINGS: [SettingDef; 29] = [
         needs: Needs::Reconnect,
     },
     SettingDef {
+        id: "environment_labels",
+        section: "Hosts",
+        label: "Environment labels",
+        help: "Your own environments beside PROD, STG and LAB: a name and a colour. Production-like ones get every PROD guard. Edited below.",
+        synonyms: &[
+            "environment",
+            "label",
+            "tag",
+            "prod",
+            "production",
+            "colour",
+            "color",
+            "custom",
+            "qa",
+            "dev",
+            "dr",
+        ],
+        needs: Needs::Now,
+    },
+    SettingDef {
         id: "recent",
         section: "Hosts",
         label: "Recent hosts",
@@ -397,6 +417,7 @@ impl Policy {
 impl Workspace {
     pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.menu = None;
+        self.env_labels_init(cx);
         if self.settings_search.is_none() {
             let input = cx.new(|cx| TextInput::new("Search settings", "", cx).max_len(80));
             self._subs.push(
@@ -619,6 +640,7 @@ impl Workspace {
                 .shadow(theme::elevation(1))
                 .flex()
                 .flex_col();
+            let labels_row = rows.iter().any(|d| d.id == "environment_labels");
             for (i, def) in rows.into_iter().enumerate() {
                 card = card.child(self.setting_row(def, i + 1 == n, &policy, cx));
             }
@@ -634,7 +656,18 @@ impl Workspace {
                             .text_color(c(color::TEXT))
                             .child(section),
                     )
-                    .child(card),
+                    .child(card)
+                    .when(labels_row, |d| {
+                        d.child(
+                            div()
+                                .pt_2()
+                                .text_size(px(size::UI_TEXT))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(c(color::TEXT))
+                                .child("Environment labels"),
+                        )
+                        .child(self.env_labels_card(cx))
+                    }),
             );
         }
         if !any {
@@ -1052,6 +1085,16 @@ impl Workspace {
                         .on_click(cx.listener(|ws, _, window, cx| ws.open_updates(window, cx))),
                 )
                 .into_any_element(),
+            "environment_labels" => div()
+                .text_color(c(color::TEXT_SECONDARY))
+                .child(
+                    match myxterm_sessions::env_labels::installed().labels().len() {
+                        0 => "None of your own".to_string(),
+                        1 => "1 label".to_string(),
+                        n => format!("{n} labels"),
+                    },
+                )
+                .into_any_element(),
             "terminal_font" => div()
                 .font_family(theme::MONO_FONT)
                 .text_color(c(color::TEXT_SECONDARY))
@@ -1293,7 +1336,7 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 29] = [
+const SETTING_RESET_IDS: [&str; 30] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
@@ -1313,6 +1356,7 @@ const SETTING_RESET_IDS: [&str; 29] = [
     "reset-copy-on-select",
     "reset-mouse-paste",
     "reset-files",
+    "reset-env-labels",
     "reset-recent",
     "reset-tree-lock",
     "reset-rdp-tab",

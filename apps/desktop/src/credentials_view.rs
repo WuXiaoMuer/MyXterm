@@ -990,7 +990,7 @@ impl CredentialsView {
         let id = id.to_string();
         self.store_job(
             format!(
-                "Deleting \u{201c}{label}\u{201d} from the {}\u{2026}",
+                "Removing \u{201c}{label}\u{201d} from the {}\u{2026}",
                 store_name()
             ),
             move |s| {
@@ -1002,13 +1002,13 @@ impl CredentialsView {
                 match r {
                     Ok(true) => {
                         v.notice = Some(format!(
-                            "Deleted \u{201c}{label}\u{201d}. The secret was removed from the {}.",
+                            "Forgot \u{201c}{label}\u{201d}: the secret was removed from the {}. Sessions that used it ask for the password again.",
                             store_name()
                         ))
                     }
                     Ok(false) => v.notice = Some("Already gone.".into()),
                     Err(e) => {
-                        v.failure = Some(format!("Couldn't delete \u{201c}{label}\u{201d}: {e}"))
+                        v.failure = Some(format!("Couldn't forget \u{201c}{label}\u{201d}: {e}"))
                     }
                 }
                 cx.emit(CredentialsEvent::Changed);
@@ -1788,7 +1788,7 @@ impl Render for CredentialsView {
                             })
                             .when(e.require_presence, |d| d.child(plate("CONFIRM".into(), color::ACCENT, false)))
                             .when(e.unencrypted, |d| d.child(plate("UNENCRYPTED OK".into(), color::WARN, false)))
-                            // A server refused it in this run: it isn't sent again until "Change secret" (VAULT-101).
+                            // A server refused it in this run: it isn't sent again until "Change password" (VAULT-101).
                             .when(crate::ssh_tab::is_rejected(&e.id), |d| {
                                 d.child(plate("REJECTED".into(), color::ERROR, false))
                             })
@@ -1817,7 +1817,12 @@ impl Render for CredentialsView {
                             // An external secret is changed in its password manager, not here.
                             .when(e.provider.is_none(), |d| {
                                 d.child(
-                                    Workspace::button("cred-rotate", "refresh", "Change secret", false)
+                                    Workspace::button(
+                                        "cred-rotate",
+                                        "refresh",
+                                        if e.kind == Kind::Password { "Change password" } else { "Change passphrase" },
+                                        false,
+                                    )
                                         .id(("rotate", i))
                                         .h(px(28.0))
                                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -1830,9 +1835,9 @@ impl Render for CredentialsView {
                                     "cred-del",
                                     "close",
                                     if confirming {
-                                        if used > 0 { "Delete anyway?" } else { "Click to delete" }
+                                        if used > 0 { "Forget, used by sessions?" } else { "Click to forget" }
                                     } else {
-                                        "Delete"
+                                        "Forget"
                                     },
                                     false,
                                 )

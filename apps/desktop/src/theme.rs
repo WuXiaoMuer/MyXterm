@@ -192,6 +192,11 @@ pub fn resolve(t: Theme, role: u32) -> u32 {
             STG_MARK => 0xA36B00,
             LAB_MARK => 0x0C7A6C,
             FOLDER => 0x66738F,
+            ENV_BLUE => 0x184F8F,
+            ENV_VIOLET => 0x5A3DAE,
+            ENV_GREEN => 0x285C19,
+            ENV_ORANGE => 0x82400D,
+            ENV_SLATE => 0x4A5468,
             other => other,
         },
         Theme::HighContrast => match role {
@@ -225,6 +230,11 @@ pub fn resolve(t: Theme, role: u32) -> u32 {
             STG_MARK => 0xFFC233,
             LAB_MARK => 0x6FF0F0,
             FOLDER => 0xEDEDED,
+            ENV_BLUE => 0x9ED0FF,
+            ENV_VIOLET => 0xD6C2FF,
+            ENV_GREEN => 0xA9F28E,
+            ENV_ORANGE => 0xFFBE8F,
+            ENV_SLATE => 0xD2DAE8,
             other => other,
         },
     }
@@ -271,6 +281,13 @@ pub mod color {
     /// The folder glyph in the session tree (ENV_COLOUR_R1 §7): one fixed low-chroma slate with a blue cast,
     /// never an environment or status colour, never user-set. A non-text mark: >= 3:1 on every row plane.
     pub const FOLDER: u32 = 0x8793AE;
+    /// Custom environment labels (discussion #86): the palette a user picks from. No red (red is PROD only); each
+    /// is text on every plane, a mark, a fill under ON_FILL and text on its own tint (tests below).
+    pub const ENV_BLUE: u32 = 0x7DB8FA;
+    pub const ENV_VIOLET: u32 = 0xBFA6FF;
+    pub const ENV_GREEN: u32 = 0x8CCB6E;
+    pub const ENV_ORANGE: u32 = 0xF5A06A;
+    pub const ENV_SLATE: u32 = 0xAEB8CB;
 }
 
 /// Comfortable density (UI_SPEC §9), in logical pixels.
@@ -429,6 +446,11 @@ mod tests {
             STG_MARK,
             LAB_MARK,
             FOLDER,
+            ENV_BLUE,
+            ENV_VIOLET,
+            ENV_GREEN,
+            ENV_ORANGE,
+            ENV_SLATE,
         ];
         let mut sorted = roles.to_vec();
         sorted.sort_unstable();
@@ -453,7 +475,8 @@ mod tests {
                     // markers draw their label in TEXT there, so only PROD plates carry a coloured label.
                     (
                         Theme::HighContrast,
-                        ACCENT | OK | WARN | ERROR | PROD_TEXT | LAB | BROADCAST | STG,
+                        ACCENT | OK | WARN | ERROR | PROD_TEXT | LAB | BROADCAST | STG | ENV_BLUE
+                        | ENV_VIOLET | ENV_GREEN | ENV_ORANGE | ENV_SLATE,
                         HOVER | SELECTED,
                     ) => 4.5,
                     _ => text_min,
@@ -473,12 +496,20 @@ mod tests {
                     LAB,
                     BROADCAST,
                     STG,
+                    ENV_BLUE,
+                    ENV_VIOLET,
+                    ENV_GREEN,
+                    ENV_ORANGE,
+                    ENV_SLATE,
                 ] {
                     let v = ratio(r(fg), r(plane));
                     let min = text_floor(fg, plane);
                     assert!(v >= min, "{t:?}: {fg:06X} on {plane:06X} = {v:.2}");
                 }
-                for mark in [PROD_MARK, STG_MARK, LAB_MARK, PROD, LAB, FOLDER] {
+                for mark in [
+                    PROD_MARK, STG_MARK, LAB_MARK, PROD, LAB, FOLDER, ENV_BLUE, ENV_VIOLET,
+                    ENV_GREEN, ENV_ORANGE, ENV_SLATE,
+                ] {
                     let v = ratio(r(mark), r(plane));
                     assert!(v >= 3.0, "{t:?}: mark {mark:06X} on {plane:06X} = {v:.2}");
                 }
@@ -496,7 +527,10 @@ mod tests {
                     );
                 }
             }
-            for fill in [ACCENT, WARN, PROD, BROADCAST, STG, LAB] {
+            for fill in [
+                ACCENT, WARN, PROD, BROADCAST, STG, LAB, ENV_BLUE, ENV_VIOLET, ENV_GREEN,
+                ENV_ORANGE, ENV_SLATE,
+            ] {
                 let v = ratio(r(ON_FILL), r(fill));
                 assert!(v >= 4.0, "{t:?}: text on {fill:06X} fill = {v:.2}");
             }
@@ -516,6 +550,11 @@ mod tests {
                 (WARN, WARN),
                 (ERROR, ERROR),
                 (ACCENT, ACCENT),
+                (ENV_BLUE, ENV_BLUE),
+                (ENV_VIOLET, ENV_VIOLET),
+                (ENV_GREEN, ENV_GREEN),
+                (ENV_ORANGE, ENV_ORANGE),
+                (ENV_SLATE, ENV_SLATE),
             ] {
                 let alpha = match (t, tint) {
                     (Theme::Light, PROD) => 0.14,

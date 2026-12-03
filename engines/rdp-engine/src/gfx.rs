@@ -86,6 +86,9 @@ pub struct Diag {
     pub resets: u32,
     /// A `ResetGraphics` IronRDP refused (beyond its compositor budget).
     pub reset_rejected: Option<(u32, u32)>,
+    /// How many pipelines were made for this connection: one per time the server opened the graphics channel
+    /// (xrdp closes and reopens it when the desktop is resized).
+    pub opens: u32,
 }
 
 impl Diag {
@@ -176,15 +179,26 @@ impl H264Decoder for AvcRefused {
     fn reset(&mut self) {}
 }
 
-/// The pipeline to register on the dynamic channel manager, and its diagnostics.
+/// A pipeline and its diagnostics (tests; the session registers [`pipeline`] as a factory).
+#[cfg(test)]
 pub fn client() -> (GraphicsPipelineClient, Shared) {
     let diag: Shared = Arc::default();
-    let gfx = GraphicsPipelineClient::new(
+    (pipeline(&diag), diag)
+}
+
+/// A fresh pipeline reporting into `diag`: one for each time the server opens the graphics channel. A server that
+/// closes the channel and opens it again (xrdp on a desktop resize) gets a new pipeline with the same rules, not
+/// "no listener" and a desktop that stays black (RC1 S11.04).
+pub fn pipeline(diag: &Shared) -> GraphicsPipelineClient {
+    {
+        let mut d = lock(diag);
+        d.opens = d.opens.saturating_add(1);
+    }
+    // No persistent bitmap cache: server-chosen data written to disk is a separate review (B-4).
+    GraphicsPipelineClient::new(
         Box::new(Handler { diag: diag.clone() }),
         Some(Box::new(AvcRefused { diag: diag.clone() })),
-    );
-    // No persistent bitmap cache: server-chosen data written to disk is a separate review (B-4).
-    (gfx, diag)
+    )
 }
 
 /// Why the server's confirmed capability set is refused: it isn't one MyXterm advertised (B-2). `None` = fine.
