@@ -2575,6 +2575,7 @@ impl Workspace {
         tabs.dedup();
         for &i in tabs.iter().rev() {
             if i < self.tabs.len() {
+                self.remember_closed_tab(i, cx);
                 let gone = self.tabs.remove(i);
                 self.forget_tab(gone.key());
                 if self.active > i {
@@ -2607,6 +2608,7 @@ impl Workspace {
         if i >= self.tabs.len() {
             return;
         }
+        self.remember_closed_tab(i, cx);
         let gone = self.tabs.remove(i);
         self.forget_tab(gone.key());
         if self.tabs.is_empty() {

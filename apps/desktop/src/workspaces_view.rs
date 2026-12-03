@@ -105,6 +105,8 @@ pub(super) struct WsState {
     page_cursor: usize,
     last_task: Option<gpui::Task<()>>,
     last_written: Option<String>,
+    /// Tabs closed in this window, newest last (Reopen closed tab, at most `tab_menu::CLOSED_MAX`).
+    closed: Vec<SavedTab>,
 }
 
 impl WsState {
@@ -121,6 +123,7 @@ impl WsState {
             page_cursor: 0,
             last_task: None,
             last_written: None,
+            closed: Vec::new(),
         }
     }
 }
@@ -253,61 +256,65 @@ impl Workspace {
         }
     }
 
+    /// One tab as a workspace saves it, or `None` (a tool tab, or nothing in it can be saved). `transient`: as in
+    /// [`Self::snapshot`].
+    fn saved_tab_of(&self, tab: &Tab, transient: bool, cx: &App) -> Option<SavedTab> {
+        let title = self.tab_names.get(&tab.key()).cloned();
+        let saved = match tab {
+            Tab::Terminal(t) => {
+                let mut focused = 0;
+                let mut panes = Vec::new();
+                for (j, p) in t.panes.iter().enumerate() {
+                    if let Some(sp) = self.saved_pane_of(p, transient, cx) {
+                        if j == t.focused {
+                            focused = panes.len();
+                        }
+                        panes.push(sp);
+                    }
+                }
+                SavedTab {
+                    title,
+                    layout: layout_to_saved(t.layout),
+                    focused: if transient { focused } else { 0 },
+                    panes,
+                }
+            }
+            Tab::Cold(t) => {
+                let mut s = t.saved.clone();
+                s.title = title;
+                if !transient {
+                    s.focused = 0;
+                }
+                s
+            }
+            Tab::Rdp(v) => {
+                let id = self.rdp_ids.get(&v.entity_id())?;
+                let e = self.entry_by_id(id);
+                SavedTab {
+                    title,
+                    panes: vec![SavedPane::session(
+                        id,
+                        e.map_or("", |e| e.name.as_str()),
+                        e.and_then(|e| e.environment.as_deref()),
+                    )],
+                    ..SavedTab::default()
+                }
+            }
+            // Tool tabs (Settings, Tunnels, …) are window-wide, not part of a workspace.
+            _ => return None,
+        };
+        (!saved.panes.is_empty()).then_some(saved)
+    }
+
     /// The window's tabs as a workspace. `transient`: also local folders and the active tab (a saved workspace and the
     /// last session); a template takes neither.
     pub(super) fn snapshot(&self, transient: bool, cx: &App) -> SavedWorkspace {
         let mut tabs = Vec::new();
         let mut active = 0;
         for (i, tab) in self.tabs.iter().enumerate() {
-            let title = self.tab_names.get(&tab.key()).cloned();
-            let saved = match tab {
-                Tab::Terminal(t) => {
-                    let mut focused = 0;
-                    let mut panes = Vec::new();
-                    for (j, p) in t.panes.iter().enumerate() {
-                        if let Some(sp) = self.saved_pane_of(p, transient, cx) {
-                            if j == t.focused {
-                                focused = panes.len();
-                            }
-                            panes.push(sp);
-                        }
-                    }
-                    SavedTab {
-                        title,
-                        layout: layout_to_saved(t.layout),
-                        focused: if transient { focused } else { 0 },
-                        panes,
-                    }
-                }
-                Tab::Cold(t) => {
-                    let mut s = t.saved.clone();
-                    s.title = title;
-                    if !transient {
-                        s.focused = 0;
-                    }
-                    s
-                }
-                Tab::Rdp(v) => match self.rdp_ids.get(&v.entity_id()) {
-                    Some(id) => {
-                        let e = self.entry_by_id(id);
-                        SavedTab {
-                            title,
-                            panes: vec![SavedPane::session(
-                                id,
-                                e.map_or("", |e| e.name.as_str()),
-                                e.and_then(|e| e.environment.as_deref()),
-                            )],
-                            ..SavedTab::default()
-                        }
-                    }
-                    None => continue,
-                },
-                // Tool tabs (Settings, Tunnels, …) are window-wide, not part of a workspace.
-                _ => continue,
-            };
-            if saved.panes.is_empty() {
+            let Some(saved) = self.saved_tab_of(tab, transient, cx) else {
                 continue;
-            }
+            };
             if i == self.active && transient {
                 active = tabs.len();
             }
@@ -318,6 +325,44 @@ impl Workspace {
             tabs,
             ..SavedWorkspace::default()
         }
+    }
+
+    // ---------------------------------------------------------------- closed tabs
+
+    /// Remembers tab `i` just before it closes, for Reopen closed tab (RC1 S5.04): what a workspace would save of it
+    /// (saved sessions by id, local shells with their folder, unsaved SSH destinations). No connection, scrollback or
+    /// secret is kept; tool tabs aren't remembered.
+    pub(super) fn remember_closed_tab(&mut self, i: usize, cx: &App) {
+        if let Some(saved) = self
+            .tabs
+            .get(i)
+            .and_then(|t| self.saved_tab_of(t, true, cx))
+        {
+            crate::tab_menu::remember_closed(&mut self.wsp.closed, saved);
+        }
+    }
+
+    /// How many closed tabs can come back.
+    pub(super) fn closed_tabs(&self) -> usize {
+        self.wsp.closed.len()
+    }
+
+    /// Reopen closed tab: the newest one comes back as a waiting tab at the end of the strip. Local shells start when
+    /// it is shown (as a restored workspace's do); anything remote waits for its own Connect, PROD rules included.
+    pub(super) fn reopen_closed_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(saved) = self.wsp.closed.pop() else {
+            self.info = Some(format!("{}.", crate::tab_menu::NOTHING_CLOSED));
+            cx.notify();
+            return;
+        };
+        let title = saved.title.clone();
+        let cold = self.new_cold(saved, cx);
+        if let Some(title) = title {
+            self.tab_names.insert(cold.uid, title);
+        }
+        self.tabs.push(Tab::Cold(cold));
+        self.activate(self.tabs.len() - 1, window, cx);
+        cx.notify();
     }
 
     // ---------------------------------------------------------------- cold tabs
@@ -2396,6 +2441,22 @@ mod tests {
         }
         assert!(!body("pane_facts").contains("entry_by_id"));
         assert!(!body("plan_pane").contains("entry_by_id"));
+    }
+
+    /// RC1 S5.04: both ways a tab closes (the close guard's `close_now` and a last pane ending in `close`) remember it
+    /// for Reopen closed tab before it is removed, and the strip menu gets the count.
+    #[test]
+    fn closing_a_tab_remembers_it_for_reopen() {
+        let ws = include_str!("workspace.rs");
+        for f in ["fn close_now(", "fn close("] {
+            let at = ws.find(f).expect(f);
+            let b = &ws[at..at + ws[at..].find("\n    }\n").unwrap()];
+            let remember = b.find("self.remember_closed_tab(i, cx);").expect(f);
+            assert!(remember < b.find("self.tabs.remove(i)").expect(f), "{f}");
+        }
+        let view = include_str!("tab_menu_view.rs");
+        assert!(view.contains("tab_menu::strip_rows(self.closed_tabs())"));
+        assert!(view.contains("self.reopen_closed_tab(window, cx);"));
     }
 
     /// RC1 S12.06: Rename / Delete… on a workspace row open a sheet; the row's own click handler (which runs for the
