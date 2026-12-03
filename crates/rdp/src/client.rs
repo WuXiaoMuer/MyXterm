@@ -451,11 +451,17 @@ fn reader(mut r: impl Read, shared: &Mutex<Shared>, wake: &dyn Fn()) -> std::io:
                 continue;
             }
             _ if !hello => return Err(proto::DecodeError("no hello").into()),
-            Event::Connected { width, height, .. }
-            | Event::DesktopSize { width, height }
-            | Event::Redirected { width, height } => {
+            // A new desktop starts black: nothing of another session's picture is ever shown under it.
+            Event::Connected { width, height, .. } | Event::Redirected { width, height } => {
                 let mut s = shared.lock().unwrap_or_else(|p| p.into_inner());
                 if let Err(e) = s.fb.resize(*width, *height) {
+                    return Err(std::io::Error::other(e.to_string()));
+                }
+            }
+            // The same desktop at a new size keeps its picture until the server repaints (RC1 S11.04).
+            Event::DesktopSize { width, height } => {
+                let mut s = shared.lock().unwrap_or_else(|p| p.into_inner());
+                if let Err(e) = s.fb.resize_keeping(*width, *height) {
                     return Err(std::io::Error::other(e.to_string()));
                 }
             }
@@ -671,6 +677,69 @@ mod tests {
             Some(Update::Event(Event::Connected { .. }))
         ));
         assert!(wakes.load(Ordering::Relaxed) >= 2);
+    }
+
+    /// RC1 S11.04: a server resize (`DesktopSize`) keeps the last picture until the repaint; a handover to another
+    /// server (`Redirected`) starts black.
+    #[test]
+    fn a_desktop_resize_keeps_the_picture_and_a_handover_clears_it() {
+        let s = shared();
+        let lit = |r: Rect| (r, vec![9u8; usize::from(r.w) * usize::from(r.h) * 4]);
+        let mut bytes = stream(
+            &[Event::Connected {
+                width: 8,
+                height: 4,
+                nla: true,
+            }],
+            &[lit(Rect {
+                x: 0,
+                y: 0,
+                w: 8,
+                h: 4,
+            })],
+        );
+        // Several resizes in a row, smaller then larger, with no repaint in between.
+        for (w, h) in [(6u16, 2u16), (10, 6), (8, 4)] {
+            bytes.extend_from_slice(
+                &Event::DesktopSize {
+                    width: w,
+                    height: h,
+                }
+                .encode(),
+            );
+        }
+        bytes.extend_from_slice(&Event::FrameEnd.encode());
+        reader(&bytes[..], &s, &|| {}).unwrap();
+        {
+            let g = s.lock().unwrap();
+            assert_eq!((g.fb.width(), g.fb.height()), (8, 4));
+            let stride = g.fb.stride();
+            // Rows 0-1, columns 0-5 survived every step; what was black at some step stays black.
+            for y in 0..2 {
+                assert!(
+                    g.fb.data()[y * stride..y * stride + 24]
+                        .iter()
+                        .all(|b| *b == 9)
+                );
+                assert!(
+                    g.fb.data()[y * stride + 24..(y + 1) * stride]
+                        .iter()
+                        .all(|b| *b == 0)
+                );
+            }
+            assert!(g.fb.data()[2 * stride..].iter().all(|b| *b == 0));
+        }
+        let mut more = Event::HelloAck { version: VERSION }.encode().to_vec();
+        more.extend_from_slice(
+            &Event::Redirected {
+                width: 8,
+                height: 4,
+            }
+            .encode(),
+        );
+        more.extend_from_slice(&Event::FrameEnd.encode());
+        reader(&more[..], &s, &|| {}).unwrap();
+        assert!(s.lock().unwrap().fb.data().iter().all(|b| *b == 0));
     }
 
     #[test]

@@ -152,6 +152,46 @@ fn started() -> (GraphicsPipelineClient, gfx::Shared) {
     (g, d)
 }
 
+/// RC1 S11.04: xrdp closes the graphics channel and opens it again on every desktop resize. Each open must get a
+/// pipeline (and Display Control must reopen too), any number of times, with one shared set of diagnostics.
+#[test]
+fn the_graphics_and_resize_channels_can_be_reopened() {
+    use ironrdp_dvc::pdu::{ClosePdu, CreateRequestPdu, DrdynvcServerPdu};
+    use ironrdp_svc::SvcProcessor as _;
+    let (mut drdynvc, diag) = super::dynamic_channels(false);
+    let diag = diag.expect("graphics pipeline on");
+    let mut send = |pdu: DrdynvcServerPdu| {
+        let bytes = ironrdp_core::encode_vec(&pdu).expect("encode");
+        drdynvc.process(&bytes).expect("drdynvc accepts it");
+        (
+            drdynvc
+                .get_dvc::<GraphicsPipelineClient>()
+                .map(|d| d.channel_id()),
+            drdynvc
+                .get_dvc::<ironrdp_displaycontrol::client::DisplayControlClient>()
+                .map(|d| d.channel_id()),
+        )
+    };
+    let create = |id, name: &str| DrdynvcServerPdu::Create(CreateRequestPdu::new(id, name.into()));
+    let (gfx_name, disp_name) = (
+        ironrdp_egfx::CHANNEL_NAME,
+        ironrdp_displaycontrol::CHANNEL_NAME,
+    );
+    send(create(1, disp_name));
+    for round in 0..4u32 {
+        let id = 10 + round;
+        let (g, d) = send(create(id, gfx_name));
+        assert_eq!(g, Some(id), "open {round} of the graphics channel");
+        assert_eq!(d, Some(1));
+        assert_eq!(lock(&diag).opens, round + 1);
+        let (g, _) = send(DrdynvcServerPdu::Close(ClosePdu::new(id)));
+        assert_eq!(g, None, "closed");
+    }
+    send(DrdynvcServerPdu::Close(ClosePdu::new(1)));
+    let (_, d) = send(create(2, disp_name));
+    assert_eq!(d, Some(2), "Display Control reopens too");
+}
+
 #[test]
 fn the_advertisement_is_exactly_our_capability_list() {
     let (mut g, _) = gfx::client();
