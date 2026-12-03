@@ -2714,3 +2714,25 @@ verification = "confirmed"
 severity = "low"
 status = "fixed"
 regression = "REG-098"
+
+[[regression]]
+id = "REG-099"
+title = "A local shell running any foreground program still asks before closing"
+expected = "⌘W (or closing the window) on a local shell tab asks first whenever anything but the shell itself is in the terminal's foreground process group, the process is no longer a shell (a shell that exec'd a program) or the shell's own group doesn't own the terminal: job-control shells (zsh, bash) running sleep / vim / top, shells without job control (`set +m`, `sh -c`), and `sh -c 'sleep 30'`. A shell alone at its prompt (background jobs in their own groups allowed) closes without asking. Windows always asks."
+status = "passing"
+test = "myxterm-desktop: shell_idle::tests::a_shell_without_job_control_running_a_command_is_busy (real PTY), shell_idle::tests::sh_c_sleep_under_a_pty_is_busy (real PTY), shell_idle::tests::a_shell_at_its_prompt_is_idle_and_a_running_command_is_not (real PTY), shell_idle::tests::any_foreground_process_besides_the_shell_is_busy, shell_idle::tests::shells_are_known_by_name"
+
+[[bug]]
+id = "BUG-038"
+title = "A local zsh tab running `sleep 300` in the foreground closed on ⌘W without the confirmation (regression from the idle-shell close, BUG-027)"
+source = "RC2 lead test S3.01 (macOS 26, signed build e694199)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.2"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-099"
+# The idle check looked only at whether the shell's own process group owned the terminal. That is true while a shell
+# without job control runs its command in its own group, and for a shell that exec'd the command; both read as idle.
+# Reproduced with real PTYs (`set +m; sleep 30` and `sh -c 'sleep 30'`). A plain `zsh -l` with job control was busy in
+# the same test here, so the exact cause on the lead's machine is not confirmed; the stricter rule covers it.
