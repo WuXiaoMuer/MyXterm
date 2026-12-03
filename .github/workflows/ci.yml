@@ -143,7 +143,7 @@ jobs:
         run: cargo nextest run -p myxterm-vault-format-floor-check --locked
       - name: No vault test hooks in the app build
         run: |
-          if cargo tree -p myxterm-desktop -e features --locked | grep -q insecure-test-hooks; then
+          if cargo tree -p myxterm-desktop -e features --locked | grep -c insecure-test-hooks > /dev/null; then
             echo "myxterm-desktop pulls in myxterm-vault-format/insecure-test-hooks"; exit 1
           fi
       - name: Vault KDF timings (informational, never a gate)

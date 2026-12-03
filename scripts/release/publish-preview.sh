@@ -30,7 +30,7 @@ cd "$dist"
 # notarized (release-build.yml, docs/release/SIGNING.md), UNSIGNED.txt otherwise (no secrets, e.g. a fork).
 mac_signed=0
 for z in myxterm-macos-*.zip; do
-  [[ -f "$z" ]] && unzip -l "$z" | grep -q '/SIGNED\.txt$' && mac_signed=1
+  [[ -f "$z" ]] && unzip -l "$z" | grep -c '/SIGNED\.txt$' > /dev/null && mac_signed=1
 done
 if [[ "$mac_signed" == 1 ]]; then
   title="Preview ${short} (${date}, test build; macOS signed and notarized)"
@@ -44,7 +44,7 @@ files=()
 while read -r _ f; do files+=("${f#\*}"); done < SHA256SUMS
 for f in *; do
   [[ "$f" == SHA256SUMS ]] && continue
-  printf '%s\n' "${files[@]}" | grep -qxF -- "$f" || { echo "not a release file, left out: $f"; rm -rf -- "$f"; }
+  printf '%s\n' "${files[@]}" | grep -cxF -- "$f" > /dev/null || { echo "not a release file, left out: $f"; rm -rf -- "$f"; }
 done
 # Linux 4 + macOS 2 + Windows 2: one missing package means no preview at all.
 want=(

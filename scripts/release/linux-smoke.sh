@@ -74,7 +74,7 @@ dpkg-query -W -f '${Package} ${Version}\n' libxkbcommon0 libxkbcommon-x11-0 libx
 echo "== what the program loads"
 real=$(readlink -f "$exe")
 ldd "$real" | grep -E 'xkb|xcb|not found' || true
-if ldd "$real" | grep -q 'not found'; then echo "linux-smoke: unresolved libraries" >&2; exit 1; fi
+if ldd "$real" | grep -c 'not found' > /dev/null; then echo "linux-smoke: unresolved libraries" >&2; exit 1; fi
 
 export DISPLAY=:99
 Xvfb "$DISPLAY" -screen 0 1280x800x24 -nolisten tcp > "$work/xvfb.log" 2>&1 &
