@@ -48,10 +48,10 @@ Nothing here is live yet. These are the owner's calls:
    update `privacy.html` first.
 4. **HSTS preload**: `_headers` sends `max-age=31536000` only. Add `includeSubDomains; preload` only if every
    subdomain will be HTTPS-only for good.
-5. **Release state sentence.** The hero, FAQ, comparison, download and docs pages say: "No signed release. Unsigned
-   preview builds for some platforms, or build from source." On the day of deploy, check it against
-   `gh release list`. If it no longer matches, change it in every page that carries it
-   (`grep -rl "No signed release." website`), then run `scripts/website/i18n.py extract`, update the translated text
+5. **Release state sentence.** Since 2026-12-03 the hero, FAQ, comparison, download and docs pages say: "Release
+   candidate v0.1.0-rc.1, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are
+   not code-signed yet." (plate `RC1`). Check it against `gh release list` whenever a release ships. If it no longer
+   matches, change it in every page that carries it (`grep -rl "Release candidate v0.1.0-rc.1" website`), then run `scripts/website/i18n.py extract`, update the translated text
    it marks stale in `website/i18n/<lang>.toml` (a stale fact fails the build) and run `scripts/website/news.py build`.
 6. **Crawler access:** Keep the existing crawler allow rules and check Cloudflare bot settings before launch.
 7. **Screenshots of a remote session** (SSH pane with identity strip, Files dock or Commander) would sell the product

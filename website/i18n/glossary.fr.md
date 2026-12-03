@@ -28,7 +28,7 @@ sentence, vouvoiement throughout, facts exactly as in the English source.
   Windows, Trousseaux d'accès, trousseau « session » (login keychain), Connexion Bureau à distance, Partage d'écran,
   Corbeille, menu Démarrer, « Développement Desktop en C++ » (Desktop development with C++), « Windows a protégé
   votre ordinateur », « Éditeur inconnu ».
-- Plates on the site: PREVIEW and PRE-ALPHA stay (PREVIEW matches the preview-… release tags).
+- Plates on the site: PREVIEW and RC1 stay (PREVIEW matches the preview-… release tags; RC1 is the release-candidate plate since 2026-12-03, replacing PRE-ALPHA).
 
 ## Established French technical terms
 
@@ -40,7 +40,10 @@ sentence, vouvoiement throughout, facts exactly as in the English source.
 | SSH manager | gestionnaire SSH |
 | MobaXterm alternative | alternative à MobaXterm |
 | free, open-source | gratuit et open source (not « libre » alone, which readers may take as a licence statement) |
-| pre-alpha | pré-alpha (plate: PRE-ALPHA) |
+| release candidate | version candidate (release candidate, RC) ; « en version candidate » |
+| stable release | version stable |
+| code-signed / signed and notarized | signé (signature de code) / signé et notarisé par Apple |
+| pre-alpha (only in news posts written before 2026-12-03; never for the current status) | pré-alpha |
 | (unsigned) preview build | préversion (non signée) |
 | build (noun) | build (le), in CI and release contexts |
 | signed release | version signée |

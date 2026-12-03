@@ -16,7 +16,7 @@ private keys or customer data; use synthetic values.
 - Fixed issues receive a permanent regression test.
 
 ## Supported versions
-Pre-alpha: nothing is released yet. Once releases exist, the latest stable release and the previous minor release receive security fixes.
+Release candidates only so far (v0.1.0-rc.1); no stable release yet. Once stable releases exist, the latest stable release and the previous minor release receive security fixes.
 
 ## Scope
 In scope: the MyXterm application, its update mechanism and signing, release artifacts, and this repository's CI.
