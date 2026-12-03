@@ -2299,25 +2299,25 @@ severity = "low"
 status = "fixed"
 regression = "REG-075"
 
-# ---------- RC1 manual testing (docs/release: MyXterm RC1 testing report) ----------
+# ---------- Found in RC1 manual testing (build 23922a6) ----------
 
 [[regression]]
-id = "REG-076"
-title = "A remote desktop keeps drawing after its size changes, any number of times"
-expected = "Hiding the sidebar, resizing the window or any other pane size change resizes the remote desktop and the picture comes back at the new size: the server may close and reopen the graphics and Display Control channels (xrdp 0.10 does on every resize) and each reopen gets a working channel; the last picture stays on screen until the server repaints, and after a Deactivation-Reactivation the server is asked to repaint everything at once."
-status = "implemented"
-test = "myxterm-rdp-engine: gfx_tests::the_graphics_and_resize_channels_can_be_reopened; myxterm-rdp: client::tests::a_desktop_resize_keeps_the_picture_and_a_handover_clears_it, framebuffer::tests::a_desktop_resize_keeps_the_overlapping_picture; against xrdp 0.10: tests/gfx_bench.rs a_resized_desktop_keeps_drawing (CI workflow rdp-bench)"
+id = "REG-083"
+title = "PROD dialogs: Tab reaches every button, Enter acts only on a focused button, single-key choices take one press"
+expected = "In the close confirmation, the in-pane sign-in cards (host key, password, passphrase, stored-password confirmations) and the reconnect bar, Tab and Shift+Tab reach every button. Enter or Space on a focused button presses that button and nothing else; on PROD Enter alone never trusts a host key, closes a live session or reconnects. R, N, S and O work with one press, PROD included; Reconnect this tab from the tab menu still asks twice for a PROD pane."
+status = "passing"
+test = "myxterm-desktop: reconnect::tests::prod_runs_on_one_explicit_press_and_enter_never_confirms, reconnect::tests::tab_and_shift_tab_reach_every_bar_button, reconnect::tests::after_a_user_disconnect_only_plain_r_reconnects, auth_card::tests::every_card_button_is_a_tab_stop_and_enter_on_it_presses_only_it, workspace::tests::the_close_sheet_takes_tab_and_shift_tab"
 
 [[bug]]
-id = "BUG-014"
-title = "xrdp desktop stayed black after the RDP tab was resized (sidebar hidden with Cmd+B, window resized); showing the sidebar again didn't bring it back"
-source = "RC1 manual testing, S11.04"
+id = "BUG-022"
+title = "PROD dialogs: Tab never reached Close in the close confirmation, card and reconnect-bar buttons weren't Tab stops, and Reconnect needed R twice"
+source = "RC1 manual testing S7.04"
 report_date = "2026-12-02"
-affected_version = "0.1.0-rc.1"
+affected_version = "0.1.0-rc.1 (23922a6)"
 verification = "confirmed"
-severity = "high"
+severity = "medium"
 status = "fixed"
-regression = "REG-076"
+regression = "REG-083"
 # ---------- Found in RC1 manual testing (build 23922a6, report "MyXterm RC1 Testing Report") ----------
 
 [[regression]]
@@ -2337,3 +2337,23 @@ verification = "confirmed"
 severity = "high"
 status = "fixed"
 regression = "REG-080"
+
+# ---------- RC1 manual testing (docs/release: MyXterm RC1 testing report) ----------
+
+[[regression]]
+id = "REG-076"
+title = "A remote desktop keeps drawing after its size changes, any number of times"
+expected = "Hiding the sidebar, resizing the window or any other pane size change resizes the remote desktop and the picture comes back at the new size: the server may close and reopen the graphics and Display Control channels (xrdp 0.10 does on every resize) and each reopen gets a working channel; the last picture stays on screen until the server repaints, and after a Deactivation-Reactivation the server is asked to repaint everything at once."
+status = "implemented"
+test = "myxterm-rdp-engine: gfx_tests::the_graphics_and_resize_channels_can_be_reopened; myxterm-rdp: client::tests::a_desktop_resize_keeps_the_picture_and_a_handover_clears_it, framebuffer::tests::a_desktop_resize_keeps_the_overlapping_picture; against xrdp 0.10: tests/gfx_bench.rs a_resized_desktop_keeps_drawing (CI workflow rdp-bench)"
+
+[[bug]]
+id = "BUG-014"
+title = "xrdp desktop stayed black after the RDP tab was resized (sidebar hidden with Cmd+B, window resized); showing the sidebar again didn't bring it back"
+source = "RC1 manual testing, S11.04"
+report_date = "2026-12-02"
+affected_version = "0.1.0-rc.1"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-076"

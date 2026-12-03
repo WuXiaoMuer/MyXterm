@@ -175,7 +175,11 @@ jobs:
           - { os: macos-15, label: macos-arm64 }
           - { os: windows-latest, label: windows-x86_64 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    # The macOS Developer ID secrets live only in the `macos-signing` environment, which GitHub lets `main` and `v*`
+    # tags use (docs/release/SIGNING.md section 3). Only the macOS job of a push or manual run there asks for it; every
+    # other run (pull requests, other branches) gets no environment and no secrets, so it builds the ad-hoc signed app.
+    environment: ${{ (matrix.os == 'macos-15' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) && 'macos-signing' || '' }}
+    timeout-minutes: 120   # the build fits in 90; two notarization round trips usually take minutes, rarely more
     env:
       # Signing turns on by itself when the owner's secrets exist (docs/release/SIGNING.md); never on a pull request.
       SIGN_MACOS: ${{ github.event_name != 'pull_request' && secrets.MACOS_CERT_P12_BASE64 != '' }}
@@ -330,7 +334,7 @@ jobs:
         env:
           MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
           MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID || secrets.APPLE_TEAM_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
@@ -639,7 +643,7 @@ jobs:
       - name: Sign and notarize the .dmg (Developer ID)
         if: runner.os == 'macOS' && env.SIGN_MACOS == 'true'
         env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID || secrets.APPLE_TEAM_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
