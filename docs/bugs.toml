@@ -2374,6 +2374,62 @@ severity = "high"
 status = "fixed"
 regression = "REG-077"
 
+# ---------- RC1 manual testing (docs/release: MyXterm RC1 testing report) ----------
+
+[[regression]]
+id = "REG-076"
+title = "A remote desktop keeps drawing after its size changes, any number of times"
+expected = "Hiding the sidebar, resizing the window or any other pane size change resizes the remote desktop and the picture comes back at the new size: the server may close and reopen the graphics and Display Control channels (xrdp 0.10 does on every resize) and each reopen gets a working channel; the last picture stays on screen until the server repaints, and after a Deactivation-Reactivation the server is asked to repaint everything at once."
+status = "implemented"
+test = "myxterm-rdp-engine: gfx_tests::the_graphics_and_resize_channels_can_be_reopened; myxterm-rdp: client::tests::a_desktop_resize_keeps_the_picture_and_a_handover_clears_it, framebuffer::tests::a_desktop_resize_keeps_the_overlapping_picture; against xrdp 0.10: tests/gfx_bench.rs a_resized_desktop_keeps_drawing (CI workflow rdp-bench)"
+
+[[bug]]
+id = "BUG-014"
+title = "xrdp desktop stayed black after the RDP tab was resized (sidebar hidden with Cmd+B, window resized); showing the sidebar again didn't bring it back"
+source = "RC1 manual testing, S11.04"
+report_date = "2026-12-02"
+affected_version = "0.1.0-rc.1"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-076"
+
+[[regression]]
+id = "REG-081"
+title = "Remember this password survives a mistyped first try, and a stored password can be changed or forgotten"
+expected = "Tick Remember, type a wrong password, then the right one on the card that comes again: the box is still ticked there and the right password is stored, assigned to the saved session and used on reconnect. A password the server refused is never stored and a stored one it refused is never sent again in this run. A system-OpenSSH tab that can't use stored passwords says why in the pane instead of showing a Remember box that does nothing. The session editor and the Credentials window can change a stored password (masked fields) or forget it."
+status = "passing"
+test = "myxterm-desktop: auth_card::tests::a_card_that_comes_again_after_a_refused_password_keeps_the_tick, auth_card::tests::remember_starts_unticked_and_only_password_answers_carry_it; myxterm-sshterm tests/engine.rs: remembered_password_is_stored_after_success_scoped_to_the_host_and_used_next_time, a_rejected_typed_password_is_never_remembered"
+
+[[bug]]
+id = "BUG-020"
+title = "Remember this password didn't persist or get reused in either SSH engine; no way to change or forget a stored password from the session editor"
+source = "RC1 manual testing S6.03/S6.04 (Remember ticked, wrong then right password, no saved entry, reconnect prompted again); GitHub Discussion #87"
+report_date = "2026-12-02"
+affected_version = "0.1.0-rc.1 (23922a6)"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-081"
+
+[[regression]]
+id = "REG-082"
+title = "PROD: every paste with a line break asks first"
+expected = "On a PROD pane, any paste containing or ending with a line break (LF, CR, CR LF, VT, FF, NEL, U+2028, U+2029), and any multi-line paste, waits for Enter on the paste card; Escape drops it. A paste mirrored to a PROD pane by multi-input asks in that pane. Everywhere, a lone CR or Unicode line separator between two commands counts as two lines."
+status = "passing"
+test = "myxterm-desktop: paste_guard::tests (property tests any_break_anywhere_asks_on_prod, two_commands_ask_everywhere, never_panics_and_counts_agree; one_line_ending_in_a_newline_asks_on_prod; every_paste_path_in_the_terminal_goes_through_the_guard)"
+
+[[bug]]
+id = "BUG-021"
+title = "PROD paste guard let a single line ending in a newline run without confirmation"
+source = "RC1 manual testing S7.03: a one-line paste ending in a newline was delivered to a PROD-labelled SSH session before any confirmation"
+report_date = "2026-12-02"
+affected_version = "0.1.0-rc.1 (23922a6)"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-082"
+
 # ---------- RC1 test report (build 23922a6), small fixes ----------
 
 [[regression]]

@@ -34,8 +34,8 @@ pipeline and GNOME servers (PROTO-003, #28) and copy and paste of text and files
 flow control (BUG-010, #80); the owner's update signing public keys, so builds from rc.1 on can receive signed update
 notices (UPD-001, #94); application-wide threat model (#92); release checks (#84). Landed 2026-12-03: copy on select (TERM-124,
 #95); OS secret-store calls off the UI thread (BUG-019, #99); PROD dialogs by keyboard (BUG-022, #104); Linux
-portable packages start again (BUG-018, #107); new app icon (#96, #108); CI steps for Developer ID signing and notarization (#98, no signed build
-checked yet).
+portable packages start again (BUG-018, #107); new app icon (#96, #108); Developer ID signing and notarization (#98), checked on build 0bbbf8d
+(spctl: Notarized Developer ID, ticket stapled to app and .dmg).
 
 **In review:** damage-tracked rendering (TERM-002, #72); resizable splits (#4).
 
@@ -49,9 +49,8 @@ credential-save freeze on macOS (#99); portable Linux packages crashing on start
 (#104). In progress: Remember password; a PROD paste-guard gap; RDP redraw after a resize.
 
 **Planned (rough dates; dates may move):** December 2026: RC1 after the remaining fixes (#84 and #96 are merged). December 2026 or
-January 2027: RC2, to test signed in-app update notifications (keys built in by #94). Next build (CI steps merged in #98, no signed build checked yet): Mac downloads
-signed with Developer ID and notarized (no Mac App Store: the sandbox blocks shells, ssh-agent, serial ports and
-~/.ssh). Q1 2027: the Microsoft Store listing, Homebrew for macOS. 2027: the plugin system (PLUG-001) with Git, an encrypted
+January 2027: RC2, to test signed in-app update notifications (keys built in by #94). With RC1: first Microsoft Store submission and a Homebrew cask (adramelech/tap/myxterm@rc); no Mac App
+Store (the sandbox blocks shells, ssh-agent, serial ports and ~/.ssh). 2027: the plugin system (PLUG-001) with Git, an encrypted
 vault UI, a built-in VNC client (PROTO-004).
 
 **Next (P0, not started):** FIDO2, certificates, smart cards (SSH-007, SSH-006, SSH-105); bulk

@@ -309,19 +309,25 @@ fn askpass_helper() -> Option<std::path::PathBuf> {
 }
 
 /// Prepares "saved password" and "Remember this password" for a system-OpenSSH pane: adds the askpass variables to
-/// `cmd` and returns the plan, or `None` (no private control directory, no executable path): then ssh asks in the
-/// terminal as before. Reads the credential index only (no secret); no process is started here.
+/// `cmd` and returns the plan, or why it can't (no private control directory, no executable path, a target ssh
+/// can't share): then ssh asks in the terminal as before, and the pane says so ([`unavailable_note`]). Reads the
+/// credential index only (no secret); no process is started here.
 #[cfg(unix)]
 pub fn system_sign_in(
     target: &SshTarget,
     entry: Option<&Entry>,
     prod: bool,
     cmd: &mut myxterm_terminal::Command,
-) -> Option<SystemPlan> {
-    let dir = connect::control_dir()?;
-    let remote = target.files_remote()?;
-    let helper = askpass_helper()?;
-    let sign_in = myxterm_sshterm::system::SystemSignIn::bind(&dir).ok()?;
+) -> Result<SystemPlan, String> {
+    let dir =
+        connect::control_dir().ok_or("MyXterm has no private folder for ssh's control socket")?;
+    let remote = target
+        .files_remote()
+        .ok_or("this target's ssh options can't be shared with MyXterm's sign-in helper")?;
+    let helper = askpass_helper()
+        .ok_or("MyXterm's own program file changed or is no longer where it started (an update or an unmounted AppImage); restart MyXterm")?;
+    let sign_in = myxterm_sshterm::system::SystemSignIn::bind(&dir)
+        .map_err(|e| format!("the sign-in helper couldn't start: {e}"))?;
     cmd.env.extend(sign_in.env(&helper));
     let mut plan = SignIn {
         target: entry.and_then(plan_for),
@@ -336,7 +342,7 @@ pub fn system_sign_in(
             session: e.id.clone(),
         });
     }
-    Some(SystemPlan {
+    Ok(SystemPlan {
         sign_in,
         probe: myxterm_sshterm::system::OpenSsh {
             program: crate::platform::ssh_program(),
@@ -345,6 +351,22 @@ pub fn system_sign_in(
         },
         plan,
         prod,
+    })
+}
+
+/// The pane note when a system-OpenSSH tab of a saved session can't use stored passwords or "Remember this password"
+/// (BUG-020): said once, in the pane, instead of a Remember box that would do nothing. `None` for a quick connection
+/// (nothing to remember into) when it has no credential either.
+pub fn unavailable_note(entry: Option<&Entry>, why: &str) -> Option<String> {
+    let e = entry.filter(|e| !e.id.is_empty())?;
+    Some(if e.credential.is_some() {
+        format!(
+            "The stored password isn't sent in this tab: {why}. ssh asks for it in the terminal. The built-in SSH engine (session editor, Advanced) can use stored passwords."
+        )
+    } else {
+        format!(
+            "\u{201c}Remember this password\u{201d} isn't available in this tab: {why}. ssh asks in the terminal. The built-in SSH engine (session editor, Advanced) can remember it."
+        )
     })
 }
 

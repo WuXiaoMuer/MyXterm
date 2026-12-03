@@ -785,6 +785,149 @@ fn report(cfg: &Cfg, runs: &[Run]) {
     println!("{md}");
 }
 
+impl Conn {
+    /// Presses `n` keys in the xterm (alternating `a` and Backspace); how many of them drew something.
+    fn keys_drawn(&self, n: usize) -> usize {
+        let mut drawn = 0;
+        for i in 0..n {
+            self.settle(Duration::from_millis(250), Duration::from_secs(3));
+            let sc = if i % 2 == 0 { 0x1E } else { 0x0E };
+            self.client.send_all(&[
+                Command::Key {
+                    scancode: sc,
+                    down: true,
+                },
+                Command::Key {
+                    scancode: sc,
+                    down: false,
+                },
+            ]);
+            let end = Instant::now() + Duration::from_secs(2);
+            while Instant::now() < end {
+                let _ = self.wakes.recv_timeout(Duration::from_millis(50));
+                self.events();
+                if self.take_damage() > 0 {
+                    drawn += 1;
+                    break;
+                }
+            }
+        }
+        drawn
+    }
+
+    /// (width, height, pixels that are not black) of the picture the app would show.
+    fn picture(&self) -> (u16, u16, usize) {
+        self.client.with_framebuffer(|fb| {
+            let lit = fb
+                .data()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|p| p[0] != 0 || p[1] != 0 || p[2] != 0)
+                .count();
+            (fb.width(), fb.height(), lit)
+        })
+    }
+}
+
+/// RC1 S11.04: after the desktop is resized (what hiding the sidebar does), xrdp 0.10 with the graphics pipeline
+/// left the tab black for good: it closes the graphics channel and opens it again, and the engine refused the
+/// second open. Here: resize a signed-in session several times, both ways; after each one the picture has the new
+/// size, is not black, and keys typed into the xterm are drawn. The same with legacy graphics where the server
+/// offers a resize there.
+#[test]
+#[ignore = "needs xrdp 0.10 with xorgxrdp: benchmarks/rdp-gfx/run.sh (CI workflow rdp-bench)"]
+fn a_resized_desktop_keeps_drawing() {
+    let Some(cfg) = cfg() else { return };
+    let pin = first_use_pin(&cfg);
+    // The last two users: the benchmark takes its own from the front.
+    let users: Vec<&String> = cfg.users.iter().rev().take(2).collect();
+    assert_eq!(users.len(), 2, "two users needed");
+    let mut bad = Vec::new();
+    for (user, legacy) in users.into_iter().zip([false, true]) {
+        let mode = if legacy { "legacy" } else { "gfx" };
+        std::fs::create_dir_all(cfg.ctl.join(user)).expect("control dir");
+        let mut c = connect(&cfg, user, (1280, 800), pin, legacy);
+        // The xterm takes the keys once the pointer is over it.
+        c.client.send(&Command::MouseMove { x: 160, y: 100 });
+        c.settle(Duration::from_millis(800), Duration::from_secs(5));
+        let before = c.keys_drawn(6);
+        eprintln!(
+            "{mode}: before any resize {before} of 6 keys drew, picture {:?}",
+            c.picture()
+        );
+        if before < 5 {
+            bad.push(format!(
+                "{mode}: before any resize only {before} of 6 keys drew"
+            ));
+        }
+        for (step, (w, h)) in [(1600u16, 900u16), (1024, 768), (1600, 900), (1280, 800)]
+            .into_iter()
+            .enumerate()
+        {
+            c.client.send(&Command::Resize {
+                width: w,
+                height: h,
+                scale: 100,
+            });
+            let seen = wait_for(&c.client, &c.wakes, 40, |u| {
+                matches!(
+                    u,
+                    Update::Exited(_)
+                        | Update::Event(Event::DesktopSize { .. })
+                        | Update::Event(Event::ResizeUnavailable)
+                        | Update::Event(Event::Failed { .. })
+                )
+            });
+            let resized = seen.iter().any(|u| {
+                matches!(u, Update::Event(Event::DesktopSize { width, height }) if (*width, *height) == (w, h))
+            });
+            if !resized {
+                let unavailable = seen
+                    .iter()
+                    .any(|u| matches!(u, Update::Event(Event::ResizeUnavailable)));
+                if legacy && unavailable && step == 0 {
+                    eprintln!("legacy: the server offers no resize; nothing to check");
+                } else {
+                    let what: Vec<String> = seen
+                        .iter()
+                        .filter(|u| !matches!(u, Update::Event(Event::FrameEnd)))
+                        .map(|u| format!("{u:?}"))
+                        .collect();
+                    bad.push(format!(
+                        "{mode} step {step}: no resize to {w}x{h}: {what:?}"
+                    ));
+                }
+                break;
+            }
+            c.size = (w, h);
+            c.settle(Duration::from_secs(2), Duration::from_secs(30));
+            let (fw, fh, lit) = c.picture();
+            let drawn = c.keys_drawn(6);
+            eprintln!("{mode} step {step}: {fw}x{fh}, {lit} lit pixels, {drawn} of 6 keys drew");
+            if (fw, fh) != (w, h) {
+                bad.push(format!(
+                    "{mode} step {step}: picture is {fw}x{fh}, not {w}x{h}"
+                ));
+            }
+            if lit == 0 {
+                bad.push(format!(
+                    "{mode} step {step}: the picture is black after the resize"
+                ));
+            }
+            if drawn < 5 {
+                bad.push(format!(
+                    "{mode} step {step}: only {drawn} of 6 keys drew after the resize"
+                ));
+            }
+        }
+        signal(&cfg, user, "end");
+        c.client.disconnect();
+        let _ = wait_for(&c.client, &c.wakes, 15, |u| matches!(u, Update::Exited(_)));
+    }
+    assert!(bad.is_empty(), "resize checks failed:\n{}", bad.join("\n"));
+}
+
 #[test]
 #[ignore = "needs xrdp 0.10 with xorgxrdp: benchmarks/rdp-gfx/run.sh (CI workflow rdp-bench)"]
 fn gfx_vs_legacy() {

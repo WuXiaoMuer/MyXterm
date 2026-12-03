@@ -58,6 +58,7 @@ pages = [
   "articles/what-is-a-connection-manager",
   "articles/terminals-and-ssh-clients-2026",
   "articles/free-ssh-connection-manager",
+  "articles/is-myxterm-safe-to-install",
 ]
 months = [
   "janvier",
@@ -153,82 +154,82 @@ src = "MyXterm news"
 tgt = "Actualités MyXterm"
 
 [segments.ba9fc2c8aba2]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = "The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data)."
 tgt = "La page Hosts de MyXterm avec des fiches d’hôtes étiquetées PROD, STG et LAB (données de démonstration fictives)."
 
 [segments.375b4198285d]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = '''<a href="#main" class="skip">Skip to content</a>'''
 tgt = '''<a href="#main" class="skip">Aller au contenu</a>'''
 
 [segments.2b39f4a63043]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = '''<a href="/" class="wordmark">MyXterm</a>'''
 tgt = '''<a href="/" class="wordmark">MyXterm</a>'''
 
 [segments.eb814be3ca3b]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = "Main"
 tgt = "Navigation principale"
 
 [segments.1ac8e91cae6d]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="/docs/">Docs</a>'''
 tgt = '''<a href="/docs/">Docs</a>'''
 
 [segments.1a23c62189f7]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = '''<a href="/articles/">Articles</a>'''
 tgt = '''<a href="/articles/">Articles</a>'''
 
 [segments.d5977145d876]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="/alternatives">Compare</a>'''
 tgt = '''<a href="/alternatives">Comparer</a>'''
 
 [segments.b8f457eeb157]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="/faq">FAQ</a>'''
 tgt = '''<a href="/faq">FAQ</a>'''
 
 [segments.41f5d013d368]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="/roadmap">Roadmap</a>'''
 tgt = '''<a href="/roadmap">Feuille de route</a>'''
 
 [segments.779cb563714e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="/news">News</a>'''
 tgt = '''<a href="/news">Actualités</a>'''
 
 [segments.3d80ff82f738]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = '''<a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 
 [segments.7dcffa8ee0dc]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = '''<a href="/download" class="header-download">Download</a>'''
 tgt = '''<a href="/download" class="header-download">Télécharger</a>'''
 
 [segments.99af6606ff9d]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = "Menu"
 tgt = "Menu"
 
 [segments.5e0ab8653107]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = "Mobile main"
 tgt = "Navigation principale (mobile)"
 
 [segments.d1588ee4c17e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = '''<a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 tgt = '''<a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Comparer</a><a href="/faq">FAQ</a><a href="/roadmap">Feuille de route</a><a href="/news">Actualités</a><a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 
@@ -1029,102 +1030,102 @@ src = "None. Secrets are stored only in the OS keychain"
 tgt = "Aucune. Les secrets sont stockés uniquement dans le trousseau du système"
 
 [segments.2b903e814146]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = "<strong>Free and open source forever. No accounts. No telemetry.</strong>"
 tgt = "<strong>Gratuit et open source pour toujours. Sans compte. Sans télémétrie.</strong>"
 
 [segments.fa7955814e32]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = "Site"
 tgt = "Site"
 
 [segments.382b6dcb12f0]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="/download">Download</a>'''
 tgt = '''<a href="/download">Télécharger</a>'''
 
 [segments.51dca4f04640]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="/mobaxterm-alternative">MobaXterm alternative</a>'''
 tgt = '''<a href="/mobaxterm-alternative">Alternative à MobaXterm</a>'''
 
 [segments.4058cce50815]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="/docs/guides/">Guides</a>'''
 tgt = '''<a href="/docs/guides/">Guides</a>'''
 
 [segments.a817f8e4f094]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="/docs/security">Security</a>'''
 tgt = '''<a href="/docs/security">Sécurité</a>'''
 
 [segments.e7188d05cb9e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="/privacy">Privacy</a>'''
 tgt = '''<a href="/privacy">Confidentialité</a>'''
 
 [segments.3aaff8dd4415]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="/llms.txt">llms.txt</a>'''
 tgt = '''<a href="/llms.txt">llms.txt</a>'''
 
 [segments.f911e414cf6b]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = "GitHub"
 tgt = "GitHub"
 
 [segments.d0a3dd59ad1e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm">Repository</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm">Dépôt</a>'''
 
 [segments.2f3114176b77]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/issues">Issues</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/issues">Tickets</a>'''
 
 [segments.7d7598b15dbf]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a>'''
 
 [segments.bd1a2b4265ee]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/releases">Releases</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/releases">Versions</a>'''
 
 [segments.f6d2c620c7a5]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/security">Security policy</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/security">Politique de sécurité</a>'''
 
 [segments.db28f942bc39]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = '''© 2026 Pavel Stegnii and MyXterm contributors · Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>'''
 tgt = '''© 2026 Pavel Stegnii et les contributeurs de MyXterm · Sous licence <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Développé par Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>'''
 
 [segments.4ed65ff3a404]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.'''
 tgt = '''MyXterm est un projet indépendant, sans lien avec Mobatek ni MobaXterm. MobaXterm est une marque de Mobatek. Ce site utilise Google Analytics, qui dépose des cookies, pour compter les visites (<a href="/privacy#analytics">confidentialité et désactivation</a>)&nbsp;; les pages de téléchargement et des versions interrogent aussi l’API publique de GitHub pour obtenir la liste des versions.'''
 
 [segments.dd9f28597d0b]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = '''Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.'''
 tgt = '''Apple et macOS sont des marques d’Apple Inc. Windows est une marque de Microsoft Corporation. Linux est une marque déposée de Linus Torvalds. Icônes Apple et Linux issues de <a href="https://simpleicons.org/">Simple Icons</a> (CC0) ; l’icône Windows est une fenêtre générique dessinée pour ce site.'''
 
@@ -1134,7 +1135,7 @@ src = "As seen on Open Source Alternatives"
 tgt = "Présenté sur Open Source Alternatives"
 
 [segments.58941b5f64e0]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = "Last updated <time/>"
 tgt = "Dernière mise à jour : <time/>"
@@ -1156,11 +1157,11 @@ pages = ["download"]
 src = "Download for Windows, macOS and Linux | MyXterm"
 tgt = "Télécharger pour Windows, macOS et Linux | MyXterm"
 
-[segments.1b8b134737da]
+[segments.d59e5f3877b4]
 pages = ["download"]
 fact = true
-src = "Download MyXterm, the free SSH client and connection manager, for Windows, macOS and Linux: unsigned preview builds with SHA-256, or build from source."
-tgt = "Téléchargez MyXterm, client SSH gratuit et gestionnaire de connexions, pour Windows, macOS et Linux : préversions non signées avec SHA-256, ou sources."
+src = "Download MyXterm, the free SSH client and connection manager, for Windows, macOS and Linux: preview builds with SHA-256 (notarized on macOS), or source."
+tgt = "Téléchargez MyXterm, client SSH gratuit et gestionnaire de connexions, pour Windows, macOS et Linux : préversions SHA-256 (notarisées macOS) ou sources."
 
 [segments.baefd458d62b]
 pages = ["download"]
@@ -1314,11 +1315,11 @@ pages = ["download"]
 src = "Before you run it"
 tgt = "Avant de le lancer"
 
-[segments.7a5fbc6dc8a5]
+[segments.88fe758b3170]
 pages = ["download"]
 fact = true
-src = "<strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong> MyXterm is pre-alpha. A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest preview build instead, labelled <q>Download unsigned preview</q>. Builds are <strong>unsigned</strong> (no Windows Authenticode, no Apple notarization), so Windows SmartScreen and macOS Gatekeeper may warn before the app opens. Do not use preview builds against production hosts."
-tgt = "<strong>Pas de version signée. Préversions non signées pour certaines plateformes, ou compilation depuis les sources.</strong> MyXterm est en pré-alpha. Un bouton s’active quand la version stable la plus récente sur GitHub contient un fichier pour lui ; tant qu’aucune version stable n’existe, il propose à la place la préversion la plus récente, intitulée <q>Télécharger la préversion non signée</q>. Les builds sont <strong>non signés</strong> (ni Authenticode Windows, ni notarisation Apple) : Windows SmartScreen et macOS Gatekeeper peuvent donc afficher un avertissement avant l’ouverture de l’application. N’utilisez pas les préversions sur des hôtes de production."
+src = "<strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong> MyXterm is pre-alpha. A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest preview build instead, labelled <q>Download preview</q>. <strong>macOS builds are signed with an Apple Developer ID and notarized by Apple</strong> (since 3 December 2026), so they open without a Gatekeeper warning. Windows and Linux builds are <strong>unsigned</strong> (no Windows Authenticode yet), so Windows SmartScreen may warn before the app opens. Do not use preview builds against production hosts."
+tgt = "<strong>Pas de version signée. Préversions non signées pour certaines plateformes, ou compilation depuis les sources.</strong> MyXterm est en pré-alpha. Un bouton s’active quand la version stable la plus récente sur GitHub contient un fichier pour lui ; tant qu’aucune version stable n’existe, il propose à la place la préversion la plus récente, intitulée <q>Télécharger la préversion</q>. <strong>Les builds macOS sont signés avec un Apple Developer ID et notarisés par Apple</strong> (depuis le 3 décembre 2026) : ils s’ouvrent donc sans avertissement de Gatekeeper. Les builds Windows et Linux sont <strong>non signés</strong> (pas encore d’Authenticode Windows) : Windows SmartScreen peut donc afficher un avertissement avant l’ouverture de l’application. N’utilisez pas les préversions sur des hôtes de production."
 
 [segments.c3580f2cb17b]
 pages = ["download"]
@@ -1326,16 +1327,22 @@ fact = true
 src = "When a release has a <code>SHA256SUMS</code> file it is linked above, and each file's SHA-256 is shown when GitHub provides it. The hash comes from the same GitHub API as the file, so it detects a corrupted download, not a compromised account. Check it with <code>shasum -a 256 &lt;file&gt;</code> (macOS), <code>sha256sum &lt;file&gt;</code> (Linux) or <code>Get-FileHash &lt;file&gt;</code> (PowerShell)."
 tgt = "Quand une version comporte un fichier <code>SHA256SUMS</code>, il est lié ci-dessus, et le SHA-256 de chaque fichier s’affiche lorsque GitHub le fournit. L’empreinte provient de la même API GitHub que le fichier : elle détecte un téléchargement corrompu, pas un compte compromis. Vérifiez-la avec <code>shasum -a 256 &lt;file&gt;</code> (macOS), <code>sha256sum &lt;file&gt;</code> (Linux) ou <code>Get-FileHash &lt;file&gt;</code> (PowerShell)."
 
-[segments.1bfdae68a4c9]
+[segments.99c05387f1b2]
 pages = ["download"]
-src = "Unsigned CI preview builds"
-tgt = "Préversions CI non signées"
+src = "CI preview builds"
+tgt = "Préversions CI"
 
-[segments.3c45cc15bf41]
+[segments.2de9433775bf]
 pages = ["download"]
 fact = true
-src = '''Every change merged into <code>main</code> (website-only changes excepted) runs the <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">release workflow</a> in GitHub Actions. Only when every package on every system has built and passed its checks are all eight files and <code>SHA256SUMS</code> published together as a GitHub pre-release named <code>preview-</code> plus the commit, so the buttons above always offer the newest complete set: Windows <code>.msi</code> and <code>.zip</code>, macOS <code>.dmg</code> and <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage and <code>.tar.gz</code>. The newest five previews are kept. These are <strong>unsigned test builds</strong> with the release profile, checked by a launch test on each system; the macOS app is signed ad hoc, which proves the files are intact, not who made them. The in-app update check never offers them. Do not use them against production hosts.'''
-tgt = '''Chaque modification fusionnée dans <code>main</code> (hors modifications du seul site web) lance le <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">workflow de publication</a> dans GitHub Actions. Ce n’est que lorsque chaque paquet a été construit et a passé ses vérifications sur chaque système que les huit fichiers et <code>SHA256SUMS</code> sont publiés ensemble, sous la forme d’une pré-version GitHub nommée <code>preview-</code> suivi du commit&nbsp;; les boutons ci-dessus proposent donc toujours le jeu complet le plus récent&nbsp;: <code>.msi</code> et <code>.zip</code> pour Windows, <code>.dmg</code> et <code>.zip</code> pour macOS (Apple silicon), <code>.deb</code>, <code>.rpm</code>, AppImage et <code>.tar.gz</code> pour Linux. Les cinq préversions les plus récentes sont conservées. Ce sont des <strong>builds de test non signés</strong>, compilés avec le profil de publication et contrôlés par un test de lancement sur chaque système&nbsp;; l’application macOS est signée ad hoc, ce qui prouve que les fichiers sont intacts, pas qui les a produits. La vérification des mises à jour intégrée ne les propose jamais. Ne les utilisez pas sur des hôtes de production.'''
+src = '''Every change merged into <code>main</code> (website-only changes excepted) runs the <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">release workflow</a> in GitHub Actions. Only when every package on every system has built and passed its checks are all eight files and <code>SHA256SUMS</code> published together as a GitHub pre-release named <code>preview-</code> plus the commit, so the buttons above always offer the newest complete set: Windows <code>.msi</code> and <code>.zip</code>, macOS <code>.dmg</code> and <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage and <code>.tar.gz</code>. The newest five previews are kept. These are <strong>test builds</strong> with the release profile, checked by a launch test on each system. The macOS app and <code>.dmg</code> are signed with the Developer ID of Pavel Stegnii and notarized by Apple; the Windows and Linux files are unsigned. The in-app update check never offers them. Do not use them against production hosts.'''
+tgt = '''Chaque modification fusionnée dans <code>main</code> (hors modifications du seul site web) lance le <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">workflow de publication</a> dans GitHub Actions. Ce n’est que lorsque chaque paquet a été construit et a passé ses vérifications sur chaque système que les huit fichiers et <code>SHA256SUMS</code> sont publiés ensemble, sous la forme d’une pré-version GitHub nommée <code>preview-</code> suivi du commit&nbsp;; les boutons ci-dessus proposent donc toujours le jeu complet le plus récent&nbsp;: <code>.msi</code> et <code>.zip</code> pour Windows, <code>.dmg</code> et <code>.zip</code> pour macOS (Apple silicon), <code>.deb</code>, <code>.rpm</code>, AppImage et <code>.tar.gz</code> pour Linux. Les cinq préversions les plus récentes sont conservées. Ce sont des <strong>builds de test</strong>, compilés avec le profil de publication et contrôlés par un test de lancement sur chaque système. L’application macOS et le <code>.dmg</code> sont signés avec le Developer ID de Pavel Stegnii et notarisés par Apple&nbsp;; les fichiers Windows et Linux ne sont pas signés. La vérification des mises à jour intégrée ne les propose jamais. Ne les utilisez pas sur des hôtes de production.'''
+
+[segments.5419a05e0398]
+pages = ["download"]
+fact = true
+src = '''<strong>Homebrew (macOS):</strong> <code>brew install --cask adramelech/tap/myxterm@rc</code> for release candidates, <code>brew install --cask adramelech/tap/myxterm</code> once a stable release ships. The casks are made from <code>v*</code> releases only, never from preview builds (<a href="/download-macos#formats">details</a>).'''
+tgt = '''<strong>Homebrew (macOS)&nbsp;:</strong> <code>brew install --cask adramelech/tap/myxterm@rc</code> pour les versions candidates, <code>brew install --cask adramelech/tap/myxterm</code> dès qu’une version stable sortira. Les casks sont construits uniquement à partir des versions <code>v*</code>, jamais des préversions (<a href="/download-macos#formats">détails</a>).'''
 
 [segments.2f6a2e837148]
 pages = ["download"]
@@ -1450,7 +1457,7 @@ src = '''Found a problem? See <a href="/docs/security#report">how to report a vu
 tgt = '''Vous avez trouvé un problème ? Consultez <a href="/docs/security#report">comment signaler une vulnérabilité</a> ; merci de ne pas ouvrir de ticket public pour un problème de sécurité.'''
 
 [segments.c7ab00e643d4]
-pages = ["download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''<a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a>'''
 tgt = '''<a href="/termius-securecrt-alternative">Alternative à Termius et SecureCRT</a>'''
@@ -1524,13 +1531,13 @@ src = "The result must equal the value on this page or the file's line in <code>
 tgt = "Le résultat doit être identique à la valeur indiquée sur cette page ou à la ligne du fichier dans <code>SHA256SUMS</code>. <code>certutil -hashfile &lt;file&gt; SHA256</code> fonctionne aussi. L’empreinte provient de la même API GitHub que le fichier : elle détecte un téléchargement corrompu, pas un compte compromis."
 
 [segments.b5658fc8edda]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "roadmap", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/features", "docs/roadmap", "docs/security", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "roadmap", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/features", "docs/roadmap", "docs/security", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = "On this page"
 tgt = "Sur cette page"
 
 [segments.e00823b139e0]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/features", "docs/roadmap", "docs/security", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/features", "docs/roadmap", "docs/security", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = "<strong>On this page</strong>"
 tgt = "<strong>Sur cette page</strong>"
@@ -1581,7 +1588,7 @@ src = '''<a href="#status">Status</a>'''
 tgt = '''<a href="#status">État</a>'''
 
 [segments.c593eaa9dcbb]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = '''<a href="#faq">FAQ</a>'''
 tgt = '''<a href="#faq">FAQ</a>'''
 
@@ -1952,7 +1959,7 @@ src = "Yes. MyXterm is free and open source under the Apache License 2.0, with n
 tgt = "Oui. MyXterm est gratuit et open source sous Apache License 2.0, sans édition payante, sans clé de licence et sans compte. Il est en pré-alpha : il existe aujourd’hui des préversions non signées, pas de version signée."
 
 [segments.51115f3776a0]
-pages = ["download-windows"]
+pages = ["download-windows", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = "Why does Windows SmartScreen warn about MyXterm?"
 tgt = "Pourquoi Windows SmartScreen affiche-t-il un avertissement pour MyXterm ?"
@@ -2037,7 +2044,7 @@ src = "free SSH client for Windows, SFTP client for Windows, SSH connection mana
 tgt = "client SSH gratuit pour Windows, client SFTP pour Windows, gestionnaire de connexions SSH, alternative à PuTTY"
 
 [segments.3a78695388b3]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 fact = true
 src = "Home"
 tgt = "Accueil"
@@ -2053,11 +2060,11 @@ pages = ["download-macos"]
 src = "Free SSH and SFTP client for Mac | MyXterm"
 tgt = "Client SSH et SFTP gratuit pour Mac | MyXterm"
 
-[segments.5fac165b5751]
+[segments.b5aeeb97ed72]
 pages = ["download-macos"]
 fact = true
-src = "MyXterm is a free, open-source SSH and SFTP client for Apple silicon Macs, with tabs, tunnels and Keychain secrets. .dmg and Open Anyway steps. Pre-alpha."
-tgt = "MyXterm : client SSH et SFTP gratuit, open source, pour Mac Apple silicon, avec onglets, tunnels et Trousseau. .dmg, « Ouvrir quand même ». Pré-alpha."
+src = "MyXterm is a free, open-source SSH and SFTP client for Apple silicon Macs, with tabs, tunnels and Keychain secrets. Signed and notarized .dmg. Pre-alpha."
+tgt = "MyXterm : client SSH et SFTP gratuit, open source, pour Mac Apple silicon, avec onglets, tunnels et Trousseau. .dmg signé et notarisé. Pré-alpha."
 
 [segments.669a093ceb90]
 pages = ["download-macos"]
@@ -2146,11 +2153,11 @@ fact = true
 src = "macOS package formats"
 tgt = "Formats de paquets macOS"
 
-[segments.0edc827cfc49]
+[segments.d5469890dff2]
 pages = ["download-macos"]
 fact = true
-src = "Disk image with <code>MyXterm.app</code>, a shortcut to Applications and an <code>UNSIGNED.txt</code> note."
-tgt = "Image disque avec <code>MyXterm.app</code>, un raccourci vers Applications et une note <code>UNSIGNED.txt</code>."
+src = "Disk image with <code>MyXterm.app</code>, a shortcut to Applications and a <code>SIGNED.txt</code> note (<code>UNSIGNED.txt</code> in builds before 3 December 2026)."
+tgt = "Image disque avec <code>MyXterm.app</code>, un raccourci vers Applications et une note <code>SIGNED.txt</code> (<code>UNSIGNED.txt</code> dans les builds antérieurs au 3 décembre 2026)."
 
 [segments.81268cbe9f16]
 pages = ["download-macos"]
@@ -2170,11 +2177,17 @@ fact = true
 src = "You prefer an archive."
 tgt = "Vous préférez une archive."
 
-[segments.3139ad7910ef]
+[segments.ef6da0816515]
 pages = ["download-macos"]
 fact = true
-src = "The release workflow builds both for Apple silicon only. A Homebrew cask is possible once builds are signed and notarized."
-tgt = "Le workflow de publication produit les deux pour Apple silicon uniquement. Un cask Homebrew sera possible une fois les builds signés et notarisés."
+src = "The release workflow builds both for Apple silicon only."
+tgt = "Le workflow de publication produit les deux pour Apple silicon uniquement."
+
+[segments.441b5716d16e]
+pages = ["download-macos"]
+fact = true
+src = "<strong>Homebrew:</strong> <code>brew install --cask adramelech/tap/myxterm@rc</code> installs the newest release candidate, and <code>brew install --cask adramelech/tap/myxterm</code> the newest stable release once one ships. The casks are made from <code>v*</code> releases on GitHub, never from preview builds, so they exist from the first such release with a .dmg."
+tgt = "<strong>Homebrew&nbsp;:</strong> <code>brew install --cask adramelech/tap/myxterm@rc</code> installe la version candidate la plus récente, et <code>brew install --cask adramelech/tap/myxterm</code> la version stable la plus récente dès qu’il en existe une. Les casks sont construits à partir des versions <code>v*</code> sur GitHub, jamais des préversions&nbsp;; ils existent donc à partir de la première de ces versions qui contient un .dmg."
 
 [segments.2f29814166e0]
 pages = ["download-macos"]
@@ -2191,26 +2204,32 @@ pages = ["download-macos"]
 src = "Eject the MyXterm disk image in Finder."
 tgt = "Éjectez l’image disque MyXterm dans le Finder."
 
-[segments.5092c7ff66bd]
+[segments.d25d11bc3105]
 pages = ["download-macos"]
-src = '''Open MyXterm from Applications or Launchpad, then follow the <a href="#first-run">first-run steps</a> once.'''
-tgt = '''Ouvrez MyXterm depuis Applications ou le Launchpad, puis suivez une fois les <a href="#first-run">étapes du premier lancement</a>.'''
+src = '''Open MyXterm from Applications or Launchpad (see <a href="#first-run">First run</a>).'''
+tgt = '''Ouvrez MyXterm depuis Applications ou le Launchpad (voir <a href="#first-run">Premier lancement</a>).'''
 
 [segments.853601cacc4d]
 pages = ["download-macos"]
 src = "From the .zip: double-click it to unpack, then move <code>MyXterm.app</code> into Applications."
 tgt = "Depuis le .zip : double-cliquez dessus pour le décompresser, puis déplacez <code>MyXterm.app</code> dans Applications."
 
-[segments.5a2c1d283b48]
-pages = ["download-macos"]
-src = "First run: Gatekeeper and Open Anyway"
-tgt = "Premier lancement : Gatekeeper et « Ouvrir quand même »"
+[segments.4f35f7ed49ec]
+pages = ["download-macos", "download-linux"]
+src = "First run"
+tgt = "Premier lancement"
 
-[segments.febf838ea263]
+[segments.1c22ffe3e6fa]
 pages = ["download-macos"]
 fact = true
-src = "<strong>Preview builds only.</strong> MyXterm builds are not signed with an Apple Developer ID and not notarized yet, so Gatekeeper refuses to open a downloaded copy the first time. <strong>Signed and notarized builds are coming</strong>; then MyXterm will open without this step."
-tgt = "<strong>Préversions uniquement.</strong> Les builds MyXterm ne sont pas encore signés avec un Apple Developer ID ni notarisés : Gatekeeper refuse donc d’ouvrir une copie téléchargée la première fois. <strong>Des builds signés et notarisés arrivent</strong> ; MyXterm s’ouvrira alors sans cette étape."
+src = "<strong>Signed and notarized.</strong> Builds from 3 December 2026 on are signed with the Developer ID of Pavel Stegnii and notarized by Apple. The first time you open MyXterm, macOS only asks whether to open an app downloaded from the internet: click <strong>Open</strong>."
+tgt = "<strong>Signé et notarisé.</strong> Les builds à partir du 3 décembre 2026 sont signés avec le Developer ID de Pavel Stegnii et notarisés par Apple. À la première ouverture de MyXterm, macOS demande seulement s’il faut ouvrir une application téléchargée depuis Internet&nbsp;: cliquez sur <strong>Ouvrir</strong>."
+
+[segments.85fc2ca363ea]
+pages = ["download-macos"]
+fact = true
+src = "<strong>Older preview builds only</strong> (before 3 December 2026, signed ad hoc): Gatekeeper refuses to open a downloaded copy the first time."
+tgt = "<strong>Anciennes préversions uniquement</strong> (avant le 3 décembre 2026, signées ad hoc)&nbsp;: Gatekeeper refuse d’ouvrir une copie téléchargée la première fois."
 
 [segments.35ba1e3c41ad]
 pages = ["download-macos"]
@@ -2260,11 +2279,11 @@ fact = true
 src = "<strong>Passwords and other secrets:</strong> your login keychain, as generic passwords labelled <code>MyXterm credential &lt;id&gt;</code>. They are not synced to iCloud Keychain, and labels never contain host or user names. There is no file fallback."
 tgt = "<strong>Mots de passe et autres secrets :</strong> votre trousseau « session » (login), sous forme de mots de passe génériques intitulés <code>MyXterm credential &lt;id&gt;</code>. Ils ne sont pas synchronisés avec le trousseau iCloud, et les intitulés ne contiennent jamais de noms d’hôtes ni d’utilisateurs. Il n’y a aucun repli vers un fichier."
 
-[segments.8a697974273c]
+[segments.ce4749f34a0a]
 pages = ["download-macos"]
 fact = true
-src = "Because the builds are unsigned, macOS may ask whether a new build of MyXterm may use its existing keychain items. Choose <strong>Always Allow</strong> only for a build you trust."
-tgt = "Comme les builds ne sont pas signés, macOS peut demander si un nouveau build de MyXterm a le droit d’utiliser ses éléments de trousseau existants. Ne choisissez <strong>Toujours autoriser</strong> (Always Allow) que pour un build en lequel vous avez confiance."
+src = "The first signed build may ask once whether it may use keychain items that an older, ad hoc signed preview saved. Choose <strong>Always Allow</strong> only for a build you trust."
+tgt = "Le premier build signé peut demander une fois s’il a le droit d’utiliser les éléments de trousseau enregistrés par une ancienne préversion signée ad hoc. Ne choisissez <strong>Toujours autoriser</strong> (Always Allow) que pour un build en lequel vous avez confiance."
 
 [segments.2cc70495c7a0]
 pages = ["download-macos"]
@@ -2338,11 +2357,11 @@ pages = ["download-macos"]
 src = "Honest status on macOS"
 tgt = "L’état réel sous macOS"
 
-[segments.a1851cc441e8]
-pages = ["download-macos", "download-linux"]
+[segments.4220bfeb58a2]
+pages = ["download-macos"]
 fact = true
-src = "As of 2 December 2026:"
-tgt = "Au 2 décembre 2026&nbsp;:"
+src = "As of 3 December 2026:"
+tgt = "Au 3 décembre 2026&nbsp;:"
 
 [segments.4cab6d059e60]
 pages = ["download-macos"]
@@ -2361,6 +2380,12 @@ pages = ["download-macos"]
 fact = true
 src = '''On 30 November a preview downloaded onto a second Mac was refused as <q>damaged</q>. Since then the app is signed ad hoc and the build fails if the signature doesn't verify, so a download gets the usual Open Anyway step instead (<a href="/articles/macos-app-is-damaged">what happened</a>). That dialog has not been seen on screen with a new download yet.'''
 tgt = '''Le 30 novembre, une préversion téléchargée sur un second Mac a été refusée comme <q>endommagée</q>. Depuis, l’application est signée ad hoc et le build échoue si la signature ne se vérifie pas&nbsp;: un téléchargement passe donc par l’étape habituelle «&nbsp;Ouvrir quand même&nbsp;» (Open Anyway) (<a href="/articles/macos-app-is-damaged">ce qui s’est passé</a>). Cette boîte de dialogue n’a pas encore été vue à l’écran avec un nouveau téléchargement.'''
+
+[segments.58dba5bc9907]
+pages = ["download-macos"]
+fact = true
+src = "Since 3 December 2026 the release workflow signs the app and the .dmg with the Developer ID, notarizes them and staples the tickets. On a Mac with macOS 26, Gatekeeper (<code>spctl</code>) accepted a downloaded .dmg and the app inside it as <q>Notarized Developer ID</q>."
+tgt = "Depuis le 3 décembre 2026, le workflow de publication signe l’application et le .dmg avec le Developer ID, les fait notariser et agrafe les tickets. Sur un Mac sous macOS 26, Gatekeeper (<code>spctl</code>) a accepté un .dmg téléchargé et l’application qu’il contient comme <q>Notarized Developer ID</q>."
 
 [segments.1bd8540cbaa0]
 pages = ["download-macos"]
@@ -2409,11 +2434,11 @@ fact = true
 src = "Why does macOS say MyXterm can't be opened?"
 tgt = "Pourquoi macOS dit-il que MyXterm ne peut pas être ouvert ?"
 
-[segments.fb275350a2cc]
+[segments.401183c102b9]
 pages = ["download-macos"]
 fact = true
-src = "Gatekeeper blocks apps that are not signed with an Apple Developer ID and notarized, and the preview builds are neither yet. Open it once, then go to System Settings, Privacy &amp; Security, and click Open Anyway. Signed and notarized builds are coming."
-tgt = "Gatekeeper bloque les applications qui ne sont pas signées avec un Apple Developer ID et notarisées, et les préversions ne sont encore ni l’un ni l’autre. Ouvrez-le une fois, puis allez dans Réglages Système, Confidentialité et sécurité, et cliquez sur Ouvrir quand même. Des builds signés et notarisés arrivent."
+src = "Builds from 3 December 2026 on are signed with an Apple Developer ID and notarized, so macOS only asks whether to open an app downloaded from the internet. An older, ad hoc signed preview build is blocked the first time: open it once, then go to System Settings, Privacy &amp; Security, and click Open Anyway."
+tgt = "Les builds à partir du 3 décembre 2026 sont signés avec un Apple Developer ID et notarisés&nbsp;: macOS demande seulement s’il faut ouvrir une application téléchargée depuis Internet. Une ancienne préversion, signée ad hoc, est bloquée la première fois&nbsp;: ouvrez-la une fois, puis allez dans Réglages Système, Confidentialité et sécurité, et cliquez sur «&nbsp;Ouvrir quand même&nbsp;»."
 
 [segments.eb4226e81bdf]
 pages = ["download-macos"]
@@ -2694,11 +2719,6 @@ pages = ["download-linux"]
 src = "Missing libraries on Debian or Ubuntu: <code>sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers</code>."
 tgt = "Bibliothèques manquantes sous Debian ou Ubuntu : <code>sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers</code>."
 
-[segments.4f35f7ed49ec]
-pages = ["download-linux"]
-src = "First run"
-tgt = "Premier lancement"
-
 [segments.889bf43cf835]
 pages = ["download-linux"]
 fact = true
@@ -2805,6 +2825,12 @@ tgt = "<strong>Identité de la fenêtre :</strong> l’identifiant d’applicat
 pages = ["download-linux"]
 src = "Honest status on Linux"
 tgt = "L’état réel sous Linux"
+
+[segments.a1851cc441e8]
+pages = ["download-linux"]
+fact = true
+src = "As of 2 December 2026:"
+tgt = "Au 2 décembre 2026&nbsp;:"
 
 [segments.00e34fbc148b]
 pages = ["download-linux"]
@@ -3542,7 +3568,7 @@ src = '''<a href="#move">Moving your sessions</a>'''
 tgt = '''<a href="#move">Transférer vos sessions</a>'''
 
 [segments.039390cab2b6]
-pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = '''<a href="#sources">Sources</a>'''
 tgt = '''<a href="#sources">Sources</a>'''
 
@@ -3849,7 +3875,7 @@ src = "Passwords are never imported. Add them again in MyXterm, and they go stra
 tgt = "Les mots de passe ne sont jamais importés. Ajoutez-les à nouveau dans MyXterm : ils vont directement dans le trousseau du système."
 
 [segments.dbc468a14b60]
-pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = "FAQ"
 tgt = "FAQ"
 
@@ -3890,7 +3916,7 @@ src = "Not yet for remote-desktop-heavy work. MyXterm keeps RDP and VNC sessions
 tgt = "Pas encore pour un usage centré sur le bureau à distance. MyXterm garde les sessions RDP et VNC dans la même arborescence, mais les ouvre par défaut dans le client du système ; un onglet RDP intégré est expérimental et un visualiseur VNC intégré est prévu. Il n’offre pas de partage en équipe. L’import Royal TS est prévu."
 
 [segments.caf85b0888d7]
-pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = "Sources"
 tgt = "Sources"
 
@@ -4572,11 +4598,11 @@ fact = true
 src = '''<strong>Landed on 2 December:</strong> RDP in a tab, now with TLS without NLA, the graphics pipeline and GNOME servers <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; saved RDP sessions open in this built-in tab by default, and the system's RDP app stays an option (<a href="https://github.com/adramelech/MyXterm/pull/93">#93</a>); named workspaces that save tabs and splits and restore them as cold tabs, which connect only when you ask <span class="st st-partial">partial</span> <span class="id">WS-001</span>; copy and paste of text and files in RDP tabs (<a href="https://github.com/adramelech/MyXterm/pull/74">#74</a>); crash reports that stay on your computer (<a href="https://github.com/adramelech/MyXterm/pull/83">#83</a>); settings and session files that survive a crash in the middle of a save (<a href="https://github.com/adramelech/MyXterm/pull/73">#73</a>); SSH flow control, so a fast remote command can't flood a tab (<a href="https://github.com/adramelech/MyXterm/pull/80">#80</a>); the keys that sign update notices, so builds from the first release candidate on can receive them (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>); an application-wide threat model (<a href="https://github.com/adramelech/MyXterm/pull/92">#92</a>) and fuzzing of the terminal and ZMODEM parsers on every CI run (<a href="https://github.com/adramelech/MyXterm/pull/91">#91</a>); release checks for third-party notices, packaging and installs (<a href="https://github.com/adramelech/MyXterm/pull/84">#84</a>)'''
 tgt = '''<strong>Arrivé le 2 décembre :</strong> le RDP dans un onglet, désormais avec TLS sans NLA, le pipeline graphique et les serveurs GNOME <span class="st st-partial">partiel</span> <span class="id">PROTO-003</span> ; les sessions RDP enregistrées s’ouvrent par défaut dans cet onglet intégré, et l’application RDP du système reste une option (<a href="https://github.com/adramelech/MyXterm/pull/93">#93</a>) ; des espaces de travail nommés qui enregistrent onglets et volets divisés et les restaurent en onglets inactifs, qui ne se connectent que lorsque vous le demandez <span class="st st-partial">partiel</span> <span class="id">WS-001</span> ; le copier-coller de texte et de fichiers dans les onglets RDP (<a href="https://github.com/adramelech/MyXterm/pull/74">#74</a>) ; des rapports de plantage qui restent sur votre ordinateur (<a href="https://github.com/adramelech/MyXterm/pull/83">#83</a>) ; des fichiers de réglages et de sessions qui survivent à un plantage en pleine sauvegarde (<a href="https://github.com/adramelech/MyXterm/pull/73">#73</a>) ; le contrôle de flux SSH, pour qu’une commande distante rapide ne puisse pas saturer un onglet (<a href="https://github.com/adramelech/MyXterm/pull/80">#80</a>) ; les clés qui signent les avis de mise à jour, pour que les builds puissent les recevoir à partir de la première version candidate (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>) ; un modèle de menaces pour toute l’application (<a href="https://github.com/adramelech/MyXterm/pull/92">#92</a>) et le fuzzing des analyseurs du terminal et de ZMODEM à chaque exécution de la CI (<a href="https://github.com/adramelech/MyXterm/pull/91">#91</a>) ; des vérifications de version pour les mentions de tiers, l’empaquetage et l’installation (<a href="https://github.com/adramelech/MyXterm/pull/84">#84</a>)'''
 
-[segments.5034c71532f6]
+[segments.d0e8ba205bd6]
 pages = ["roadmap"]
 fact = true
-src = '''<strong>Landed on 3 December:</strong> copy on select and paste with a mouse button, both off by default (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>); saving a credential no longer freezes the window on macOS (<a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>); PROD dialogs fully usable with the keyboard (<a href="https://github.com/adramelech/MyXterm/pull/104">#104</a>); portable Linux packages that start again (<a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>); a new app icon in the format the newest macOS versions expect, also in the Linux packages (<a href="https://github.com/adramelech/MyXterm/pull/96">#96</a>, <a href="https://github.com/adramelech/MyXterm/pull/108">#108</a>); the CI steps for signed and notarized Mac downloads (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>), not yet checked on a real build'''
-tgt = '''<strong>Arrivé le 3 décembre :</strong> Copy on select et collage par un bouton de la souris, tous deux désactivés par défaut (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>) ; enregistrer un identifiant ne fige plus la fenêtre sous macOS (<a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>) ; des dialogues PROD entièrement utilisables au clavier (<a href="https://github.com/adramelech/MyXterm/pull/104">#104</a>) ; des paquets Linux portables qui démarrent de nouveau (<a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>) ; une nouvelle icône d’application au format qu’attendent les versions les plus récentes de macOS, aussi dans les paquets Linux (<a href="https://github.com/adramelech/MyXterm/pull/96">#96</a>, <a href="https://github.com/adramelech/MyXterm/pull/108">#108</a>) ; les étapes de CI pour des téléchargements Mac signés et notarisés (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>), pas encore vérifiées sur un vrai build'''
+src = '''<strong>Landed on 3 December:</strong> copy on select and paste with a mouse button, both off by default (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>); saving a credential no longer freezes the window on macOS (<a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>); PROD dialogs fully usable with the keyboard (<a href="https://github.com/adramelech/MyXterm/pull/104">#104</a>); portable Linux packages that start again (<a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>); a new app icon in the format the newest macOS versions expect, also in the Linux packages (<a href="https://github.com/adramelech/MyXterm/pull/96">#96</a>, <a href="https://github.com/adramelech/MyXterm/pull/108">#108</a>); Mac builds signed with the Developer ID and notarized by Apple, checked on build 0bbbf8d (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>, <a href="/news/mac-signed-and-notarized">news</a>)'''
+tgt = '''<strong>Arrivé le 3 décembre :</strong> Copy on select et collage par un bouton de la souris, tous deux désactivés par défaut (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>) ; enregistrer un identifiant ne fige plus la fenêtre sous macOS (<a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>) ; des dialogues PROD entièrement utilisables au clavier (<a href="https://github.com/adramelech/MyXterm/pull/104">#104</a>) ; des paquets Linux portables qui démarrent de nouveau (<a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>) ; une nouvelle icône d’application au format qu’attendent les versions les plus récentes de macOS, aussi dans les paquets Linux (<a href="https://github.com/adramelech/MyXterm/pull/96">#96</a>, <a href="https://github.com/adramelech/MyXterm/pull/108">#108</a>) ; des builds Mac signés avec le Developer ID et notarisés par Apple, vérifiés sur le build 0bbbf8d (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>, <a href="/news/mac-signed-and-notarized">actualité</a>)'''
 
 [segments.8b9d41912c4e]
 pages = ["roadmap"]
@@ -4728,11 +4754,23 @@ fact = true
 src = "December 2026"
 tgt = "Décembre 2026"
 
-[segments.1db3dcd0cc0b]
+[segments.b3f6e18b487c]
 pages = ["roadmap"]
 fact = true
-src = '''RC1 (v0.1.0 release candidate 1), after the remaining fixes above; the release blockers in <a href="https://github.com/adramelech/MyXterm/pull/84">#84</a> are merged'''
-tgt = '''RC1 (version candidate 1 de la v0.1.0), après les derniers correctifs ci-dessus ; les points bloquants de <a href="https://github.com/adramelech/MyXterm/pull/84">#84</a> sont fusionnés'''
+src = '''RC1 (v0.1.0 release candidate 1), after the remaining fixes above, with signed and notarized Mac downloads; the release blockers in <a href="https://github.com/adramelech/MyXterm/pull/84">#84</a> are merged'''
+tgt = '''RC1 (version candidate 1 de la v0.1.0), après les derniers correctifs ci-dessus, avec des téléchargements Mac signés et notarisés ; les points bloquants de <a href="https://github.com/adramelech/MyXterm/pull/84">#84</a> sont fusionnés'''
+
+[segments.5c124b92f02e]
+pages = ["roadmap"]
+fact = true
+src = "With RC1"
+tgt = "Avec RC1"
+
+[segments.d48c97fd8f02]
+pages = ["roadmap"]
+fact = true
+src = "The first Microsoft Store submission (Microsoft's review usually takes one to three business days) and a Homebrew cask for release candidates; not available yet"
+tgt = "La première soumission au Microsoft Store (l’examen de Microsoft prend en général un à trois jours ouvrés) et un cask Homebrew pour les versions candidates ; pas encore disponible"
 
 [segments.637df1bc52bb]
 pages = ["roadmap"]
@@ -4745,30 +4783,6 @@ pages = ["roadmap"]
 fact = true
 src = '''RC2, to test signed update notifications inside the app; the owner's update signing keys are now built in (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>), so RC1 can be told about RC2'''
 tgt = '''RC2, pour tester les avis de mise à jour signés dans l’application ; les clés de signature des mises à jour du propriétaire du projet sont désormais intégrées (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>), si bien que RC1 pourra être informée de RC2'''
-
-[segments.713633181e39]
-pages = ["roadmap"]
-fact = true
-src = "Next build"
-tgt = "Prochain build"
-
-[segments.ba82d670632f]
-pages = ["roadmap"]
-fact = true
-src = '''Mac downloads signed with Developer ID and notarized by Apple, so they open without the "damaged" or "unidentified developer" warning. The CI steps are merged (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>); no signed build has been checked yet. Not in the Mac App Store: its sandbox blocks shells, ssh-agent, serial ports and <code>~/.ssh</code>'''
-tgt = '''Des téléchargements Mac signés avec Developer ID et notarisés par Apple, pour qu’ils s’ouvrent sans l’avertissement « endommagé » ou « développeur non identifié ». Les étapes de CI sont fusionnées (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>) ; aucun build signé n’a encore été vérifié. Pas dans le Mac App Store : son bac à sable bloque les shells, ssh-agent, les ports série et <code>~/.ssh</code>'''
-
-[segments.a457decd682a]
-pages = ["roadmap"]
-fact = true
-src = "Q1 2027"
-tgt = "1er trimestre 2027"
-
-[segments.040cd2158b3e]
-pages = ["roadmap"]
-fact = true
-src = "The Microsoft Store listing; Homebrew for macOS"
-tgt = "La fiche du Microsoft Store ; Homebrew pour macOS"
 
 [segments.5313e5bf1714]
 pages = ["roadmap"]
@@ -17464,7 +17478,7 @@ src = "Engineering notes from building MyXterm, a free SSH client and connection
 tgt = "Notes techniques sur le développement de MyXterm, client SSH et gestionnaire de connexions gratuit : bugs traqués, tests, choix de conception."
 
 [segments.21ba5b1f8b0d]
-pages = ["articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = "MyXterm articles"
 tgt = "Articles MyXterm"
 
@@ -17482,6 +17496,16 @@ tgt = "Articles"
 pages = ["articles/index"]
 src = '''Engineering notes from building MyXterm: bugs we hunted down, how we test, and why we decided what we did. Newest first. Release news is in <a href="/news">News</a>; step-by-step how-tos are in the <a href="/docs/guides/">guides</a>.'''
 tgt = '''Notes techniques sur le développement de MyXterm : les bugs que nous avons traqués, notre façon de tester et les raisons de nos choix. Les plus récentes en premier. Les nouveautés des versions sont dans les <a href="/news">Actualités</a> ; les explications pas à pas, dans les <a href="/docs/guides/">guides</a>.'''
+
+[segments.504e66c7140c]
+pages = ["articles/index"]
+src = '''<a href="/articles/is-myxterm-safe-to-install">Is MyXterm safe to install? Signed and notarized on macOS, Microsoft Store on Windows</a>'''
+tgt = '''<a href="/articles/is-myxterm-safe-to-install">MyXterm est-il sûr à installer ? Signé et notarisé sur macOS, Microsoft Store sur Windows</a>'''
+
+[segments.71169e9eff3d]
+pages = ["articles/index"]
+src = "What code signing and notarization prove, how to check MyXterm with spctl and codesign, why SmartScreen warns about unsigned Windows files and how the Store fixes it, Homebrew, and SHA256SUMS."
+tgt = "Ce que prouvent la signature de code et la notarisation, comment vérifier MyXterm avec spctl et codesign, pourquoi SmartScreen avertit pour les fichiers Windows non signés et comment le Store règle cela, Homebrew et SHA256SUMS."
 
 [segments.29398e095715]
 pages = ["articles/index"]
@@ -17566,7 +17590,7 @@ src = '''"MyXterm.app is damaged": what macOS actually checks'''
 tgt = "« MyXterm.app est endommagé » : ce que macOS vérifie vraiment"
 
 [segments.bc438ed2b08c]
-pages = ["articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager"]
+pages = ["articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = '''By Pavel Stegnii · Published <time/> · <a href="/articles/">All articles</a>'''
 tgt = '''Par Pavel Stegnii · Publié le <time/> · <a href="/articles/">Tous les articles</a>'''
 
@@ -21170,7 +21194,7 @@ src = '''Ásbrú Connection Manager repository, releases and documentation: <a h
 tgt = '''Ásbrú Connection Manager, dépôt, versions et documentation : <a href="https://github.com/asbru-cm/asbru-cm">github.com/asbru-cm/asbru-cm</a>, <a href="https://docs.asbru-cm.net/">docs.asbru-cm.net</a>'''
 
 [segments.57d3bf2a53bc]
-pages = ["articles/free-ssh-connection-manager"]
+pages = ["articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
 src = "PuTTY, KiTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden and KeePassXC are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility and differences."
 tgt = "PuTTY, KiTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden et KeePassXC sont des marques de leurs propriétaires ; MyXterm n’est ni affilié à l’un d’eux, ni approuvé ou parrainé par l’un d’eux. Ils ne sont cités que pour décrire la compatibilité et les différences."
 
@@ -21180,17 +21204,343 @@ fact = true
 src = "Free SSH connection manager"
 tgt = "Client SSH gratuit"
 
+[segments.8dc986178bcc]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "Is MyXterm safe? Signed, notarized, checked | MyXterm"
+tgt = "MyXterm est-il sûr ? Signé, notarisé, vérifié | MyXterm"
+
+[segments.635c1d8d07ba]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "How MyXterm is signed and notarized on macOS, why SmartScreen warns on Windows, the Store and Homebrew with RC1, and how to check a download yourself."
+tgt = "Comment MyXterm est signé et notarisé sur macOS, pourquoi SmartScreen avertit sous Windows, Store et Homebrew avec RC1, vérifier vous-même."
+
+[segments.efe351103408]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = '''<a href="/">Home</a> / <a href="/articles/">Articles</a> / Is MyXterm safe to install?'''
+tgt = '''<a href="/">Accueil</a> / <a href="/articles/">Articles</a> / MyXterm est-il sûr à installer ?'''
+
+[segments.a53148970eb8]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "Is MyXterm safe to install? Signed and notarized on macOS, Microsoft Store on Windows"
+tgt = "MyXterm est-il sûr à installer ? Signé et notarisé sur macOS, Microsoft Store sur Windows"
+
+[segments.265c3736603c]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "<strong>Short answer.</strong> On macOS, MyXterm builds are now signed with the developer's Apple Developer ID and notarized by Apple, and you can check both in Terminal in ten seconds. On Windows, the .msi and .zip files are still unsigned, so SmartScreen may warn; the Microsoft Store version, signed by Microsoft, comes with the first release candidate (RC1). Every download has a SHA-256 checksum, the source is public under Apache-2.0, and the app has no telemetry and no account."
+tgt = "<strong>En bref.</strong> Sur macOS, les builds de MyXterm sont désormais signés avec l’Apple Developer ID du développeur et notarisés par Apple, et vous pouvez vérifier les deux dans le Terminal en dix secondes. Sous Windows, les fichiers .msi et .zip ne sont pas encore signés, donc SmartScreen peut afficher un avertissement ; la version du Microsoft Store, signée par Microsoft, arrive avec la première version candidate (RC1). Chaque téléchargement a une somme de contrôle SHA-256, le code source est public sous Apache-2.0, et l’application n’a ni télémétrie ni compte."
+
+[segments.c6846ea95c80]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = '''"Is it safe?" is the right question to ask about any program that will hold your SSH keys and passwords. A signature can't prove that software is good. It proves two narrower things that you can check yourself: who built the file, and that nobody changed it after that. This article explains what each check means, how to run it, and what is still missing.'''
+tgt = "« Est-ce sûr ? » est la bonne question à poser pour tout programme qui détiendra vos clés SSH et vos mots de passe. Une signature ne peut pas prouver qu’un logiciel est bon. Elle prouve deux choses plus étroites, que vous pouvez vérifier vous-même : qui a produit le fichier, et que personne ne l’a modifié ensuite. Cet article explique ce que signifie chaque vérification, comment la faire et ce qui manque encore."
+
+[segments.d7166ff9d8d9]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = '''<a href="#words">Signing and notarization in plain words</a>'''
+tgt = '''<a href="#words">Signature et notarisation en termes simples</a>'''
+
+[segments.2b85d0def803]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = '''<a href="#mac">macOS: what you will see</a>'''
+tgt = '''<a href="#mac">macOS : ce que vous verrez</a>'''
+
+[segments.bd1d7ae7d77f]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = '''<a href="#check">Check it yourself on a Mac</a>'''
+tgt = '''<a href="#check">Vérifier vous-même sur un Mac</a>'''
+
+[segments.523858e3c3b2]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = '''<a href="#windows">Windows: SmartScreen and the Store</a>'''
+tgt = '''<a href="#windows">Windows : SmartScreen et le Store</a>'''
+
+[segments.8c324120781d]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = '''<a href="#sums">Checksums: SHA256SUMS</a>'''
+tgt = '''<a href="#sums">Sommes de contrôle : SHA256SUMS</a>'''
+
+[segments.ebf870e48fda]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = '''<a href="#brew">Homebrew</a>'''
+tgt = '''<a href="#brew">Homebrew</a>'''
+
+[segments.31a859357576]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = '''<a href="#data">What the app sends</a>'''
+tgt = '''<a href="#data">Ce que l’application envoie</a>'''
+
+[segments.af86f4da20d8]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "Signing and notarization in plain words"
+tgt = "Signature et notarisation en termes simples"
+
+[segments.5f8a273affa3]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "<strong>Code signing</strong> is a seal on the app. The developer signs every file in it with a private key, and the operating system checks the seal against a certificate that a known authority issued to that developer. If one byte changes after signing, the seal breaks and the system notices."
+tgt = "La <strong>signature de code</strong> est un sceau sur l’application. Le développeur signe chacun de ses fichiers avec une clé privée, et le système d’exploitation vérifie le sceau à l’aide d’un certificat qu’une autorité reconnue a délivré à ce développeur. Si un seul octet change après la signature, le sceau est brisé et le système le remarque."
+
+[segments.18e0890360ba]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = '''<strong>Notarization</strong> is Apple's extra step. Before release, the signed app is uploaded to Apple, where an automated service scans it for known malicious content and signing problems <a href="#s-notary" class="src">[1]</a>. If it passes, Apple issues a ticket. <strong>Stapling</strong> attaches that ticket to the app and to the .dmg, so a Mac can confirm it even without a network connection.'''
+tgt = '''La <strong>notarisation</strong> est l’étape supplémentaire d’Apple. Avant la publication, l’application signée est envoyée à Apple, où un service automatique y recherche des contenus malveillants connus et des problèmes de signature <a href="#s-notary" class="src">[1]</a>. Si elle passe, Apple délivre un ticket. L’<strong>agrafage</strong> (stapling) attache ce ticket à l’application et au .dmg, pour qu’un Mac puisse le confirmer même sans connexion réseau.'''
+
+[segments.311070599ad7]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = '''For MyXterm, the identity in the seal is <code>Developer ID Application: Pavel Stegnii (GSP98WGP7L)</code>. The last part is the Apple Team ID. Builds from the main branch carry it from build 0bbbf8d on, and the build log of that build shows both the app and the .dmg notarized and stapled (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>).'''
+tgt = '''Pour MyXterm, l’identité inscrite dans le sceau est <code>Developer ID Application: Pavel Stegnii (GSP98WGP7L)</code>. La dernière partie est le Team ID Apple. Les builds de la branche principale la portent à partir du build 0bbbf8d, et le journal de ce build montre que l’application et le .dmg sont notarisés et agrafés (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>).'''
+
+[segments.91188b406d65]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "macOS: what you will see"
+tgt = "macOS : ce que vous verrez"
+
+[segments.68154af6f606]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = '''macOS marks every file you download with a quarantine flag, and Gatekeeper checks flagged apps when you first open them <a href="#s-apple-open" class="src">[2]</a>.'''
+tgt = '''macOS marque chaque fichier téléchargé d’un indicateur de quarantaine, et Gatekeeper vérifie les apps marquées à leur première ouverture <a href="#s-apple-open" class="src">[2]</a>.'''
+
+[segments.195e831d4099]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = '''<strong>Unsigned build (MyXterm before 0bbbf8d):</strong> macOS says the developer can't be verified, or even that the app is damaged. You had to go to <strong>System Settings → Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>. Our article <a href="/articles/macos-app-is-damaged">"MyXterm.app is damaged"</a> explains why.'''
+tgt = '''<strong>Build non signé (MyXterm avant 0bbbf8d) :</strong> macOS indique que l’app provient d’un développeur non identifié, voire qu’elle est endommagée. Il fallait aller dans <strong>Réglages Système → Confidentialité et sécurité</strong> (System Settings → Privacy &amp; Security) et cliquer sur <strong>Ouvrir quand même</strong> (Open Anyway). Notre article <a href="/articles/macos-app-is-damaged">« MyXterm.app est endommagé »</a> explique pourquoi.'''
+
+[segments.62a4494c4552]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "<strong>Signed and notarized build (now):</strong> macOS asks once whether you want to open an app downloaded from the internet, as it does for any app from outside the App Store, and then opens it. No setting to change, no Terminal command."
+tgt = "<strong>Build signé et notarisé (maintenant) :</strong> macOS demande une fois si vous voulez ouvrir une app téléchargée depuis Internet, comme pour toute app hors de l’App Store, puis l’ouvre. Aucun réglage à changer, aucune commande dans le Terminal."
+
+[segments.483999a1a11a]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "Mac builds are for Apple silicon only for now. We don't publish MyXterm in the Mac App Store, because its sandbox blocks what a terminal needs: local shells, <code>ssh-agent</code>, serial ports and your <code>~/.ssh</code> folder."
+tgt = "Pour l’instant, les builds Mac existent uniquement pour Apple silicon. Nous ne publions pas MyXterm dans le Mac App Store, car son bac à sable bloque ce dont un terminal a besoin : les shells locaux, <code>ssh-agent</code>, les ports série et votre dossier <code>~/.ssh</code>."
+
+[segments.9bc1c65feb50]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "Check it yourself on a Mac"
+tgt = "Vérifier vous-même sur un Mac"
+
+[segments.0ea613a3b07f]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "Drag MyXterm to Applications, open Terminal and run:"
+tgt = "Glissez MyXterm dans le dossier Applications, ouvrez le Terminal et lancez :"
+
+[segments.d038a0309184]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "A signed and notarized build answers with three lines like these:"
+tgt = "Un build signé et notarisé répond par trois lignes comme celles-ci :"
+
+[segments.54fc653de91f]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "If you see <code>rejected</code>, or <code>source=</code> says anything else, don't open the app; tell us in Discussions. For the full signature details:"
+tgt = "Si vous voyez <code>rejected</code>, ou si <code>source=</code> indique autre chose, n’ouvrez pas l’app et prévenez-nous dans Discussions. Pour tous les détails de la signature :"
+
+[segments.3a28820c549b]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "Look for <code>Authority=Developer ID Application: Pavel Stegnii (GSP98WGP7L)</code> and <code>TeamIdentifier=GSP98WGP7L</code>. To check that the ticket is stapled to the disk image before you even open it, use <code>xcrun stapler validate</code> on the .dmg; it needs Apple's command line tools."
+tgt = "Cherchez <code>Authority=Developer ID Application: Pavel Stegnii (GSP98WGP7L)</code> et <code>TeamIdentifier=GSP98WGP7L</code>. Pour vérifier que le ticket est agrafé à l’image disque avant même de l’ouvrir, utilisez <code>xcrun stapler validate</code> sur le .dmg ; il faut pour cela les outils en ligne de commande d’Apple."
+
+[segments.9deffd3ea266]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "Windows: SmartScreen and the Store"
+tgt = "Windows : SmartScreen et le Store"
+
+[segments.4c4d1b5eda1a]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = '''Windows has its own check, Microsoft Defender SmartScreen. It looks at the file's signature and at its reputation: how many people have downloaded and run it <a href="#s-smartscreen" class="src">[3]</a>. The MyXterm .msi and .zip on GitHub are not signed yet, so SmartScreen may show <q>Windows protected your PC</q>. <strong>More info</strong> → <strong>Run anyway</strong> gets past it, unless a company policy turns that off; on Windows 11 with Smart App Control on, an unsigned file can be blocked outright <a href="#s-smartscreen" class="src">[3]</a>. Microsoft's own documentation says that even a paid certificate doesn't remove the warning for a new app until it builds up download history, which takes weeks <a href="#s-msix" class="src">[4]</a>.'''
+tgt = '''Windows a sa propre vérification, Microsoft Defender SmartScreen. Elle regarde la signature du fichier et sa réputation : combien de personnes l’ont téléchargé et exécuté <a href="#s-smartscreen" class="src">[3]</a>. Les fichiers .msi et .zip de MyXterm sur GitHub ne sont pas encore signés, donc SmartScreen peut afficher <q>Windows a protégé votre ordinateur</q> (Windows protected your PC). <strong>Informations complémentaires</strong> (More info) → <strong>Exécuter quand même</strong> (Run anyway) permet de passer, sauf si une stratégie d’entreprise le désactive ; sous Windows&nbsp;11 avec Smart App Control activé, un fichier non signé peut être bloqué d’emblée <a href="#s-smartscreen" class="src">[3]</a>. La documentation de Microsoft elle-même indique que même un certificat payant ne supprime pas l’avertissement pour une nouvelle app tant qu’elle n’a pas accumulé un historique de téléchargements, ce qui prend des semaines <a href="#s-msix" class="src">[4]</a>.'''
+
+[segments.1b16dbd09b9c]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = '''The Microsoft Store avoids that problem. Packages submitted to the Store are signed by the Store, at no cost to the developer <a href="#s-msix" class="src">[4]</a>, and Microsoft says Store installs never show a SmartScreen warning <a href="#s-smartscreen" class="src">[3]</a>. MyXterm's developer account and Store name are set up, and the first version will be submitted with RC1. Microsoft's review usually takes one to three business days. After approval, the listing will be at apps.microsoft.com/detail/9P17PJMVCL8P. It is not live yet: <strong>MyXterm is not in the Store today</strong>. Until then, use the <a href="/download-windows">Windows download</a> and the checksum below.'''
+tgt = '''Le Microsoft Store évite ce problème. Les paquets soumis au Store sont signés par le Store, sans frais pour le développeur <a href="#s-msix" class="src">[4]</a>, et Microsoft indique que les installations depuis le Store n’affichent jamais d’avertissement SmartScreen <a href="#s-smartscreen" class="src">[3]</a>. Le compte développeur et le nom de MyXterm dans le Store sont en place, et la première version sera soumise avec RC1. L’examen de Microsoft prend en général un à trois jours ouvrés. Après approbation, la fiche se trouvera à l’adresse apps.microsoft.com/detail/9P17PJMVCL8P. Elle n’est pas encore en ligne : <strong>MyXterm n’est pas dans le Store aujourd’hui</strong>. D’ici là, utilisez le <a href="/download-windows">téléchargement pour Windows</a> et la somme de contrôle ci-dessous.'''
+
+[segments.d8542d7fab61]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "Checksums: SHA256SUMS"
+tgt = "Sommes de contrôle : SHA256SUMS"
+
+[segments.c5d9ac2d303f]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "Each release on GitHub has a file called <code>SHA256SUMS</code> with the SHA-256 hash of every download. After downloading, compare your file with it. On macOS or Linux, in the download folder:"
+tgt = "Chaque version sur GitHub comporte un fichier <code>SHA256SUMS</code> avec le hachage SHA-256 de chaque téléchargement. Après le téléchargement, comparez-y votre fichier. Sous macOS ou Linux, dans le dossier de téléchargement :"
+
+[segments.6066cb22fb39]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "Each file you have should say <code>OK</code>. On Windows, in PowerShell:"
+tgt = "Chaque fichier présent doit afficher <code>OK</code>. Sous Windows, dans PowerShell :"
+
+[segments.685ccdfb85b7]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "and compare the hash with the line in <code>SHA256SUMS</code>. Be clear about what this proves: the file arrived as GitHub stored it, with no damage in transit. Because the checksum comes from the same place as the file, it does not prove who made it. That is what the signature is for, and why unsigned Windows files remain a gap."
+tgt = "puis comparez le hachage avec la ligne de <code>SHA256SUMS</code>. Soyons clairs sur ce que cela prouve : le fichier est arrivé tel que GitHub le stocke, sans dommage en route. Comme la somme de contrôle vient du même endroit que le fichier, elle ne prouve pas qui l’a produit. C’est le rôle de la signature, et c’est pourquoi les fichiers Windows non signés restent une lacune."
+
+[segments.bc49b968dbe4]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "Homebrew"
+tgt = "Homebrew"
+
+[segments.2a1a697318c2]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "Many Mac users would rather install with Homebrew. The project's tap is ready, and once v0.1.0-rc.1 is published, this will install release candidates:"
+tgt = "Beaucoup d’utilisateurs de Mac préfèrent installer avec Homebrew. Le tap du projet est prêt, et une fois v0.1.0-rc.1 publiée, cette commande installera les versions candidates :"
+
+[segments.3a4164363f89]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "It does not work yet; the tap gets its first cask with RC1. Homebrew then checks the download against the SHA-256 written in the cask, and macOS still checks the signature and notarization of the app as described above."
+tgt = "Elle ne fonctionne pas encore ; le tap reçoit son premier cask avec RC1. Homebrew vérifie alors le téléchargement par rapport au SHA-256 inscrit dans le cask, et macOS vérifie toujours la signature et la notarisation de l’app comme décrit plus haut."
+
+[segments.027d229a7b5a]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "What the app sends"
+tgt = "Ce que l’application envoie"
+
+[segments.f4ec2d0bffbf]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = '''Safety is also about what a program does after it starts. MyXterm is free under Apache-2.0, in one edition. It has no account, no telemetry and no cloud service. Passwords go only to the system keychain or to an encrypted vault file you opt into. The check for new versions asks for your consent first, and then reads only two small signed files. The source code of every build is on <a href="https://github.com/adramelech/MyXterm">GitHub</a>, so none of this has to be taken on trust. Details: <a href="/privacy">privacy</a> and the <a href="/docs/security">security model</a>.'''
+tgt = '''La sécurité, c’est aussi ce que fait un programme après son lancement. MyXterm est gratuit sous Apache-2.0, en une seule édition. Il n’a ni compte, ni télémétrie, ni service cloud. Les mots de passe vont uniquement dans le trousseau du système ou dans un fichier de coffre chiffré que vous choisissez d’activer. La recherche de nouvelles versions demande d’abord votre accord, puis lit seulement deux petits fichiers signés. Le code source de chaque build est sur <a href="https://github.com/adramelech/MyXterm">GitHub</a>, donc rien de tout cela n’est à croire sur parole. Détails : <a href="/privacy">confidentialité</a> et <a href="/docs/security">modèle de sécurité</a>.'''
+
+[segments.cb3762fa653c]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = "One more honest note: MyXterm is pre-alpha. Signing tells you who built it. It doesn't make a young program free of bugs, so try it on test hosts before production ones."
+tgt = "Une dernière remarque honnête : MyXterm est en pré-alpha. La signature vous dit qui l’a produit. Elle ne rend pas un jeune programme exempt de bugs : essayez-le donc sur des hôtes de test avant les hôtes de production."
+
+[segments.621d6b874e5e]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "Is MyXterm safe to install?"
+tgt = "MyXterm est-il sûr à installer ?"
+
+[segments.09def9aeec3a]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "Mac builds are signed with the developer's Apple Developer ID and notarized by Apple, which you can check with spctl. The source code is public, every download has a SHA-256 checksum, and the app has no telemetry. Windows downloads on GitHub are not signed yet. MyXterm is pre-alpha, so try it on test hosts first."
+tgt = "Les builds Mac sont signés avec l’Apple Developer ID du développeur et notarisés par Apple, ce que vous pouvez vérifier avec spctl. Le code source est public, chaque téléchargement a une somme de contrôle SHA-256, et l’application n’a pas de télémétrie. Les téléchargements Windows sur GitHub ne sont pas encore signés. MyXterm est en pré-alpha : essayez-le d’abord sur des hôtes de test."
+
+[segments.45b9457c08dd]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "How do I check that a Mac app is notarized?"
+tgt = "Comment vérifier qu’une app Mac est notarisée ?"
+
+[segments.062e85d7ee86]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "Run spctl -a -vv on the app in Terminal. A notarized app shows accepted and source=Notarized Developer ID, followed by the developer's name and Team ID. For MyXterm that is Developer ID Application: Pavel Stegnii (GSP98WGP7L)."
+tgt = "Lancez spctl -a -vv sur l’app dans le Terminal. Une app notarisée affiche accepted et source=Notarized Developer ID, suivis du nom du développeur et de son Team ID. Pour MyXterm, c’est Developer ID Application: Pavel Stegnii (GSP98WGP7L)."
+
+[segments.e5d680b02204]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "The .msi and .zip files on GitHub are not code-signed yet, and SmartScreen warns about unsigned files from new publishers. You can click More info and Run anyway after checking the file against SHA256SUMS. The Microsoft Store version, signed by Microsoft, will not show this warning."
+tgt = "Les fichiers .msi et .zip sur GitHub ne sont pas encore signés, et SmartScreen avertit pour les fichiers non signés de nouveaux éditeurs. Après avoir vérifié le fichier avec SHA256SUMS, vous pouvez cliquer sur « Informations complémentaires » puis « Exécuter quand même ». La version du Microsoft Store, signée par Microsoft, n’affichera pas cet avertissement."
+
+[segments.7e2664a24aaa]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "Is MyXterm in the Microsoft Store?"
+tgt = "MyXterm est-il dans le Microsoft Store ?"
+
+[segments.051c92c99c48]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "Not yet. The developer account and Store name are set up, and the first version will be submitted with the first release candidate, RC1. Microsoft's review usually takes one to three business days."
+tgt = "Pas encore. Le compte développeur et le nom dans le Store sont en place, et la première version sera soumise avec la première version candidate, RC1. L’examen de Microsoft prend en général un à trois jours ouvrés."
+
+[segments.2c3e7feccf1e]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "Can I install MyXterm with Homebrew?"
+tgt = "Peut-on installer MyXterm avec Homebrew ?"
+
+[segments.0286d67998be]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "Starting with RC1. Once v0.1.0-rc.1 is published, brew install --cask adramelech/tap/myxterm@rc will install release candidates. Before RC1 the tap has no cask, so the command does not work yet."
+tgt = "À partir de RC1. Une fois v0.1.0-rc.1 publiée, brew install --cask adramelech/tap/myxterm@rc installera les versions candidates. Avant RC1, le tap n’a pas de cask, donc la commande ne fonctionne pas encore."
+
+[segments.c78d47074bf1]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "Does MyXterm collect any data?"
+tgt = "MyXterm collecte-t-il des données ?"
+
+[segments.eeff36474b2b]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "The app has no telemetry and no account. The only network request it makes on its own is the check for new versions, which asks for your consent first and sends no identifiers. The website counts visits with analytics, which you can opt out of."
+tgt = "L’application n’a ni télémétrie ni compte. La seule requête réseau qu’elle fait d’elle-même est la recherche de nouvelles versions, qui demande d’abord votre accord et n’envoie aucun identifiant. Le site compte les visites avec un outil d’analyse d’audience que vous pouvez refuser."
+
+[segments.66647ac53cbc]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "Why is MyXterm not in the Mac App Store?"
+tgt = "Pourquoi MyXterm n’est-il pas dans le Mac App Store ?"
+
+[segments.fcc46edc003d]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "The Mac App Store requires the app sandbox, which blocks local shells, ssh-agent, serial ports and access to ~/.ssh. A terminal and SSH client needs all of them, so MyXterm is distributed as a signed and notarized download, and with RC1 through Homebrew."
+tgt = "Le Mac App Store impose le bac à sable des apps, qui bloque les shells locaux, ssh-agent, les ports série et l’accès à ~/.ssh. Un terminal et client SSH a besoin de tout cela, donc MyXterm est distribué en téléchargement signé et notarisé, et avec RC1 via Homebrew."
+
+[segments.a7102e794278]
+pages = ["articles/is-myxterm-safe-to-install"]
+src = '''Ready to try it? <a href="/download">Download MyXterm</a> for <a href="/download-macos">Mac</a>, <a href="/download-windows">Windows</a> or <a href="/download-linux">Linux</a>, and tell us in <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> if any check above gives you a different answer.'''
+tgt = '''Prêt à essayer ? <a href="/download">Téléchargez MyXterm</a> pour <a href="/download-macos">Mac</a>, <a href="/download-windows">Windows</a> ou <a href="/download-linux">Linux</a>, et dites-nous dans <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> si l’une des vérifications ci-dessus donne un autre résultat.'''
+
+[segments.aa251c401097]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = "Read on 3 December 2026. MyXterm's signing details are from the build log of build 0bbbf8d."
+tgt = "Consulté le 3 décembre 2026. Les informations de signature de MyXterm viennent du journal du build 0bbbf8d."
+
+[segments.9d02aa0491ea]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = '''Apple, Notarizing macOS software before distribution: <a href="https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution">developer.apple.com</a>'''
+tgt = '''Apple, Notarizing macOS software before distribution (notariser un logiciel macOS avant sa distribution) : <a href="https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution">developer.apple.com</a>'''
+
+[segments.e7fca1d5fe2e]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = '''Apple Support, Safely open apps on your Mac: <a href="https://support.apple.com/en-us/102445">support.apple.com/en-us/102445</a>'''
+tgt = '''Assistance Apple, Safely open apps on your Mac (ouvrir des apps en toute sécurité sur votre Mac) : <a href="https://support.apple.com/en-us/102445">support.apple.com/en-us/102445</a>'''
+
+[segments.607787c1f462]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = '''Microsoft, SmartScreen reputation for Windows app developers: <a href="https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation">learn.microsoft.com</a>'''
+tgt = '''Microsoft, SmartScreen reputation for Windows app developers (réputation SmartScreen pour les développeurs d’apps Windows) : <a href="https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation">learn.microsoft.com</a>'''
+
+[segments.e474305b93e7]
+pages = ["articles/is-myxterm-safe-to-install"]
+fact = true
+src = '''Microsoft, Sign an MSIX package (signing options and Store signing): <a href="https://learn.microsoft.com/en-us/windows/msix/package/signing-package-overview">learn.microsoft.com</a>'''
+tgt = '''Microsoft, Sign an MSIX package (options de signature et signature par le Store) : <a href="https://learn.microsoft.com/en-us/windows/msix/package/signing-package-overview">learn.microsoft.com</a>'''
+
 [segments.64d42ab1ea93]
 pages = ["scripts"]
 name = "download"
 src = "Download"
 tgt = "Télécharger"
 
-[segments.d03d3a6be4ce]
+[segments.d0f155af17a4]
 pages = ["scripts"]
 name = "download_preview"
-src = "Download unsigned preview"
-tgt = "Télécharger la préversion non signée"
+src = "Download preview"
+tgt = "Télécharger la préversion"
 
 [segments.644ad01e9a57]
 pages = ["scripts"]
@@ -21198,11 +21548,11 @@ name = "download_aria"
 src = "Download {name}"
 tgt = "Télécharger {name}"
 
-[segments.96bfd957ec53]
+[segments.a347c96fb8a1]
 pages = ["scripts"]
 name = "download_preview_aria"
-src = "Download unsigned preview {name}"
-tgt = "Télécharger la préversion non signée {name}"
+src = "Download preview {name}"
+tgt = "Télécharger la préversion {name}"
 
 [segments.cd5a23e0264e]
 pages = ["scripts"]
@@ -21210,11 +21560,11 @@ name = "preview_plate"
 src = "PREVIEW"
 tgt = "PREVIEW"
 
-[segments.b4eaeed3f12f]
+[segments.38193ee0fbf5]
 pages = ["scripts"]
 name = "preview_note"
-src = "Preview build (unsigned, not a release)"
-tgt = "Préversion (non signée, pas une version publiée)"
+src = "Preview build (not a release)"
+tgt = "Préversion (pas une version publiée)"
 
 [segments.8c13c523e0c9]
 pages = ["scripts"]
@@ -21312,11 +21662,11 @@ name = "no_stable"
 src = "No stable release yet."
 tgt = "Pas encore de version stable."
 
-[segments.92e86f0f238d]
+[segments.144245f5127f]
 pages = ["scripts"]
 name = "newest_preview"
-src = "Newest preview build (unsigned, not a release): {name}"
-tgt = "Préversion la plus récente (non signée, pas une version publiée) : {name}"
+src = "Newest preview build (not a release): {name}"
+tgt = "Préversion la plus récente (pas une version publiée) : {name}"
 
 [segments.8e4ba58354e8]
 pages = ["scripts"]
@@ -21360,29 +21710,29 @@ name = "list_build_meantime"
 src = "{link} in the meantime."
 tgt = "{link} en attendant."
 
-[segments.627265625ea8]
+[segments.b8d969a946d9]
 pages = ["scripts"]
 name = "entries_one"
-src = "{n} entry on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases."
-tgt = "{n} entrée sur GitHub Releases, de la plus récente à la plus ancienne. Les entrées marquées PREVIEW sont des builds de test non signés, pas des versions publiées."
+src = "{n} entry on GitHub Releases, newest first. Entries marked PREVIEW are test builds, not releases."
+tgt = "{n} entrée sur GitHub Releases, de la plus récente à la plus ancienne. Les entrées marquées PREVIEW sont des builds de test, pas des versions publiées."
 
-[segments.607566054a95]
+[segments.fe6f7103fcf5]
 pages = ["scripts"]
 name = "entries_few"
-src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases."
-tgt = "{n} entrées sur GitHub Releases, de la plus récente à la plus ancienne. Les entrées marquées PREVIEW sont des builds de test non signés, pas des versions publiées."
+src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are test builds, not releases."
+tgt = "{n} entrées sur GitHub Releases, de la plus récente à la plus ancienne. Les entrées marquées PREVIEW sont des builds de test, pas des versions publiées."
 
-[segments.13e6114b6030]
+[segments.e7e2c73e7038]
 pages = ["scripts"]
 name = "entries_many"
-src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases."
-tgt = "{n} entrées sur GitHub Releases, de la plus récente à la plus ancienne. Les entrées marquées PREVIEW sont des builds de test non signés, pas des versions publiées."
+src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are test builds, not releases."
+tgt = "{n} entrées sur GitHub Releases, de la plus récente à la plus ancienne. Les entrées marquées PREVIEW sont des builds de test, pas des versions publiées."
 
-[segments.61278c1a92c5]
+[segments.4ba5c613cb91]
 pages = ["scripts"]
 name = "entries_other"
-src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases."
-tgt = "{n} entrées sur GitHub Releases, de la plus récente à la plus ancienne. Les entrées marquées PREVIEW sont des builds de test non signés, pas des versions publiées."
+src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are test builds, not releases."
+tgt = "{n} entrées sur GitHub Releases, de la plus récente à la plus ancienne. Les entrées marquées PREVIEW sont des builds de test, pas des versions publiées."
 
 [segments.39ccd2bb8907]
 pages = ["scripts"]

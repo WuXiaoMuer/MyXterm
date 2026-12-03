@@ -10,7 +10,7 @@
 //!   ticked by default. A remembered password is held in memory until the sign-in is known to have succeeded and is
 //!   then stored as a new credential for exactly that host, assigned to the saved session ([`Request::Remembered`]).
 //! - A second password prompt means the server refused the previous answer: a stored password is marked rejected
-//!   and never sent again; a typed one is wiped. The card comes again (Remember unticked).
+//!   and never sent again; a typed one is wiped. The card comes again (Remember as the user left it, BUG-020).
 //! - Everything else (host-key questions, passphrases, keyboard-interactive and 2FA questions, jump hops, Cancel on
 //!   the card) is asked by the helper in the terminal, as ssh would ask it without a helper.
 //!

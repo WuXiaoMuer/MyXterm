@@ -341,8 +341,11 @@ struct PaneLog {
 
 struct PendingPaste {
     text: String,
-    lines: usize,
-    hidden: usize,
+    check: crate::paste_guard::PasteCheck,
+    /// Asked because the pane is PROD (a line break in any paste).
+    prod: bool,
+    /// Mirrored here by multi-input from another pane.
+    mirrored: bool,
 }
 
 /// A link the user activated that needs a decision before anything opens.
@@ -360,13 +363,6 @@ impl Focusable for TerminalView {
     fn focus_handle(&self, _cx: &App) -> FocusHandle {
         self.focus.clone()
     }
-}
-
-/// Characters a paste should never carry silently (SAFE-101 v1.0 subset): C0/C1 controls except tab/CR/LF,
-/// zero-width characters and bidirectional overrides.
-fn is_hidden(ch: char) -> bool {
-    (ch.is_control() && !matches!(ch, '\t' | '\n' | '\r'))
-        || matches!(ch, '\u{200B}'..='\u{200D}' | '\u{2060}' | '\u{FEFF}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
 /// A dim line drawn before a system-ssh session's output: the X11 forwarding status (SSH-018), when the session
@@ -578,6 +574,19 @@ impl TerminalView {
     ) {
         self.link.bind(session, prod);
         self.environment = environment;
+    }
+
+    /// A note in the pane's note bar (e.g. why this tab can't use stored passwords).
+    pub fn add_note(&mut self, level: NoteLevel, text: String, cx: &mut Context<Self>) {
+        push_note(
+            &mut self.notes,
+            Note {
+                level,
+                text,
+                action: None,
+            },
+        );
+        cx.notify();
     }
 
     /// Telnet / serial: offer "Send saved password" for this credential (None hides it).
@@ -983,9 +992,23 @@ impl TerminalView {
         cx.notify();
     }
 
-    /// A paste mirrored from another pane (multi-input), already confirmed there.
+    /// A paste mirrored from another pane (multi-input), confirmed there by that pane's rules. A PROD pane asks again
+    /// for anything its own guard would ask for (BUG-021): a non-PROD source never asks for one line ending in Enter.
     pub fn send_paste(&mut self, text: &str, cx: &mut Context<Self>) {
         if self.exited || self.input_blocked(cx) {
+            return;
+        }
+        let prod = self.link.prod();
+        let check = crate::paste_guard::check(text);
+        if prod && check.needs_confirm(true) {
+            self.pending_paste = Some(PendingPaste {
+                text: text.to_string(),
+                check,
+                prod,
+                mirrored: true,
+            });
+            cx.emit(TerminalEvent::Attention);
+            cx.notify();
             return;
         }
         self.session.scroll_to_bottom();
@@ -1218,9 +1241,17 @@ impl TerminalView {
         if let Some(p) = &self.pending_paste {
             match k.key.as_str() {
                 "enter" => {
-                    let text = p.text.clone();
+                    let (text, mirrored) = (p.text.clone(), p.mirrored);
                     self.pending_paste = None;
-                    self.pasted(&text, cx);
+                    if mirrored {
+                        // Already sent to the other panes by the one it came from: this pane only.
+                        if !self.exited && !self.input_blocked(cx) {
+                            self.session.scroll_to_bottom();
+                            self.session.paste(&text);
+                        }
+                    } else {
+                        self.pasted(&text, cx);
+                    }
                 }
                 "escape" => self.pending_paste = None,
                 _ => {}
@@ -1792,14 +1823,16 @@ impl TerminalView {
         if self.exited || text.is_empty() || self.link_card.is_some() || self.link_focus.is_some() {
             return;
         }
-        let lines = text.trim_end_matches(['\n', '\r']).lines().count();
-        let hidden = text.chars().filter(|c| is_hidden(*c)).count();
-        if lines > 1 || hidden > 0 {
-            // Paste guard (TERM-009 / SAFE-101): never send multi-line or hidden-character pastes without a deliberate Enter.
+        // Paste guard (TERM-009 / SAFE-101, UI_SPEC §5): never send multi-line or hidden-character pastes without a
+        // deliberate Enter, and on PROD nothing with a line break at all (BUG-021).
+        let check = crate::paste_guard::check(&text);
+        let prod = self.link.prod();
+        if check.needs_confirm(prod) {
             self.pending_paste = Some(PendingPaste {
                 text,
-                lines,
-                hidden,
+                check,
+                prod,
+                mirrored: false,
             });
         } else {
             self.session.scroll_to_bottom();
@@ -2340,13 +2373,21 @@ impl TerminalView {
                     LinkAction::Open => return None,
                 }
         } else if let Some(p) = &self.pending_paste {
-            let mut body = format!(
-                "You're about to paste {} line{}.",
-                p.lines,
-                if p.lines == 1 { "" } else { "s" }
-            );
-            if p.hidden > 0 {
-                body.push_str(&format!(" It contains {} hidden or control character{} (zero-width, bidi or control codes).", p.hidden, if p.hidden == 1 { "" } else { "s" }));
+            let lines = p.check.lines;
+            let mut body = if p.prod && lines <= 1 && p.check.breaks > 0 {
+                "You're about to paste into a PROD session, and the text ends with a line break: it runs as soon as it arrives.".to_string()
+            } else {
+                format!(
+                    "You're about to paste {lines} line{}{}.",
+                    if lines == 1 { "" } else { "s" },
+                    if p.prod { " into a PROD session" } else { "" }
+                )
+            };
+            if p.mirrored {
+                body.push_str(" Multi-input sent it from another pane.");
+            }
+            if p.check.hidden > 0 {
+                body.push_str(&format!(" It contains {} hidden or control character{} (zero-width, bidi or control codes).", p.check.hidden, if p.check.hidden == 1 { "" } else { "s" }));
             }
             (
                 "Confirm paste".into(),

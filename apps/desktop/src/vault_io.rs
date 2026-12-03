@@ -246,6 +246,7 @@ mod tests {
             ("workspace.rs", include_str!("workspace.rs")),
             ("ssh_tab.rs", include_str!("ssh_tab.rs")),
             ("run_on.rs", include_str!("run_on.rs")),
+            ("session_editor.rs", include_str!("session_editor.rs")),
         ] {
             let code = code.split("#[cfg(test)]\nmod tests").next().unwrap_or(code);
             for t in touching {
@@ -258,6 +259,7 @@ mod tests {
                     let body = &code[fn_start..at];
                     let ok = body.contains("vault_io::spawn(")
                         || body.contains("self.store_job(")
+                        || body.contains("self.run_password_job(")
                         || body.starts_with("fn remember(");
                     let line = code[..at].matches('\n').count() + 1;
                     assert!(
