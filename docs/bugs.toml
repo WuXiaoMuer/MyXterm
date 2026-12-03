@@ -2624,6 +2624,24 @@ verification = "confirmed"
 severity = "high"
 status = "fixed"
 regression = "REG-102"
+
+[[regression]]
+id = "REG-103"
+title = "Session editor: Tab and Shift+Tab visit every control of the visible form in visual order and wrap inside the sheet"
+expected = "For every session type (SSH, Mosh, Telnet, Serial, RDP, VNC, Local): Tab from Remote host goes to Username, then Port (or the type's fields), then the sign-in choice, Session name, Environment, the page tabs, the page's fields and the footer buttons; from Save & connect it wraps to Close. Every segmented control or chip group (type, Environment, page tabs, sign-in, serial settings, proxy, logging) is one Tab stop and the arrow keys pick inside it. The focused control scrolls into view."
+status = "passing"
+test = "myxterm-desktop: session_editor::tests::tab_visits_every_control_of_each_type_in_visual_order, session_editor::tests::pages_and_optional_controls_take_their_drawn_place, session_editor::tests::every_form_has_each_stop_once_and_every_control_is_reachable, session_editor::tests::tab_wraps_within_the_sheet, session_editor::tests::arrow_keys_pick_inside_a_group, session_editor::tests::tab_goes_through_the_explicit_order"
+
+[[bug]]
+id = "BUG-042"
+title = "New session: Tab from Remote host skipped Username and Port and then walked the Environment chips, so a session couldn't be made without the mouse"
+source = "RC2 test S14.01 (macOS 26)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.2"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-103"
 # ---------- RC1 re-test report (build 98805c1), UI batch ----------
 
 [[regression]]
