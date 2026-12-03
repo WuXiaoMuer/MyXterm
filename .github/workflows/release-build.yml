@@ -29,6 +29,8 @@
 # a manual run uploads workflow artifacts and runs the package install tests (package-install.yml), as a tag does.
 # <tag> above is `preview-<short sha>` on a push to main, so the files are named after the preview they belong to.
 # Signed update metadata is a later, owner-approved step (docs/architecture/UPDATE_SYSTEM.md).
+# Job `store-submit` submits a v* tag's .msix to the Microsoft Store once the `ms-store` environment has its secrets;
+# without them it only prints a notice (docs/release/MICROSOFT_STORE.md, Automatic submission).
 name: release-build
 
 on:
@@ -1223,3 +1225,116 @@ jobs:
         run: |
           python3 -I -c 'import json,sys; json.load(open("meta/latest.json"))'
           gh release upload "$GITHUB_REF_NAME" meta/latest.json --repo "$GITHUB_REPOSITORY" --clobber
+
+  # APP-102 / ADR-0012: every v* tag submits its .msix to the Microsoft Store (product 9P17PJMVCL8P) with Microsoft's
+  # Store Developer CLI (msstore), after release-gate passed. Previews (pushes to main), pull requests and manual runs
+  # never do. The Partner Center credentials live only in the `ms-store` environment, which only v* tags may use; with
+  # none of its four secrets set the job prints a notice and succeeds (docs/release/MICROSOFT_STORE.md "Automatic
+  # submission"). It never deletes a submission: if one is already pending in Partner Center it fails and says so
+  # (`msstore publish` alone would delete it). The listing ("What's new" included) is carried over unchanged from the
+  # last submission; only the package is replaced. No checkout: the job runs no code from the repository.
+  store-submit:
+    name: Microsoft Store submission
+    needs: [msix, release-gate]
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    environment: ms-store
+    permissions:
+      contents: read
+    env:
+      STORE_PRODUCT_ID: 9P17PJMVCL8P
+    steps:
+      - name: Store credentials present?
+        id: creds
+        shell: bash
+        env:
+          MS_STORE_TENANT_ID: ${{ secrets.MS_STORE_TENANT_ID }}
+          MS_STORE_CLIENT_ID: ${{ secrets.MS_STORE_CLIENT_ID }}
+          MS_STORE_CLIENT_SECRET: ${{ secrets.MS_STORE_CLIENT_SECRET }}
+          MS_STORE_SELLER_ID: ${{ secrets.MS_STORE_SELLER_ID }}
+        run: |
+          missing=()
+          for n in MS_STORE_TENANT_ID MS_STORE_CLIENT_ID MS_STORE_CLIENT_SECRET MS_STORE_SELLER_ID; do
+            [[ -n "${!n}" ]] || missing+=("$n")
+          done
+          if (( ${#missing[@]} == 4 )); then
+            echo "::notice title=Microsoft Store::Store submission skipped: ms-store secrets not set (docs/release/MICROSOFT_STORE.md, Automatic submission)."
+            echo "submit=false" >> "$GITHUB_OUTPUT"
+          elif (( ${#missing[@]} > 0 )); then
+            # Some but not all: a half-done setup, not "not configured". Say which, never the values.
+            echo "::error title=Microsoft Store::ms-store environment is missing ${missing[*]}; set all four secrets or none (docs/release/MICROSOFT_STORE.md, Automatic submission)."
+            exit 1
+          else
+            echo "submit=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.creds.outputs.submit == 'true'
+        with:
+          pattern: "*-store.msix"
+          path: store
+          merge-multiple: true
+          skip-decompress: true
+      - name: The tag's .msix
+        if: steps.creds.outputs.submit == 'true'
+        shell: bash
+        run: |
+          ls -l store
+          msix="store/myxterm-windows-x86_64-${GITHUB_REF_NAME}-store.msix"
+          test -f "$msix"
+          [[ $(find store -name '*.msix' | wc -l) -eq 1 ]]
+          sha256sum "$msix"
+          echo "STORE_MSIX=$(cygpath -w "$PWD/$msix")" >> "$GITHUB_ENV"
+      - name: Microsoft Store Developer CLI
+        if: steps.creds.outputs.submit == 'true'
+        # microsoft/setup-msstore-cli (renamed microsoft-store-apppublisher; the old name redirects).
+        uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+        with:
+          version: v0.4.4                       # msstore itself, pinned (github.com/microsoft/msstore-cli releases)
+      - name: Configure msstore (no telemetry, Partner Center credentials)
+        if: steps.creds.outputs.submit == 'true'
+        shell: pwsh
+        env:
+          MS_STORE_TENANT_ID: ${{ secrets.MS_STORE_TENANT_ID }}
+          MS_STORE_CLIENT_ID: ${{ secrets.MS_STORE_CLIENT_ID }}
+          MS_STORE_CLIENT_SECRET: ${{ secrets.MS_STORE_CLIENT_SECRET }}
+          MS_STORE_SELLER_ID: ${{ secrets.MS_STORE_SELLER_ID }}
+        run: |
+          msstore --version
+          msstore settings --enableTelemetry false
+          if ($LASTEXITCODE -ne 0) { throw "msstore settings failed ($LASTEXITCODE)" }
+          # msstore 0.4.4 reads the client secret only from its command line (environment variables exist only for a
+          # client assertion). The value comes from the environment, so it is never in the workflow text; GitHub masks
+          # every secret in the log; the runner is a fresh, single-job VM. msstore keeps it in the runner's Windows
+          # Credential Manager, which is discarded with the VM. Never add --verbose here.
+          msstore reconfigure --tenantId $env:MS_STORE_TENANT_ID --sellerId $env:MS_STORE_SELLER_ID `
+            --clientId $env:MS_STORE_CLIENT_ID --clientSecret $env:MS_STORE_CLIENT_SECRET
+          if ($LASTEXITCODE -ne 0) { throw "msstore reconfigure failed ($LASTEXITCODE): check the ms-store secrets and that the Entra app has the Manager role in Partner Center" }
+      - name: No submission pending in Partner Center
+        if: steps.creds.outputs.submit == 'true'
+        shell: pwsh
+        run: |
+          # `apps get` prints the product as JSON on stdout (status text goes to stderr).
+          $json = msstore apps get $env:STORE_PRODUCT_ID
+          if ($LASTEXITCODE -ne 0) { throw "msstore apps get $env:STORE_PRODUCT_ID failed ($LASTEXITCODE)" }
+          $app = ($json -join "`n") | ConvertFrom-Json
+          if ($app.Id -ne $env:STORE_PRODUCT_ID) { throw "Partner Center returned product '$($app.Id)', expected $env:STORE_PRODUCT_ID" }
+          if (-not $app.LastPublishedApplicationSubmission.Id) {
+            Write-Output "::error title=Microsoft Store::$env:STORE_PRODUCT_ID has no published submission yet. The first submission is made by hand in Partner Center (docs/release/MICROSOFT_STORE.md); tag again after it is published."
+            exit 1
+          }
+          $pending = $app.PendingApplicationSubmission.Id
+          if ($pending) {
+            Write-Output "::error title=Microsoft Store::A submission ($pending) is already pending for $env:STORE_PRODUCT_ID in Partner Center (in progress, in certification, or a draft). Finish it (let it publish) or delete it in Partner Center (Apps and games > MyXterm), then re-run this job. Nothing was submitted."
+            exit 1
+          }
+          Write-Output "No pending submission; last published submission $($app.LastPublishedApplicationSubmission.Id)."
+      - name: Submit the .msix to the Microsoft Store
+        if: steps.creds.outputs.submit == 'true'
+        shell: pwsh
+        run: |
+          # Creates a new submission from the last published one (listing, pricing, markets unchanged), replaces the
+          # package with this tag's .msix and commits it to certification.
+          msstore publish $env:STORE_MSIX --appId $env:STORE_PRODUCT_ID
+          if ($LASTEXITCODE -ne 0) { throw "msstore publish failed ($LASTEXITCODE)" }
+          Write-Output "::notice title=Microsoft Store::$env:GITHUB_REF_NAME submitted to the Microsoft Store ($env:STORE_PRODUCT_ID); certification status: Partner Center > Apps and games > MyXterm."

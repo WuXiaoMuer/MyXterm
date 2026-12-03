@@ -12,7 +12,7 @@ so Store installs get no SmartScreen warning. Design and alternatives: ADR-0012.
 | Packing (makepri + makeappx, unsigned) | `scripts/release/msix.ps1` |
 | Package version from the tag | `scripts/release/msix_version.py` |
 | CI install test (test-signed copy) | `scripts/release/msix-test.ps1` (**CI only**: it deletes MyXterm's data folders; it refuses to run off GitHub Actions or where MyXterm data exists) |
-| Workflow job | `msix` in `.github/workflows/release-build.yml` |
+| Workflow jobs | `msix` (build, test) and `store-submit` (Store submission, inactive until set up) in `.github/workflows/release-build.yml` |
 | Store-build behaviour in the app | `crates/package-identity`, `crates/paths`, `crates/update/src/target.rs`, `apps/desktop/src/self_check.rs` |
 
 ## Owner checklist
@@ -95,6 +95,72 @@ no real hostnames or users):
 7. Command palette open.
 
 Never put a real hostname, IP, username or customer name in a screenshot.
+
+## Automatic submission
+
+**Current process: manual, one submission per tag.** For every `vX.Y.Z` (or `vX.Y.Z-rc.N`) tag, download the
+`…-store.msix` from the draft release and submit it by hand in Partner Center (steps 4 to 6 above: Start your
+submission › Packages › replace the package › Submit). The automation below is built but **inactive**: it needs a
+Microsoft Entra tenant linked to the Partner Center account, and the account has none yet.
+
+**Entra tenant: optional, pending.** Automation must not require any paid subscription. On 2026-12-03, creating a
+tenant from Partner Center (Account settings › Tenants › Create) led to a Microsoft billing-account sign-up with a
+payment step, so it was not done. No documented free way to create one has been confirmed for this account yet; until
+one is, submissions stay manual. Nothing breaks meanwhile: without the secrets the job skips (below).
+
+### What the workflow does (job `store-submit` in `.github/workflows/release-build.yml`)
+
+- Runs only on a pushed `v*` tag, after `msix` and `release-gate` passed. Previews (`preview-<sha>`, pushes to
+  `main`), pull requests and manual runs never submit.
+- Uses the GitHub environment **`ms-store`**: it already exists (created 2026-12-03, so GitHub can't auto-create it
+  without restrictions on the first run), may be used only by tags matching `v*`, has no reviewers and **no secrets yet**.
+  That empty environment is expected; it does nothing until the four secrets below are set.
+- **No secrets set** (today): prints the notice "Store submission skipped: ms-store secrets not set" and succeeds. The
+  release is not affected. **Some but not all set**: fails and names the missing ones (a half-finished setup).
+- **All four set**: installs Microsoft's Store Developer CLI (`msstore` v0.4.4, through
+  `microsoft/setup-msstore-cli`, pinned by commit), turns its telemetry off, signs in with `msstore reconfigure`, then
+  checks Partner Center:
+  - no submission ever published (the first must be by hand): fails with that message;
+  - **a submission already pending** (a draft, in progress or in certification): **fails** and asks you to finish it
+    (let it publish) or delete it in Partner Center, then re-run the job. It never deletes it for you.
+  - otherwise `msstore publish` creates a new submission from the last published one (listing, "What's new", pricing,
+    markets unchanged), replaces the package with the tag's `.msix` and commits it to certification.
+- The listing is left untouched: the release notes are generic, so update "What's new" in Partner Center yourself if you
+  want it changed. If the first submission is set to *publish manually after certification*, later submissions keep
+  that, so you can hold a certified version until the GitHub release is published.
+- The client secret reaches `msstore` on its command line (v0.4.4 has no environment variable for it); it comes from
+  the environment, GitHub masks it in the log, and the runner is a fresh VM discarded after the job.
+
+### One-time Partner Center steps (only once a tenant exists)
+
+1. **Associate a Microsoft Entra tenant**: Partner Center › ⚙ Account settings › **Tenants** › *Associate* an existing
+   tenant you are a Global administrator of (or *Create* one, only if that is free; see above).
+2. **Create the API app**: Account settings › **User management** › **Microsoft Entra applications** › *Create Microsoft
+   Entra application* (or add an existing one) › role **Manager**.
+3. **Add a key**: open the application › *Add new key*. Copy the **key (client secret)** now (it is shown once) and note
+   its **expiry date** (put a reminder about two weeks before it).
+4. **Note the IDs**: on the same application page, **Tenant ID** and **Client ID**; under Account settings ›
+   **Legal info** › *Developer* tab (or Organization profile), the **Seller ID**.
+5. **Set the secrets** (each command prompts for the value, so it never lands in your shell history or on a
+   command line):
+
+   ```sh
+   gh secret set MS_STORE_TENANT_ID     --env ms-store --repo adramelech/MyXterm
+   gh secret set MS_STORE_CLIENT_ID     --env ms-store --repo adramelech/MyXterm
+   gh secret set MS_STORE_SELLER_ID     --env ms-store --repo adramelech/MyXterm
+   gh secret set MS_STORE_CLIENT_SECRET --env ms-store --repo adramelech/MyXterm
+   ```
+
+   Check: `gh secret list --env ms-store --repo adramelech/MyXterm` lists four names (never values).
+
+6. The next `v*` tag submits automatically. Result: the run's *Microsoft Store submission* job, then Partner Center ›
+   Apps and games › MyXterm for certification.
+
+**Renewing the client secret** (before it expires; an expired key makes `msstore reconfigure` fail and the release
+run red at that job): Partner Center › User management › Microsoft Entra applications › the app › *Add new key*; run
+`gh secret set MS_STORE_CLIENT_SECRET --env ms-store --repo adramelech/MyXterm` with the new key; after the next
+successful submission, remove the old key there. **Turning automation off**: `gh secret delete` the four secrets (the
+job goes back to skipping) or delete the `ms-store` environment.
 
 ## What the Store build does differently
 
