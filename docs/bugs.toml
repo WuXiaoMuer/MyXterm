@@ -2318,6 +2318,7 @@ verification = "confirmed"
 severity = "high"
 status = "fixed"
 regression = "REG-080"
+
 # ---------- RC1 test report (build 23922a6), small fixes ----------
 
 [[regression]]
