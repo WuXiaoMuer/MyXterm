@@ -2,10 +2,10 @@
 name = "myxterm-kbd-probe"
 version = "0.1.0"
 publish = false
-description = "MyXterm: reads the active keyboard input source (macOS Text Input Sources, Windows keyboard layout) for the password-field hint; its only unsafe is these OS calls"
+description = "MyXterm: reads the active keyboard input source (macOS Text Input Sources, Windows keyboard layout) for the password-field hint and which Option key is held (macOS); its only unsafe is these OS calls"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
-# No dependencies: the few OS functions are declared in src/lib.rs (CoreFoundation + Carbon on macOS, user32 +
+# No dependencies: the few OS functions are declared in src/lib.rs (CoreFoundation, Carbon and CoreGraphics on macOS, user32 +
 # kernel32 on Windows), so the reviewed unsafe surface is that one file.

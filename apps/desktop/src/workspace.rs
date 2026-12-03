@@ -64,7 +64,8 @@ use command_bar::MENU_IDS;
 
 struct PaletteState {
     input: Entity<TextInput>,
-    /// The row Enter acts on. A tab, a command or a typed `user@host` first is preselected; a saved host never is
+    /// The row Enter acts on. A tab, a command or a typed `user@host` first is preselected; a saved host only when the
+    /// filter left just that one and it isn't PROD (S5.07); otherwise not
     /// (it can be PROD, and Enter right after opening must never connect anywhere: UI_SPEC §5, design review R3 P3).
     selected: Option<usize>,
     /// The open-tab list (the tab bar's "N open" button, APP_REVIEW_R1 #6): only tabs, all of them, in bar order.
@@ -336,6 +337,8 @@ pub struct Workspace {
     /// "RDP client" in Settings (PROTO-003): the built-in tab (default) or the system app; a session can override it.
     rdp_client: crate::app_settings::RdpClient,
     rdp_clipboard: bool,
+    /// "Option as Meta" in Settings (S14.02); the terminals read the app-wide copy in `terminal_view`.
+    pub(crate) option_as_meta: crate::app_settings::OptionAsMeta,
     /// Saved session id of each RDP tab (by view entity).
     rdp_ids: std::collections::HashMap<gpui::EntityId, String>,
     /// The pending close is a quit (⌘Q / Ctrl+Shift+Q with live sessions).
@@ -656,6 +659,10 @@ impl Workspace {
             rdp_clipboard: {
                 crate::rdp_view::set_clipboard_allowed(settings.rdp_clipboard);
                 settings.rdp_clipboard
+            },
+            option_as_meta: {
+                crate::terminal_view::set_option_as_meta(settings.option_as_meta);
+                settings.option_as_meta
             },
             rdp_ids: std::collections::HashMap::new(),
             palette: None,
@@ -2489,14 +2496,44 @@ impl Workspace {
         }
     }
 
+    /// Whether closing `tabs` needs the close guard: a live remote session, a running Run on hosts, or a local shell
+    /// that isn't idle at its prompt (S3.01). Asked once per close request, never while drawing; the local shells are
+    /// checked together (one `ps` on macOS) and only when nothing else already decided it.
+    fn close_asks(&self, tabs: &[usize], cx: &App) -> bool {
+        let mut shells = Vec::new();
+        for &i in tabs {
+            let (live, _) = self.live_panes(i, cx);
+            if live == 0 {
+                continue;
+            }
+            let Some(Tab::Terminal(t)) = self.tabs.get(i) else {
+                return true; // a live RDP tab or a running Run on hosts
+            };
+            for p in &t.panes {
+                let v = p.view.read(cx);
+                if v.exited() {
+                    continue;
+                }
+                match v.local_shell_pid() {
+                    Some(pid) => shells.push(pid),
+                    None => return true,
+                }
+            }
+        }
+        if shells.is_empty() {
+            return false;
+        }
+        let idle = crate::shell_idle::idle_of(&shells);
+        shells.iter().any(|pid| !idle.contains(pid))
+    }
+
     /// Closes tabs, asking first when any of them still has a live session (TERM-105 close guard).
     fn request_close(&mut self, mut tabs: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) {
         tabs.retain(|&i| i < self.tabs.len() && !matches!(self.tabs[i], Tab::Home));
         if tabs.is_empty() {
             return;
         }
-        let live: usize = tabs.iter().map(|&i| self.live_panes(i, cx).0).sum();
-        if live == 0 {
+        if !self.close_asks(&tabs, cx) {
             self.close_now(tabs, window, cx);
         } else {
             self.menu = None;
@@ -3891,7 +3928,11 @@ impl Render for Workspace {
                 match ws.tabs.get(ws.active) {
                     Some(Tab::Terminal(t)) if t.panes.len() > 1 => {
                         let view = t.pane().view.clone();
-                        if view.read(cx).exited() {
+                        let idle_shell = view
+                            .read(cx)
+                            .local_shell_pid()
+                            .is_some_and(|pid| crate::shell_idle::idle_of(&[pid]).contains(&pid));
+                        if view.read(cx).exited() || idle_shell {
                             ws.close_pane_of(&view, window, cx)
                         } else {
                             // A live pane gets the same close guard as a tab.
@@ -5878,8 +5919,7 @@ impl Workspace {
     /// Asks before quitting when sessions are live (same guard as closing tabs). True: nothing live, go ahead.
     fn request_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let all: Vec<usize> = (0..self.tabs.len()).collect();
-        let live: usize = all.iter().map(|&i| self.live_panes(i, cx).0).sum();
-        if live == 0 {
+        if !self.close_asks(&all, cx) {
             return true;
         }
         self.pending_quit = true;
@@ -5977,6 +6017,7 @@ impl Workspace {
             rdp_client: self.rdp_client,
             rdp_clipboard: self.rdp_clipboard,
             restore_last_session: self.restore_last,
+            option_as_meta: self.option_as_meta,
             connect_restored: self.connect_restored,
             open_many_cold: self.open_many_cold,
         };
@@ -6779,14 +6820,14 @@ impl Workspace {
             &input,
             |ws, input, _: &crate::text_input::InputEvent, cx| {
                 let q = input.read(cx).text();
-                let sel = crate::palette::preselect(&ws.palette_items(&q, cx).0);
+                let sel = ws.palette_preselect(&q, cx);
                 if let Some(p) = ws.palette.as_mut() {
                     p.selected = sel;
                 }
                 cx.notify();
             },
         ));
-        let selected = crate::palette::preselect(&self.palette_items(text, cx).0);
+        let selected = self.palette_preselect(text, cx);
         self.palette = Some(PaletteState {
             input,
             selected,
@@ -6794,6 +6835,16 @@ impl Workspace {
             session: self.selected.clone(),
         });
         cx.notify();
+    }
+
+    /// The row Enter acts on for `query` (`palette::preselect`): a lone saved host only when it is not PROD.
+    fn palette_preselect(&self, query: &str, cx: &App) -> Option<usize> {
+        let prod = |id: &str| {
+            self.entry_by_id(id).is_some_and(|e| {
+                env_style(e.environment.as_deref()).is_some_and(|(col, _)| col == color::PROD)
+            })
+        };
+        crate::palette::preselect(&self.palette_items(query, cx).0, query, &prod)
     }
 
     /// Ranked palette rows for `query` and the number that matched (see `palette::items`).

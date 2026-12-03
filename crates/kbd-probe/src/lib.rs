@@ -7,6 +7,9 @@
 //!   ([`windows_langid_is_latin`]), `GetLocaleInfoW` gives its native name.
 //! - Linux and others: `None` (no portable way without a display-server dependency; the hint is skipped).
 //!
+//! It also reads which Option key is held on macOS ([`option_keys`], `CGEventSourceFlagsState`) for the terminal's
+//! "Option as Meta: Left / Right" setting.
+//!
 //! This crate exists so that the `unsafe` these OS calls need lives in one small reviewed file and the app stays
 //! `#![forbid(unsafe_code)]` (the same arrangement as `myxterm-pty-tap`). Call [`current`] on the UI thread (macOS
 //! requires the main thread for Text Input Sources). It reads state only: it never changes the input source.
@@ -108,6 +111,53 @@ pub fn windows_layout_langid(hkl: usize) -> u16 {
         low
     } else {
         device
+    }
+}
+
+/// Which Option keys are held right now (macOS), for "Option as Meta: Left / Right" in the terminal: the app's key
+/// event says only "Alt", not which side. `None` off macOS.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OptionKeys {
+    pub left: bool,
+    pub right: bool,
+}
+
+/// The Option keys held now, from the HID system's modifier state (`CGEventSourceFlagsState`), or `None` where the
+/// platform can't tell (everything but macOS).
+pub fn option_keys() -> Option<OptionKeys> {
+    meta::flags().map(option_keys_from_flags)
+}
+
+/// The device-dependent bits of a `CGEventFlags` value (IOKit `NX_DEVICELALTKEYMASK` = 0x20,
+/// `NX_DEVICERALTKEYMASK` = 0x40).
+pub fn option_keys_from_flags(flags: u64) -> OptionKeys {
+    OptionKeys {
+        left: flags & 0x20 != 0,
+        right: flags & 0x40 != 0,
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+mod meta {
+    /// `kCGEventSourceStateHIDSystemState`: the hardware's view, which keeps the left/right device bits.
+    const HID_SYSTEM_STATE: i32 = 1;
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGEventSourceFlagsState(state_id: i32) -> u64;
+    }
+
+    pub fn flags() -> Option<u64> {
+        // SAFETY: a pure query with a valid constant; no pointers cross the boundary.
+        Some(unsafe { CGEventSourceFlagsState(HID_SYSTEM_STATE) })
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+mod meta {
+    pub fn flags() -> Option<u64> {
+        None
     }
 }
 
@@ -296,6 +346,33 @@ mod tests {
         // A layout index (0xF…): fall back to the input language.
         assert_eq!(windows_layout_langid(0xF002_0409), 0x0409);
         assert_eq!(windows_layout_langid(0x0000_0419), 0x0419);
+    }
+
+    #[test]
+    fn option_sides_come_from_the_device_bits() {
+        // 0x80000 = the device-independent "Alternate" flag; only the 0x20 / 0x40 bits say which side.
+        assert_eq!(option_keys_from_flags(0x8_0000), OptionKeys::default());
+        assert_eq!(
+            option_keys_from_flags(0x8_0020),
+            OptionKeys {
+                left: true,
+                right: false
+            }
+        );
+        assert_eq!(
+            option_keys_from_flags(0x8_0040),
+            OptionKeys {
+                left: false,
+                right: true
+            }
+        );
+        assert_eq!(
+            option_keys_from_flags(0x8_0060),
+            OptionKeys {
+                left: true,
+                right: true
+            }
+        );
     }
 
     #[test]

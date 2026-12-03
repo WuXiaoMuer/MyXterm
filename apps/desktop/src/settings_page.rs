@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 30] = [
+pub(crate) const SETTINGS: [SettingDef; 31] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -217,6 +217,19 @@ pub(crate) const SETTINGS: [SettingDef; 30] = [
             "mouse",
             "clipboard",
             "button",
+        ],
+        needs: Needs::Now,
+    },
+    SettingDef {
+        id: "option_as_meta",
+        section: "Terminal",
+        label: crate::platform::key("Option as Meta", "Alt as Meta"),
+        help: crate::platform::key(
+            "Option+key sends ESC and the key (Option+B: ESC b, word back in a shell), as the remote program expects, instead of the character the layout gives (∫). Choose one side to keep the other for characters like @ or €. Off by default.",
+            "Alt+key sends ESC and the key (Alt+B: ESC b, word back in a shell) instead of the character the input system gives. Off by default.",
+        ),
+        synonyms: &[
+            "option", "alt", "meta", "escape", "esc", "emacs", "readline", "word", "modifier",
         ],
         needs: Needs::Now,
     },
@@ -508,6 +521,7 @@ impl Workspace {
             "rdp_client" => self.rdp_client != d.rdp_client,
             "rdp_clipboard" => self.rdp_clipboard != d.rdp_clipboard,
             "restore_last_session" => self.restore_last != d.restore_last_session,
+            "option_as_meta" => self.option_as_meta != d.option_as_meta,
             "connect_restored" => self.connect_restored != d.connect_restored,
             "open_many_cold" => self.open_many_cold != d.open_many_cold,
             _ => false,
@@ -535,6 +549,10 @@ impl Workspace {
                 crate::rdp_view::set_clipboard_allowed(self.rdp_clipboard);
             }
             "restore_last_session" => self.set_restore_last(d.restore_last_session),
+            "option_as_meta" => {
+                self.option_as_meta = d.option_as_meta;
+                crate::terminal_view::set_option_as_meta(self.option_as_meta);
+            }
             "connect_restored" => self.connect_restored = d.connect_restored,
             "open_many_cold" => self.open_many_cold = d.open_many_cold,
             "highlight_output" => {
@@ -804,6 +822,41 @@ impl Workspace {
                     },
                 )
                 .into_any_element(),
+            "option_as_meta" => {
+                use crate::app_settings::OptionAsMeta as O;
+                // Left and Right only where the sides can be told apart (macOS); elsewhere Off or On (both Alts).
+                if crate::platform::IS_MAC {
+                    let at = [O::Off, O::Left, O::Right, O::Both]
+                        .iter()
+                        .position(|o| *o == self.option_as_meta)
+                        .unwrap_or(0);
+                    self.segments(
+                        "set-option-meta",
+                        &["Off", "Left", "Right", "Both"],
+                        at,
+                        locked.is_none(),
+                        cx,
+                        |ws, i| {
+                            ws.option_as_meta = [O::Off, O::Left, O::Right, O::Both][i.min(3)];
+                            crate::terminal_view::set_option_as_meta(ws.option_as_meta);
+                        },
+                    )
+                    .into_any_element()
+                } else {
+                    self.segments(
+                        "set-option-meta",
+                        &["Off", "On"],
+                        usize::from(self.option_as_meta != O::Off),
+                        locked.is_none(),
+                        cx,
+                        |ws, i| {
+                            ws.option_as_meta = if i == 1 { O::Both } else { O::Off };
+                            crate::terminal_view::set_option_as_meta(ws.option_as_meta);
+                        },
+                    )
+                    .into_any_element()
+                }
+            }
             "rdp_client" => self
                 .segments(
                     "set-rdp-client",
@@ -1336,7 +1389,7 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 30] = [
+const SETTING_RESET_IDS: [&str; 31] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
@@ -1355,6 +1408,7 @@ const SETTING_RESET_IDS: [&str; 30] = [
     "reset-highlight-rich",
     "reset-copy-on-select",
     "reset-mouse-paste",
+    "reset-option-meta",
     "reset-files",
     "reset-env-labels",
     "reset-recent",

@@ -221,7 +221,6 @@ pub struct TerminalView {
     bounds: Option<Bounds<Pixels>>,
     scroll_acc: f32,
     selecting: bool,
-    option_as_meta: bool,
     pending_paste: Option<PendingPaste>,
     /// A short note in the identity strip: the last Send BREAK on a serial tab, prompt navigation, copy output.
     break_note: Option<(String, bool)>,
@@ -467,7 +466,6 @@ impl TerminalView {
             bounds: None,
             scroll_acc: 0.0,
             selecting: false,
-            option_as_meta: false,
             pending_paste: None,
             break_note: None,
             hover_link: None,
@@ -972,6 +970,14 @@ impl TerminalView {
         self.exited
     }
 
+    /// The shell's process id when this is a live local shell (for the idle check at close, S3.01).
+    pub fn local_shell_pid(&self) -> Option<u32> {
+        if self.exited || !matches!(self.identity, Identity::Local { .. }) {
+            return None;
+        }
+        self.session.child_pid()
+    }
+
     pub fn set_broadcast(&mut self, on: bool) {
         self.broadcast = on;
     }
@@ -1290,7 +1296,18 @@ impl TerminalView {
         // Plain text goes through the OS text-input system (EntityInputHandler below), which gives correct results for
         // every keyboard layout, dead keys, IME, dictation and accessibility tools. Only control/navigation keys and
         // Ctrl/Meta chords are translated here.
-        if keys::is_plain_text(&k.key, mods, self.option_as_meta) {
+        // "Option as Meta" (S14.02): which side is held is read only for an Alt press under Left/Right.
+        let setting = option_as_meta();
+        let meta = mods.alt
+            && keys::meta_applies(
+                setting,
+                if matches!(setting, OptionAsMeta::Left | OptionAsMeta::Right) {
+                    myxterm_kbd_probe::option_keys()
+                } else {
+                    None
+                },
+            );
+        if keys::is_plain_text(&k.key, mods, meta) {
             return;
         }
         if let Some(bytes) = keys::to_bytes(
@@ -1298,7 +1315,7 @@ impl TerminalView {
             k.key_char.as_deref(),
             mods,
             self.session.app_cursor(),
-            self.option_as_meta,
+            meta,
         ) {
             self.session.scroll_to_bottom();
             self.session.selection_clear();
@@ -1312,7 +1329,7 @@ impl TerminalView {
         window.focus(&self.focus, cx);
         let (col, row) = self.cell_at(ev.position);
         // ⌘-click (Ctrl-click on Windows/Linux): an OSC 8 link goes through the scheme policy (TERM-008); a plain web
-        // address opens in the browser (TERM-107).
+        // address gets the link card first and opens in the browser on Enter (TERM-107, S3.08).
         if ev.modifiers.secondary(cx) && ev.click_count == 1 {
             if let Some(hit) = self.link_under(ev.position) {
                 // Only the target the plate showed may open: if output changed it since, show the new one first.
@@ -1338,7 +1355,16 @@ impl TerminalView {
                 .get(usize::from(row))
                 .and_then(|l| url_at(&l.text, usize::from(col)))
             {
-                cx.open_url(&url);
+                // The usual link card first (S3.08): Enter opens, C copies, Esc cancels. Never opened by the click.
+                let local = matches!(self.identity, Identity::Local { .. });
+                let host = gethostname::gethostname().to_string_lossy().into_owned();
+                self.link_card = Some(LinkCard {
+                    action: myxterm_terminal::links::decide_plain(&url, local, &host),
+                    text: url.clone(),
+                    uri: url,
+                });
+                self.link_armed_at = Some(std::time::Instant::now());
+                cx.notify();
                 return;
             }
         }
@@ -2304,6 +2330,7 @@ impl TerminalView {
                             Why::Scheme => format!("Open this {scheme}: link?"),
                             Why::TextDiffers => "The text and the link go to different places".into(),
                             Why::OddAuthority => "Check this address before opening it".into(),
+                            Why::PlainText => "Open this web address?".into(),
                         },
                         match why {
                             Why::Scheme => "It opens in the app your system uses for it. It goes to:".into(),
@@ -2313,6 +2340,10 @@ impl TerminalView {
                             ),
                             Why::OddAuthority => {
                                 "The address hides its real host (user info or escaped characters). It goes to:"
+                                    .into()
+                            }
+                            Why::PlainText => {
+                                "It was found in the text; the program didn't mark it as a link. It opens in your browser:"
                                     .into()
                             }
                         },
@@ -2791,6 +2822,30 @@ impl TerminalView {
 static HIGHLIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 /// The Rich profile (ENV_COLOUR_R1 §4.2): also addresses, interfaces, URLs and the generic success words.
 static HIGHLIGHT_RICH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// "Option as Meta" (S14.02) is app-wide like highlighting: Settings sets it, every terminal reads it per key.
+static OPTION_AS_META: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+use crate::app_settings::OptionAsMeta;
+
+pub(crate) fn set_option_as_meta(v: OptionAsMeta) {
+    let n = match v {
+        OptionAsMeta::Off => 0,
+        OptionAsMeta::Left => 1,
+        OptionAsMeta::Right => 2,
+        OptionAsMeta::Both => 3,
+    };
+    OPTION_AS_META.store(n, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn option_as_meta() -> OptionAsMeta {
+    match OPTION_AS_META.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => OptionAsMeta::Left,
+        2 => OptionAsMeta::Right,
+        3 => OptionAsMeta::Both,
+        _ => OptionAsMeta::Off,
+    }
+}
 
 /// "Copy on select" and "Paste with the mouse" (TERM-124) are app-wide: Settings flips these.
 static COPY_ON_SELECT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
