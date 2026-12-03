@@ -45,6 +45,7 @@ mod text_input;
 mod theme;
 mod tunnels_view;
 mod updates;
+mod vault_io;
 mod workspace;
 
 use gpui::{

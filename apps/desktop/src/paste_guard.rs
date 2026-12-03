@@ -153,18 +153,35 @@ mod tests {
         assert_eq!(check("a\r\nb").breaks, 1);
     }
 
-    /// Every way pasted text reaches a session goes through this guard: `paste` (keyboard and menu) and `send_paste`
-    /// (multi-input) check first; `pasted` and the card's Enter are the only other writers. A new paste path (a mouse
+    /// Every way pasted text reaches a session goes through this guard: `paste_text` (keyboard, menu and the mouse
+    /// paste) and `send_paste` (multi-input) check first; `pasted` and the card's Enter are the only other writers. A new paste path (a mouse
     /// button, drag and drop) must call `paste_guard::check` too, or this count changes.
     #[test]
     fn every_paste_path_in_the_terminal_goes_through_the_guard() {
         let src = include_str!("terminal_view.rs");
         let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
-        assert_eq!(code.matches("paste_guard::check(").count(), 2, "paste + send_paste");
-        assert_eq!(code.matches("session.paste(").count(), 3, "send_paste, pasted, mirrored Enter");
-        assert_eq!(code.matches("self.pasted(").count(), 2, "paste (no card needed) + card Enter");
-        // The PROD flag comes from the pane's own session binding.
-        let paste_fn = code.split("fn paste(&mut self").nth(1).expect("fn paste");
+        assert_eq!(
+            code.matches("paste_guard::check(").count(),
+            2,
+            "paste + send_paste"
+        );
+        assert_eq!(
+            code.matches("session.paste(").count(),
+            3,
+            "send_paste, pasted, mirrored Enter"
+        );
+        assert_eq!(
+            code.matches("self.pasted(").count(),
+            2,
+            "paste (no card needed) + card Enter"
+        );
+        // The PROD flag comes from the pane's own session binding (in `paste_text`, which the Paste action and the
+        // mouse paste both call).
+        assert!(code.contains("fn paste(&mut self"));
+        let paste_fn = code
+            .split("fn paste_text(&mut self")
+            .nth(1)
+            .expect("fn paste_text");
         let paste_fn = paste_fn.split("\n    fn ").next().unwrap_or(paste_fn);
         assert!(paste_fn.contains("let prod = self.link.prod();"));
         assert!(paste_fn.contains("check.needs_confirm(prod)"));

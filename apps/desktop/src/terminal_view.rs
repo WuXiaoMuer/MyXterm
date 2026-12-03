@@ -1471,8 +1471,45 @@ impl TerminalView {
     }
 
     fn mouse_up(&mut self, _ev: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        // "Copy on select" (TERM-124): the selection just finished with the mouse goes to the clipboard. A plain
+        // click selects nothing and leaves the clipboard alone.
+        if copy_on_release(self.selecting, copy_on_select())
+            && let Some(text) = self.session.selection_text()
+        {
+            cx.write_to_clipboard(ClipboardItem::new_string(text));
+        }
         self.selecting = false;
         cx.notify();
+    }
+
+    /// Right or middle click: "Paste with the mouse" (TERM-124), when Settings turns that button on. Never in a PROD
+    /// pane (UI_SPEC §5: right-click paste off); the paste itself takes the same path as ⌘V / Ctrl+Shift+V, so a
+    /// multi-line or hidden-character paste still waits for Enter.
+    fn mouse_paste(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let right = ev.button == MouseButton::Right;
+        let prod = self
+            .environment
+            .as_deref()
+            .is_some_and(myxterm_sessions::is_prod_env);
+        match click_paste(mouse_paste_setting(), right, prod) {
+            ClickPaste::Ignore => {}
+            ClickPaste::RefusedProd => {
+                window.focus(&self.focus, cx);
+                self.break_note = Some((
+                    format!(
+                        "Mouse paste is off in PROD sessions: use {}",
+                        crate::platform::key("⌘V", "Ctrl+Shift+V")
+                    ),
+                    true,
+                ));
+                cx.notify();
+            }
+            ClickPaste::Paste => {
+                window.focus(&self.focus, cx);
+                let text = cx.read_from_clipboard().and_then(|i| i.text());
+                self.paste_text(text, cx);
+            }
+        }
     }
 
     fn scroll_wheel(&mut self, ev: &ScrollEvent, _window: &mut Window, cx: &mut Context<Self>) {
@@ -1681,7 +1718,13 @@ impl TerminalView {
     }
 
     fn paste(&mut self, _: &Paste, _window: &mut Window, cx: &mut Context<Self>) {
-        let Some(text) = cx.read_from_clipboard().and_then(|i| i.text()) else {
+        let text = cx.read_from_clipboard().and_then(|i| i.text());
+        self.paste_text(text, cx);
+    }
+
+    /// The one way clipboard text reaches the session, whatever asked for it (the Paste action or a mouse button).
+    fn paste_text(&mut self, text: Option<String>, cx: &mut Context<Self>) {
+        let Some(text) = text else {
             return;
         };
         // Nothing reaches the shell while a link card or the link list has the keyboard (R2 S3).
@@ -2445,6 +2488,8 @@ impl Render for TerminalView {
                     .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
                     .on_mouse_move(cx.listener(Self::mouse_move))
                     .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
+                    .on_mouse_down(MouseButton::Right, cx.listener(Self::mouse_paste))
+                    .on_mouse_down(MouseButton::Middle, cx.listener(Self::mouse_paste))
                     .on_scroll(cx.listener(Self::scroll_wheel))
                     .on_action(cx.listener(Self::copy))
                     .on_action(cx.listener(Self::paste))
@@ -2667,6 +2712,60 @@ impl TerminalView {
 static HIGHLIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 /// The Rich profile (ENV_COLOUR_R1 §4.2): also addresses, interfaces, URLs and the generic success words.
 static HIGHLIGHT_RICH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// "Copy on select" and "Paste with the mouse" (TERM-124) are app-wide: Settings flips these.
+static COPY_ON_SELECT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static MOUSE_PASTE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+pub(crate) fn set_copy_on_select(on: bool) {
+    COPY_ON_SELECT.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn copy_on_select() -> bool {
+    COPY_ON_SELECT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub(crate) fn set_mouse_paste(choice: crate::app_settings::MousePaste) {
+    let i = crate::app_settings::MousePaste::ALL
+        .iter()
+        .position(|c| *c == choice)
+        .unwrap_or(0);
+    MOUSE_PASTE.store(i as u8, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn mouse_paste_setting() -> crate::app_settings::MousePaste {
+    let i = usize::from(MOUSE_PASTE.load(std::sync::atomic::Ordering::Relaxed));
+    crate::app_settings::MousePaste::ALL
+        .get(i)
+        .copied()
+        .unwrap_or_default()
+}
+
+/// Whether releasing the mouse button copies the selection: only at the end of a mouse selection, with the setting on.
+fn copy_on_release(was_selecting: bool, setting: bool) -> bool {
+    was_selecting && setting
+}
+
+/// What a right or middle click in a terminal does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ClickPaste {
+    /// The setting doesn't give this button a paste: nothing happens.
+    Ignore,
+    /// The button would paste, but the pane is PROD (UI_SPEC §5): a note says so and nothing is read or sent.
+    RefusedProd,
+    /// Paste through the normal paste path (the paste guard still applies).
+    Paste,
+}
+
+fn click_paste(setting: crate::app_settings::MousePaste, right: bool, prod: bool) -> ClickPaste {
+    if !setting.pastes_on(right) {
+        ClickPaste::Ignore
+    } else if prod {
+        ClickPaste::RefusedProd
+    } else {
+        ClickPaste::Paste
+    }
+}
 
 pub(crate) fn set_highlight(on: bool) {
     HIGHLIGHT.store(on, std::sync::atomic::Ordering::Relaxed);
@@ -3375,6 +3474,58 @@ mod tests {
             !osc52_allowed(Some(Duration::from_millis(200)), (1 << 20) + 1),
             "over 1 MB"
         );
+    }
+
+    /// Discussion #90 (TERM-124): the selection is copied on release only with the setting on, and only when a
+    /// mouse selection was in progress.
+    #[test]
+    fn copy_on_select_copies_only_when_turned_on_and_selecting() {
+        assert!(copy_on_release(true, true));
+        assert!(!copy_on_release(true, false), "off by default: ⌘C copies");
+        assert!(
+            !copy_on_release(false, true),
+            "a button release with no selection in progress"
+        );
+    }
+
+    /// UI_SPEC §5: a mouse button pastes only when Settings gives it that job, and never in a PROD pane.
+    #[test]
+    fn mouse_paste_follows_the_setting_and_is_refused_in_prod() {
+        use crate::app_settings::MousePaste::*;
+        for prod in [false, true] {
+            for right in [false, true] {
+                assert_eq!(click_paste(Off, right, prod), ClickPaste::Ignore);
+            }
+        }
+        assert_eq!(click_paste(RightClick, true, false), ClickPaste::Paste);
+        assert_eq!(click_paste(RightClick, false, false), ClickPaste::Ignore);
+        assert_eq!(click_paste(MiddleClick, false, false), ClickPaste::Paste);
+        assert_eq!(click_paste(MiddleClick, true, false), ClickPaste::Ignore);
+        assert_eq!(click_paste(Both, true, false), ClickPaste::Paste);
+        assert_eq!(click_paste(Both, false, false), ClickPaste::Paste);
+        // PROD: the button that would paste says why it doesn't; the other stays silent.
+        assert_eq!(click_paste(RightClick, true, true), ClickPaste::RefusedProd);
+        assert_eq!(click_paste(Both, false, true), ClickPaste::RefusedProd);
+        assert_eq!(click_paste(RightClick, false, true), ClickPaste::Ignore);
+    }
+
+    /// The mouse paste and the Paste action share one path, so the paste guard (TERM-009) covers both: the mouse
+    /// handler never writes to the session itself.
+    #[test]
+    fn mouse_paste_goes_through_the_guarded_paste_path() {
+        let src = include_str!("terminal_view.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        let start = code.find("fn mouse_paste(").expect("mouse_paste");
+        let body = &code[start..start + code[start..].find("\n    }\n").expect("end")];
+        assert!(body.contains("self.paste_text("));
+        assert!(!body.contains("self.session.paste(") && !body.contains("self.pasted("));
+        assert!(!body.contains("self.session.write("));
+        // PROD is refused before the clipboard is read.
+        let refused = body
+            .find("ClickPaste::RefusedProd =>")
+            .expect("refusal arm");
+        let read = body.find("read_from_clipboard").expect("clipboard read");
+        assert!(refused < read);
     }
 
     /// The paint code draws palette and server colours with `lit`, never with the role resolver `c`

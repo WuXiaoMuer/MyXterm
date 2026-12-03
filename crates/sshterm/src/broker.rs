@@ -52,6 +52,47 @@ use tokio::sync::{mpsc, oneshot};
 /// only bounds progress and notes from a pane that is not drawing (background tab).
 pub const REQUEST_QUEUE: usize = 16;
 
+/// How long a "Remember this password" write may take before the pane is told the store hasn't answered (BUG-019).
+/// The write keeps going after that; it is never retried by itself.
+pub const STORE_SLOW: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Stores `held` through `vault` on its own thread and waits for it (call from a blocking context, never the UI
+/// thread). After [`STORE_SLOW`] `on_slow` runs once (the pane says the store hasn't answered, e.g. a macOS keychain
+/// dialog) and the wait goes on. A panicking store reports an error instead of hanging. Nothing falls back to another
+/// store (ADR-0008).
+pub fn remember_blocking(
+    vault: &Arc<dyn Vault>,
+    held: Held,
+    slow_after: std::time::Duration,
+    on_slow: impl FnOnce(),
+) -> Result<(String, String), String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let v = vault.clone();
+    std::thread::Builder::new()
+        .name("myxterm-remember".into())
+        .spawn(move || {
+            let _ = tx.send(v.remember(held).map_err(|e| e.to_string()));
+        })
+        .map_err(|e| format!("couldn't start the store task: {e}"))?;
+    let lost = || Err("the secret-store task stopped unexpectedly".to_string());
+    match rx.recv_timeout(slow_after) {
+        Ok(r) => r,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            on_slow();
+            rx.recv().unwrap_or_else(|_| lost())
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => lost(),
+    }
+}
+
+/// The note shown while a remembered password's store hasn't answered after [`STORE_SLOW`].
+pub fn store_slow_text(store: &str) -> String {
+    format!(
+        "Saving the password in the {store}: no answer after {} seconds. If the system is showing a keychain dialog, answer it; you're signed in either way, and nothing is saved anywhere else.",
+        STORE_SLOW.as_secs()
+    )
+}
+
 /// Where stored passwords come from and where remembered ones go. Implemented for a locked [`CredentialStore`]; the
 /// app adds its own process-wide rejected marks.
 pub trait Vault: Send + Sync + 'static {
@@ -884,7 +925,14 @@ impl UiBroker {
         let hop = hop.clone();
         let work = move || {
             let store = vault.store_name();
-            let saved = vault.remember(r.held).map_err(|e| e.to_string());
+            let slow_tx = tx.clone();
+            let saved = remember_blocking(&vault, r.held, STORE_SLOW, || {
+                let _ = slow_tx.blocking_send(Request::Note(Note {
+                    level: NoteLevel::Warn,
+                    text: store_slow_text(&store),
+                    action: None,
+                }));
+            });
             let (text, error) = myxterm_vault::remember::notice(&saved, &store);
             // Blocking sends (this runs on the blocking pool): the pane's task drains the queue whether or not the
             // tab is drawn, and a lost "Remembered" would leave the credential unassigned.
@@ -1337,6 +1385,88 @@ mod tests {
     use myxterm_vault::{Credential, Kind, MemoryStore, Secret as VaultSecret};
 
     const CANARY: &str = "CANARY-unit-4b1d";
+
+    /// A store whose write waits until the test lets it go (a keychain dialog nobody answers yet).
+    struct StuckVault(Mutex<Option<std::sync::mpsc::Receiver<()>>>);
+
+    impl Vault for StuckVault {
+        fn release_to(
+            &self,
+            id: &str,
+            _: &Destination<'_>,
+        ) -> Result<Release, myxterm_vault::Error> {
+            Err(myxterm_vault::Error::NotFound(id.into()))
+        }
+        fn mark_rejected(&self, _: &str) {}
+        fn remember(&self, held: Held) -> Result<(String, String), myxterm_vault::Error> {
+            drop(held);
+            if let Some(rx) = self.0.lock().unwrap().take() {
+                rx.recv().ok();
+            }
+            Ok(("c1".into(), "ops@db1".into()))
+        }
+    }
+
+    /// BUG-019: a remembered password's store write that doesn't answer is reported as slow (once) and still
+    /// delivers its result when it finishes; nothing waits on it without saying so.
+    #[test]
+    fn a_stuck_store_write_is_reported_slow_and_still_finishes() {
+        let (go, wait) = std::sync::mpsc::channel();
+        let vault: Arc<dyn Vault> = Arc::new(StuckVault(Mutex::new(Some(wait))));
+        let held = Held::new(
+            myxterm_vault::Secret::from_slice(CANARY.as_bytes()),
+            Some("ops"),
+            "db1.lab.example",
+            "ops@db1",
+            false,
+        );
+        let slow = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let s2 = slow.clone();
+        let releaser = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            go.send(()).unwrap();
+        });
+        let r = remember_blocking(
+            &vault,
+            held,
+            std::time::Duration::from_millis(50),
+            move || {
+                s2.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            },
+        );
+        releaser.join().unwrap();
+        assert_eq!(slow.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(r, Ok(("c1".into(), "ops@db1".into())));
+        assert!(!store_slow_text("macOS Keychain").contains(CANARY));
+    }
+
+    #[test]
+    fn a_store_that_panics_reports_an_error_instead_of_hanging() {
+        struct Boom;
+        impl Vault for Boom {
+            fn release_to(
+                &self,
+                id: &str,
+                _: &Destination<'_>,
+            ) -> Result<Release, myxterm_vault::Error> {
+                Err(myxterm_vault::Error::NotFound(id.into()))
+            }
+            fn mark_rejected(&self, _: &str) {}
+            fn remember(&self, _: Held) -> Result<(String, String), myxterm_vault::Error> {
+                panic!("keychain crashed")
+            }
+        }
+        let vault: Arc<dyn Vault> = Arc::new(Boom);
+        let held = Held::new(
+            myxterm_vault::Secret::from_slice(b"x"),
+            None,
+            "h.example",
+            "h",
+            false,
+        );
+        let r = remember_blocking(&vault, held, STORE_SLOW, || panic!("not slow: dead"));
+        assert!(r.is_err());
+    }
 
     fn prompt(index: usize, count: usize, attempt: u32) -> Prompt {
         Prompt {
