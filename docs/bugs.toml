@@ -2355,3 +2355,21 @@ verification = "confirmed"
 severity = "high"
 status = "fixed"
 regression = "REG-084"
+
+[[regression]]
+id = "REG-077"
+title = "Opening a saved RDP session finds only its own tab, by session and whole endpoint"
+expected = "With two saved RDP sessions on one host at different ports (or users), opening one focuses the tab of that session at that host, port and user, or opens a new tab; never the other session's tab, never a tab found by host alone. While two RDP tabs share a host at different ports, each tab title names its port; the sign-in card names host:port before any password is asked."
+status = "implemented"
+test = "myxterm-desktop: rdp_view::tests::a_tab_is_found_by_session_and_whole_endpoint_never_by_host"
+
+[[bug]]
+id = "BUG-015"
+title = "RDP: with an xrdp tab open, opening the Windows session on the same host at another port left the xrdp tab on screen"
+source = "RC1 manual testing (additional finding: RDP session selection did not distinguish the two tested ports)"
+report_date = "2026-12-02"
+affected_version = "0.1.0-rc.1"
+verification = "unverified"
+severity = "high"
+status = "fixed"
+regression = "REG-077"
