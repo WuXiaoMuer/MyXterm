@@ -1,9 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- MyXterm app icon, dark appearance background: the app's graphite, lit from above. -->
+  <!-- MyXterm app icon, dark-appearance background: the same graphite, a step deeper. Also the dark fill in
+       macos/AppIcon.icon/icon.json. -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2E3240"/>
-      <stop offset="1" stop-color="#14161B"/>
+      <stop offset="0" stop-color="#262833"/>
+      <stop offset="1" stop-color="#09090C"/>
     </linearGradient>
   </defs>
   <rect width="1024" height="1024" fill="url(#bg)"/>

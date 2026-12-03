@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- MyXterm app icon: the ">_" prompt redrawn for a 14 px body: the 16 px Windows and web tile.
-       Drawn on a 14 x 14 pixel grid (one pixel = 73.143 units): the cursor bar's edges sit on pixel boundaries and the
-       chevron's bars are about 2.1 px wide. Raster sizes only, never in the layered .icon. -->
-  <path fill="#FFFFFF" d="M165.12 346.88 L384.55 566.31 A76.8 76.8 0 0 0 493.16 457.69 L273.73 238.27 A76.8 76.8 0 0 0 165.12 346.88 Z M273.73 785.73 L493.16 566.31 A76.8 76.8 0 0 0 384.55 457.69 L165.12 677.12 A76.8 76.8 0 0 0 273.73 785.73 Z"/>
-  <rect fill="#FFFFFF" x="585.14" y="658.29" width="292.57" height="146.29" rx="29.26"/>
+  <!-- MyXterm app icon, the 16 px tile drawing (14 px body): chevron, blue cursor bar, blue node dot (the trail drops out).
+       Drawn on a 14 x 14 pixel grid (one pixel = 73.143 units). Raster sizes only, never in the layered .icon. -->
+  <path fill="#F2F4FA" d="M310.31 201.69 L566.31 457.69 A76.8 76.8 0 0 1 566.31 566.31 L310.31 822.31 A76.8 76.8 0 0 1 201.69 713.69 L403.39 512 L201.69 310.31 A76.8 76.8 0 0 1 310.31 201.69 Z"/>
+  <rect fill="#8FA6FF" x="585.14" y="658.29" width="219.43" height="146.29" rx="29.26"/>
+  <rect fill="#8FA6FF" x="731.43" y="219.43" width="146.29" height="146.29" rx="43.89"/>
 </svg>

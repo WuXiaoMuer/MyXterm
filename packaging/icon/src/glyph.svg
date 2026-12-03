@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- MyXterm app icon, layer 2 of 3: the ">_" prompt, outlined (no strokes, no text) on a transparent canvas.
-       Chevron: two 96-wide round-capped bars from (274,318) and (274,706) meeting at (468,512).
-       Cursor: a 96-high bar from x=552 to x=798 sitting on the chevron's baseline (y=754). Bounds 226..798 x 270..754. -->
-  <path fill="#FFFFFF" d="M240.06 351.94 L434.06 545.94 A48 48 0 0 0 501.94 478.06 L307.94 284.06 A48 48 0 0 0 240.06 351.94 Z M307.94 739.94 L501.94 545.94 A48 48 0 0 0 434.06 478.06 L240.06 672.06 A48 48 0 0 0 307.94 739.94 Z M600 658 H750 A48 48 0 0 1 750 754 H600 A48 48 0 0 1 600 658 Z"/>
-</svg>

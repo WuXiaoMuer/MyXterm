@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the MyXterm app icon from the layered SVG masters in src/ (see docs/design/APP_ICON.md).
+"""Render the MyXterm app icon ("Trail") from the layered SVG masters in src/ (see docs/design/APP_ICON.md).
 
 Called by build.sh, which provides a Python with Pillow and an SVG rasteriser (rsvg-convert on PATH, else CairoSVG).
 Writes into the output folder:
@@ -7,6 +7,7 @@ Writes into the output folder:
   mac-1024.png, mac-dark-1024.png                            (the flattened Mac icon, default and dark)
   tile-<n>.png                                               (rounded tile, no shadow: Windows, web, MSIX logos)
   myxterm.ico, favicon.ico, apple-touch-icon.png, favicon.svg
+  glow.png                                                   (the glow layer of macos/AppIcon.icon)
 Usage: render.py <src dir> <out dir>
 """
 import io
@@ -28,7 +29,8 @@ CORNER = 185.4 / 824  # corner radius as a share of the body side
 SHADOW_OFFSET, SHADOW_SIGMA, SHADOW_ALPHA = 10, 16, 0.20
 # Small sizes are hinted instead of scaled from the template, the way Apple drew its own pre-26 icons (measured on the
 # system's Terminal.icns: a 12 px body with 2 px margins at 16 px). Each hinted size names its glyph master, drawn on
-# that pixel grid. iconset file -> (pixels, body, offset, glyph); sizes not listed use the template scale and glyph.svg.
+# that pixel grid. iconset file -> (pixels, body, offset, glyph); sizes not listed use the template scale and the full
+# glyph (chevron.svg + accent.svg).
 MAC_HINTS = {
     "icon_16x16": (16, 12, 2, "glyph-grid12"),
     "icon_16x16@2x": (32, 24, 4, "glyph-grid12"),
@@ -42,8 +44,7 @@ ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 FAVICON_SIZES = (16, 32, 48)
 TILE_SIZES = (16, 32, 64, 256, 512, 1024)
 OVERSAMPLE = 8  # hinted sizes are composed at 8x and box-filtered, so body edges land exactly on pixel boundaries
-GLYPH_SHADOW = {"default": ((20, 28, 110), 0.30), "dark": ((0, 0, 0), 0.45)}
-DARK_GLYPH = ((0xB4, 0xC3, 0xFF), (0x8F, 0xA6, 0xFF))  # top, bottom: the app's accent blue
+GLYPH_SHADOW = {"default": ((0, 0, 0), 0.45), "dark": ((0, 0, 0), 0.50)}
 
 
 def rasterize(svg, size):
@@ -92,19 +93,6 @@ def tinted(alpha, rgb, strength=1.0):
     return img
 
 
-def gradient_fill(alpha, top, bottom):
-    """Fill the alpha shape with a vertical gradient spanning its bounding box."""
-    w, h = alpha.size
-    box = alpha.getbbox() or (0, 0, w, h)
-    col = Image.new("RGB", (1, h))
-    for yy in range(h):
-        t = min(1.0, max(0.0, (yy - box[1]) / max(1, box[3] - box[1])))
-        col.putpixel((0, yy), tuple(round(top[i] + (bottom[i] - top[i]) * t) for i in range(3)))
-    img = col.resize((w, h)).convert("RGBA")
-    img.putalpha(alpha)
-    return img
-
-
 class Renderer:
     def __init__(self, src):
         self.src = pathlib.Path(src)
@@ -112,23 +100,28 @@ class Renderer:
 
     def layer(self, name):
         if name not in self.cache:
-            self.cache[name] = rasterize((self.src / f"{name}.svg").read_bytes(), CANVAS)
+            if name == "glyph":  # the full-size glyph is two layers: the white chevron and the blue accent
+                img = self.layer("chevron").copy()
+                img.alpha_composite(self.layer("accent"))
+            else:
+                img = rasterize((self.src / f"{name}.svg").read_bytes(), CANVAS)
+            self.cache[name] = img
         return self.cache[name]
 
     def art(self, appearance="default", glyph_name="glyph"):
-        """The unmasked, full-bleed 1024 px artwork: background, glyph shadow, glyph, sheen."""
+        """The unmasked, full-bleed 1024 px artwork: background, glow, glyph shadow, glyph, sheen."""
         key = ("art", appearance, glyph_name)
         if key in self.cache:
             return self.cache[key]
         img = self.layer("background-dark" if appearance == "dark" else "background").copy()
+        if glyph_name == "glyph":  # the hinted drawings skip the glow: at 16-32 px it blurs into a halo round the cursor
+            img.alpha_composite(self.layer("glow"))
         glyph = self.layer(glyph_name)
         alpha = glyph.getchannel("A")
         if glyph_name == "glyph":  # a soft contact shadow lifts the glyph off the background; mud at 16 px, so skipped there
             rgb, strength = GLYPH_SHADOW[appearance]
             soft = ImageChops.offset(alpha.filter(ImageFilter.GaussianBlur(14)), 0, 10)
             img.alpha_composite(tinted(soft, rgb, strength))
-        if appearance == "dark":
-            glyph = gradient_fill(alpha, *DARK_GLYPH)
         img.alpha_composite(glyph)
         img.alpha_composite(self.layer("highlight"))
         self.cache[key] = img
@@ -194,7 +187,8 @@ def ico(images):
 
 
 def favicon_svg(src):
-    """A small self-contained SVG of the tile for browser tabs: the 16 px glyph on the gradient, full-bleed shape."""
+    """A small self-contained SVG of the tile for browser tabs: the 16 px glyph on the gradient, full-bleed shape.
+    (No glow: at tab size it only muddies the dark tile.)"""
     def shapes(name):
         return "".join(line.strip() for line in (src / name).read_text().splitlines()
                        if line.lstrip().startswith(("<path", "<rect")))
@@ -227,6 +221,7 @@ def main():
     (out / "favicon.ico").write_bytes(ico([(n, png_bytes(r.tile(n))) for n in FAVICON_SIZES]))
     (out / "apple-touch-icon.png").write_bytes(png_bytes(r.square(180)))
     (out / "favicon.svg").write_text(favicon_svg(src))
+    (out / "glow.png").write_bytes(png_bytes(r.layer("glow")))
     print(f"render: wrote the iconset, tiles, .ico files and web icons to {out}")
 
 

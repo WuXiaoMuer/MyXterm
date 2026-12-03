@@ -13,13 +13,20 @@
 # SHA256SUMS succeeded, so never a partial set), keeps the newest 5 previews and deletes older ones with their tags; a
 # newer push to main cancels an older preview run. The website's download buttons pick the newest pre-release
 # (website/README.md); the in-app updater never sees these previews (no signed latest.json is attached).
-# Manual, on a version tag, or on a pull request that changes the Windows packaging or the Store-build code (so the MSIX
-# job is tested before it merges): a cold fat-LTO build is slow. A pull-request run is a lighter rehearsal: Windows
-# only, the `release` profile without LTO and with 16 codegen units (same target/release paths, so every packaging step
-# is the one a release runs), no latest.json, its .msix named pr-… and kept 7 days; a newer push cancels it.
-# Everything is UNSIGNED (no Developer ID / Authenticode certificate / GPG key yet: owner gate). A v* tag push ends in a
+# Also manual, on a version tag, and on every pull request. A pull-request run is a rehearsal of all three platforms,
+# so a change that breaks Linux or macOS packaging is red before it merges, not on `main` afterwards: job `changes`
+# starts the builds only when the pull request touches packaging, the release scripts, a workflow, Cargo files, the
+# RDP engine, xtask or the app crate; job `release-gate` always reports and is a required check (it passes when the
+# builds passed or were not needed). The rehearsal uses the `release` profile without LTO and with 16 codegen units
+# (same target/release paths, so every packaging step is the one a release runs), makes no latest.json, names its
+# .msix pr-… and keeps it 7 days; a newer push cancels it.
+# Job `notices` generates THIRD_PARTY_LICENSES.md (cargo-about, both workspaces, plus the font and the bundled
+# libraries) once per run; every build job packs that file and checks it inside each package. No file, no build.
+# Signing (docs/release/SIGNING.md): the macOS build signs with a Developer ID and notarizes, and the Windows build
+# signs with Authenticode, only when the owner's secrets exist; without them (today) each step prints a notice and
+# everything stays UNSIGNED (macOS ad-hoc). Pull requests never sign. A v* tag push ends in a
 # DRAFT pre-release (private until the owner publishes it); a push to main a public `preview-<short sha>` pre-release;
-# a manual run only uploads workflow artifacts.
+# a manual run uploads workflow artifacts and runs the package install tests (package-install.yml), as a tag does.
 # <tag> above is `preview-<short sha>` on a push to main, so the files are named after the preview they belong to.
 # Signed update metadata is a later, owner-approved step (docs/architecture/UPDATE_SYSTEM.md).
 name: release-build
@@ -34,19 +41,9 @@ on:
     paths-ignore:
       - "website/**"
       - "scripts/website/**"
+  # No path filter on pull requests: `release-gate` below is a required check, so it must always report. Job
+  # `changes` decides whether this pull request needs the rehearsal.
   pull_request:
-    paths:
-      - ".github/workflows/release-build.yml"
-      - "packaging/msix/**"
-      - "packaging/windows/**"
-      - "scripts/release/msix*"
-      - "crates/package-identity/**"
-      - "crates/paths/**"
-      - "crates/update/src/target.rs"
-      - "apps/desktop/src/updates.rs"
-      - "apps/desktop/src/about.rs"
-      - "apps/desktop/src/self_check.rs"
-      - "docs/PROJECT_INFO.md"
 
 permissions:
   contents: read
@@ -72,22 +69,130 @@ env:
   APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
   APPIMAGE_RUNTIME_VERSION: "20251108"
   APPIMAGE_RUNTIME_SHA256: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+  # cargo-about (third-party notices): the official release binary, checked against the release asset's SHA-256.
+  CARGO_ABOUT_VERSION: 0.9.3
+  CARGO_ABOUT_SHA256: 3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4
 
 defaults:
   run:
     shell: bash
 
 jobs:
+  # Does this run need the builds? Always, except on a pull request that touches nothing a package is made of.
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.diff.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Packaging, release scripts, workflows, Cargo files or the app changed?
+        id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          files=$(git diff --name-only "$BASE...$HEAD")
+          re='^(\.github/workflows/(release-build|package-install)\.yml$|packaging/|scripts/release/|engines/|third_party/|xtask/|apps/desktop/|\.cargo/|crates/(package-identity|paths)/|crates/update/src/target\.rs$|(about|deny|rust-toolchain)\.toml$|(LICENSE|NOTICE|THIRD_PARTY_LICENSES\.md)$|docs/PROJECT_INFO\.md$)|(^|/)Cargo\.(toml|lock)$'
+          if grep -E "$re" <<< "$files"; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "nothing a package is made of changed: no rehearsal needed"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # THIRD_PARTY_LICENSES.md for this commit: every crate linked into myxterm and myxterm-rdp-engine with its licence
+  # text (cargo-about over both Cargo.lock files), the font, the two libraries bundled on Linux. Generated once, so
+  # every package of a run carries the same file. A failure here stops the run before anything is built.
+  notices:
+    name: third-party notices
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Version and commit
+        run: |
+          commit=$(git rev-parse --short HEAD)
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == v* ]]; then ver=${GITHUB_REF_NAME#v}; else ver="0.0.0-dev+${commit}"; fi
+          { echo "MYXTERM_COMMIT=$commit"; echo "MYXTERM_VERSION=$ver"; } >> "$GITHUB_ENV"
+      - name: cargo-about (pinned, checksummed)
+        run: |
+          t="$RUNNER_TEMP/cargo-about"
+          mkdir -p "$t"
+          name="cargo-about-${CARGO_ABOUT_VERSION}-x86_64-unknown-linux-musl"
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$t/$name.tar.gz" \
+            "https://github.com/EmbarkStudios/cargo-about/releases/download/${CARGO_ABOUT_VERSION}/$name.tar.gz"
+          echo "${CARGO_ABOUT_SHA256}  $t/$name.tar.gz" | sha256sum -c -
+          tar -xzf "$t/$name.tar.gz" -C "$t"
+          install -m755 "$t/$name/cargo-about" "$HOME/.cargo/bin/cargo-about"
+          cargo about --version
+      # The licence of the libxkbcommon the Linux packages bundle: from the same pinned image the binaries are built in.
+      - name: libxkbcommon licence (from the Linux build image)
+        run: |
+          docker run --rm "$LINUX_BUILD_IMAGE" bash -euo pipefail -c '
+            dnf -y -q --setopt=tsflags= install libxkbcommon libxkbcommon-x11 >&2
+            f=$(find /usr/share/licenses /usr/share/doc -ipath "*/libxkbcommon*/*" -type f \( -iname "*copying*" -o -iname "*licen*" \) | sort | head -n1)
+            [ -n "$f" ] || { echo "::error::no licence file for libxkbcommon" >&2; exit 1; }
+            echo "licence file: $f" >&2
+            cat "$f"
+          ' > "$RUNNER_TEMP/libxkbcommon-LICENSE"
+          test -s "$RUNNER_TEMP/libxkbcommon-LICENSE"
+          head -n 5 "$RUNNER_TEMP/libxkbcommon-LICENSE"
+      - name: Generate THIRD_PARTY_LICENSES.md
+        run: |
+          python3 scripts/release/third_party_notices.py generate \
+            --libxkbcommon-license "$RUNNER_TEMP/libxkbcommon-LICENSE" --out THIRD_PARTY_LICENSES.md
+          echo "--- size, lines, licences in use"
+          wc -c -l THIRD_PARTY_LICENSES.md
+          grep -c '^#### ' THIRD_PARTY_LICENSES.md
+          sed -n '1,40p' THIRD_PARTY_LICENSES.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: third-party-notices
+          path: THIRD_PARTY_LICENSES.md
+          retention-days: 7
+          if-no-files-found: error
+
   build:
     name: ${{ matrix.os }}
+    needs: [changes, notices]
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"windows-latest","label":"windows-x86_64"}]' || '[{"os":"ubuntu-24.04","label":"linux-x86_64"},{"os":"macos-15","label":"macos-arm64"},{"os":"windows-latest","label":"windows-x86_64"}]') }}
+        include:
+          - { os: ubuntu-24.04, label: linux-x86_64 }
+          - { os: macos-15, label: macos-arm64 }
+          - { os: windows-latest, label: windows-x86_64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
+    env:
+      # Signing turns on by itself when the owner's secrets exist (docs/release/SIGNING.md); never on a pull request.
+      SIGN_MACOS: ${{ github.event_name != 'pull_request' && secrets.MACOS_CERT_P12_BASE64 != '' }}
+      SIGN_WINDOWS: ${{ github.event_name != 'pull_request' && secrets.WINDOWS_CERT_PFX_BASE64 != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The generated notices replace the placeholder in the checkout, so every packaging step below (archives,
+      # cargo-deb, cargo-generate-rpm, the AppImage, xtask bundle-macos, WiX, and the MSIX made from the zip) packs it.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: third-party-notices
+          path: ${{ runner.temp }}/notices
+      - name: Third-party notices into the tree
+        run: |
+          cp "$RUNNER_TEMP/notices/THIRD_PARTY_LICENSES.md" THIRD_PARTY_LICENSES.md
+          scripts/release/check-notices.sh THIRD_PARTY_LICENSES.md
+          echo "NOTICES=$PWD/THIRD_PARTY_LICENSES.md" >> "$GITHUB_ENV"
       - name: GPUI Linux system dependencies
         if: runner.os == 'Linux'
         run: |
@@ -137,25 +242,28 @@ jobs:
           echo "version $ver, tag $tag, commit $commit"
       # Separate cache from CI (different profile); registry + git still help. ~/.cargo/bin (cargo-deb, -generate-rpm)
       # is cached too. Saved on failure so a packaging fix doesn't rebuild every dependency.
+      # Pull-request rehearsals only: the release profile without fat LTO and with 16 codegen units, for every cargo
+      # build below (the Linux container and xtask bundle-macos included). Tags, main and manual runs use the
+      # Cargo.toml profiles unchanged.
+      - name: Rehearsal profile (pull requests)
+        if: github.event_name == 'pull_request'
+        run: |
+          { echo "CARGO_PROFILE_RELEASE_LTO=off"; echo "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16"; } >> "$GITHUB_ENV"
+          echo "pull-request rehearsal: release profile with LTO off, 16 codegen units"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           prefix-key: v0-release
+          # Rehearsal objects (no LTO) and shipping objects (fat LTO) never share a cache.
+          key: ${{ github.event_name == 'pull_request' && 'rehearsal' || 'full' }}
           cache-on-failure: true
       - name: Build (release profile)
         if: runner.os == 'Windows'
         run: |
-          # Pull-request rehearsals only: the release profile without fat LTO and with 16 codegen units, set for these
-          # two builds alone. Tags and manual runs use the Cargo.toml profiles unchanged.
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
-            echo "pull-request rehearsal: release profile with LTO off, 16 codegen units"
-          fi
-          # Windows: static C runtime, as .cargo/config.toml asks (RUSTFLAGS above overrides that table). Without it every
-          # Windows download needed VCRUNTIME140.dll and failed to start on a clean Windows (0xC0000135, found on the lab
-          # Windows Server 2022 on 2026-11-30); the runners have the redistributable, so only the import check below sees it.
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            export RUSTFLAGS="$RUSTFLAGS -C target-feature=+crt-static"
-          fi
+          # Windows: static C runtime and Control Flow Guard, as .cargo/config.toml asks (RUSTFLAGS above overrides that
+          # table). Without the static runtime every Windows download needed VCRUNTIME140.dll and failed to start on a
+          # clean Windows (0xC0000135, found on the lab Windows Server 2022 on 2026-11-30); the runners have the
+          # redistributable, so only the import check below sees it. Control Flow Guard (/guard:cf) is checked there too.
+          export RUSTFLAGS="$RUSTFLAGS -C target-feature=+crt-static -C control-flow-guard=yes"
           cargo build --release -p myxterm-desktop --locked
           # The RDP helper (PROTO-003, its own workspace). zip, tar.gz, deb, rpm and AppImage carry it beside the app
           # binary (checked below); the MSI does not yet, so "RDP in a tab" falls back to "engine not installed" there.
@@ -172,6 +280,7 @@ jobs:
             -v "$HOME/.cargo:/root/.cargo" -v "$HOME/.rustup:/root/.rustup" \
             -e CARGO_HOME=/root/.cargo -e RUSTUP_HOME=/root/.rustup \
             -e MYXTERM_VERSION -e MYXTERM_COMMIT -e CARGO_TERM_COLOR -e RUSTFLAGS \
+            -e CARGO_PROFILE_RELEASE_LTO -e CARGO_PROFILE_RELEASE_CODEGEN_UNITS \
             "$LINUX_BUILD_IMAGE" bash -euo pipefail -c '
               dnf -y -q install dnf-plugins-core
               dnf config-manager --set-enabled crb
@@ -211,15 +320,84 @@ jobs:
         run: |
           cargo build --release -p myxterm-desktop --locked
           cargo xtask bundle-macos
-      - name: Launch smoke check and archive (unsigned)
+      # Every run: the Developer ID options (hardened runtime, packaging/macos/entitlements.plist) on an ad-hoc signed
+      # COPY, which must still start. The packaged app keeps the plain ad-hoc signature unless the next step runs.
+      - name: Hardened-runtime rehearsal (macOS, ad-hoc, on a copy)
+        if: runner.os == 'macOS'
+        run: scripts/release/macos-sign.sh rehearse target/release/MyXterm.app
+      - name: Sign and notarize MyXterm.app (Developer ID)
+        if: runner.os == 'macOS' && env.SIGN_MACOS == 'true'
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          scripts/release/macos-sign.sh import-cert
+          scripts/release/macos-sign.sh app target/release/MyXterm.app
+      - name: macOS signing skipped (no Developer ID secrets)
+        if: runner.os == 'macOS' && env.SIGN_MACOS != 'true'
+        run: |
+          echo "::notice::macOS: not signed with a Developer ID and not notarized (pull request, or the MACOS_CERT_P12_BASE64 secret is absent); the app keeps its ad-hoc signature. docs/release/SIGNING.md"
+      # Windows: Control Flow Guard, the signing hook's self-test (throw-away certificate, copies only), then the
+      # real signature when the owner's certificate exists. The .exe files are signed before anything packs them, so
+      # the zip, the MSI and the MSIX all carry the signed programs.
+      - name: Control Flow Guard is on (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          python - target/release/myxterm.exe target/release/myxterm-rdp-engine.exe <<'PY'
+          import struct, sys
+          for path in sys.argv[1:]:
+              head = open(path, "rb").read(4096)
+              pe = struct.unpack_from("<I", head, 0x3C)[0]
+              assert head[pe:pe + 4] == b"PE\0\0", path
+              flags = struct.unpack_from("<H", head, pe + 24 + 70)[0]   # OptionalHeader.DllCharacteristics
+              print(f"{path}: DllCharacteristics {flags:#06x}")
+              for bit, name in ((0x4000, "GUARD_CF"), (0x0040, "DYNAMIC_BASE"), (0x0100, "NX_COMPAT"), (0x0020, "HIGH_ENTROPY_VA")):
+                  if not flags & bit:
+                      sys.exit(f"::error::{path} is linked without {name}")
+          PY
+      - name: Signing hook self-test (Windows, throw-away certificate, copies only)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./scripts/release/windows-sign.ps1 -SelfTest -Files target/release/myxterm.exe,target/release/myxterm-rdp-engine.exe
+      - name: Sign myxterm.exe and the RDP helper (Authenticode)
+        if: runner.os == 'Windows' && env.SIGN_WINDOWS == 'true'
+        shell: powershell
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
+        run: ./scripts/release/windows-sign.ps1 -Files target/release/myxterm.exe,target/release/myxterm-rdp-engine.exe
+      - name: Windows signing skipped (no certificate secrets)
+        if: runner.os == 'Windows' && env.SIGN_WINDOWS != 'true'
+        run: |
+          echo "::notice::Windows: no Authenticode signature (pull request, or the WINDOWS_CERT_PFX_BASE64 secret is absent); myxterm.exe and the .msi are unsigned. docs/release/SIGNING.md"
+      - name: Launch smoke check and archive
         run: |
           mkdir "$PKG_DIR"
+          # The note in each archive says what is true of this build: UNSIGNED.txt, or SIGNED.txt once signing is on.
+          note_file=UNSIGNED.txt
           note="MyXterm ${MYXTERM_VERSION} (${MYXTERM_COMMIT}, ${{ matrix.label }}, release profile). UNSIGNED: not code-signed or notarized yet; check the file against SHA256SUMS."
+          if [[ "$RUNNER_OS" == macOS && "${MAC_SIGNING:-}" == notarized ]]; then
+            note_file=SIGNED.txt
+            note="MyXterm ${MYXTERM_VERSION} (${MYXTERM_COMMIT}, ${{ matrix.label }}, release profile). Signed with a Developer ID and notarized by Apple; you can also check the file against SHA256SUMS."
+          elif [[ "$RUNNER_OS" == Windows && "$SIGN_WINDOWS" == true ]]; then
+            note_file=SIGNED.txt
+            note="MyXterm ${MYXTERM_VERSION} (${MYXTERM_COMMIT}, ${{ matrix.label }}, release profile). myxterm.exe is Authenticode-signed; you can also check the file against SHA256SUMS."
+          fi
+          echo "NOTE_FILE=$note_file" >> "$GITHUB_ENV"
           case "$RUNNER_OS" in
             macOS)
               target/release/MyXterm.app/Contents/MacOS/MyXterm --version
+              scripts/release/check-notices.sh target/release/MyXterm.app/Contents/Resources/THIRD_PARTY_LICENSES.md "$NOTICES"
               ditto target/release/MyXterm.app "$PKG_DIR/MyXterm.app"
-              echo "$note Gatekeeper: right-click MyXterm.app > Open." > "$PKG_DIR/UNSIGNED.txt"
+              if [[ "$note_file" == UNSIGNED.txt ]]; then note="$note Gatekeeper: System Settings > Privacy & Security > Open Anyway."; fi
+              echo "$note" > "$PKG_DIR/$note_file"
               ditto -c -k --keepParent "$PKG_DIR" "$PKG_DIR.zip"
               echo "PKG=$PKG_DIR.zip" >> "$GITHUB_ENV" ;;
             Windows)
@@ -233,7 +411,9 @@ jobs:
               cp target/release/myxterm.exe LICENSE NOTICE THIRD_PARTY_LICENSES.md packaging/portable/MyXterm.portable "$PKG_DIR/"
               # RDP helper (PROTO-003): shipped beside myxterm.exe once the build produces it.
               if [ -f target/release/myxterm-rdp-engine.exe ]; then cp target/release/myxterm-rdp-engine.exe "$PKG_DIR/"; fi
-              echo "$note SmartScreen: More info > Run anyway." > "$PKG_DIR/UNSIGNED.txt"
+              if [[ "$note_file" == UNSIGNED.txt ]]; then note="$note SmartScreen: More info > Run anyway."; fi
+              echo "$note" > "$PKG_DIR/$note_file"
+              scripts/release/check-notices.sh "$PKG_DIR/THIRD_PARTY_LICENSES.md" "$NOTICES"
               7z a -tzip "$PKG_DIR.zip" "$PKG_DIR" > /dev/null
               echo "PKG=$PKG_DIR.zip" >> "$GITHUB_ENV" ;;
             Linux)
@@ -246,7 +426,7 @@ jobs:
               patchelf --set-rpath '$ORIGIN/lib' "$PKG_DIR/myxterm"
               patchelf --set-rpath '$ORIGIN' "$PKG_DIR/lib/libxkbcommon-x11.so.0"
               "$PKG_DIR/myxterm" --version
-              echo "$note Needs libxkbcommon, libxcb, fontconfig, freetype, Wayland or X11 and a Vulkan driver (all on a normal desktop); lib/ carries libxkbcommon-x11 and libxcb-xkb." > "$PKG_DIR/UNSIGNED.txt"
+              echo "$note Needs libxkbcommon, libxcb, fontconfig, freetype, Wayland or X11 and a Vulkan driver (all on a normal desktop); lib/ carries libxkbcommon-x11 and libxcb-xkb." > "$PKG_DIR/$note_file"
               tar -czf "$PKG_DIR.tar.gz" "$PKG_DIR"
               echo "PKG=$PKG_DIR.tar.gz" >> "$GITHUB_ENV" ;;
           esac
@@ -377,6 +557,31 @@ jobs:
           test -x "$RUNNER_TEMP/squashfs-root/usr/bin/myxterm-rdp-engine" || { echo "::error::the AppImage must carry the RDP helper"; exit 1; }
           "$RUNNER_TEMP/squashfs-root/AppRun" --paths | tee /dev/stderr | grep -qx 'mode: installed'
           echo "PKG_APPIMAGE=$appimage" >> "$GITHUB_ENV"
+      # The file each Linux package really carries, taken back out of the package, is the generated one, byte for byte.
+      - name: Generated notices are in every Linux package
+        if: runner.os == 'Linux'
+        run: |
+          x="$RUNNER_TEMP/notices-check"
+          rm -rf "$x" && mkdir -p "$x/tar" "$x/deb"
+          tar -xzf "$PKG" -C "$x/tar"
+          dpkg-deb -x "$PKG_DEB" "$x/deb"
+          for f in "$x/tar/$PKG_DIR/THIRD_PARTY_LICENSES.md" \
+                   "$x/deb/usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md" \
+                   "$RUNNER_TEMP/squashfs-root/usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md"; do
+            scripts/release/check-notices.sh "$f" "$NOTICES"
+          done
+          # The .rpm records a digest of every file it carries: the one of its notices must be the generated file's.
+          # (package-install.yml installs the .rpm and checks the installed file's content.)
+          in_rpm=$(rpm -qp --dump "$PKG_RPM" | awk '$1 == "/usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md" { print $4 }')
+          case ${#in_rpm} in
+            64) have=$(sha256sum "$NOTICES" | cut -d' ' -f1) ;;
+            32) have=$(md5sum "$NOTICES" | cut -d' ' -f1) ;;
+            *) echo "::error::the .rpm lists no digest for its THIRD_PARTY_LICENSES.md ('$in_rpm')"; exit 1 ;;
+          esac
+          if [ "$in_rpm" != "$have" ]; then echo "::error::the .rpm carries a different THIRD_PARTY_LICENSES.md"; exit 1; fi
+          echo "notices ok: $PKG_RPM (digest $in_rpm)"
+          # The bundled libraries' own licence files stay beside them too.
+          ls -l "$x/tar/$PKG_DIR/lib/licenses" "$RUNNER_TEMP/squashfs-root/usr/lib/licenses"
       # A stock Ubuntu desktop has libxkbcommon, libxcb, fontconfig, freetype, Wayland and the Vulkan loader, but not
       # libxkbcommon-x11-0 / libxcb-xkb1: the portable archive didn't start there (LINUX_LAB_2026-11-29). Check both
       # self-contained formats in a bare container with only those desktop libraries: nothing unresolved, --version runs.
@@ -401,7 +606,7 @@ jobs:
           '
 
       # ---------- macOS: .dmg ----------
-      - name: .dmg (unsigned)
+      - name: .dmg
         if: runner.os == 'macOS'
         run: |
           dmg="myxterm-macos-arm64-${PKG_TAG}.dmg"
@@ -409,7 +614,7 @@ jobs:
           mkdir "$stage"
           ditto target/release/MyXterm.app "$stage/MyXterm.app"
           ln -s /Applications "$stage/Applications"
-          cp "$PKG_DIR/UNSIGNED.txt" "$stage/"
+          cp "$PKG_DIR/$NOTE_FILE" "$stage/"
           # hdiutil sometimes fails with "Resource busy" on hosted runners: retry a few times.
           for attempt in 1 2 3 4; do
             hdiutil create -volname MyXterm -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$dmg" && break
@@ -425,14 +630,31 @@ jobs:
           echo "--- --version from inside the mounted dmg"
           "$mnt/MyXterm.app/Contents/MacOS/MyXterm" --version
           plutil -p "$mnt/MyXterm.app/Contents/Info.plist" | grep -E 'Version|Identifier'
+          scripts/release/check-notices.sh "$mnt/MyXterm.app/Contents/Resources/THIRD_PARTY_LICENSES.md" "$NOTICES"
           hdiutil detach "$mnt"
+          # The zip made earlier carries the same file (and the same app).
+          unzip -p "$PKG" "$PKG_DIR/MyXterm.app/Contents/Resources/THIRD_PARTY_LICENSES.md" > "$RUNNER_TEMP/zip-notices.md"
+          scripts/release/check-notices.sh "$RUNNER_TEMP/zip-notices.md" "$NOTICES"
           echo "PKG_DMG=$dmg" >> "$GITHUB_ENV"
+      - name: Sign and notarize the .dmg (Developer ID)
+        if: runner.os == 'macOS' && env.SIGN_MACOS == 'true'
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: scripts/release/macos-sign.sh dmg "$PKG_DMG"
+      - name: Remove the signing keychain
+        if: always() && runner.os == 'macOS' && env.SIGN_MACOS == 'true'
+        run: scripts/release/macos-sign.sh cleanup
 
       # ---------- Windows: .msi ----------
       # WiX Toolset 3.14 is preinstalled on windows-latest (free, MS-RL; nothing is downloaded here). docs/release/WINDOWS_INSTALLER.md.
       # light runs the ICE validation suites itself; ICE61 (same-version upgrades, on purpose) is the only one suppressed,
       # and every other ICE warning fails the build (-wx). An older-version MSI of the same files is built for the upgrade test.
-      - name: .msi (unsigned)
+      - name: .msi
         if: runner.os == 'Windows'
         run: |
           msi="myxterm-windows-x86_64-${PKG_TAG}.msi"
@@ -455,6 +677,14 @@ jobs:
           ls -l "$msi" target/wix/myxterm-older.msi
           echo "PKG_MSI=$msi" >> "$GITHUB_ENV"
           echo "MSI_OLDER=target/wix/myxterm-older.msi" >> "$GITHUB_ENV"
+      - name: Sign the .msi (Authenticode)
+        if: runner.os == 'Windows' && env.SIGN_WINDOWS == 'true'
+        shell: powershell
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
+        run: ./scripts/release/windows-sign.ps1 -Files $env:PKG_MSI
       - name: .msi install, upgrade, downgrade refusal, repair, uninstall
         if: runner.os == 'Windows'
         shell: pwsh
@@ -509,6 +739,11 @@ jobs:
           foreach ($f in @('myxterm.exe', 'LICENSE.txt', 'NOTICE.txt', 'THIRD_PARTY_LICENSES.md')) {
             if (-not (Test-Path (Join-Path $dir $f))) { throw "missing $f" }
           }
+          # The installed notices are the generated file of this run, not the placeholder in the repository.
+          $notices = Join-Path $dir 'THIRD_PARTY_LICENSES.md'
+          if ((Get-FileHash $notices).Hash -ne (Get-FileHash 'THIRD_PARTY_LICENSES.md').Hash) { throw 'the MSI installed a different THIRD_PARTY_LICENSES.md' }
+          if ((Get-Item $notices).Length -lt 100000 -or (Select-String -Path $notices -SimpleMatch 'PLACEHOLDER: the full file is generated' -Quiet)) { throw 'the MSI installed the placeholder notices' }
+          Write-Output "notices ok: $notices ($((Get-Item $notices).Length) bytes)"
           if (Test-Path (Join-Path $dir 'MyXterm.portable')) { throw 'the MSI must never install the portable marker' }
           if (-not (Test-Path $lnk)) { throw "no Start menu shortcut at $lnk" }
           $target = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath
@@ -666,6 +901,9 @@ jobs:
           7z x -y -o"$(cygpath -w "$RUNNER_TEMP/zip")" "$zip" > /dev/null
           app="$RUNNER_TEMP/zip/myxterm-windows-x86_64-${PKG_TAG}"
           ls -l "$app"
+          # The MSIX packs this folder: its notices must be the generated file (msix.ps1 and msix-test.ps1 check that
+          # the package and the installed app carry THIRD_PARTY_LICENSES.md).
+          scripts/release/check-notices.sh "$app/THIRD_PARTY_LICENSES.md"
           echo "MSIX_APP_DIR=$(cygpath -w "$app")" >> "$GITHUB_ENV"
       - name: .msix (unsigned, for Store upload)
         shell: pwsh
@@ -693,6 +931,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: "{myxterm,MyXterm,SHA256SUMS}*"   # packages and SHA256SUMS; not the notices or test artifacts
           path: dist
           merge-multiple: true
           skip-decompress: true   # the .zip packages are release files, not artifact containers
@@ -704,9 +943,8 @@ jobs:
           find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | LC_ALL=C sort | xargs -d '\n' sha256sum -- > SHA256SUMS
           cat SHA256SUMS
           sha256sum -c SHA256SUMS
-          # Linux 4 + macOS 2 + Windows 2; a pull-request rehearsal builds Windows only.
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then want=2; else want=8; fi
-          test "$(wc -l < SHA256SUMS)" -eq "$want"
+          # Linux 4 + macOS 2 + Windows 2, on a pull-request rehearsal too.
+          test "$(wc -l < SHA256SUMS)" -eq 8
       # UPD-001: build provenance for every package. update-sign.yml checks it, so only hashes of files this
       # workflow built (from this repository, at the release tag) are ever signed into latest.json.
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -719,6 +957,44 @@ jobs:
           archive: false
           retention-days: 7
           if-no-files-found: error
+
+  # The Linux packages of this run installed, started, upgraded from the last published preview and removed again on
+  # the distributions they are for (package-install.yml). On version tags and manual runs; nightly it runs on its own
+  # against the newest published preview. Not on pull requests or pushes to main (ten containers).
+  install-tests:
+    name: install
+    needs: checksums
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag')
+    uses: ./.github/workflows/package-install.yml
+    with:
+      source: artifacts
+    permissions:
+      contents: read
+
+  # The one required check of this workflow: passes when the notices, the three builds, the MSIX check and
+  # SHA256SUMS passed, or when the pull request needed none of them; fails if any failed or was cancelled.
+  release-gate:
+    name: release-gate
+    needs: [changes, notices, build, msix, checksums]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Result
+        run: |
+          echo "build needed: ${{ needs.changes.outputs.build }}"
+          echo "changes=${{ needs.changes.result }} notices=${{ needs.notices.result }} build=${{ needs.build.result }} msix=${{ needs.msix.result }} checksums=${{ needs.checksums.result }}"
+          [[ "${{ needs.changes.result }}" == success ]] || exit 1
+          if [[ "${{ needs.changes.outputs.build }}" == true ]]; then
+            # Needed: every job must have succeeded (a skip here means something upstream failed).
+            for r in "${{ needs.notices.result }}" "${{ needs.build.result }}" "${{ needs.msix.result }}" "${{ needs.checksums.result }}"; do
+              [[ "$r" == success ]] || exit 1
+            done
+          else
+            for r in "${{ needs.notices.result }}" "${{ needs.build.result }}" "${{ needs.msix.result }}" "${{ needs.checksums.result }}"; do
+              [[ "$r" == skipped ]] || exit 1
+            done
+          fi
 
   # Every push to main: a PUBLIC, UNSIGNED pre-release `preview-<short sha>` with every package and SHA256SUMS, then
   # only the newest 5 preview-* pre-releases are kept (older ones deleted with their tags; nothing else is touched).
@@ -742,6 +1018,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: "{myxterm,MyXterm,SHA256SUMS}*"   # packages and SHA256SUMS; not the notices or test artifacts
           path: dist
           merge-multiple: true
           skip-decompress: true
@@ -764,6 +1041,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: "{myxterm,MyXterm,SHA256SUMS}*"   # packages and SHA256SUMS; not the notices or test artifacts
           path: dist
           merge-multiple: true
           skip-decompress: true
@@ -814,6 +1092,7 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: "{myxterm,MyXterm,SHA256SUMS}*"   # packages and SHA256SUMS; not the notices or test artifacts
           path: dist
           merge-multiple: true
           skip-decompress: true
