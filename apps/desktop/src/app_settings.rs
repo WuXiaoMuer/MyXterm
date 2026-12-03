@@ -23,6 +23,48 @@ pub enum ThemeChoice {
     HighContrast,
 }
 
+/// Which program opens RDP sessions left on "As in Settings".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum RdpClient {
+    /// A MyXterm tab (the bundled RDP engine). Without the engine the system app opens instead.
+    #[default]
+    Builtin,
+    /// The system's RDP app (Windows App, mstsc, Remmina, FreeRDP). Without one, a MyXterm tab opens instead.
+    System,
+}
+
+/// "Paste with the mouse" (TERM-124): which mouse button pastes the clipboard into a terminal, as PuTTY's right
+/// click and the X11 middle click do. Off by default on every OS; never active in PROD panes (UI_SPEC §5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum MousePaste {
+    #[default]
+    Off,
+    RightClick,
+    MiddleClick,
+    Both,
+}
+
+impl MousePaste {
+    pub const ALL: [MousePaste; 4] = [
+        MousePaste::Off,
+        MousePaste::RightClick,
+        MousePaste::MiddleClick,
+        MousePaste::Both,
+    ];
+
+    /// Whether this choice pastes on a right click (`right`) or on a middle click (`!right`).
+    pub fn pastes_on(self, right: bool) -> bool {
+        match self {
+            MousePaste::Off => false,
+            MousePaste::RightClick => right,
+            MousePaste::MiddleClick => !right,
+            MousePaste::Both => true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default)]
@@ -56,10 +98,17 @@ pub struct Settings {
     /// "Lock arrangement" (SESSION_TREE_R1 §2.3): no drag, cut/paste, rename or delete in the Sessions tree.
     #[serde(default)]
     pub lock_arrangement: bool,
-    /// "Open RDP sessions in a tab (experimental)" (PROTO-003). Off: RDP opens in the system client as before, or in
-    /// a tab when no system client is installed and the helper is. A session's own "Open in" choice wins over this.
+    /// "RDP client" (PROTO-003): MyXterm's own RDP tab (default) or the system's RDP app. A session's own "Open in"
+    /// choice wins over this. The older `rdp_in_tab` switch (default off) is no longer read.
     #[serde(default)]
-    pub rdp_in_tab: bool,
+    pub rdp_client: RdpClient,
+    /// "Copy on select" (TERM-124, PuTTY style): text selected with the mouse in a terminal goes to the clipboard
+    /// when the button is released. Off by default.
+    #[serde(default)]
+    pub copy_on_select: bool,
+    /// "Paste with the mouse" (TERM-124). Off by default.
+    #[serde(default)]
+    pub mouse_paste: MousePaste,
     /// "Clipboard in RDP tabs" (docs/design/RDP_CLIPBOARD.md §6). Off: the clipboard channel isn't registered.
     #[serde(default = "yes")]
     pub rdp_clipboard: bool,
@@ -267,7 +316,9 @@ impl Default for Settings {
             logging: LogSettings::default(),
             collapsed_folders: None,
             lock_arrangement: false,
-            rdp_in_tab: false,
+            rdp_client: RdpClient::Builtin,
+            copy_on_select: false,
+            mouse_paste: MousePaste::Off,
             rdp_clipboard: true,
             restore_last_session: false,
             connect_restored: false,
@@ -594,6 +645,43 @@ mod tests {
         assert_eq!(s.theme, ThemeChoice::HighContrast);
         let back = toml::to_string(&s).expect("ser");
         assert!(back.contains("high-contrast"));
+    }
+
+    /// Discussion #89: RDP opens in the built-in client by default; a file from before the setting (with or without
+    /// the old experimental switch) reads as built-in, and the choice round-trips.
+    #[test]
+    fn rdp_client_defaults_to_built_in_and_round_trips() {
+        assert_eq!(Settings::default().rdp_client, RdpClient::Builtin);
+        let s: Settings = toml::from_str("rdp_in_tab = false").expect("old file");
+        assert_eq!(s.rdp_client, RdpClient::Builtin);
+        let s: Settings = toml::from_str("rdp_client = \"system\"").expect("system");
+        assert_eq!(s.rdp_client, RdpClient::System);
+        let back = toml::to_string(&s).expect("ser");
+        assert!(back.contains("rdp_client = \"system\""), "{back}");
+        assert!(!back.contains("rdp_in_tab"));
+    }
+
+    /// Discussion #90: copy on select and mouse paste are opt-in on every OS and round-trip.
+    #[test]
+    fn copy_on_select_and_mouse_paste_are_off_by_default_and_round_trip() {
+        let d = Settings::default();
+        assert!(!d.copy_on_select);
+        assert_eq!(d.mouse_paste, MousePaste::Off);
+        let s: Settings = toml::from_str("theme = \"dark\"").expect("old file");
+        assert!(!s.copy_on_select && s.mouse_paste == MousePaste::Off);
+        let s: Settings =
+            toml::from_str("copy_on_select = true\nmouse_paste = \"right-click\"").expect("on");
+        assert!(s.copy_on_select);
+        assert_eq!(s.mouse_paste, MousePaste::RightClick);
+        let back = toml::to_string(&s).expect("ser");
+        assert!(back.contains("mouse_paste = \"right-click\""), "{back}");
+        // Which button pastes.
+        assert!(!MousePaste::Off.pastes_on(true) && !MousePaste::Off.pastes_on(false));
+        assert!(MousePaste::RightClick.pastes_on(true) && !MousePaste::RightClick.pastes_on(false));
+        assert!(
+            !MousePaste::MiddleClick.pastes_on(true) && MousePaste::MiddleClick.pastes_on(false)
+        );
+        assert!(MousePaste::Both.pastes_on(true) && MousePaste::Both.pastes_on(false));
     }
 
     #[test]

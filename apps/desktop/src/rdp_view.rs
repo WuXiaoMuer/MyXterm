@@ -1,4 +1,5 @@
-//! RDP in a tab (PROTO-003 first slice; experimental, behind the "Open RDP sessions in a tab" setting).
+//! RDP in a tab (PROTO-003): the built-in RDP client, the default wherever the RDP engine is installed (Settings >
+//! RDP client).
 //!
 //! The protocol runs in a `myxterm-rdp-engine` helper process per tab (RDP_EMBED_R1 B1); this view supervises it
 //! through `myxterm_rdp::Client`, draws its framebuffer and forwards input.
@@ -1924,6 +1925,8 @@ impl RdpView {
         };
         let (name, host) = (self.entry.name.clone(), self.host.clone());
         let write = cx.background_executor().spawn(async move {
+            // Off the UI thread, serialized with every other credential write (BUG-019).
+            let _one_at_a_time = crate::vault_io::write_lock();
             let saved = crate::credentials_view::open_store().and_then(|mut store| {
                 save_rdp_credential(&mut store, &name, &host, &p.username, &p.password)
             });
@@ -2535,7 +2538,7 @@ impl RdpView {
                         div()
                             .text_size(px(12.0))
                             .text_color(c(color::TEXT_TERTIARY))
-                            .child("RDP · in tab (experimental)"),
+                            .child("RDP · built-in"),
                     )
                     .child(crate::workspace::plate(sec_text.into(), sec_col, sec_warn))
                     .when(self.resize_unavailable && connected, |d| {

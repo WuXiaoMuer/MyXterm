@@ -56,10 +56,11 @@ pub struct CredInfo {
     pub external: bool,
 }
 
-/// Reads a session's credential row and keychain-record details (never the secret).
+/// Reads a session's credential row and keychain-record details (never the secret). The details come from
+/// [`crate::vault_io::cached`]: the view reads them off the UI thread before it builds a plan (BUG-019).
 fn cred_info_in(store: &crate::credentials_view::Store, id: &str) -> Option<CredInfo> {
     let row = store.get(id)?.clone();
-    let details = store.details(id).ok();
+    let details = crate::vault_io::cached(id);
     Some(CredInfo {
         label: row.label,
         username: details.as_ref().and_then(|d| d.username.clone()),

@@ -423,8 +423,8 @@ async fn agent_auth_with_private_agent() {
     let _ = agent.kill().await;
 }
 
-/// B1 against real OpenSSH: a 256 MiB stream on one channel that nobody reads closes that channel only; the shell on the
-/// same connection keeps echoing.
+/// B1 + F-COR-1 against real OpenSSH: a 256 MiB stream on one channel that nobody reads is paused by the SSH window
+/// (not closed, at most one window buffered); the shell on the same connection keeps echoing; then all of it arrives.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn stalled_channel_does_not_freeze_the_shell() {
     if !enabled() {
@@ -432,8 +432,7 @@ async fn stalled_channel_does_not_freeze_the_shell() {
     }
     let d = tempfile::tempdir().unwrap();
     let kh = d.path().join("known_hosts");
-    let mut c = config(2201, &kh);
-    c.channel_byte_cap = 2 * 1024 * 1024;
+    let c = config(2201, &kh);
     let conn = connect(c, ScriptBroker::new(vec![accept_host()]))
         .await
         .unwrap();
@@ -471,11 +470,30 @@ async fn stalled_channel_does_not_freeze_the_shell() {
             t.elapsed()
         );
     }
-    while flood.recv().await.is_some() {}
-    assert!(matches!(
+    assert_eq!(
         flood.reader.close_reason(),
-        Some(myxterm_ssh::ChannelCloseReason::Overflow { .. })
-    ));
+        None,
+        "the paused channel was cut"
+    );
+    let buffered = flood.reader.buffered();
+    assert!(
+        buffered <= myxterm_ssh::CHANNEL_WINDOW as usize + 64 * 1024,
+        "{buffered} bytes buffered for a paused reader"
+    );
+    let mut received = 0usize;
+    while let Some(ev) = tokio::time::timeout(Duration::from_secs(30), flood.recv())
+        .await
+        .expect("flood stalled after resuming")
+    {
+        if let ChannelEvent::Data(d) = ev {
+            received += d.len();
+        }
+    }
+    assert_eq!(received, 268435456);
+    assert_eq!(
+        flood.reader.close_reason(),
+        Some(myxterm_ssh::ChannelCloseReason::Closed)
+    );
     let t = std::time::Instant::now();
     conn.disconnect().await;
     assert!(t.elapsed() < Duration::from_secs(3));

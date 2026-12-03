@@ -331,8 +331,8 @@ pub struct Workspace {
     tunnels: Option<Entity<TunnelsView>>,
     /// RDP/VNC launcher (SESS-111), created on first use; owns the tunnels it starts.
     desktops: Option<Entity<crate::remote_desktop::Launcher>>,
-    /// "Open RDP sessions in a tab (experimental)" (PROTO-003), default off; a session can override it.
-    rdp_in_tab: bool,
+    /// "RDP client" in Settings (PROTO-003): the built-in tab (default) or the system app; a session can override it.
+    rdp_client: crate::app_settings::RdpClient,
     rdp_clipboard: bool,
     /// Saved session id of each RDP tab (by view entity).
     rdp_ids: std::collections::HashMap<gpui::EntityId, String>,
@@ -418,6 +418,9 @@ pub struct Workspace {
     highlight: bool,
     /// The Rich highlighting profile (ENV_COLOUR_R1 §4.2), app-wide.
     highlight_rich: bool,
+    /// "Copy on select" and "Paste with the mouse" (TERM-124), app-wide, both off by default.
+    copy_on_select: bool,
+    mouse_paste: crate::app_settings::MousePaste,
     /// Session logging preferences (TERM-014).
     log_settings: crate::app_settings::LogSettings,
     /// The Settings page's log folder and file name fields (created with the page).
@@ -544,12 +547,10 @@ pub(crate) fn assign_credential(
 fn target_of(e: &Entry) -> Result<SshTarget, String> {
     if e.user.is_none()
         && let Some(id) = &e.credential
-        && let Some(user) = crate::credentials_view::open_store()
-            .ok()
-            .and_then(|s| s.details(id).ok())
-            .and_then(|c| c.username)
+        && let Some(user) = crate::vault_io::cached(id).and_then(|c| c.username)
     {
-        // The credential's login name (read from the keychain record, the authoritative copy).
+        // The credential's login name (from the keychain record, the authoritative copy, read off the UI thread
+        // before the session opens: BUG-019).
         let mut e = e.clone();
         e.user = Some(user);
         return target_of(&e);
@@ -642,7 +643,7 @@ impl Workspace {
             pending_quit: false,
             tunnels: None,
             desktops: None,
-            rdp_in_tab: settings.rdp_in_tab,
+            rdp_client: settings.rdp_client,
             rdp_clipboard: {
                 crate::rdp_view::set_clipboard_allowed(settings.rdp_clipboard);
                 settings.rdp_clipboard
@@ -697,6 +698,14 @@ impl Workspace {
             highlight_rich: {
                 crate::terminal_view::set_highlight_rich(settings.highlight_rich);
                 settings.highlight_rich
+            },
+            copy_on_select: {
+                crate::terminal_view::set_copy_on_select(settings.copy_on_select);
+                settings.copy_on_select
+            },
+            mouse_paste: {
+                crate::terminal_view::set_mouse_paste(settings.mouse_paste);
+                settings.mouse_paste
             },
             log_settings: settings.logging.clone(),
             log_inputs: None,
@@ -873,6 +882,66 @@ impl Workspace {
             );
             return;
         }
+        // The credential's keychain record (login name, scope, source) is read off the UI thread first: the keychain
+        // can wait on a dialog for as long as the user takes (BUG-019). The session opens when the read is done.
+        if matches!(entry.kind, Kind::Ssh | Kind::Rdp) {
+            let jumps = self.jump_sessions(entry.jump.as_deref());
+            let unread = crate::vault_io::uncached_for(entry, &jumps);
+            if !unread.is_empty() {
+                self.read_credentials_then_open(entry.clone(), unread, window, cx);
+                return;
+            }
+        }
+        self.open_entry_ready(entry, window, cx);
+    }
+
+    /// Reads the keychain records a session's sign-in plan needs (on the vault thread), then opens it. A slow store
+    /// gets a banner after [`crate::vault_io::STORE_TIMEOUT`]. A failed read is shown and the session opens anyway
+    /// without the stored credential's details (it asks for what it needs, as with no credential).
+    fn read_credentials_then_open(
+        &mut self,
+        entry: Entry,
+        ids: Vec<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let store = crate::credentials_view::store_name();
+        let rx = crate::vault_io::spawn(move || crate::vault_io::read_details_blocking(&ids));
+        cx.spawn_in(window, async move |this, cx| {
+            let timer = cx
+                .background_executor()
+                .timer(crate::vault_io::STORE_TIMEOUT);
+            let result = match crate::vault_io::first_or_late(rx, timer).await {
+                crate::vault_io::Waited::Done(r) => r,
+                crate::vault_io::Waited::Late(rx) => {
+                    let _ = this.update(cx, |ws, cx| {
+                        ws.banner = Some(format!(
+                            "Opening \"{}\": {}",
+                            entry.name,
+                            crate::vault_io::slow_text(store)
+                        ));
+                        cx.notify();
+                    });
+                    rx.await.ok()
+                }
+            };
+            let _ = this.update_in(cx, |ws, window, cx| {
+                ws.banner = match result {
+                    Some(Ok(())) => None,
+                    Some(Err(e)) => {
+                        Some(format!("\"{}\": {e}; signing in without it.", entry.name))
+                    }
+                    None => Some(format!("\"{}\": {}", entry.name, crate::vault_io::LOST)),
+                };
+                ws.open_entry_ready(&entry, window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Opens `entry` once its credential records are read (see [`Self::open_entry`]).
+    fn open_entry_ready(&mut self, entry: &Entry, window: &mut Window, cx: &mut Context<Self>) {
         match entry.kind {
             Kind::Rdp | Kind::Vnc => {
                 self.open_remote_desktop(entry, window, cx);
@@ -1010,7 +1079,7 @@ impl Workspace {
         }
         rdp_opens_in_tab(
             entry.desktop.embed,
-            self.rdp_in_tab,
+            self.rdp_client,
             myxterm_rdp::engine_path().is_some(),
             || {
                 crate::remote_desktop::rdp_client_available(
@@ -1026,9 +1095,10 @@ impl Workspace {
         self.rdp_ids.get(&v.entity_id()).is_some_and(|s| s == id)
     }
 
-    /// RDP/VNC: RDP opens in a tab when [`Self::rdp_in_tab`] says so (PROTO-003, experimental); otherwise, and for
-    /// VNC, the session goes to the system client (SESS-111) with the outcome (or the PROD confirmation request) as
-    /// a banner notice.
+    /// RDP/VNC: RDP opens in a MyXterm tab when [`Self::rdp_in_tab`] says so (PROTO-003; the default wherever the
+    /// RDP engine is installed); otherwise, and for VNC, the session goes to the system client (SESS-111) with the
+    /// outcome (or the PROD confirmation request) as a banner notice. A system client that turns out not to exist
+    /// hands an RDP session back to a tab (`on_no_system_client`).
     fn open_remote_desktop(&mut self, entry: &Entry, window: &mut Window, cx: &mut Context<Self>) {
         let how = self.rdp_in_tab(entry);
         if how != RdpOpen::SystemClient {
@@ -1041,68 +1111,82 @@ impl Workspace {
             // client, which uses the tunnel, opens instead.
             if let Err(m) = crate::rdp_view::tab_supported(entry) {
                 self.info = Some(m);
-                self.open_in_system_client(entry, cx);
+                self.open_in_system_client(entry, false, window, cx);
                 return;
             }
-            if let Err(m) = crate::remote_desktop::target(entry) {
-                self.banner = Some(format!(
-                    "Can't open \"{}\": {m}. Edit the session.",
-                    entry.name
-                ));
-                cx.notify();
-                return;
-            }
-            // Only a session in the sessions file can keep a remembered password (an imported one can't).
-            let saved = self
-                .store
-                .as_ref()
-                .is_some_and(|s| s.get(&entry.id).is_some());
-            let view = cx.new(|cx| crate::rdp_view::RdpView::new(entry, saved, window, cx));
-            let sub = cx.subscribe(
-                &view,
-                |ws, _, ev: &crate::rdp_view::RdpEvent, cx| match ev {
-                    crate::rdp_view::RdpEvent::OpenInSystemClient(e) => {
-                        ws.open_in_system_client(e, cx)
-                    }
-                    crate::rdp_view::RdpEvent::AssignCredential {
-                        session,
-                        credential,
-                        label,
-                    } => {
-                        let result = match ws.store.as_mut() {
-                            Some(store) => {
-                                crate::rdp_view::assign_credential(store, session, credential)
-                            }
-                            None => Err("saved sessions are unavailable".into()),
-                        };
-                        match result {
-                            Ok(()) => {
-                                ws.info = Some(format!(
-                                    "Password remembered as \u{201c}{label}\u{201d} in the {}.",
-                                    crate::credentials_view::store_name()
-                                ))
-                            }
-                            Err(e) => {
-                                ws.banner = Some(format!(
-                                    "The password was saved as \u{201c}{label}\u{201d}, but the session couldn't be updated: {e}. Pick the credential in the session editor."
-                                ))
-                            }
-                        }
-                        cx.notify();
-                    }
-                },
-            );
-            self._subs.push(sub);
-            self.rdp_ids.insert(view.entity_id(), entry.id.clone());
-            self.tabs.push(Tab::Rdp(view));
-            self.activate(self.tabs.len() - 1, window, cx);
+            self.open_rdp_tab(entry, window, cx);
             return;
         }
-        self.open_in_system_client(entry, cx);
+        self.open_in_system_client(entry, true, window, cx);
+    }
+
+    /// Opens `entry` in the built-in RDP tab.
+    fn open_rdp_tab(&mut self, entry: &Entry, window: &mut Window, cx: &mut Context<Self>) {
+        if let Err(m) = crate::remote_desktop::target(entry) {
+            self.banner = Some(format!(
+                "Can't open \"{}\": {m}. Edit the session.",
+                entry.name
+            ));
+            cx.notify();
+            return;
+        }
+        // Only a session in the sessions file can keep a remembered password (an imported one can't).
+        let saved = self
+            .store
+            .as_ref()
+            .is_some_and(|s| s.get(&entry.id).is_some());
+        let view = cx.new(|cx| crate::rdp_view::RdpView::new(entry, saved, window, cx));
+        let sub = cx.subscribe_in(
+            &view,
+            window,
+            |ws, _, ev: &crate::rdp_view::RdpEvent, window, cx| match ev {
+                // Asked for from the tab itself: a missing client is reported, never answered with another tab.
+                crate::rdp_view::RdpEvent::OpenInSystemClient(e) => {
+                    ws.open_in_system_client(e, false, window, cx)
+                }
+                crate::rdp_view::RdpEvent::AssignCredential {
+                    session,
+                    credential,
+                    label,
+                } => {
+                    let result = match ws.store.as_mut() {
+                        Some(store) => {
+                            crate::rdp_view::assign_credential(store, session, credential)
+                        }
+                        None => Err("saved sessions are unavailable".into()),
+                    };
+                    match result {
+                        Ok(()) => {
+                            ws.info = Some(format!(
+                                "Password remembered as \u{201c}{label}\u{201d} in the {}.",
+                                crate::credentials_view::store_name()
+                            ))
+                        }
+                        Err(e) => {
+                            ws.banner = Some(format!(
+                                "The password was saved as \u{201c}{label}\u{201d}, but the session couldn't be updated: {e}. Pick the credential in the session editor."
+                            ))
+                        }
+                    }
+                    cx.notify();
+                }
+            },
+        );
+        self._subs.push(sub);
+        self.rdp_ids.insert(view.entity_id(), entry.id.clone());
+        self.tabs.push(Tab::Rdp(view));
+        self.activate(self.tabs.len() - 1, window, cx);
     }
 
     /// The system client launcher (SESS-111), also the "Open in system client" fallback of an RDP tab.
-    fn open_in_system_client(&mut self, entry: &Entry, cx: &mut Context<Self>) {
+    /// `tab_fallback`: an RDP session no system client can open comes back as a MyXterm tab.
+    fn open_in_system_client(
+        &mut self,
+        entry: &Entry,
+        tab_fallback: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let via = entry
             .desktop
             .tunnel_via
@@ -1123,11 +1207,53 @@ impl Workspace {
                     cx.notify();
                 });
                 self._subs.push(sub);
+                let sub = cx.subscribe_in(
+                    &l,
+                    window,
+                    |ws, _, n: &crate::remote_desktop::NoSystemClient, window, cx| {
+                        ws.on_no_system_client(n, window, cx)
+                    },
+                );
+                self._subs.push(sub);
                 self.desktops = Some(l.clone());
                 l
             }
         };
-        launcher.update(cx, |l, cx| l.open(entry, via.as_ref(), cx));
+        launcher.update(cx, |l, cx| l.open(entry, via.as_ref(), tab_fallback, cx));
+    }
+
+    /// No system RDP client could open a saved session: the built-in tab opens it when the engine is installed
+    /// (issue: "No app on this Mac opens .rdp files" with a working RDP engine in the bundle). Otherwise the
+    /// launcher's message stays, with the reason the built-in tab isn't an option.
+    fn on_no_system_client(
+        &mut self,
+        n: &crate::remote_desktop::NoSystemClient,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let entry = self.entry_by_id(&n.session).cloned();
+        match no_client_fallback(
+            entry.is_some(),
+            myxterm_rdp::engine_path().is_some(),
+            entry.as_ref().map(crate::rdp_view::tab_supported),
+        ) {
+            Ok(()) => {
+                if let Some(e) = entry {
+                    self.info = Some(
+                        "No RDP app is installed on this computer, so the session opens in a MyXterm tab."
+                            .into(),
+                    );
+                    self.open_rdp_tab(&e, window, cx);
+                }
+            }
+            Err(why) => {
+                self.banner = Some(match why {
+                    Some(why) => format!("{} {why}", n.message),
+                    None => n.message.clone(),
+                });
+            }
+        }
+        cx.notify();
     }
 
     /// The command a split or duplicate of a local pane runs: its saved session's shell, else the default shell.
@@ -5704,11 +5830,13 @@ impl Workspace {
             files_auto_open: self.files_auto,
             highlight_output: self.highlight,
             highlight_rich: self.highlight_rich,
+            copy_on_select: self.copy_on_select,
+            mouse_paste: self.mouse_paste,
             recent: self.recent.clone(),
             logging: self.log_settings.clone(),
             collapsed_folders: self.tree.collapsed_for_settings(),
             lock_arrangement: self.tree.locked,
-            rdp_in_tab: self.rdp_in_tab,
+            rdp_client: self.rdp_client,
             rdp_clipboard: self.rdp_clipboard,
             restore_last_session: self.restore_last,
             connect_restored: self.connect_restored,
@@ -7155,20 +7283,46 @@ enum RdpOpen {
     TabNoSystemClient,
 }
 
-/// The session's own "Open in" choice wins; else the Settings switch; else a tab when the RDP helper is installed
-/// and no system client is (`system_client` is probed only then).
+/// The session's own "Open in" choice wins; else Settings > RDP client: the built-in tab when the RDP engine is
+/// installed (the system client when it isn't), or the system client when one is installed (a tab when none is and
+/// the engine is; `system_client` is probed only then).
 fn rdp_opens_in_tab(
     session: Option<bool>,
-    setting: bool,
+    setting: crate::app_settings::RdpClient,
     helper: bool,
     system_client: impl FnOnce() -> bool,
 ) -> RdpOpen {
-    match session {
-        Some(true) => RdpOpen::Tab,
-        Some(false) => RdpOpen::SystemClient,
-        None if setting => RdpOpen::Tab,
-        None if helper && !system_client() => RdpOpen::TabNoSystemClient,
-        None => RdpOpen::SystemClient,
+    use crate::app_settings::RdpClient;
+    match (session, setting) {
+        (Some(true), _) => RdpOpen::Tab,
+        (Some(false), _) => RdpOpen::SystemClient,
+        (None, RdpClient::Builtin) if helper => RdpOpen::Tab,
+        (None, RdpClient::Builtin) => RdpOpen::SystemClient,
+        (None, RdpClient::System) if helper && !system_client() => RdpOpen::TabNoSystemClient,
+        (None, RdpClient::System) => RdpOpen::SystemClient,
+    }
+}
+
+/// Whether a session no system RDP client could open goes to the built-in tab. `Err` carries the sentence to add to
+/// the launcher's error (None: nothing to add).
+fn no_client_fallback(
+    session_exists: bool,
+    helper: bool,
+    tab_supported: Option<Result<(), String>>,
+) -> Result<(), Option<String>> {
+    if !session_exists {
+        return Err(None);
+    }
+    if !helper {
+        return Err(Some(format!(
+            "MyXterm's own RDP engine ({}) isn't installed next to the app either.",
+            myxterm_rdp::ENGINE_NAME
+        )));
+    }
+    match tab_supported {
+        Some(Ok(())) => Ok(()),
+        Some(Err(m)) => Err(Some(m)),
+        None => Err(None),
     }
 }
 
@@ -7190,32 +7344,55 @@ mod tests {
 
     #[test]
     fn rdp_open_rule() {
+        use crate::app_settings::RdpClient::{Builtin, System};
         let never = || -> bool { panic!("system client probed") };
         // The session's own choice wins, whatever is installed.
         assert_eq!(
-            rdp_opens_in_tab(Some(true), false, false, never),
+            rdp_opens_in_tab(Some(true), System, false, never),
             RdpOpen::Tab
         );
         assert_eq!(
-            rdp_opens_in_tab(Some(false), true, true, never),
+            rdp_opens_in_tab(Some(false), Builtin, true, never),
             RdpOpen::SystemClient
         );
-        // The Settings switch.
-        assert_eq!(rdp_opens_in_tab(None, true, false, never), RdpOpen::Tab);
-        // Switch off: a system client if there is one ...
+        // Settings > RDP client > Built-in (the default): a tab wherever the engine is installed, whatever system
+        // client exists (never probed) ...
+        assert_eq!(rdp_opens_in_tab(None, Builtin, true, never), RdpOpen::Tab);
+        // ... and the system client where it isn't.
         assert_eq!(
-            rdp_opens_in_tab(None, false, true, || true),
+            rdp_opens_in_tab(None, Builtin, false, never),
             RdpOpen::SystemClient
         );
-        // ... else a tab, but only with the helper installed (else the launcher's "install Remmina" message).
+        // System app: the system client if there is one ...
         assert_eq!(
-            rdp_opens_in_tab(None, false, true, || false),
+            rdp_opens_in_tab(None, System, true, || true),
+            RdpOpen::SystemClient
+        );
+        // ... else a tab, but only with the engine installed (else the launcher's "install ..." message).
+        assert_eq!(
+            rdp_opens_in_tab(None, System, true, || false),
             RdpOpen::TabNoSystemClient
         );
         assert_eq!(
-            rdp_opens_in_tab(None, false, false, never),
+            rdp_opens_in_tab(None, System, false, never),
             RdpOpen::SystemClient
         );
+    }
+
+    /// Discussion #89: "No app on this Mac opens .rdp files" is only the final answer when the built-in engine
+    /// can't open the session either, and then the message says why.
+    #[test]
+    fn a_missing_system_rdp_client_falls_back_to_the_tab() {
+        assert_eq!(no_client_fallback(true, true, Some(Ok(()))), Ok(()));
+        let no_engine = no_client_fallback(true, false, Some(Ok(()))).unwrap_err();
+        assert!(no_engine.is_some_and(|m| m.contains(myxterm_rdp::ENGINE_NAME)));
+        // A tunnelled session can't use the tab yet: its reason is shown.
+        assert_eq!(
+            no_client_fallback(true, true, Some(Err("tunnel".into()))),
+            Err(Some("tunnel".into()))
+        );
+        // The session was deleted meanwhile.
+        assert_eq!(no_client_fallback(false, true, None), Err(None));
     }
 
     use super::*;
