@@ -114,7 +114,7 @@
         <li>Tarjeta de clave de host con la huella digital; una clave de host cambiada, revocada o ilegible detiene la conexión sin excepciones, solo con Disconnect, y no se envía nada.</li>
         <li>Las preguntas de inicio de sesión (contraseña, frase de contraseña, keyboard-interactive) aparecen como tarjetas dentro del panel; una tarjeta en una pestaña en segundo plano espera y nunca toma el foco.</li>
         <li>Los campos secretos usan un búfer fijo que se pone a cero, sin copias y sin acceso del método de entrada; las contraseñas guardadas se envían como mucho una vez por conexión, y solo al prompt del propio host de destino.</li>
-        <li>Protección de pegado para varias líneas y caracteres ocultos, siempre activa en PROD.</li>
+        <li>Protección de pegado: un pegado de varias líneas o con caracteres ocultos espera a Enter; en PROD también cualquier pegado con un salto de línea, incluso un solo comando que termina en uno (corregido después de RC1, <a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>). Una sola línea sin salto de línea se pega al instante.</li>
         <li>Cerrar pestañas con sesiones activas pide confirmación antes; en PROD, Enter nunca confirma. Las confirmaciones de copiar, mover, eliminar, sobrescribir y chmod en remoto indican host y ruta y en PROD necesitan una segunda pulsación.</li>
         <li>Al seleccionar un host de producción se muestra <q>Connect to PROD</q> en rojo; un solo clic solo selecciona el host, y para conectar hace falta doble clic o Enter.</li>
         <li>La entrada múltiple excluye por defecto los paneles PROD.</li>

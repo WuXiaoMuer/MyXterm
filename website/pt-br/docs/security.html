@@ -114,7 +114,7 @@
         <li>Cartão da chave de host com a impressão digital; uma chave de host alterada, revogada ou ilegível bloqueia a conexão com apenas Disconnect, e nada é enviado.</li>
         <li>As perguntas de login (senha, passphrase, keyboard-interactive) aparecem como cartões dentro do painel; um cartão em uma aba em segundo plano espera e nunca toma o foco.</li>
         <li>Os campos secretos usam um buffer fixo que é zerado, sem cópia e sem acesso do método de entrada; senhas armazenadas são enviadas no máximo uma vez por conexão, somente ao prompt do próprio host de destino.</li>
-        <li>Proteção de colagem para várias linhas e caracteres ocultos, sempre ativa para PROD.</li>
+        <li>Proteção de colagem: uma colagem de várias linhas ou com caracteres ocultos espera o Enter; em PROD, também qualquer colagem com quebra de linha, mesmo um único comando que termina com uma (corrigido depois do RC1, <a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>). Uma única linha sem quebra de linha é colada na hora.</li>
         <li>Fechar abas com sessões ativas pede confirmação antes; em PROD, Enter nunca confirma. As confirmações de copiar, mover, excluir, sobrescrever e chmod remotos nomeiam host e caminho e exigem um segundo clique em PROD.</li>
         <li>Selecionar um host de produção mostra <q>Connect to PROD</q> em vermelho; um clique simples só seleciona um host, e conectar exige clique duplo ou Enter.</li>
         <li>O Multi-input exclui painéis PROD por padrão.</li>

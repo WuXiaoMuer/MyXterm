@@ -137,8 +137,8 @@ cargo run --release -p myxterm-desktop</code></pre>
 
       <h2 id="verify">Antes de confiar en una compilación</h2>
       <ul data-i18n="fact">
-        <li>Una compilación hecha por uno mismo a partir de un commit revisado es, hoy por hoy, la única cuyo origen se puede verificar.</li>
-        <li>Los metadatos de actualización de las versiones se firmarán con una clave de versión ed25519 cuando existan versiones (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">diseño del sistema de actualizaciones</a>). Todavía no se usa ninguna clave de firma.</li>
+        <li>Cada archivo que figura en <code>SHA256SUMS</code> tiene una atestación de procedencia de compilación de GitHub: <code>gh attestation verify &lt;file&gt; --repo adramelech/MyXterm</code> muestra la ejecución del workflow que lo compiló. Solo una compilación propia, hecha a partir de un commit revisado, se puede verificar por completo.</li>
+        <li>Los metadatos de actualización de una versión (<code>latest.json</code>) están firmados con la clave de publicación ed25519 del propietario (<code>latest.json.minisig</code>), y la aplicación solo confía en metadatos firmados (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">diseño del sistema de actualizaciones</a>). La firma demuestra quién publicó los hashes, no que un programa sea inofensivo.</li>
         <li>¿Algún problema? Véase <a href="/es/docs/security#report">cómo informar de una vulnerabilidad</a>; los problemas de seguridad no deben publicarse en una incidencia pública.</li>
       </ul>
       <script src="/assets/releases.js" defer></script>

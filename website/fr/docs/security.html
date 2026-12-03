@@ -114,7 +114,7 @@
         <li>Fiche de clé d’hôte avec l’empreinte&nbsp;; une clé d’hôte modifiée, révoquée ou illisible bloque net la connexion, avec Disconnect pour seule option, et rien n’est envoyé.</li>
         <li>Les questions de connexion (mot de passe, phrase secrète, keyboard-interactive) apparaissent sous forme de fiches dans le volet&nbsp;; une fiche dans un onglet en arrière-plan attend et ne prend jamais le focus.</li>
         <li>Les champs secrets utilisent un tampon fixe, remis à zéro, sans copie ni accès par la méthode de saisie&nbsp;; les mots de passe enregistrés sont envoyés au plus une fois par connexion, et seulement à l’invite de l’hôte cible lui-même.</li>
-        <li>Protection du collage pour les contenus multilignes et les caractères cachés, toujours active pour PROD.</li>
+        <li>Protection du collage&nbsp;: un collage de plusieurs lignes ou contenant des caractères cachés attend Entrée&nbsp;; sur PROD, c’est aussi le cas de tout collage contenant un saut de ligne, même une seule commande qui se termine par un saut de ligne (corrigé après RC1, <a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>). Une seule ligne sans saut de ligne est collée immédiatement.</li>
         <li>Fermer des onglets avec des sessions actives demande d’abord confirmation&nbsp;; sur PROD, Entrée ne confirme jamais. Les confirmations de copie, déplacement, suppression, écrasement et chmod à distance nomment l’hôte et le chemin et demandent un second appui sur PROD.</li>
         <li>Sélectionner un hôte de production affiche <q>Connect to PROD</q> en rouge&nbsp;; un simple clic ne fait que sélectionner un hôte, la connexion demande un double-clic ou Entrée.</li>
         <li>La saisie multiple exclut par défaut les volets PROD.</li>

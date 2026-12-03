@@ -78,7 +78,8 @@ Each item works on macOS today. Most are partial against their full spec
 - GPU-rendered terminal, local shells (zsh, bash, fish, PowerShell, WSL detection), tabs and split panes.
 - A tab menu (rename, duplicate, disconnect but keep the tab, close other tabs, copy the SSH command); tabs reorder by
   drag or by keys.
-- Scrollback search, a paste guard (always on for PROD), working-directory tracking, per-pane font zoom.
+- Scrollback search, a paste guard (asks before multi-line pastes; on PROD before any paste with a line break),
+  working-directory tracking, per-pane font zoom.
 - Links that programs print (OSC 8) show their real address before anything opens; command marks (OSC 133) jump
   between prompts.
 - Session logging with per-session settings, Save output to a text or HTML file, output highlighting.
@@ -115,8 +116,8 @@ Each item works on macOS today. Most are partial against their full spec
 - SSH tunnels (local / remote / SOCKS) with conflict detection. Listeners bind to loopback by default.
 - Serial consoles, Telnet (marked unencrypted), mosh.
 - Run command on hosts: one command on many SSH hosts with a preview, a canary host first and PROD last.
-- RDP and VNC open in the system client, with no password on the command line. RDP in a MyXterm tab is experimental
-  and off by default.
+- RDP sessions open in a built-in MyXterm tab by default, and the system's RDP app stays an option; VNC opens in the
+  system client. A system client never gets a password on its command line.
 - Network toolbox: ping, traceroute, DNS lookup, TCP port check, Wake-on-LAN.
 - FTP/FTPS: the protocol core and transfer engine are in (explicit TLS only, no downgrade, injection-safe); the app
   integration is next.

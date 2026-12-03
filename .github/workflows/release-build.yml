@@ -2,8 +2,8 @@
 #   Linux:   myxterm-linux-x86_64-<tag>.tar.gz, myxterm_<ver>_amd64.deb, myxterm-<ver>-1.x86_64.rpm, MyXterm-<ver>-x86_64.AppImage
 #   macOS:   myxterm-macos-arm64-<tag>.zip, myxterm-macos-arm64-<tag>.dmg
 #   Windows: myxterm-windows-x86_64-<tag>.zip, myxterm-windows-x86_64-<tag>.msi
-#            (+ myxterm-windows-x86_64-<tag>-store.msix for Microsoft Store upload: a workflow artifact only, never in
-#            SHA256SUMS, latest.json or the release; job `msix`, ADR-0012)
+#            (+ myxterm-windows-x86_64-<tag>-store.msix for Microsoft Store upload: never in SHA256SUMS or latest.json;
+#            attached, with its own build provenance, only to the draft release of a v* tag; job `msix`, ADR-0012)
 # plus one SHA256SUMS over all of them. The names are what website/assets/releases.js matches (website/README.md).
 # <tag> = the ref name with "/" replaced by "-"; <ver> = a v* tag without the "v", or 0.0.0-dev+<commit> on any other run.
 # Portable mode (APP-101): the Windows .zip and the Linux .tar.gz carry packaging/portable/MyXterm.portable, so they keep
@@ -866,7 +866,8 @@ jobs:
   # Packs the exact myxterm.exe and myxterm-rdp-engine.exe of the Windows zip above (no second build) into an UNSIGNED
   # .msix for Store upload (the Store signs it), then installs a test-signed COPY on this runner and checks it
   # (scripts/release/msix-test.ps1). The test certificate is made in the job and never leaves it; the signed copy is
-  # never uploaded. The .msix is a workflow artifact only: SHA256SUMS, latest.json and the draft release leave it out.
+  # never uploaded. SHA256SUMS and latest.json leave the .msix out; job draft-release attests it and attaches it to the
+  # draft release of a v* tag.
   msix:
     name: windows-msix
     needs: build
@@ -1096,12 +1097,14 @@ jobs:
   # Drafts are visible only to the repo's writers until the owner reviews and publishes them.
   draft-release:
     name: Draft GitHub Release
-    needs: checksums
+    needs: [checksums, msix]   # msix: the Store package below must exist before it is attested and attached
     if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
+      id-token: write      # Sigstore certificate for the Store package's build provenance
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1109,6 +1112,11 @@ jobs:
           path: dist
           merge-multiple: true
           skip-decompress: true
+      # Job checksums attests every file in SHA256SUMS; the Store package is not one of them but is attached to the
+      # release too, so it gets its own provenance (RC1/RC2: `gh attestation verify` on it answered 404).
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*-store.msix
       - name: Create draft pre-release
         env:
           GH_TOKEN: ${{ github.token }}
