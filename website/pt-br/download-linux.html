@@ -144,7 +144,7 @@ cd myxterm-linux-x86_64-&lt;tag&gt;
 
       <h2 id="first-run">Primeira execução</h2>
       <div data-i18n="fact" class="callout" role="note">
-        <p><strong>Somente para builds de prévia.</strong> O Linux não tem a etapa do Gatekeeper ou do SmartScreen, mas os pacotes não são assinados (ainda sem assinatura GPG), então verifique o SHA-256 antes de instalar. <strong>Builds assinados estão a caminho.</strong> Não use builds de prévia com hosts de produção.</p>
+        <p><strong>Release candidate e builds de prévia.</strong> O Linux não tem a etapa do Gatekeeper ou do SmartScreen, mas os pacotes não são assinados (ainda sem assinatura GPG), então verifique o SHA-256 antes de instalar. <strong>Builds assinados estão a caminho.</strong> Não use builds de prévia com hosts de produção.</p>
       </div>
       <p data-i18n="fact">Inicie o <strong>MyXterm</strong> pelo menu de aplicativos (depois do .deb ou do .rpm) ou execute <code>myxterm</code>. Ele abre na página Hosts. Para explorar sem mexer nos seus próprios dados: <code>MYXTERM_DEMO=1 myxterm</code> (hosts sintéticos, nada é salvo). Para consoles seriais, adicione o seu usuário ao grupo <code>dialout</code> (<code>uucp</code> no Arch) e faça login de novo.</p>
 
@@ -176,7 +176,7 @@ cargo run --release -p myxterm-desktop</code></pre>
       <ul data-i18n="fact">
         <li><strong>Atalhos:</strong> <kbd>Ctrl</kbd>+letra sozinho pertence ao shell, então os atalhos do aplicativo usam <kbd>Ctrl+Shift</kbd>, como no GNOME Terminal: <kbd>Ctrl+Shift+T</kbd> nova aba, <kbd>Ctrl+Shift+W</kbd> fechar aba, <kbd>Ctrl+Shift+K</kbd> paleta de comandos, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> copiar e colar (também <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd> trocar de aba.</li>
         <li><strong>SSH:</strong> novas sessões SSH usam o OpenSSH do seu sistema por padrão, então o <code>~/.ssh/config</code>, o seu agente e as chaves funcionam como em um terminal. O motor SSH integrado está disponível por sessão.</li>
-        <li><strong>RDP e VNC:</strong> as sessões RDP abrem no Remmina, ou no FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) quando o Remmina não está instalado; as sessões VNC abrem no <code>vncviewer</code> ou no Remmina. O MyXterm nunca passa uma senha para eles; o cliente pede. RDP dentro de uma aba do MyXterm é experimental e vem desativado, e por enquanto só o .tar.gz traz o auxiliar de que ele precisa.</li>
+        <li><strong>RDP e VNC:</strong> as sessões RDP abrem por padrão em uma aba do MyXterm; todo pacote traz o programa auxiliar necessário. Se você escolher o app do sistema (Settings, Remote desktop, ou <strong>Open in</strong> na sessão), elas abrem no Remmina, ou no FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) quando o Remmina não está instalado. As sessões VNC abrem no <code>vncviewer</code> ou no Remmina. O MyXterm nunca passa uma senha para um cliente do sistema; o cliente pede.</li>
         <li><strong>Segredos:</strong> o Secret Service (veja <a href="#data">Dados e configurações</a>).</li>
         <li><strong>Identidade da janela:</strong> o app id <code>org.myxterm.MyXterm</code> é o app_id do Wayland e o WM_CLASS do X11, para regras de janela.</li>
       </ul>

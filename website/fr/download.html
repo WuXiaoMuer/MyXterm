@@ -137,8 +137,8 @@ cargo run --release -p myxterm-desktop</code></pre>
 
       <h2 id="verify">Avant de faire confiance à un build</h2>
       <ul data-i18n="fact">
-        <li>Un build que vous compilez vous-même à partir d’un commit que vous avez vérifié est aujourd’hui le seul build dont vous pouvez vérifier l’origine.</li>
-        <li>Les métadonnées de mise à jour des versions seront signées avec une clé de publication ed25519 dès que des versions existeront (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">conception du système de mise à jour</a>). Aucune clé de signature n’est encore utilisée.</li>
+        <li>Chaque fichier listé dans <code>SHA256SUMS</code> possède une attestation de provenance de build GitHub&nbsp;: <code>gh attestation verify &lt;file&gt; --repo adramelech/MyXterm</code> indique l’exécution du workflow qui l’a construit. Seul un build que vous compilez vous-même à partir d’un commit vérifié se vérifie entièrement.</li>
+        <li>Les métadonnées de mise à jour d’une version (<code>latest.json</code>) sont signées avec la clé de publication ed25519 du propriétaire (<code>latest.json.minisig</code>), et l’application ne fait confiance qu’à des métadonnées signées (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">conception du système de mise à jour</a>). La signature prouve qui a publié les empreintes, pas qu’un programme est inoffensif.</li>
         <li>Vous avez trouvé un problème&nbsp;? Consultez <a href="/fr/docs/security#report">comment signaler une vulnérabilité</a>&nbsp;; merci de ne pas ouvrir de ticket public pour un problème de sécurité.</li>
       </ul>
       <script src="/assets/releases.js" defer></script>

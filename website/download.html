@@ -133,8 +133,8 @@ cargo run --release -p myxterm-desktop</code></pre>
 
       <h2 id="verify">Before you trust a build</h2>
       <ul data-i18n="fact">
-        <li>A build you compile yourself from a commit you checked is the only build whose origin you can verify today.</li>
-        <li>Release update metadata will be signed with an ed25519 release key once releases exist (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">update system design</a>). No signing key is in use yet.</li>
+        <li>Every file that <code>SHA256SUMS</code> lists has a GitHub build-provenance attestation: <code>gh attestation verify &lt;file&gt; --repo adramelech/MyXterm</code> shows the workflow run that built it. A build you compile yourself from a commit you checked is the one you can verify completely.</li>
+        <li>The update metadata of a release (<code>latest.json</code>) is signed with the owner's ed25519 release key (<code>latest.json.minisig</code>), and the app trusts only signed metadata (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">update system design</a>). The signature proves who published the hashes, not that a program is harmless.</li>
         <li>Found a problem? See <a href="/docs/security#report">how to report a vulnerability</a>; please don't open a public issue for security problems.</li>
       </ul>
       <script src="/assets/releases.js" defer></script>

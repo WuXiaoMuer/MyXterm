@@ -109,8 +109,8 @@
         <li><strong>Segredos no chaveiro do sistema</strong> em vez de um contêiner gerenciado pelo app: Keychain do macOS, Gerenciador de Credenciais do Windows ou Secret Service do Linux.</li>
         <li><strong>Um gerenciador de conexões para inventários grandes.</strong> Uma árvore de sessões com pastas, tags de ambiente e favoritos, pensada para mais de 10.000 sessões salvas, com importação do MobaXterm, PuTTY, SecureCRT e <code>~/.ssh/config</code>.</li>
         <li><strong>SFTP vinculado à conexão.</strong> O painel Files reutiliza a própria conexão da aba SSH e não tem como ir parar em outro host; as transferências são verificadas com SHA-256.</li>
-        <li><strong>Marcação de produção.</strong> Uma faixa de identidade que não pode ser ocultada, PROD por escrito, uma proteção de colagem sempre ligada para PROD e bloqueio da conexão quando a chave de host muda.</li>
-        <li><strong>Área de trabalho remota na mesma árvore.</strong> As sessões RDP e VNC abrem o cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>.</li>
+        <li><strong>Marcação de produção.</strong> Uma faixa de identidade que não pode ser ocultada, PROD por escrito, uma proteção de colagem que, em PROD, pergunta antes de qualquer colagem com quebra de linha e bloqueio da conexão quando a chave de host muda.</li>
+        <li><strong>Área de trabalho remota na mesma árvore.</strong> As sessões RDP abrem em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; as sessões VNC abrem o cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>.</li>
       </ul>
 
       <h2 id="behind">Onde o MyXterm está atrás hoje</h2>

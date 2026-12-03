@@ -102,7 +102,7 @@
           <li><strong>Etiquetas de entorno</strong> (PROD, staging, lab) escritas con palabras en las tarjetas de host y en la franja de identidad, para que producción nunca sea solo un color.</li>
           <li><strong>Importación</strong> desde MobaXterm, PuTTY, SecureCRT y <code>~/.ssh/config</code>, con carpetas; las contraseñas guardadas nunca se leen.</li>
           <li><strong>Credenciales en el llavero del sistema operativo</strong> (Llavero de macOS, Administrador de credenciales de Windows, Secret Service), con nombre propio y reutilizables por muchas sesiones.</li>
-          <li><strong>Más que SSH:</strong> SFTP, Telnet, puerto serie, mosh, túneles y sesiones RDP/VNC que se abren en el cliente del sistema.</li>
+          <li><strong>Más que SSH:</strong> SFTP, Telnet, puerto serie, mosh, túneles, sesiones RDP en una pestaña integrada y sesiones VNC que se abren en el cliente del sistema.</li>
         </ul>
         <p>¿Migración desde otra herramienta? <a href="/es/mobaxterm-alternative">Alternativa a MobaXterm: la comparativa</a> · <a href="/es/termius-securecrt-alternative">Termius, SecureCRT y Royal TS comparados</a></p>
       </section>
@@ -117,7 +117,7 @@
             <ul>
               <li>Terminal renderizado por GPU, shells locales (zsh, bash, fish, PowerShell, detección de WSL), pestañas y paneles divididos</li>
               <li>Menú de pestaña (renombrar, duplicar, desconectar, cerrar las demás); arrastrar las pestañas para reordenarlas</li>
-              <li>Búsqueda en el historial de desplazamiento, protección de pegado (siempre activa en PROD), seguimiento del directorio de trabajo, zoom de fuente por panel</li>
+              <li>Búsqueda en el historial de desplazamiento, protección de pegado (pregunta antes de pegar varias líneas; en PROD, antes de cualquier pegado con un salto de línea), seguimiento del directorio de trabajo, zoom de fuente por panel</li>
               <li>Enlaces en el terminal que muestran su dirección real; marcas de comandos para saltar entre prompts</li>
               <li>Registro de sesión con ajustes por sesión, Save output to file, resaltado de la salida</li>
             </ul>
@@ -157,7 +157,7 @@
               <li>Túneles SSH (local, remoto, SOCKS), en loopback por defecto</li>
               <li>Consolas serie, Telnet (marcado como no cifrado), mosh</li>
               <li>Ejecutar un comando en muchos hosts: vista previa, primero un host canario, PROD al final</li>
-              <li>RDP y VNC en el cliente del sistema, sin contraseña en la línea de comandos; RDP en una pestaña es experimental y está desactivado por defecto</li>
+              <li>RDP en una pestaña integrada por defecto, con la aplicación RDP del sistema como opción; VNC en el cliente del sistema; ninguna contraseña en una línea de comandos</li>
               <li>Caja de herramientas de red: ping, traceroute, DNS, comprobación de puertos TCP, Wake-on-LAN</li>
             </ul>
           </div>

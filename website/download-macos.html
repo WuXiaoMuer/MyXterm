@@ -166,7 +166,7 @@ cargo run --release -p myxterm-desktop</code></pre>
         <li><strong>Shortcuts:</strong> <kbd>⌘</kbd> like other Mac apps: <kbd>⌘T</kbd> new tab, <kbd>⌘W</kbd> close tab, <kbd>⌘K</kbd> command palette, <kbd>⌘C</kbd> / <kbd>⌘V</kbd> copy and paste, <kbd>⌘D</kbd> split, <kbd>⌘1</kbd>&hellip;<kbd>⌘9</kbd> switch tabs. <kbd>Ctrl</kbd> keys go to the shell. There is a native menu bar.</li>
         <li><strong>SSH:</strong> new SSH sessions use your system OpenSSH by default, so your <code>~/.ssh/config</code>, agent and keys work as they do in Terminal. The built-in SSH engine is available per session.</li>
         <li><strong>mosh</strong> from Homebrew or MacPorts is found even when the app starts from Finder with a minimal <code>PATH</code>.</li>
-        <li><strong>RDP and VNC:</strong> RDP sessions open in Microsoft's Windows App (or the older Microsoft Remote Desktop), or in Homebrew's FreeRDP when neither is installed; VNC sessions open in Screen Sharing or your default VNC app. MyXterm never passes a password to them; the client asks. RDP inside a MyXterm tab is experimental and off by default (Settings, Remote desktop).</li>
+        <li><strong>RDP and VNC:</strong> RDP sessions open in a MyXterm tab by default, so no other app is needed. If you choose the system app (Settings, Remote desktop, or the session's <strong>Open in</strong>), they open in Microsoft's Windows App (or the older Microsoft Remote Desktop), or in Homebrew's FreeRDP when neither is installed. VNC sessions open in Screen Sharing or your default VNC app. MyXterm never passes a password to a system client; the client asks.</li>
         <li><strong>Secrets:</strong> the macOS Keychain (see <a href="#data">Data and settings</a>).</li>
       </ul>
 
