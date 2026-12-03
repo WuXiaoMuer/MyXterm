@@ -74,7 +74,9 @@ const SHEET_PAD: f32 = 40.0;
 /// The type row with every name shown: seven equal tiles wide enough for the longest name ("Telnet": 6 + icon 14 + 6
 /// + ~44 + 6 px), 2 px apart, in a 2 px frame.
 const TYPE_ROW_NAMED_W: f32 = 7.0 * 76.0 + 6.0 * 2.0 + 4.0;
-/// The type row with only the selected type named: six icon tiles (6 + 14 + 6 px) and the named one.
+/// The type row with only the selected type named: six icon tiles (6 + 14 + 6 px) and the named one (checked by the
+/// tests against the smallest window).
+#[cfg(test)]
 const TYPE_ROW_COMPACT_W: f32 = 6.0 * 26.0 + 76.0 + 6.0 * 2.0 + 4.0;
 /// Cancel, Save and Save & connect with their gaps: they never shrink.
 const FOOTER_BUTTONS_W: f32 = 300.0;
