@@ -430,7 +430,8 @@ impl SessionEditor {
         };
         let e = &base;
         let host = field("server.example or 192.0.2.10", &e.host, true, 253, cx);
-        let user = field("login (optional)", opt(&e.user), true, 64, cx);
+        // Bytes, not characters: an RDP name may be 256 characters of any script (SSH still checks its own 64).
+        let user = field("login (optional)", opt(&e.user), true, 1024, cx);
         let port = field("22", &num(e.port), true, 5, cx);
         let key = field(
             "agent keys by default, or ~/.ssh/id_ed25519",
