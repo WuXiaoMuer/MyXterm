@@ -745,6 +745,7 @@ SITEMAP_PAGES = [
     ("articles/what-is-a-connection-manager", "articles/what-is-a-connection-manager.html"),
     ("articles/terminals-and-ssh-clients-2026", "articles/terminals-and-ssh-clients-2026.html"),
     ("articles/free-ssh-connection-manager", "articles/free-ssh-connection-manager.html"),
+    ("articles/is-myxterm-safe-to-install", "articles/is-myxterm-safe-to-install.html"),
 ]
 
 

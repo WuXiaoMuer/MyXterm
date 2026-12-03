@@ -5,9 +5,42 @@
   <id>tag:myxterm.org,2026:devlog</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/news"/>
-  <updated>2026-12-02T20:40:03Z</updated>
+  <updated>2026-12-03T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>MyXterm for Mac is now signed and notarized by Apple; Microsoft Store comes with RC1</title>
+    <id>tag:myxterm.org,2026-12-03:news/mac-signed-and-notarized</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news/mac-signed-and-notarized"/>
+    <published>2026-12-03T00:00:00Z</published>
+    <updated>2026-12-03T00:00:00Z</updated>
+    <summary>Mac builds are now signed with a Developer ID and notarized by Apple, so macOS opens them without warnings. The Microsoft Store and Homebrew come with RC1.</summary>
+    <content type="html">&lt;p&gt;Until today, every MyXterm download for Mac was unsigned, and macOS said so: &quot;unidentified developer&quot;, or even &quot;damaged&quot;. That changes now. Everything below is the state on 3 December 2026.&lt;/p&gt;
+&lt;h2 id=&quot;what-s-new&quot;&gt;What&#x27;s new&lt;/h2&gt;
+&lt;h3 id=&quot;signed-and-notarized-on-macos&quot;&gt;Signed and notarized on macOS&lt;/h3&gt;
+&lt;p&gt;Mac builds from the main branch are now signed with the project&#x27;s Apple Developer ID, &lt;strong&gt;Developer ID Application: Pavel Stegnii&lt;/strong&gt;, and notarized by Apple (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/98&quot;&gt;#98&lt;/a&gt;). We checked the first one, build 0bbbf8d, in the build log: &lt;code&gt;spctl&lt;/code&gt; reports &lt;code&gt;source=Notarized Developer ID&lt;/code&gt; for both the app and the .dmg, and the notarization ticket is stapled to both. Stapled means the Mac can check the ticket without asking Apple first.&lt;/p&gt;
+&lt;p&gt;For you, it means a double-click opens MyXterm. The first time, macOS asks once whether to open an app downloaded from the internet, as it does for any app from outside the App Store. No trip to &lt;strong&gt;Privacy &amp;amp; Security&lt;/strong&gt; for &lt;strong&gt;Open Anyway&lt;/strong&gt;, no &lt;code&gt;xattr&lt;/code&gt; command. Our article &lt;a href=&quot;https://myxterm.org/articles/is-myxterm-safe-to-install&quot;&gt;Is MyXterm safe to install?&lt;/a&gt; shows how to check the signature yourself in Terminal.&lt;/p&gt;
+&lt;p&gt;The new &lt;strong&gt;Trail&lt;/strong&gt; icon is in the app as well: Dock and Finder now show it (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/96&quot;&gt;#96&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/108&quot;&gt;#108&lt;/a&gt;). The About window still shows the old tile; that fix is in review.&lt;/p&gt;
+&lt;h3 id=&quot;homebrew-with-rc1&quot;&gt;Homebrew, with RC1&lt;/h3&gt;
+&lt;p&gt;A Homebrew tap is ready. Once v0.1.0-rc.1 is published, this command will install release candidates:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;brew install --cask adramelech/tap/myxterm@rc&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;It does not work yet: the tap gets its first cask with RC1.&lt;/p&gt;
+&lt;h3 id=&quot;microsoft-store-with-rc1&quot;&gt;Microsoft Store, with RC1&lt;/h3&gt;
+&lt;p&gt;The developer account and the Store name are set up. The job that submits each release to the Store from the release pipeline is in review. The first version goes to Microsoft together with RC1. Microsoft&#x27;s review usually takes one to three business days. After approval, the Store page will be apps.microsoft.com/detail/9P17PJMVCL8P. It is not live yet, and MyXterm is not in the Store today.&lt;/p&gt;
+&lt;p&gt;Why the Store matters: Microsoft signs what it delivers, so a Store install shows no SmartScreen warning. The .msi and .zip files on GitHub are still unsigned for now, so Windows may warn about those.&lt;/p&gt;
+&lt;h2 id=&quot;fixed&quot;&gt;Fixed&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;The &quot;damaged&quot; and &quot;unidentified developer&quot; messages on macOS, for builds from 0bbbf8d on.&lt;/li&gt;
+&lt;li&gt;The blank Dock icon on the newest macOS (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/88&quot;&gt;#88&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;not-tested-yet&quot;&gt;Not tested yet&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Signing was checked in the build log, not yet by downloading a preview on a fresh Mac and opening it.&lt;/li&gt;
+&lt;li&gt;Mac builds are for Apple silicon only. There is no Intel build yet.&lt;/li&gt;
+&lt;li&gt;The Homebrew command and the Store listing can only be tested once RC1 exists.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Every download still comes with a &lt;code&gt;SHA256SUMS&lt;/code&gt; file, and MyXterm stays free, with no account and no telemetry. Questions or a warning you still see? Tell us in &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>First users are trying MyXterm. Here is what they asked for</title>
     <id>tag:myxterm.org,2026-12-02:news/first-user-feedback-and-plans</id>
