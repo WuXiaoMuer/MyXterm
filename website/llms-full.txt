@@ -1613,13 +1613,15 @@ MyXterm is free (Apache-2.0) for Windows, Mac and Linux and is pre-alpha: there 
 
 ### Before you run it
 
-**No signed release. Unsigned preview builds for some platforms, or build from source.** MyXterm is pre-alpha. A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest preview build instead, labelled “Download unsigned preview”. Builds are **unsigned** (no Windows Authenticode, no Apple notarization), so Windows SmartScreen and macOS Gatekeeper may warn before the app opens. Do not use preview builds against production hosts.
+**No signed release. Unsigned preview builds for some platforms, or build from source.** MyXterm is pre-alpha. A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest preview build instead, labelled “Download preview”. **macOS builds are signed with an Apple Developer ID and notarized by Apple** (since 3 December 2026), so they open without a Gatekeeper warning. Windows and Linux builds are **unsigned** (no Windows Authenticode yet), so Windows SmartScreen may warn before the app opens. Do not use preview builds against production hosts.
 
 When a release has a `SHA256SUMS` file it is linked above, and each file's SHA-256 is shown when GitHub provides it. The hash comes from the same GitHub API as the file, so it detects a corrupted download, not a compromised account. Check it with `shasum -a 256 <file>` (macOS), `sha256sum <file>` (Linux) or `Get-FileHash <file>` (PowerShell).
 
-### Unsigned CI preview builds
+### CI preview builds
 
-Every change merged into `main` (website-only changes excepted) runs the [release workflow](https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml) in GitHub Actions. Only when every package on every system has built and passed its checks are all eight files and `SHA256SUMS` published together as a GitHub pre-release named `preview-` plus the commit, so the buttons above always offer the newest complete set: Windows `.msi` and `.zip`, macOS `.dmg` and `.zip` (Apple silicon), Linux `.deb`, `.rpm`, AppImage and `.tar.gz`. The newest five previews are kept. These are **unsigned test builds** with the release profile, checked by a launch test on each system; the macOS app is signed ad hoc, which proves the files are intact, not who made them. The in-app update check never offers them. Do not use them against production hosts.
+Every change merged into `main` (website-only changes excepted) runs the [release workflow](https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml) in GitHub Actions. Only when every package on every system has built and passed its checks are all eight files and `SHA256SUMS` published together as a GitHub pre-release named `preview-` plus the commit, so the buttons above always offer the newest complete set: Windows `.msi` and `.zip`, macOS `.dmg` and `.zip` (Apple silicon), Linux `.deb`, `.rpm`, AppImage and `.tar.gz`. The newest five previews are kept. These are **test builds** with the release profile, checked by a launch test on each system. The macOS app and `.dmg` are signed with the Developer ID of Pavel Stegnii and notarized by Apple; the Windows and Linux files are unsigned. The in-app update check never offers them. Do not use them against production hosts.
+
+**Homebrew (macOS):** `brew install --cask adramelech/tap/myxterm@rc` for release candidates, `brew install --cask adramelech/tap/myxterm` once a stable release ships. The casks are made from `v*` releases only, never from preview builds ([details](https://myxterm.org/download-macos#formats)).
 
 ### Build from source
 
@@ -1822,23 +1824,27 @@ The result must equal the value on this page or the file's line in `SHA256SUMS`.
 
 | File | What it is | Pick it if |
 |---|---|---|
-| `myxterm-macos-arm64-<tag>.dmg` | Disk image with `MyXterm.app`, a shortcut to Applications and an `UNSIGNED.txt` note. | The usual choice: drag to Applications. |
+| `myxterm-macos-arm64-<tag>.dmg` | Disk image with `MyXterm.app`, a shortcut to Applications and a `SIGNED.txt` note (`UNSIGNED.txt` in builds before 3 December 2026). | The usual choice: drag to Applications. |
 | `myxterm-macos-arm64-<tag>.zip` | The same `MyXterm.app` in a zip, for scripted installs or when a disk image is inconvenient. | You prefer an archive. |
 
-The release workflow builds both for Apple silicon only. A Homebrew cask is possible once builds are signed and notarized.
+The release workflow builds both for Apple silicon only.
+
+**Homebrew:** `brew install --cask adramelech/tap/myxterm@rc` installs the newest release candidate, and `brew install --cask adramelech/tap/myxterm` the newest stable release once one ships. The casks are made from `v*` releases on GitHub, never from preview builds, so they exist from the first such release with a .dmg.
 
 ### Install
 
 1. Download the .dmg and check its SHA-256 (above).
 2. Double-click it. In the window that opens, drag **MyXterm** onto **Applications**.
 3. Eject the MyXterm disk image in Finder.
-4. Open MyXterm from Applications or Launchpad, then follow the first-run steps once.
+4. Open MyXterm from Applications or Launchpad (see First run).
 
 From the .zip: double-click it to unpack, then move `MyXterm.app` into Applications.
 
-### First run: Gatekeeper and Open Anyway
+### First run
 
-**Preview builds only.** MyXterm builds are not signed with an Apple Developer ID and not notarized yet, so Gatekeeper refuses to open a downloaded copy the first time. **Signed and notarized builds are coming**; then MyXterm will open without this step.
+**Signed and notarized.** Builds from 3 December 2026 on are signed with the Developer ID of Pavel Stegnii and notarized by Apple. The first time you open MyXterm, macOS only asks whether to open an app downloaded from the internet: click **Open**.
+
+**Older preview builds only** (before 3 December 2026, signed ad hoc): Gatekeeper refuses to open a downloaded copy the first time.
 
 1. Check the file's SHA-256 first.
 2. Open MyXterm once. macOS says it can't check the app; close that message (don't move the app to the Bin).
@@ -1854,7 +1860,7 @@ MyXterm opens on the Hosts page. To look around without touching your own data, 
 - **Sessions, settings, tunnels and session logs:** `~/Library/Application Support/MyXterm` (for example `sessions.toml`, `settings.toml`, `tunnels.toml` and the `logs` folder).
 - **Trusted SSH hosts:** `~/.ssh/known_hosts`, the same file as OpenSSH.
 - **Passwords and other secrets:** your login keychain, as generic passwords labelled `MyXterm credential <id>`. They are not synced to iCloud Keychain, and labels never contain host or user names. There is no file fallback.
-- Because the builds are unsigned, macOS may ask whether a new build of MyXterm may use its existing keychain items. Choose **Always Allow** only for a build you trust.
+- The first signed build may ask once whether it may use keychain items that an older, ad hoc signed preview saved. Choose **Always Allow** only for a build you trust.
 
 ### Uninstall
 
@@ -1886,11 +1892,12 @@ To get a `MyXterm.app` bundle, run `cargo build --release -p myxterm-desktop` an
 
 ### Honest status on macOS
 
-As of 2 December 2026:
+As of 3 December 2026:
 
 - MyXterm is developed and run every day on a Mac with Apple silicon and macOS 26, built from source.
 - CI builds and tests it on macOS (Apple silicon). The release workflow builds the .dmg and .zip, mounts the .dmg and starts the app from it with `--version`.
 - On 30 November a preview downloaded onto a second Mac was refused as “damaged”. Since then the app is signed ad hoc and the build fails if the signature doesn't verify, so a download gets the usual Open Anyway step instead ([what happened](https://myxterm.org/articles/macos-app-is-damaged)). That dialog has not been seen on screen with a new download yet.
+- Since 3 December 2026 the release workflow signs the app and the .dmg with the Developer ID, notarizes them and staples the tickets. On a Mac with macOS 26, Gatekeeper (`spctl`) accepted a downloaded .dmg and the app inside it as “Notarized Developer ID”.
 - Not checked: Intel Macs and macOS versions before 26.
 
 If something breaks, please [open an issue](https://github.com/adramelech/MyXterm/issues).
@@ -1907,7 +1914,7 @@ There is no Intel package yet; the preview packages are for Apple silicon. You c
 
 #### Why does macOS say MyXterm can't be opened?
 
-Gatekeeper blocks apps that are not signed with an Apple Developer ID and notarized, and the preview builds are neither yet. Open it once, then go to System Settings, Privacy & Security, and click Open Anyway. Signed and notarized builds are coming.
+Builds from 3 December 2026 on are signed with an Apple Developer ID and notarized, so macOS only asks whether to open an app downloaded from the internet. An older, ad hoc signed preview build is blocked the first time: open it once, then go to System Settings, Privacy & Security, and click Open Anyway.
 
 #### Which macOS version do I need?
 
@@ -3203,6 +3210,136 @@ All sources read on 2 December 2026. Vendors change their pages, prices and lice
 14. Remmina site, features, install guide and repository: [remmina.org](https://remmina.org/), [remmina.org/remmina-features](https://remmina.org/remmina-features/), [remmina.org/how-to-install-remmina](https://remmina.org/how-to-install-remmina/), [gitlab.com/Remmina/Remmina](https://gitlab.com/Remmina/Remmina)
 15. Ásbrú Connection Manager repository, releases and documentation: [github.com/asbru-cm/asbru-cm](https://github.com/asbru-cm/asbru-cm), [docs.asbru-cm.net](https://docs.asbru-cm.net/)
 16. Remote Desktop Manager product page: [devolutions.net/remote-desktop-manager](https://devolutions.net/remote-desktop-manager/)
+
+## Is MyXterm safe to install? Signed and notarized on macOS, Microsoft Store on Windows
+
+URL: https://myxterm.org/articles/is-myxterm-safe-to-install · Last updated: 2026-12-03
+
+By Pavel Stegnii · Published 2026-12-03 · [All articles](https://myxterm.org/articles/)
+
+**Short answer.** On macOS, MyXterm builds are now signed with the developer's Apple Developer ID and notarized by Apple, and you can check both in Terminal in ten seconds. On Windows, the .msi and .zip files are still unsigned, so SmartScreen may warn; the Microsoft Store version, signed by Microsoft, comes with the first release candidate (RC1). Every download has a SHA-256 checksum, the source is public under Apache-2.0, and the app has no telemetry and no account.
+
+"Is it safe?" is the right question to ask about any program that will hold your SSH keys and passwords. A signature can't prove that software is good. It proves two narrower things that you can check yourself: who built the file, and that nobody changed it after that. This article explains what each check means, how to run it, and what is still missing.
+
+### Signing and notarization in plain words
+
+**Code signing** is a seal on the app. The developer signs every file in it with a private key, and the operating system checks the seal against a certificate that a known authority issued to that developer. If one byte changes after signing, the seal breaks and the system notices.
+
+**Notarization** is Apple's extra step. Before release, the signed app is uploaded to Apple, where an automated service scans it for known malicious content and signing problems [1]. If it passes, Apple issues a ticket. **Stapling** attaches that ticket to the app and to the .dmg, so a Mac can confirm it even without a network connection.
+
+For MyXterm, the identity in the seal is `Developer ID Application: Pavel Stegnii (GSP98WGP7L)`. The last part is the Apple Team ID. Builds from the main branch carry it from build 0bbbf8d on, and the build log of that build shows both the app and the .dmg notarized and stapled ([#98](https://github.com/adramelech/MyXterm/pull/98)).
+
+### macOS: what you will see
+
+macOS marks every file you download with a quarantine flag, and Gatekeeper checks flagged apps when you first open them [2].
+
+- **Unsigned build (MyXterm before 0bbbf8d):** macOS says the developer can't be verified, or even that the app is damaged. You had to go to **System Settings → Privacy & Security** and click **Open Anyway**. Our article ["MyXterm.app is damaged"](https://myxterm.org/articles/macos-app-is-damaged) explains why.
+- **Signed and notarized build (now):** macOS asks once whether you want to open an app downloaded from the internet, as it does for any app from outside the App Store, and then opens it. No setting to change, no Terminal command.
+
+Mac builds are for Apple silicon only for now. We don't publish MyXterm in the Mac App Store, because its sandbox blocks what a terminal needs: local shells, `ssh-agent`, serial ports and your `~/.ssh` folder.
+
+### Check it yourself on a Mac
+
+Drag MyXterm to Applications, open Terminal and run:
+
+```
+spctl -a -vv /Applications/MyXterm.app
+```
+
+A signed and notarized build answers with three lines like these:
+
+```
+/Applications/MyXterm.app: accepted
+source=Notarized Developer ID
+origin=Developer ID Application: Pavel Stegnii (GSP98WGP7L)
+```
+
+If you see `rejected`, or `source=` says anything else, don't open the app; tell us in Discussions. For the full signature details:
+
+```
+codesign -dv --verbose=4 /Applications/MyXterm.app
+```
+
+Look for `Authority=Developer ID Application: Pavel Stegnii (GSP98WGP7L)` and `TeamIdentifier=GSP98WGP7L`. To check that the ticket is stapled to the disk image before you even open it, use `xcrun stapler validate` on the .dmg; it needs Apple's command line tools.
+
+### Windows: SmartScreen and the Store
+
+Windows has its own check, Microsoft Defender SmartScreen. It looks at the file's signature and at its reputation: how many people have downloaded and run it [3]. The MyXterm .msi and .zip on GitHub are not signed yet, so SmartScreen may show “Windows protected your PC”. **More info** → **Run anyway** gets past it, unless a company policy turns that off; on Windows 11 with Smart App Control on, an unsigned file can be blocked outright [3]. Microsoft's own documentation says that even a paid certificate doesn't remove the warning for a new app until it builds up download history, which takes weeks [4].
+
+The Microsoft Store avoids that problem. Packages submitted to the Store are signed by the Store, at no cost to the developer [4], and Microsoft says Store installs never show a SmartScreen warning [3]. MyXterm's developer account and Store name are set up, and the first version will be submitted with RC1. Microsoft's review usually takes one to three business days. After approval, the listing will be at apps.microsoft.com/detail/9P17PJMVCL8P. It is not live yet: **MyXterm is not in the Store today**. Until then, use the [Windows download](https://myxterm.org/download-windows) and the checksum below.
+
+### Checksums: SHA256SUMS
+
+Each release on GitHub has a file called `SHA256SUMS` with the SHA-256 hash of every download. After downloading, compare your file with it. On macOS or Linux, in the download folder:
+
+```
+shasum -a 256 -c SHA256SUMS --ignore-missing
+```
+
+Each file you have should say `OK`. On Windows, in PowerShell:
+
+```
+Get-FileHash .\myxterm-windows-x86_64-*.msi -Algorithm SHA256
+```
+
+and compare the hash with the line in `SHA256SUMS`. Be clear about what this proves: the file arrived as GitHub stored it, with no damage in transit. Because the checksum comes from the same place as the file, it does not prove who made it. That is what the signature is for, and why unsigned Windows files remain a gap.
+
+### Homebrew
+
+Many Mac users would rather install with Homebrew. The project's tap is ready, and once v0.1.0-rc.1 is published, this will install release candidates:
+
+```
+brew install --cask adramelech/tap/myxterm@rc
+```
+
+It does not work yet; the tap gets its first cask with RC1. Homebrew then checks the download against the SHA-256 written in the cask, and macOS still checks the signature and notarization of the app as described above.
+
+### What the app sends
+
+Safety is also about what a program does after it starts. MyXterm is free under Apache-2.0, in one edition. It has no account, no telemetry and no cloud service. Passwords go only to the system keychain or to an encrypted vault file you opt into. The check for new versions asks for your consent first, and then reads only two small signed files. The source code of every build is on [GitHub](https://github.com/adramelech/MyXterm), so none of this has to be taken on trust. Details: [privacy](https://myxterm.org/privacy) and the [security model](https://myxterm.org/docs/security).
+
+One more honest note: MyXterm is pre-alpha. Signing tells you who built it. It doesn't make a young program free of bugs, so try it on test hosts before production ones.
+
+### FAQ
+
+#### Is MyXterm safe to install?
+
+Mac builds are signed with the developer's Apple Developer ID and notarized by Apple, which you can check with spctl. The source code is public, every download has a SHA-256 checksum, and the app has no telemetry. Windows downloads on GitHub are not signed yet. MyXterm is pre-alpha, so try it on test hosts first.
+
+#### How do I check that a Mac app is notarized?
+
+Run spctl -a -vv on the app in Terminal. A notarized app shows accepted and source=Notarized Developer ID, followed by the developer's name and Team ID. For MyXterm that is Developer ID Application: Pavel Stegnii (GSP98WGP7L).
+
+#### Why does Windows SmartScreen warn about MyXterm?
+
+The .msi and .zip files on GitHub are not code-signed yet, and SmartScreen warns about unsigned files from new publishers. You can click More info and Run anyway after checking the file against SHA256SUMS. The Microsoft Store version, signed by Microsoft, will not show this warning.
+
+#### Is MyXterm in the Microsoft Store?
+
+Not yet. The developer account and Store name are set up, and the first version will be submitted with the first release candidate, RC1. Microsoft's review usually takes one to three business days.
+
+#### Can I install MyXterm with Homebrew?
+
+Starting with RC1. Once v0.1.0-rc.1 is published, brew install --cask adramelech/tap/myxterm@rc will install release candidates. Before RC1 the tap has no cask, so the command does not work yet.
+
+#### Does MyXterm collect any data?
+
+The app has no telemetry and no account. The only network request it makes on its own is the check for new versions, which asks for your consent first and sends no identifiers. The website counts visits with analytics, which you can opt out of.
+
+#### Why is MyXterm not in the Mac App Store?
+
+The Mac App Store requires the app sandbox, which blocks local shells, ssh-agent, serial ports and access to ~/.ssh. A terminal and SSH client needs all of them, so MyXterm is distributed as a signed and notarized download, and with RC1 through Homebrew.
+
+Ready to try it? [Download MyXterm](https://myxterm.org/download) for [Mac](https://myxterm.org/download-macos), [Windows](https://myxterm.org/download-windows) or [Linux](https://myxterm.org/download-linux), and tell us in [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions) if any check above gives you a different answer.
+
+### Sources
+
+Read on 3 December 2026. MyXterm's signing details are from the build log of build 0bbbf8d.
+
+1. Apple, Notarizing macOS software before distribution: [developer.apple.com](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
+2. Apple Support, Safely open apps on your Mac: [support.apple.com/en-us/102445](https://support.apple.com/en-us/102445)
+3. Microsoft, SmartScreen reputation for Windows app developers: [learn.microsoft.com](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)
+4. Microsoft, Sign an MSIX package (signing options and Store signing): [learn.microsoft.com](https://learn.microsoft.com/en-us/windows/msix/package/signing-package-overview)
 
 ---
 

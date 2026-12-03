@@ -57,6 +57,7 @@ times as natural sentences. No phrase makes a claim stronger than the English pa
 | /de/alternatives | Alternativen zu PuTTY, Termius, SecureCRT | SSH-Verbindungsmanager im Vergleich |
 | /de/faq | question forms: „Ist MyXterm kostenlos?“, „Gibt es MobaXterm für Mac oder Linux?“ | wo SSH-Passwörter gespeichert werden |
 | /de/articles/free-ssh-connection-manager | SSH-Client kostenlos (as „Kostenloser SSH-Client …“, paired with SSH-Verbindungsmanager; "kostenlos", not "gratis") | SSH-Verbindungsmanager; SSH-Client für Windows, Mac und Linux; PuTTY-Alternative / PuTTY für Mac; MobaXterm-Alternative für Mac (FAQ question); SSH-Client mit SFTP; Open Source; ohne Abo und ohne Konto |
+| /de/articles/is-myxterm-safe-to-install | Ist MyXterm sicher (title: „Ist MyXterm sicher?“, H1 and first FAQ question: „Ist MyXterm sicher zu installieren?“) | „Der Computer wurde durch Windows geschützt“ (SmartScreen title, Windows de); „nicht verifizierter Entwickler“ / „beschädigt“ (macOS alerts, link to /de/articles/macos-app-is-damaged); signierte und notarisierte Mac-App; Notarisierung prüfen (spctl, codesign); MyXterm im Microsoft Store / Homebrew (only „mit RC1“); Prüfsumme SHA256SUMS |
 
 ## To do with an account (owner)
 

@@ -1211,6 +1211,7 @@ mod tests {
 
     #[test]
     fn prod_is_one_test() {
+        let _g = crate::env_labels::test_lock();
         for v in ["prod", "PROD", "production", " Production "] {
             assert!(crate::is_prod_env(v), "{v}");
         }

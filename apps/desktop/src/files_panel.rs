@@ -1408,22 +1408,20 @@ pub(crate) fn conflict_lines(card: &ConflictCard, host: &str, now: u64) -> Confl
 
 // ---------- Shared chrome (mirrors workspace.rs: plate, band, env colour; one definition each per DES-004) ----------
 
-/// Environment colour and whether the band is solid (PROD), dashed (staging) or dotted (lab, other).
+/// Environment colour and whether the band is solid (PROD, production-like labels), dashed (staging) or dotted
+/// (lab, custom labels, other): the workspace's one rule, so the Files header and the strip always agree.
 fn env_style(env: &str) -> (u32, f32, f32) {
-    match env.to_lowercase().as_str() {
-        "prod" | "production" => (color::PROD, 0.0, 0.0),
-        "staging" | "stage" | "stg" => (color::WARN, 6.0, 3.0),
-        "lab" | "dev" | "test" => (color::LAB, 3.0, 3.0),
-        _ => (color::TEXT_TERTIARY, 3.0, 3.0),
+    use crate::workspace::Pattern;
+    match crate::workspace::env_style(Some(env)) {
+        Some((col, Pattern::Solid)) => (col, 0.0, 0.0),
+        Some((col, Pattern::Hatched)) => (col, 6.0, 3.0),
+        Some((col, Pattern::Dotted)) => (col, 3.0, 3.0),
+        None => (color::TEXT_TERTIARY, 3.0, 3.0),
     }
 }
 
 fn env_label(env: &str) -> String {
-    match env.to_lowercase().as_str() {
-        "production" => "PROD".into(),
-        "staging" | "stage" => "STG".into(),
-        other => other.to_uppercase(),
-    }
+    crate::workspace::env_label(env)
 }
 
 /// The 3 px vertical environment band on the binding header's left edge (DES-004 §4.2).

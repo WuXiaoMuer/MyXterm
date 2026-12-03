@@ -40,6 +40,8 @@ const TRAFFIC_LIGHTS_W: f32 = 78.0;
 
 #[path = "command_bar.rs"]
 mod command_bar;
+#[path = "env_labels_page.rs"]
+mod env_labels_page;
 #[path = "settings_page.rs"]
 mod settings_page;
 #[path = "sidebar_tree.rs"]
@@ -361,6 +363,8 @@ pub struct Workspace {
     tab_nav: bool,
     /// The Settings page's search field (created when the page first opens).
     settings_search: Option<Entity<TextInput>>,
+    /// Settings > Hosts > Environment labels (discussion #86).
+    envl: env_labels_page::EnvLabelsState,
     close_focus: FocusHandle,
     /// Which close-dialog button the keyboard is on: false = Cancel (the default), true = Close.
     close_on_confirm: bool,
@@ -630,6 +634,11 @@ impl Workspace {
         } else {
             (store, banner)
         };
+        // Custom environment labels (discussion #86), before anything is drawn or gated.
+        let banner = match (load_env_labels(), banner) {
+            (Some(l), Some(b)) => Some(format!("{l} {b}")),
+            (l, b) => l.or(b),
+        };
         let imported = if demo {
             Vec::new()
         } else {
@@ -661,6 +670,7 @@ impl Workspace {
             tab_mru: Vec::new(),
             tab_nav: false,
             settings_search: None,
+            envl: Default::default(),
             close_focus: cx.focus_handle(),
             close_on_confirm: false,
             pending_pane: None,
@@ -808,6 +818,8 @@ impl Workspace {
             Ok("updates") => ws.open_updates(window, cx),
             // AUTO-002 layout check: the Run on hosts tab (nothing runs until its buttons are pressed).
             Ok("run-on") => ws.open_run_on(window, cx),
+            // The About page (its app icon is checked in dark, light and high contrast).
+            Ok("about") => ws.open_about(window, cx),
             Ok("updates-sheet") => {
                 ws.open_updates(window, cx);
                 ws.upd_sheet = Some(update_view::UpdateSheet {
@@ -1066,10 +1078,23 @@ impl Workspace {
             let mut cmd = target.command();
             #[cfg(unix)]
             let plan = crate::ssh_tab::system_sign_in(&target, entry.as_ref(), prod, &mut cmd);
+            #[cfg(not(unix))]
+            let plan: Result<(), String> =
+                Err("Windows OpenSSH can't hand its password prompt to MyXterm".into());
             let view = TerminalView::open(cmd, Identity::Ssh(target), cx)?;
-            #[cfg(unix)]
-            if let Some(plan) = plan {
-                view.update(cx, |v, cx| v.start_system_sign_in(plan, cx));
+            match plan {
+                #[cfg(unix)]
+                Ok(plan) => view.update(cx, |v, cx| v.start_system_sign_in(plan, cx)),
+                #[cfg(not(unix))]
+                Ok(()) => {}
+                // Said in the pane instead of a Remember box that would do nothing (BUG-020).
+                Err(why) => {
+                    if let Some(text) = crate::ssh_tab::unavailable_note(entry.as_ref(), &why) {
+                        view.update(cx, |v, cx| {
+                            v.add_note(myxterm_sshterm::NoteLevel::Info, text, cx)
+                        });
+                    }
+                }
             }
             return Ok(self.wire_pane(view, session, window, cx));
         }
@@ -2829,6 +2854,17 @@ impl Workspace {
 
     /// "Remember this password" saved `credential` (already in the OS store): the saved session `session` now signs
     /// in with it. One update of the sessions file (an id, never a secret). A failure is a banner, never a retry.
+    /// A credential was added, changed or removed outside the Credentials tab: an open one re-reads the index.
+    fn credentials_changed(&mut self, cx: &mut Context<Self>) {
+        let usage = self.credential_usage();
+        for t in &self.tabs {
+            if let Tab::Credentials(v) = t {
+                v.update(cx, |v, cx| v.reload(usage.clone(), cx));
+            }
+        }
+        cx.notify();
+    }
+
     fn assign_remembered(
         &mut self,
         session: &str,
@@ -4150,6 +4186,25 @@ fn demo_store() -> (Option<Store>, Option<String>) {
     }
 }
 
+/// Loads and installs the custom environment labels. A file that can't be read leaves every custom-labelled session
+/// treated as PROD (fail closed) and says so; returns that notice.
+pub(crate) fn load_env_labels() -> Option<String> {
+    use myxterm_sessions::env_labels;
+    let path = env_labels::path()?;
+    match env_labels::EnvLabels::load(&path) {
+        Ok(l) => {
+            env_labels::install(l);
+            None
+        }
+        Err(e) => {
+            env_labels::install_fail_closed();
+            Some(format!(
+                "Environment labels couldn't be read ({e}); environments.toml was left untouched. Until it is fixed, every session with a custom label is treated as PROD."
+            ))
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Pattern {
     Solid,
@@ -4157,11 +4212,39 @@ pub(crate) enum Pattern {
     Dotted,
 }
 
-/// Environment colour and band pattern. The pattern carries the meaning in greyscale too (UI_SPEC §5, §17).
+/// The theme role of a custom label's colour (discussion #86).
+pub(crate) fn label_role(colour: myxterm_sessions::env_labels::EnvColour) -> u32 {
+    use myxterm_sessions::env_labels::EnvColour;
+    match colour {
+        EnvColour::Blue => color::ENV_BLUE,
+        EnvColour::Violet => color::ENV_VIOLET,
+        EnvColour::Green => color::ENV_GREEN,
+        EnvColour::Orange => color::ENV_ORANGE,
+        EnvColour::Slate => color::ENV_SLATE,
+    }
+}
+
+/// Whether `role` is a custom label colour.
+fn is_label_role(role: u32) -> bool {
+    matches!(
+        role,
+        color::ENV_BLUE
+            | color::ENV_VIOLET
+            | color::ENV_GREEN
+            | color::ENV_ORANGE
+            | color::ENV_SLATE
+    )
+}
+
+/// Environment colour and band pattern. The pattern carries the meaning in greyscale too (UI_SPEC §5, §17). A
+/// production-like custom label is PROD here, as for every guard: red means "production" and nothing else.
 pub(crate) fn env_style(env: Option<&str>) -> Option<(u32, Pattern)> {
     let env = env?;
     if myxterm_sessions::is_prod_env(env) {
         return Some((color::PROD, Pattern::Solid));
+    }
+    if let Some(l) = myxterm_sessions::env_labels::installed().get(env) {
+        return Some((label_role(l.colour), Pattern::Dotted));
     }
     Some(match env.trim().to_lowercase().as_str() {
         "staging" | "stage" | "stg" => (color::STG, Pattern::Hatched),
@@ -4238,6 +4321,10 @@ pub(crate) fn mark_of(col: u32) -> u32 {
 }
 
 pub(crate) fn env_label(env: &str) -> String {
+    // A custom label is shown as its owner wrote it ("Acme DR").
+    if let Some(l) = myxterm_sessions::env_labels::installed().get(env) {
+        return l.name.clone();
+    }
     match env.to_lowercase().as_str() {
         "production" => "PROD".into(),
         "staging" | "stage" => "STG".into(),
@@ -4345,7 +4432,9 @@ pub(crate) fn list_mark(env: Option<&str>) -> ListMark {
     match env_style(env.map(str::trim).filter(|e| !e.is_empty())) {
         None => ListMark::Nothing,
         Some((color::PROD, _)) => ListMark::Plate,
-        Some((col, _)) if col == color::STG || col == color::LAB => ListMark::Square(mark_of(col)),
+        Some((col, _)) if col == color::STG || col == color::LAB || is_label_role(col) => {
+            ListMark::Square(mark_of(col))
+        }
         Some(_) => ListMark::Label,
     }
 }
@@ -5619,6 +5708,7 @@ impl Workspace {
             window,
             |ws, _, ev: &EditorEvent, window, cx| match ev {
                 EditorEvent::Cancel => ws.close_editor(window, cx),
+                EditorEvent::CredentialsChanged => ws.credentials_changed(cx),
                 EditorEvent::Save { entry, connect } => {
                     let entry = (**entry).clone();
                     let Some(store) = ws.store.as_mut() else {
@@ -7378,6 +7468,57 @@ fn no_client_fallback(
 
 #[cfg(test)]
 mod tests {
+    /// Discussion #86: a custom label is drawn in its own colour with the quiet list marker; a production-like one
+    /// is PROD everywhere (red plate, red edge, the PROD test), and its own name is shown, never upper-cased.
+    #[test]
+    fn custom_labels_take_their_colour_and_production_like_ones_are_prod() {
+        use myxterm_sessions::env_labels::{self, EnvColour, EnvLabel, EnvLabels};
+        // Names no other test uses (the installed labels are process-wide; only this desktop test installs).
+        let (calm, prodlike) = ("Zz Calm Label", "Zz Prod Label");
+        let labels = EnvLabels::new(vec![
+            EnvLabel {
+                name: calm.into(),
+                colour: EnvColour::Violet,
+                production_like: false,
+            },
+            EnvLabel {
+                name: prodlike.into(),
+                colour: EnvColour::Orange,
+                production_like: true,
+            },
+        ])
+        .unwrap();
+        assert_eq!(super::list_mark(Some(calm)), super::ListMark::Label);
+        env_labels::install(labels);
+        let style = super::env_style(Some(" zz calm label "));
+        assert!(matches!(
+            style,
+            Some((color::ENV_VIOLET, super::Pattern::Dotted))
+        ));
+        assert_eq!(
+            super::list_mark(Some(calm)),
+            super::ListMark::Square(color::ENV_VIOLET)
+        );
+        assert_eq!(super::env_label("ZZ CALM LABEL"), calm);
+        assert!(super::card_edge(Some(calm)).is_none());
+        assert!(matches!(
+            super::env_style(Some(prodlike)),
+            Some((color::PROD, super::Pattern::Solid))
+        ));
+        assert_eq!(super::list_mark(Some(prodlike)), super::ListMark::Plate);
+        assert_eq!(super::card_edge(Some(prodlike)), Some(color::PROD_MARK));
+        assert!(myxterm_sessions::is_prod_env(prodlike));
+        assert_eq!(
+            super::most_severe_env(
+                [Some(calm.to_string()), Some(prodlike.to_string())].into_iter()
+            ),
+            Some(prodlike.to_string())
+        );
+        env_labels::install(EnvLabels::default());
+        assert_eq!(super::list_mark(Some(calm)), super::ListMark::Label);
+        assert!(!myxterm_sessions::is_prod_env(prodlike));
+    }
+
     /// RC1 S7.04: Tab / Shift+Tab are workspace bindings (FocusNextControl / FocusPrevControl) that run before key
     /// handlers, so the close sheet must take those actions itself to move between Cancel and Close.
     #[test]

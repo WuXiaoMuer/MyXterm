@@ -24,6 +24,14 @@ pub enum EditorEvent {
         connect: bool,
     },
     Cancel,
+    /// A stored password was changed or forgotten here: the Credentials tab and the pickers re-read the index.
+    CredentialsChanged,
+}
+
+/// "Change password" for the chosen credential (GitHub Discussion #87): two masked fields.
+struct PasswordChange {
+    secret: Entity<TextInput>,
+    again: Entity<TextInput>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -88,6 +96,19 @@ const KINDS: [Kind; 7] = [
 ];
 
 const ENVIRONMENTS: [Option<&str>; 4] = [None, Some("prod"), Some("staging"), Some("lab")];
+
+/// Two environment tags are the same chip: case and surrounding spaces ignored, and a built-in's other spellings
+/// (`production`, `stage`, `stg`) are that built-in.
+fn same_env(a: &str, b: &str) -> bool {
+    fn canon(e: &str) -> String {
+        match e.trim().to_lowercase().as_str() {
+            "production" => "prod".into(),
+            "stage" | "stg" => "staging".into(),
+            other => other.to_string(),
+        }
+    }
+    canon(a) == canon(b)
+}
 
 pub struct SessionEditor {
     base: Entry,
@@ -157,6 +178,15 @@ pub struct SessionEditor {
     /// Named credentials (id, label) for the picker; `credential` is the chosen id.
     credentials: Vec<(String, String)>,
     credential: Option<String>,
+    /// "Change password" fields for the chosen credential, while open.
+    pw_change: Option<PasswordChange>,
+    /// "Forget password" pressed once: the next press deletes it.
+    pw_forget_armed: bool,
+    /// A Change / Forget running on the vault thread (BUG-019): what it is doing.
+    pw_busy: Option<String>,
+    /// The outcome of the last Change / Forget: text and whether it failed.
+    pw_notice: Option<(String, bool)>,
+    _pw_task: Option<gpui::Task<()>>,
     error: Option<String>,
     /// Risky PROD changes awaiting a second, explicit Save (DES-005 M9 / UI_SPEC §5).
     confirm: Option<Vec<String>>,
@@ -580,6 +610,11 @@ impl SessionEditor {
             env: base.environment.clone(),
             folders: folders.into_iter().map(|f| f.join("/")).collect(),
             credential: base.credential.clone(),
+            pw_change: None,
+            pw_forget_armed: false,
+            pw_busy: None,
+            pw_notice: None,
+            _pw_task: None,
             credentials,
             base,
             host,
@@ -1023,6 +1058,11 @@ impl SessionEditor {
     fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
         match k.key.as_str() {
+            // The Change password fields take Enter and Escape while they are open.
+            "escape" if self.pw_change.is_some() => self.close_password_change(window, cx),
+            "enter" if self.pw_change.is_some() && !k.modifiers.secondary(cx) => {
+                self.save_password(window, cx)
+            }
             "escape" => cx.emit(EditorEvent::Cancel),
             "enter" if k.modifiers.secondary(cx) => self.save(k.modifiers.shift, cx),
             "tab" if k.modifiers.shift => {
@@ -1568,8 +1608,20 @@ impl SessionEditor {
     /// Environment as a segmented control (DES-007 §5.7): the chosen environment takes its own tint, so picking
     /// PROD visibly turns the control red.
     fn env_chips(&self, cx: &mut Context<Self>) -> gpui::Div {
+        // Built-ins first, then the custom labels (Settings > Hosts > Environment labels), then a tag this session has
+        // that is neither (kept, never dropped by opening the editor).
+        let mut choices: Vec<Option<String>> =
+            ENVIRONMENTS.iter().map(|e| e.map(str::to_string)).collect();
+        let labels = myxterm_sessions::env_labels::installed();
+        choices.extend(labels.labels().iter().map(|l| Some(l.name.clone())));
+        if let Some(cur) = self.env.as_deref()
+            && !choices.iter().flatten().any(|c| same_env(c, cur))
+        {
+            choices.push(Some(cur.to_string()));
+        }
         let mut envs = div()
             .flex()
+            .flex_wrap()
             .p(px(2.0))
             .gap(px(2.0))
             .rounded(px(size::R_LG))
@@ -1578,9 +1630,14 @@ impl SessionEditor {
             } else {
                 color::APP
             }));
-        for env in ENVIRONMENTS {
-            let on = self.env.as_deref() == env;
+        for (i, env) in choices.into_iter().enumerate() {
+            let on = match (self.env.as_deref(), env.as_deref()) {
+                (None, None) => true,
+                (Some(a), Some(b)) => same_env(a, b),
+                _ => false,
+            };
             let col = env
+                .as_deref()
                 .and_then(|e| crate::workspace::env_style(Some(e)))
                 .map(|(col, _)| col);
             let text_col = match col {
@@ -1588,9 +1645,11 @@ impl SessionEditor {
                 Some(cl) => cl,
                 None => color::TEXT,
             };
-            let label = env.map_or_else(|| "None".to_string(), crate::workspace::env_label);
+            let label = env
+                .as_deref()
+                .map_or_else(|| "None".to_string(), crate::workspace::env_label);
             envs = envs.child(
-                crate::workspace::focusable(div().id(env.unwrap_or("none")))
+                crate::workspace::focusable(div().id(("env-chip", i)))
                     .h(px(24.0))
                     .px(px(10.0))
                     .flex()
@@ -1611,13 +1670,325 @@ impl SessionEditor {
                             .hover(|s| s.text_color(c(color::TEXT))),
                     })
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.env = env.map(str::to_string);
+                        this.env = env.clone();
                         cx.notify();
                     }))
                     .child(label),
             );
         }
         envs
+    }
+
+    /// The chosen credential's index row (no keychain access): id, label, a password (not a key passphrase), held by a
+    /// password manager.
+    fn chosen_credential(&self) -> Option<(String, String, bool, bool)> {
+        let id = self.credential.clone()?;
+        let store = crate::credentials_view::open_store().ok()?;
+        let row = store.get(&id)?;
+        Some((
+            id,
+            row.label.clone(),
+            row.kind == myxterm_vault::Kind::Password,
+            row.provider.is_some(),
+        ))
+    }
+
+    fn open_password_change(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let field = |placeholder: &str, cx: &mut Context<Self>| {
+            cx.new(|cx| TextInput::new(placeholder, "", cx).masked().max_len(1024))
+        };
+        let change = PasswordChange {
+            secret: field("new password", cx),
+            again: field("type it again", cx),
+        };
+        window.focus(&change.secret.focus_handle(cx), cx);
+        self.pw_change = Some(change);
+        self.pw_forget_armed = false;
+        self.pw_notice = None;
+        cx.notify();
+    }
+
+    /// Closes the Change password fields and wipes what was typed.
+    fn close_password_change(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(p) = self.pw_change.take() {
+            for f in [&p.secret, &p.again] {
+                f.update(cx, |t, cx| drop(t.take_text(cx)));
+            }
+            window.focus(&self.focus, cx);
+        }
+        cx.notify();
+    }
+
+    /// Saves the typed password as the chosen credential's new secret, on the vault thread (BUG-019). The fields are
+    /// wiped at once, whatever happens. A secret marked rejected may be sent again afterwards.
+    fn save_password(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pw_busy.is_some() {
+            return;
+        }
+        let Some(p) = &self.pw_change else { return };
+        let secret = p.secret.update(cx, |t, cx| t.take_text(cx));
+        let again = p.again.update(cx, |t, cx| t.take_text(cx));
+        if secret.is_empty() {
+            self.pw_notice = Some(("Type the new password.".into(), true));
+            window.focus(&p.secret.focus_handle(cx), cx);
+            cx.notify();
+            return;
+        }
+        if secret != again {
+            self.pw_notice = Some(("The two entries don't match. Type them again.".into(), true));
+            window.focus(&p.secret.focus_handle(cx), cx);
+            cx.notify();
+            return;
+        }
+        drop(again);
+        let Some((id, label, _, external)) = self.chosen_credential() else {
+            self.pw_notice = Some(("This credential no longer exists.".into(), true));
+            cx.notify();
+            return;
+        };
+        if external {
+            self.pw_notice = Some((
+                "This password lives in a password manager: change it there.".into(),
+                true,
+            ));
+            cx.notify();
+            return;
+        }
+        let secret = myxterm_vault::Secret::from(secret);
+        let store = crate::credentials_view::store_name();
+        let job_id = id.clone();
+        self.run_password_job(
+            format!("Saving the new password of \u{201c}{label}\u{201d} in the {store}\u{2026}"),
+            move || {
+                let _one_at_a_time = crate::vault_io::write_lock();
+                let mut s = crate::credentials_view::open_store()?;
+                s.rotate(&job_id, &secret).map_err(|e| e.to_string())
+            },
+            move |this, r, window, cx| match r {
+                Ok(()) => {
+                    crate::ssh_tab::clear_rejected(&id);
+                    this.close_password_change(window, cx);
+                    this.pw_notice = Some((
+                        format!(
+                            "New password saved for \u{201c}{label}\u{201d} in the {store}. Every session that uses it sends the new one from now on."
+                        ),
+                        false,
+                    ));
+                }
+                Err(e) => {
+                    this.pw_notice = Some((
+                        format!("Not changed: {e}. The old password is still stored; nothing was saved anywhere else."),
+                        true,
+                    ))
+                }
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// "Forget password": the first press arms it, the second deletes the credential from the OS store (on the vault
+    /// thread) and clears it from this session (Save the session to keep that).
+    fn forget_password(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pw_busy.is_some() {
+            return;
+        }
+        if !self.pw_forget_armed {
+            self.pw_forget_armed = true;
+            self.pw_notice = None;
+            cx.notify();
+            return;
+        }
+        self.pw_forget_armed = false;
+        let Some((id, label, _, _)) = self.chosen_credential() else {
+            self.pw_notice = Some(("This credential no longer exists.".into(), true));
+            cx.notify();
+            return;
+        };
+        let store = crate::credentials_view::store_name();
+        let job_id = id.clone();
+        self.run_password_job(
+            format!("Removing \u{201c}{label}\u{201d} from the {store}\u{2026}"),
+            move || {
+                let _one_at_a_time = crate::vault_io::write_lock();
+                let mut s = crate::credentials_view::open_store()?;
+                let gone = s.delete(&job_id).map_err(|e| e.to_string());
+                crate::vault_io::forget_details(&job_id);
+                gone.map(|_| ())
+            },
+            move |this, r, window, cx| match r {
+                Ok(()) => {
+                    this.close_password_change(window, cx);
+                    this.credentials.retain(|(i, _)| *i != id);
+                    if this.credential.as_deref() == Some(id.as_str()) {
+                        this.credential = None;
+                    }
+                    this.pw_notice = Some((
+                        format!(
+                            "Forgot \u{201c}{label}\u{201d}: it was removed from the {store}, for every session that used it. Save this session to keep it without a stored password."
+                        ),
+                        false,
+                    ));
+                }
+                Err(e) => {
+                    this.pw_notice = Some((format!("Not forgotten: {e}."), true))
+                }
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Runs a Change / Forget job on the vault thread; says after [`crate::vault_io::STORE_TIMEOUT`] that the store
+    /// hasn't answered and keeps waiting; `done` runs on the UI thread.
+    fn run_password_job(
+        &mut self,
+        busy: String,
+        job: impl FnOnce() -> Result<(), String> + Send + 'static,
+        done: impl FnOnce(&mut Self, Result<(), String>, &mut Window, &mut Context<Self>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.pw_busy = Some(busy);
+        self.pw_notice = None;
+        let rx = crate::vault_io::spawn(job);
+        self._pw_task = Some(cx.spawn_in(window, async move |this, cx| {
+            let timer = cx
+                .background_executor()
+                .timer(crate::vault_io::STORE_TIMEOUT);
+            let result = match crate::vault_io::first_or_late(rx, timer).await {
+                crate::vault_io::Waited::Done(r) => r,
+                crate::vault_io::Waited::Late(rx) => {
+                    let _ = this.update(cx, |v, cx| {
+                        v.pw_busy = Some(crate::vault_io::slow_text(
+                            crate::credentials_view::store_name(),
+                        ));
+                        cx.notify();
+                    });
+                    rx.await.ok()
+                }
+            };
+            let result = result.unwrap_or_else(|| Err(crate::vault_io::LOST.to_string()));
+            let _ = this.update_in(cx, |v, window, cx| {
+                v.pw_busy = None;
+                v._pw_task = None;
+                done(v, result, window, cx);
+                cx.emit(EditorEvent::CredentialsChanged);
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
+    /// Change password / Forget password for the chosen stored credential (GitHub Discussion #87), and their state.
+    fn password_actions(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        let id = self.credential.as_ref()?;
+        if !self.credentials.iter().any(|(i, _)| i == id) && self.pw_notice.is_none() {
+            return None;
+        }
+        let what = "password";
+        let busy = self.pw_busy.is_some();
+        let mut col = div().flex().flex_col().gap(px(6.0));
+        if self.credentials.iter().any(|(i, _)| i == id) {
+            let mut row = div().flex().flex_wrap().items_center().gap_2();
+            if self.pw_change.is_none() {
+                row =
+                    row.child(
+                        Workspace::button("pw-change", "refresh", "Change password\u{2026}", false)
+                            .h(px(26.0))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_password_change(window, cx)
+                            })),
+                    );
+            }
+            row = row.child(
+                Workspace::button(
+                    "pw-forget",
+                    "close",
+                    if self.pw_forget_armed {
+                        "Forget it everywhere? Click again"
+                    } else {
+                        "Forget password"
+                    },
+                    false,
+                )
+                .h(px(26.0))
+                .when(self.pw_forget_armed, |d| d.text_color(c(color::ERROR)))
+                .on_click(cx.listener(|this, _, window, cx| this.forget_password(window, cx))),
+            );
+            col = col.child(row);
+            if self.pw_forget_armed {
+                col = col.child(
+                    div()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::WARN))
+                        .child(format!(
+                            "This removes the stored {what} from the {} for every session that uses it; they ask for it again.",
+                            crate::credentials_view::store_name()
+                        )),
+                );
+            }
+        }
+        if let Some(p) = &self.pw_change {
+            col = col.child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap_2()
+                    .child(div().w(px(200.0)).child(p.secret.clone()))
+                    .child(div().w(px(200.0)).child(p.again.clone()))
+                    .child(
+                        Workspace::button(
+                            "pw-save",
+                            "lock",
+                            if busy {
+                                "Saving\u{2026}"
+                            } else {
+                                "Save new password"
+                            },
+                            true,
+                        )
+                        .h(px(26.0))
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.save_password(window, cx)),
+                        ),
+                    )
+                    .child(
+                        Workspace::button("pw-cancel", "close", "Cancel", false)
+                            .h(px(26.0))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.close_password_change(window, cx)
+                            })),
+                    ),
+            );
+        }
+        if let Some(b) = &self.pw_busy {
+            col = col.child(
+                div()
+                    .id("pw-busy")
+                    .role(gpui::Role::Status)
+                    .aria_label(b.clone())
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(b.clone()),
+            );
+        } else if let Some((n, failed)) = &self.pw_notice {
+            col = col.child(
+                div()
+                    .id("pw-notice")
+                    .role(if *failed {
+                        gpui::Role::Alert
+                    } else {
+                        gpui::Role::Status
+                    })
+                    .aria_label(n.clone())
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(if *failed { color::WARN } else { color::OK }))
+                    .child(n.clone()),
+            );
+        }
+        Some(col.into_any_element())
     }
 
     /// "Sign in with": SSH keys/agent (default) or a named credential from the Credentials tab.
@@ -1637,7 +2008,12 @@ impl SessionEditor {
                 .hover(|s| s.bg(c(color::HOVER)))
                 .text_size(px(size::UI_SECONDARY))
                 .text_color(c(color::TEXT))
-                .on_click(cx.listener(move |this, _, _, cx| {
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if this.credential != id {
+                        this.close_password_change(window, cx);
+                        this.pw_forget_armed = false;
+                        this.pw_notice = None;
+                    }
                     this.credential = id.clone();
                     this.confirm = None;
                     cx.notify();
@@ -1690,13 +2066,14 @@ impl SessionEditor {
                     } else if self.credentials.is_empty() {
                         "Add named logins in Shell > Credentials. Secrets stay in the system store."
                     } else if self.engine == Engine::Builtin {
-                        "The credential's login name is used when Username is empty. Its password is sent for you once, at this host's own password prompt (a jump host uses its own saved session's credential, never this one)."
+                        "Built-in SSH engine: the credential's login name is used when Username is empty, and its password is sent for you once, at this host's own password prompt (a jump host uses its own saved session's credential, never this one). Without a credential, the sign-in card offers \u{201c}Remember this password\u{201d}."
                     } else if cfg!(unix) {
-                        "The credential's login name is used when Username is empty. With OpenSSH 8.4 or newer its password is sent for you once, at ssh's own password prompt for this host, when the host key was already in known_hosts. Jump hosts and keyboard-interactive questions are asked in the terminal."
+                        "System OpenSSH: the credential's login name is used when Username is empty. With OpenSSH 8.4 or newer its password is sent for you once, at ssh's own password prompt for this host, when the host key was already in known_hosts, and that prompt's card offers \u{201c}Remember this password\u{201d}. Jump hosts and keyboard-interactive questions are asked in the terminal, never stored."
                     } else {
-                        "The credential's login name is used when Username is empty. ssh asks for the password in the terminal."
+                        "System OpenSSH on Windows: the credential's login name is used when Username is empty; ssh asks for the password in the terminal, and stored or remembered passwords aren't used. The built-in SSH engine (Advanced) uses them."
                     }),
             )
+            .children(self.password_actions(cx))
             .when(cfg!(windows) && ssh && self.credential.is_some() && !missing && self.engine == Engine::System, |d| {
                 d.child(
                     div()
@@ -3038,6 +3415,15 @@ fn vnc_remember_note() -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_tags_other_spellings_are_the_same_chip() {
+        assert!(super::same_env("prod", " PRODUCTION "));
+        assert!(super::same_env("Staging", "stg"));
+        assert!(super::same_env("Acme DR", " acme dr"));
+        assert!(!super::same_env("prod", "Acme DR"));
+        assert!(!super::same_env("lab", "staging"));
+    }
+
     use super::*;
 
     #[test]

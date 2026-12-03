@@ -69,6 +69,7 @@ times as natural sentences. No phrase makes a claim stronger than the English pa
 | /ru/docs/getting-started | сборка из исходников | MyXterm на macOS, Linux, Windows |
 | /ru/news | новости MyXterm | журнал разработки |
 | /ru/articles/free-ssh-connection-manager | бесплатный SSH-клиент (paired with «менеджер SSH-подключений») | менеджер SSH-подключений; SSH-клиент для Windows, Mac и Linux; аналог MobaXterm (FAQ: «Есть ли аналог MobaXterm для Mac?»); аналог PuTTY / PuTTY для Mac; SSH-клиент с SFTP; с открытым исходным кодом; без подписки и без аккаунта |
+| /ru/articles/is-myxterm-safe-to-install | безопасно ли устанавливать MyXterm (title: «Безопасен ли MyXterm?», H1 and first FAQ question: «Безопасно ли устанавливать MyXterm?») | «Система Windows защитила ваш компьютер» (SmartScreen title, Windows ru); «неустановленный разработчик» / «повреждено» (macOS alerts, link to /ru/articles/macos-app-is-damaged); подписанное и нотаризованное приложение для Mac; как проверить нотаризацию (spctl, codesign); MyXterm в Microsoft Store / Homebrew (only «вместе с RC1»); контрольная сумма SHA256SUMS |
 
 All of the rows added after /ru/faq are guesses by the same pattern («аналог X»); none was checked against a source.
 

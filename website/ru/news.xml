@@ -5,9 +5,42 @@
   <id>tag:myxterm.org,2026:news-ru</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/ru/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/ru/news"/>
-  <updated>2026-12-02T00:00:00Z</updated>
+  <updated>2026-12-03T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>MyXterm для Mac теперь подписан и нотаризован Apple; Microsoft Store — вместе с RC1</title>
+    <id>tag:myxterm.org,2026-12-03:ru/news/mac-signed-and-notarized</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/ru/news/mac-signed-and-notarized"/>
+    <published>2026-12-03T00:00:00Z</published>
+    <updated>2026-12-03T00:00:00Z</updated>
+    <summary>Сборки для Mac теперь подписаны Developer ID и нотаризованы Apple, и macOS открывает их без предупреждений. Microsoft Store и Homebrew появятся с RC1.</summary>
+    <content type="html">&lt;p&gt;До сегодняшнего дня каждая загрузка MyXterm для Mac была неподписанной, и macOS об этом сообщала: «неустановленный разработчик» или даже «повреждено». Теперь это меняется. Всё ниже — положение дел на 3 декабря 2026 г.&lt;/p&gt;
+&lt;h2 id=&quot;что-нового&quot;&gt;Что нового&lt;/h2&gt;
+&lt;h3 id=&quot;подпись-и-нотаризация-в-macos&quot;&gt;Подпись и нотаризация в macOS&lt;/h3&gt;
+&lt;p&gt;Сборки для Mac из основной ветки теперь подписаны сертификатом Apple Developer ID проекта, &lt;strong&gt;Developer ID Application: Pavel Stegnii&lt;/strong&gt;, и нотаризованы Apple (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/98&quot;&gt;#98&lt;/a&gt;). Первую такую сборку, 0bbbf8d, мы проверили по журналу сборки: &lt;code&gt;spctl&lt;/code&gt; сообщает &lt;code&gt;source=Notarized Developer ID&lt;/code&gt; и для приложения, и для .dmg, а билет нотаризации прикреплён к обоим. Прикреплённый билет означает, что Mac может проверить его, не обращаясь сначала к Apple.&lt;/p&gt;
+&lt;p&gt;Для вас это значит, что MyXterm открывается двойным щелчком. В первый раз macOS один раз спросит, открыть ли приложение, загруженное из интернета, как для любого приложения не из App Store. Не нужно идти в &lt;strong&gt;Конфиденциальность и безопасность&lt;/strong&gt; (Privacy &amp;amp; Security) за кнопкой &lt;strong&gt;Всё равно открыть&lt;/strong&gt; (Open Anyway) и не нужна команда &lt;code&gt;xattr&lt;/code&gt;. Наша статья &lt;a href=&quot;https://myxterm.org/ru/articles/is-myxterm-safe-to-install&quot;&gt;Безопасно ли устанавливать MyXterm?&lt;/a&gt; показывает, как проверить подпись самостоятельно в Терминале.&lt;/p&gt;
+&lt;p&gt;Новый значок &lt;strong&gt;Trail&lt;/strong&gt; теперь и в самом приложении: его показывают Dock и Finder (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/96&quot;&gt;#96&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/108&quot;&gt;#108&lt;/a&gt;). Окно About пока показывает старую плитку; исправление на ревью.&lt;/p&gt;
+&lt;h3 id=&quot;homebrew-вместе-с-rc1&quot;&gt;Homebrew — вместе с RC1&lt;/h3&gt;
+&lt;p&gt;Tap для Homebrew готов. После публикации v0.1.0-rc.1 эта команда будет устанавливать релиз-кандидаты:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;brew install --cask adramelech/tap/myxterm@rc&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Пока она не работает: первый cask появится в tap вместе с RC1.&lt;/p&gt;
+&lt;h3 id=&quot;microsoft-store-вместе-с-rc1&quot;&gt;Microsoft Store — вместе с RC1&lt;/h3&gt;
+&lt;p&gt;Аккаунт разработчика и название в Store зарегистрированы. Задача, которая отправляет каждый релиз в Store из конвейера выпуска, на ревью. Первая версия уйдёт в Microsoft вместе с RC1. Проверка у Microsoft обычно занимает от одного до трёх рабочих дней. После одобрения страница в Store будет по адресу apps.microsoft.com/detail/9P17PJMVCL8P. Пока она не опубликована, и сегодня MyXterm в Store нет.&lt;/p&gt;
+&lt;p&gt;Почему Store важен: Microsoft подписывает то, что распространяет, поэтому при установке из Store предупреждение SmartScreen не появляется. Файлы .msi и .zip на GitHub пока не подписаны, так что Windows может предупреждать о них.&lt;/p&gt;
+&lt;h2 id=&quot;исправлено&quot;&gt;Исправлено&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Сообщения «повреждено» и «неустановленный разработчик» в macOS — для сборок начиная с 0bbbf8d.&lt;/li&gt;
+&lt;li&gt;Пустой значок в Dock в новейшей macOS (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/88&quot;&gt;#88&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;ещё-не-проверено&quot;&gt;Ещё не проверено&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Подпись проверена по журналу сборки, но ещё не так: скачать предварительную сборку на чистый Mac и открыть её.&lt;/li&gt;
+&lt;li&gt;Сборки для Mac есть только для Apple silicon. Сборки для Intel пока нет.&lt;/li&gt;
+&lt;li&gt;Команду Homebrew и страницу в Store можно будет проверить только после выхода RC1.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;К каждой загрузке по-прежнему прилагается файл &lt;code&gt;SHA256SUMS&lt;/code&gt;, а MyXterm остаётся бесплатным, без аккаунта и без телеметрии. Есть вопросы или всё ещё видите предупреждение? Напишите нам в &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>Первые пользователи пробуют MyXterm. Вот о чём они попросили</title>
     <id>tag:myxterm.org,2026-12-02:ru/news/first-user-feedback-and-plans</id>
