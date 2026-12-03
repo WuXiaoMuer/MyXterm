@@ -6,7 +6,7 @@
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Дорожня карта: готово, на рев’ю і далі | MyXterm</title>
-  <meta data-i18n="fact" name="description" content="Що працює в попередніх збірках MyXterm, що зараз на рев’ю і що буде далі, зі статусом кожного пункту. Без термінів і без платних редакцій.">
+  <meta data-i18n="fact" name="description" content="Що працює в попередніх збірках MyXterm, що на рев’ю, про що просили користувачі і що буде далі. Терміни приблизні. Без платних редакцій.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -29,7 +29,7 @@
   <meta property="og:locale" content="uk_UA">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Дорожня карта: готово, на рев’ю і далі | MyXterm">
-  <meta data-i18n="fact" property="og:description" content="Що працює в попередніх збірках MyXterm, що зараз на рев’ю і що буде далі, зі статусом кожного пункту. Без термінів і без платних редакцій.">
+  <meta data-i18n="fact" property="og:description" content="Що працює в попередніх збірках MyXterm, що на рев’ю, про що просили користувачі і що буде далі. Терміни приблизні. Без платних редакцій.">
   <meta property="og:url" content="https://myxterm.org/uk/roadmap">
   <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
@@ -37,7 +37,7 @@
   <meta property="og:image:alt" content="Сторінка Hosts у MyXterm: картки хостів із мітками PROD, STG і LAB (вигадані демонстраційні дані).">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Дорожня карта: готово, на рев’ю і далі | MyXterm">
-  <meta data-i18n="fact" name="twitter:description" content="Що працює в попередніх збірках MyXterm, що зараз на рев’ю і що буде далі, зі статусом кожного пункту. Без термінів і без платних редакцій.">
+  <meta data-i18n="fact" name="twitter:description" content="Що працює в попередніх збірках MyXterm, що на рев’ю, про що просили користувачі і що буде далі. Терміни приблизні. Без платних редакцій.">
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
@@ -69,10 +69,10 @@
       <p class="i18n-note" role="note">Інтерфейс застосунку та трекер завдань (issues) на GitHub&nbsp;— англійською. Завдання ми читаємо англійською (також приймаємо російською).</p>
       <h1>Дорожня карта</h1>
 
-      <p data-i18n="fact" class="lede">MyXterm — безкоштовний SSH-клієнт і менеджер підключень з відкритим кодом для macOS, Linux і Windows. Він на стадії пре-альфа. На цій сторінці: що працює в попередніх збірках, що зараз на рев’ю і що буде далі. Термінів ми не обіцяємо, і всі функції безкоштовні.</p>
-      <p data-i18n="fact">Стан на <time datetime="2026-12-02">02.12.2026</time>. Статус біля кожного пункту взято зі <a href="/uk/docs/features">списку функцій</a>; <q>частково</q> означає: працює, але ще не все, що описано в специфікації.</p>
+      <p data-i18n="fact" class="lede">MyXterm&nbsp;— безкоштовний SSH-клієнт і менеджер підключень з відкритим кодом для macOS, Linux і Windows. Він на стадії пре-альфа. На цій сторінці: що працює в попередніх збірках, що зараз на рев’ю, про що просили перші користувачі і що буде далі. Терміни в плані приблизні й можуть зсунутися, а всі функції безкоштовні.</p>
+      <p data-i18n="fact">Стан на <time datetime="2026-12-03">03.12.2026</time>. Статус біля кожного пункту взято зі <a href="/uk/docs/features">списку функцій</a>; <q>частково</q> означає: працює, але ще не все, що описано в специфікації.</p>
 
-      <nav class="faq-index" aria-label="На цій сторінці"><h2>На цій сторінці</h2><ul><li><a href="#done">Готово (у попередніх збірках)</a></li><li><a href="#review">Зараз на рев’ю</a></li><li><a href="#next">Далі</a></li><li><a href="#later">Пізніше</a></li><li><a href="#wont">Чого ми робити не будемо</a></li></ul></nav>
+      <nav class="faq-index" aria-label="На цій сторінці"><h2>На цій сторінці</h2><ul><li><a href="#done">Готово (у попередніх збірках)</a></li><li><a href="#review">Зараз на рев’ю</a></li><li><a href="#feedback">За відгуками користувачів</a></li><li><a href="#rc">Знайдено під час тестування реліз-кандидата</a></li><li><a href="#when">Що далі й коли</a></li><li><a href="#next">Далі</a></li><li><a href="#later">Пізніше</a></li><li><a href="#wont">Чого ми робити не будемо</a></li></ul></nav>
 
       <section data-i18n="fact" aria-labelledby="done">
         <h2 id="done">Готово (у попередніх збірках)</h2>
@@ -89,7 +89,8 @@
           <li><strong>Збірки:</strong> свіжа непідписана попередня збірка після кожного злиття, публікується, лише якщо всі вісім пакетів пройшли перевірки; завантаження, що запускаються на чистій Windows і відкриваються в macOS без повідомлення про «пошкоджений» застосунок; пакет для Microsoft Store, ще не поданий <span class="st st-partial">частково</span> <span class="id">APP-102</span></li>
           <li><strong>Вийшло 30&nbsp;листопада:</strong> переадресація X11 в обох SSH-рушіях, типово недовірена <span class="st st-partial">частково</span> <span class="id">SSH-018</span>, і пошук локального X-сервера <span class="st st-partial">частково</span> <span class="id">PROTO-005</span>; вкладка SSH-ключів: генерування ключів, ключі агента, відомі хости й встановлення відкритого ключа на хост <span class="st st-partial">частково</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>; передавання SFTP, що більше не обриваються за тайм-аутом на повільних каналах, швидко скасовуються й швидше вивантажують дані за великої затримки <span class="st st-partial">частково</span> <span class="id">SFTP-001</span></li>
           <li><strong>Вийшло 1&nbsp;грудня:</strong> меню вкладки (дублювати, перейменувати, від’єднатися зі збереженням вкладки, закрити інші вкладки) і переставляння вкладок перетягуванням або клавішами <span class="st st-partial">частково</span> <span class="id">TERM-003</span>; налаштування журналу для кожної сесії та збереження виводу у файл або як HTML <span class="st st-partial">частково</span> <span class="id">TERM-014</span>; посилання в терміналі, що показують справжню адресу, і позначки команд для переходів між запрошеннями <span class="st st-partial">частково</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; передавання файлів через ZMODEM у терміналі <span class="st st-partial">частково</span> <span class="id">XFER-101</span>; запам’ятовування паролів SSH, тепер і із системним ssh у macOS і Linux <span class="st st-partial">частково</span> <span class="id">VAULT-101</span>; X11 одразу після встановлення XQuartz, без виходу із системи <span class="st st-partial">частково</span> <span class="id">PROTO-005</span>; збереження ключа хоста більше не ламає підключення, яке відкривається в ту саму мить</li>
-          <li><strong>Додано 2&nbsp;грудня:</strong> RDP у вкладці, експериментально й типово вимкнено, тепер із TLS без NLA, графічним конвеєром і серверами GNOME <span class="st st-partial">частково</span> <span class="id">PROTO-003</span>; іменовані робочі простори, які зберігають вкладки й розділення та відновлюють їх як «холодні» вкладки, що підключаються лише на ваш запит <span class="st st-partial">частково</span> <span class="id">WS-001</span></li>
+          <li><strong>Додано 2&nbsp;грудня:</strong> RDP у вкладці, тепер із TLS без NLA, графічним конвеєром і серверами GNOME <span class="st st-partial">частково</span> <span class="id">PROTO-003</span>; збережені RDP-сесії типово відкриваються в цій вбудованій вкладці, а системний RDP-застосунок лишається як варіант (<a href="https://github.com/adramelech/MyXterm/pull/93">#93</a>); іменовані робочі простори, які зберігають вкладки й розділення та відновлюють їх як «холодні» вкладки, що підключаються лише на ваш запит <span class="st st-partial">частково</span> <span class="id">WS-001</span>; копіювання та вставлення тексту й файлів у вкладках RDP (<a href="https://github.com/adramelech/MyXterm/pull/74">#74</a>); звіти про збої, які лишаються на вашому комп’ютері (<a href="https://github.com/adramelech/MyXterm/pull/83">#83</a>); файли налаштувань і сесій, які переживають збій посеред збереження (<a href="https://github.com/adramelech/MyXterm/pull/73">#73</a>); керування потоком SSH, тож швидка віддалена команда не може завалити вкладку виводом (<a href="https://github.com/adramelech/MyXterm/pull/80">#80</a>); ключі, якими підписуються сповіщення про оновлення, тож збірки, починаючи з першого реліз-кандидата, можуть їх отримувати (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>); модель загроз для всього застосунку (<a href="https://github.com/adramelech/MyXterm/pull/92">#92</a>) і фазинг парсерів термінала та ZMODEM під час кожного запуску CI (<a href="https://github.com/adramelech/MyXterm/pull/91">#91</a>); перевірки перед релізом: повідомлення про сторонні компоненти, пакування й встановлення (<a href="https://github.com/adramelech/MyXterm/pull/84">#84</a>)</li>
+          <li><strong>Додано 3&nbsp;грудня:</strong> Copy on select і вставлення кнопкою миші, обидва типово вимкнені (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>); збереження облікових даних більше не завішує вікно на macOS (<a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>); діалогами PROD можна повністю користуватися з клавіатури (<a href="https://github.com/adramelech/MyXterm/pull/104">#104</a>); портативні пакети для Linux знову запускаються (<a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>); новий значок застосунку у форматі, якого очікують найновіші версії macOS, зокрема в пакетах для Linux (<a href="https://github.com/adramelech/MyXterm/pull/96">#96</a>, <a href="https://github.com/adramelech/MyXterm/pull/108">#108</a>); кроки CI для підписаних і нотаризованих завантажень для Mac (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>), ще не перевірені на справжній збірці</li>
         </ul>
       </section>
 
@@ -97,9 +98,52 @@
         <h2 id="review">Зараз на рев’ю</h2>
         <p>Написано й тестується; кожен пункт потрапить до попередніх збірок, коли його рев’ю завершиться.</p>
         <ul>
-          <li>Копіювання та вставлення тексту й файлів у вкладках RDP (докладніше в <a href="/uk/news">новинах</a>)</li>
+          <li>Рендеринг із відстеженням змін: термінал перемальовує лише ті рядки, що змінилися (<a href="https://github.com/adramelech/MyXterm/pull/72">#72</a>)</li>
           <li>Панелі зі змінним розміром (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)</li>
         </ul>
+      </section>
+
+      <section data-i18n="fact" aria-labelledby="feedback">
+        <h2 id="feedback">За відгуками користувачів</h2>
+        <p>Про що перші тестувальники просили в <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> 1 і 2&nbsp;грудня 2026&nbsp;р., зі станом на 3&nbsp;грудня. «Виправлено» означає, що pull request злито; «у роботі»&nbsp;— що в збірках цього ще немає. Подробиці&nbsp;— у <a href="/uk/news/first-user-feedback-and-plans">новині</a>.</p>
+        <ul>
+          <li>Збережені RDP-сесії відкриваються у вбудованій вкладці RDP, тож застосунок Microsoft на Mac більше не потрібен (<a href="https://github.com/adramelech/MyXterm/discussions/89">#89</a>): виправлено в <a href="https://github.com/adramelech/MyXterm/pull/93">#93</a></li>
+          <li>Copy on select (копіювання виділенням), як у PuTTY, і необов’язкове вставлення кнопкою миші (<a href="https://github.com/adramelech/MyXterm/discussions/90">#90</a>): виправлено в <a href="https://github.com/adramelech/MyXterm/pull/95">#95</a></li>
+          <li>Значок застосунку в Dock на найновіших версіях macOS (<a href="https://github.com/adramelech/MyXterm/discussions/88">#88</a>): виправлено в <a href="https://github.com/adramelech/MyXterm/pull/96">#96</a></li>
+          <li>Змінити або забути збережений пароль (<a href="https://github.com/adramelech/MyXterm/discussions/87">#87</a>): у роботі</li>
+          <li>Власні мітки середовищ із позначкою «як продакшн» (<a href="https://github.com/adramelech/MyXterm/discussions/86">#86</a>): у роботі</li>
+        </ul>
+        <p>Інтеграцію з Git (<a href="https://github.com/adramelech/MyXterm/discussions/66">#66</a>) заплановано разом із системою плагінів. А поки що Git працює в будь-якій вкладці термінала.</p>
+      </section>
+
+      <section data-i18n="fact" aria-labelledby="rc">
+        <h2 id="rc">Знайдено під час тестування реліз-кандидата</h2>
+        <p>Незалежне ручне тестування першої збірки реліз-кандидата на macOS, Windows і Linux виявило ці проблеми. Усі їх треба виправити до виходу RC1; «виправлено» означає, що pull request злито.</p>
+        <ul>
+          <li>На macOS збереження облікових даних могло завісити застосунок: виправлено в <a href="https://github.com/adramelech/MyXterm/pull/99">#99</a></li>
+          <li>Remember password не завжди працював як слід: у роботі</li>
+          <li>Один зі шляхів вставлення в PROD-сесію оминав захист вставлення: у роботі</li>
+          <li>Портативні пакети для Linux падали під час запуску: виправлено в <a href="https://github.com/adramelech/MyXterm/pull/107">#107</a></li>
+          <li>Вкладка RDP не завжди правильно перемальовувалася після зміни розміру: у роботі</li>
+          <li>Діалогами PROD не можна було повністю користуватися з клавіатури: виправлено в <a href="https://github.com/adramelech/MyXterm/pull/104">#104</a></li>
+        </ul>
+      </section>
+
+      <section data-i18n="fact" aria-labelledby="when">
+        <h2 id="when">Що далі й коли</h2>
+        <p>Усе в цій таблиці заплановано. Терміни приблизні, і дати можуть зсунутися.</p>
+        <div class="table-wrap" role="region" aria-label="Заплановані роботи за термінами" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Коли (приблизно)</th><th scope="col">Що</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Грудень 2026</th><td>RC1 (реліз-кандидат&nbsp;1 версії v0.1.0), після решти виправлень вище; блокери релізу з <a href="https://github.com/adramelech/MyXterm/pull/84">#84</a> уже злито</td></tr>
+              <tr><th scope="row">Грудень 2026 або січень 2027</th><td>RC2, щоб перевірити підписані сповіщення про оновлення в самому застосунку; ключі власника для підписування оновлень уже вбудовано (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>), тож RC1 зможе дізнатися про RC2</td></tr>
+              <tr><th scope="row">Наступна збірка</th><td>Завантаження для Mac, підписані Developer ID і нотаризовані Apple, щоб вони відкривалися без попередження «пошкоджено» чи «невстановлений розробник». Кроки CI злито (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>); жодної підписаної збірки ще не перевіряли. Не в Mac App Store: його пісочниця блокує оболонки, ssh-agent, послідовні порти й <code>~/.ssh</code></td></tr>
+              <tr><th scope="row">I квартал 2027</th><td>Публікація в Microsoft Store; Homebrew для macOS</td></tr>
+              <tr><th scope="row">2027</th><td>Система плагінів <span class="st st-planned">заплановано</span> <span class="id">PLUG-001</span>, а разом із нею інтеграція з Git; екран для зашифрованого сховища; вбудований VNC-клієнт <span class="st st-planned">заплановано</span> <span class="id">PROTO-004</span></td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section data-i18n="fact" aria-labelledby="next">
@@ -138,7 +182,7 @@
       </section>
 
       <h2 id="matters">Скажіть, що для вас важливо</h2>
-      <p>Бракує того, чим ви користуєтеся щодня? <a href="https://github.com/adramelech/MyXterm/issues">Створіть завдання (issue) на GitHub</a> і напишіть, для чого вам це потрібно. Подробиці&nbsp;— у <a href="/uk/docs/roadmap">дорожній карті за етапами</a> і в <a href="/uk/docs/features">списку функцій</a>.</p>
+      <p>Бракує того, чим ви користуєтеся щодня? Почніть обговорення в <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> або <a href="https://github.com/adramelech/MyXterm/issues">створіть завдання (issue)</a> і напишіть, для чого вам це потрібно. Подробиці&nbsp;— у <a href="/uk/docs/roadmap">дорожній карті за етапами</a> і в <a href="/uk/docs/features">списку функцій</a>.</p>
     </div>
   </main>
   <footer class="site-footer">

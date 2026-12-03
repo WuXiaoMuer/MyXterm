@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- MyXterm app icon, accent layer: the blue cursor bar "_", its trail and the remote node, each outlined
+       into filled shapes (cursor, trail and node are one outline, no overlaps). Cursor: a 156 x 92 pill at (476,648).
+       Trail: 26 wide, from the cursor end bending (radius 96) up to the node. Node: a ring at
+       (742,404), radii 73 and 39. One accent colour, a light-to-deep blue gradient. -->
+  <defs><linearGradient id="acc" gradientUnits="userSpaceOnUse" x1="0" y1="331" x2="0" y2="740"><stop offset="0" stop-color="#B3C3FF"/><stop offset="1" stop-color="#6F8BFF"/></linearGradient></defs>
+  <path fill="url(#acc)" d="M522 648 H586 A46 46 0 0 1 630.12 681 H646 A83 83 0 0 0 729 598 V475.83 A73 73 0 1 1 755 475.83 V598 A109 109 0 0 1 646 707 H630.12 A46 46 0 0 1 586 740 H522 A46 46 0 0 1 522 648 Z M742 365 A39 39 0 1 0 742 443 A39 39 0 1 0 742 365 Z"/>
+</svg>

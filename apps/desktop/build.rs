@@ -1,7 +1,6 @@
 //! Windows only: embeds the app icon and the version resource (Explorer › Properties › Details) into myxterm.exe.
 //! The version comes from `MYXTERM_VERSION` (set by the release workflow from the tag), else the crate version.
-//! TODO(logo): packaging/windows/myxterm.ico is the interim "M" monogram (scripts/release/app_icon.py); the final logo
-//! is the owner's decision.
+//! The icon, packaging/windows/myxterm.ico, is written by packaging/icon/build.sh (docs/design/APP_ICON.md).
 
 fn main() {
     println!("cargo:rerun-if-env-changed=MYXTERM_VERSION");

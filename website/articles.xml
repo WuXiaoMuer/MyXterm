@@ -16,6 +16,14 @@
     <summary>Fast GPU terminals, SSH clients, all-in-one workstations and AI terminals in late 2026: strengths, weak spots, the key events, and where MyXterm fits.</summary>
   </entry>
   <entry>
+    <title>Free SSH connection manager: what to look for, and 12 tools compared</title>
+    <id>tag:myxterm.org,2026-12-02:articles/free-ssh-connection-manager</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/articles/free-ssh-connection-manager"/>
+    <published>2026-12-02T00:00:00Z</published>
+    <updated>2026-12-02T00:00:00Z</updated>
+    <summary>What to look for in a free SSH connection manager, and an honest table of 12 tools: price, platforms, open source, SFTP, RDP/VNC, sync and accounts.</summary>
+  </entry>
+  <entry>
     <title>What is a connection manager? SSH, RDP and serial sessions in one place</title>
     <id>tag:myxterm.org,2026-12-01:articles/what-is-a-connection-manager</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/articles/what-is-a-connection-manager"/>
