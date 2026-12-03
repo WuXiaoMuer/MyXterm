@@ -790,6 +790,14 @@ pub struct Imported {
     pub log_reset: usize,
 }
 
+/// What an import would do ([`Store::import_preview`]): the counts [`Store::import_counting`] would report and the
+/// folders the new sessions go in.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ImportPreview {
+    pub counts: Imported,
+    pub folders: Vec<Vec<String>>,
+}
+
 /// The saved-session store.
 #[derive(Debug)]
 pub struct Store {
@@ -1061,6 +1069,30 @@ impl Store {
             duplicates: dup,
             log_reset,
         })
+    }
+
+    /// What [`Store::import_counting`] would do with `entries`, changing nothing: the summary shown before an import
+    /// is saved (RC1 S12.01). `folders`: the distinct folders the new sessions go in, sorted (the top level not listed).
+    pub fn import_preview(&self, entries: &[Entry]) -> ImportPreview {
+        let mut seen: std::collections::HashSet<&str> =
+            self.entries.iter().map(|e| e.id.as_str()).collect();
+        let mut folders = std::collections::BTreeSet::new();
+        let mut out = ImportPreview::default();
+        for e in entries {
+            if !e.id.is_empty() && !seen.insert(e.id.as_str()) {
+                out.counts.duplicates += 1;
+                continue;
+            }
+            if e.log.clone().neutralise_for_import() {
+                out.counts.log_reset += 1;
+            }
+            out.counts.added += 1;
+            if !e.folder.is_empty() {
+                folders.insert(e.folder.clone());
+            }
+        }
+        out.folders = folders.into_iter().collect();
+        out
     }
 
     pub fn get(&self, id: &str) -> Option<&Entry> {
@@ -2063,6 +2095,47 @@ mod tests {
         );
         assert_eq!(s.import(vec![a, b]).expect("re-import"), (0, 2));
         assert_eq!(Store::load(&p).expect("reload").entries().len(), 2);
+    }
+
+    /// RC1 S12.01: the summary before an import is saved: what would be added, what is already there (also twice in
+    /// one file), how many log settings would be reset and which folders the new sessions go in. Nothing is written.
+    #[test]
+    fn an_import_preview_counts_without_writing() {
+        let p = tmp("import-preview");
+        let mut s = Store::load(&p).expect("load");
+        let mut old = entry("old", "host-o", None, None);
+        old.id = "moba:0".into();
+        s.import(vec![old.clone()]).expect("import");
+        let before = std::fs::read_to_string(&p).expect("read");
+        let mut a = entry("a", "host-a", None, None);
+        a.id = "moba:1".into();
+        a.folder = path(&["DC", "Core"]);
+        a.log.folder = Some("~/.ssh".into());
+        let mut b = entry("b", "host-b", None, None);
+        b.id = "moba:2".into();
+        b.folder = path(&["DC", "Core"]);
+        let mut c = entry("c", "host-c", None, None);
+        c.id = "moba:3".into();
+        c.folder = path(&["Lab"]);
+        let top = entry("top", "host-t", None, None);
+        let batch = vec![old, a.clone(), b, c, top, a];
+        let preview = s.import_preview(&batch);
+        assert_eq!(
+            preview.counts,
+            Imported {
+                added: 4,
+                duplicates: 2,
+                log_reset: 1
+            }
+        );
+        assert_eq!(preview.folders, [path(&["DC", "Core"]), path(&["Lab"])]);
+        assert_eq!(std::fs::read_to_string(&p).expect("read"), before);
+        assert_eq!(s.entries().len(), 1);
+        let done = s.import_counting(batch).expect("import");
+        assert_eq!(
+            (done.added, done.duplicates),
+            (preview.counts.added, preview.counts.duplicates)
+        );
     }
 
     #[test]

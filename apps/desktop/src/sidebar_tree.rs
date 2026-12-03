@@ -63,6 +63,8 @@ pub(super) enum ConfirmAction {
         folders: Vec<Vec<String>>,
         label: String,
     },
+    /// Save a parsed import (RC1 S12.01: the summary comes first, nothing is written before Import).
+    Import(Box<import_view::PendingImport>),
 }
 
 /// A tree confirmation (R1 §1.5 / F7): default focus on Cancel; Enter on Cancel never acts.
@@ -794,6 +796,7 @@ impl Workspace {
                 ConfirmAction::OpenAll(ids) => self.open_many(&ids, window, cx),
                 ConfirmAction::DeleteWorkspace(id) => self.delete_workspace(&id, window, cx),
                 a @ ConfirmAction::Delete { .. } => self.run_delete(a, cx),
+                ConfirmAction::Import(p) => self.finish_import(*p, cx),
             }
         }
         cx.notify();

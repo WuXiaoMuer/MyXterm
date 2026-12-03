@@ -42,6 +42,8 @@ const TRAFFIC_LIGHTS_W: f32 = 78.0;
 mod command_bar;
 #[path = "env_labels_page.rs"]
 mod env_labels_page;
+#[path = "import_view.rs"]
+mod import_view;
 #[path = "settings_page.rs"]
 mod settings_page;
 #[path = "sidebar_tree.rs"]
@@ -4106,14 +4108,14 @@ impl Render for Workspace {
                 cx.notify();
             }))
             .on_action(cx.listener(|ws, _: &OpenAbout, window, cx| ws.open_about(window, cx)))
-            .on_action(cx.listener(|ws, _: &ImportMobaXterm, _, cx| ws.import_mobaxterm(cx)))
             .on_action(
-                cx.listener(|ws, _: &ImportPutty, _, cx| {
-                    ws.import_sessions(ImportSource::Putty, cx)
-                }),
+                cx.listener(|ws, _: &ImportMobaXterm, window, cx| ws.import_mobaxterm(window, cx)),
             )
-            .on_action(cx.listener(|ws, _: &ImportSecureCrt, _, cx| {
-                ws.import_sessions(ImportSource::SecureCrt, cx)
+            .on_action(cx.listener(|ws, _: &ImportPutty, window, cx| {
+                ws.import_sessions(ImportSource::Putty, window, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &ImportSecureCrt, window, cx| {
+                ws.import_sessions(ImportSource::SecureCrt, window, cx)
             }))
             .on_action(cx.listener(|ws, _: &ShowHosts, window, cx| ws.activate(0, window, cx)))
             .on_action(
@@ -4646,106 +4648,6 @@ pub(crate) fn hint(keys: &[&'static str], label: &'static str) -> gpui::Div {
 }
 
 impl Workspace {
-    fn import_mobaxterm(&mut self, cx: &mut Context<Self>) {
-        self.import_sessions(ImportSource::MobaXterm, cx)
-    }
-
-    /// File > Import: MobaXterm (.mxtsessions / MobaXterm.ini), PuTTY (registry export .reg, or the ~/.putty
-    /// sessions folder), SecureCRT (XML export, or its Config folder). Passwords are never imported.
-    fn import_sessions(&mut self, source: ImportSource, cx: &mut Context<Self>) {
-        self.menu = None;
-        let (files, directories, prompt) = match source {
-            ImportSource::MobaXterm => (true, false, "Import MobaXterm sessions"),
-            ImportSource::Putty => (
-                true,
-                true,
-                "Import PuTTY sessions (.reg or sessions folder)",
-            ),
-            ImportSource::SecureCrt => (
-                true,
-                true,
-                "Import SecureCRT sessions (XML or Config folder)",
-            ),
-        };
-        let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
-            files,
-            directories,
-            multiple: false,
-            prompt: Some(prompt.into()),
-        });
-        cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(paths))) = rx.await else { return };
-            let Some(path) = paths.into_iter().next() else { return };
-            use myxterm_sessions::{mobaxterm, putty, securecrt};
-            let parsed: Result<(Vec<Entry>, usize, usize, usize), String> = match source {
-                ImportSource::MobaXterm => std::fs::read(&path)
-                    .map_err(|e| format!("Couldn't read {}: {e}", path.display()))
-                    .map(|bytes| {
-                        let p = mobaxterm::parse(&mobaxterm::decode_bytes(&bytes));
-                        (p.entries, p.skipped.len(), p.unsupported_fields.len(), 0)
-                    }),
-                ImportSource::Putty | ImportSource::SecureCrt => {
-                    let result = if path.is_dir() {
-                        match source {
-                            ImportSource::Putty => putty::parse_unix_dir(&path),
-                            _ => securecrt::parse_ini_dir(&path),
-                        }
-                    } else {
-                        match std::fs::read(&path) {
-                            Err(e) => {
-                                let _ = this.update(cx, |ws, cx| {
-                                    ws.banner = Some(format!("Couldn't read {}: {e}", path.display()));
-                                    cx.notify();
-                                });
-                                return;
-                            }
-                            Ok(bytes) => match source {
-                                ImportSource::Putty => putty::parse_reg(&bytes),
-                                _ => securecrt::parse_xml(&bytes),
-                            },
-                        }
-                    };
-                    result
-                        .map(|p| (p.entries, p.skipped.len(), p.unsupported_fields.len(), p.saved_passwords))
-                        .map_err(|e| format!("Couldn't import {}: {e}", path.display()))
-                }
-            };
-            let message = match parsed {
-                Err(e) => e,
-                Ok((entries, skipped, unsupported, passwords)) => {
-                    let result = this.update(cx, |ws, _| ws.store.as_mut().map(|s| s.import(entries)));
-                    match result {
-                        Ok(Some(Ok((added, dup)))) => {
-                            let mut m = format!(
-                                "{} import: {added} SSH session{} added, {dup} already present, {skipped} skipped (other session types come later), {unsupported} unsupported setting{} not applied.",
-                                source.name(),
-                                if added == 1 { "" } else { "s" },
-                                if unsupported == 1 { "" } else { "s" }
-                            );
-                            if passwords > 0 {
-                                m.push_str(&format!(" {passwords} saved password(s) were not imported: add them as credentials."));
-                            } else {
-                                m.push_str(" Passwords are never imported.");
-                            }
-                            m
-                        }
-                        Ok(Some(Err(e))) => format!("Couldn't save imported sessions: {e}"),
-                        _ => "Saved sessions are unavailable.".to_string(),
-                    }
-                }
-            };
-            let _ = this.update(cx, |ws, cx| {
-                if toasts::is_warning(&message) {
-                    ws.banner = Some(message);
-                } else {
-                    ws.info = Some(message);
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
     /// The one empty state (DES-007 §5.12, R2 D18): icon disc, title (no full stop), one line of help, the action.
     /// It fills the page below the header and sits at 38 % of that height, not in a fixed top band.
     pub(crate) fn empty_state(
@@ -5106,7 +5008,7 @@ impl Workspace {
                             "Choose a .mxtsessions or MobaXterm.ini file…".into(),
                             true,
                         )
-                        .on_click(cx.listener(|ws, _, _, cx| ws.import_mobaxterm(cx))),
+                        .on_click(cx.listener(|ws, _, window, cx| ws.import_mobaxterm(window, cx))),
                     )
                     .child(Self::action_tile(
                         "first-sshcfg",
@@ -6548,20 +6450,20 @@ impl Workspace {
                 items = items
                     .child(
                         Self::menu_item("i-moba", "", "MobaXterm (.mxtsessions)…".into(), false)
-                            .on_click(cx.listener(|ws, _, _, cx| {
-                                ws.import_sessions(ImportSource::MobaXterm, cx)
+                            .on_click(cx.listener(|ws, _, window, cx| {
+                                ws.import_sessions(ImportSource::MobaXterm, window, cx)
                             })),
                     )
                     .child(
                         Self::menu_item("i-putty", "", "PuTTY (.reg or folder)…".into(), false)
-                            .on_click(cx.listener(|ws, _, _, cx| {
-                                ws.import_sessions(ImportSource::Putty, cx)
+                            .on_click(cx.listener(|ws, _, window, cx| {
+                                ws.import_sessions(ImportSource::Putty, window, cx)
                             })),
                     )
                     .child(
                         Self::menu_item("i-crt", "", "SecureCRT (XML or folder)…".into(), false)
-                            .on_click(cx.listener(|ws, _, _, cx| {
-                                ws.import_sessions(ImportSource::SecureCrt, cx)
+                            .on_click(cx.listener(|ws, _, window, cx| {
+                                ws.import_sessions(ImportSource::SecureCrt, window, cx)
                             })),
                     )
                     .child(
