@@ -340,9 +340,9 @@ def updated(wrap):
 def build_llms():
     t, wrap = load("index.html")
     lede = text(find(wrap, lambda n: "lede" in n.attrs.get("class", "").split()))
-    strip = text(find(wrap, lambda n: "hero-status" in n.attrs.get("class", "").split())).removeprefix("PRE-ALPHA ")
+    strip = text(find(wrap, lambda n: "hero-status" in n.attrs.get("class", "").split())).removeprefix("RC1 ")
     out = ["# MyXterm", "", "> " + lede, "",
-           f"Status (as of {updated(t.root)}): pre-alpha · {strip} Developer: Pavel Stegnii. "
+           f"Status (as of {updated(t.root)}): release candidate · {strip} Developer: Pavel Stegnii. "
            "Source code: https://github.com/adramelech/MyXterm. MyXterm is an independent project and is not "
            "affiliated with Mobatek or MobaXterm.", "",
            f"The full text of the main pages, as one Markdown file: {BASE}llms-full.txt", "",
@@ -361,7 +361,7 @@ def build_llms():
         out.append("")
     out += ["## Source", "",
             "- [GitHub repository](https://github.com/adramelech/MyXterm): code, issues, discussions and releases",
-            "- [GitHub Releases](https://github.com/adramelech/MyXterm/releases): unsigned preview builds; no signed release yet",
+            "- [GitHub Releases](https://github.com/adramelech/MyXterm/releases): release candidate v0.1.0-rc.1 (macOS signed and notarized; Windows and Linux not code-signed yet) and preview builds; no stable release yet",
             ""]
     return "\n".join(out)
 

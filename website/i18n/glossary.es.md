@@ -34,7 +34,7 @@ technical writer's sentence, facts exactly as in the English source.
   where it helps: «Más información» (More info), «Ejecutar de todas formas» (Run anyway), «Abrir igualmente»
   (Open Anyway), «Permitir siempre» (Always Allow), «Ajustes del Sistema» → «Privacidad y seguridad», «Administrador de
   credenciales», «Acceso a Llaveros», «Conexión a Escritorio remoto», «Compartir Pantalla», «Contraseñas y claves».
-- Plates on the site: PREVIEW stays (it matches the preview-… release tags); PRE-ALPHA becomes «PREALFA».
+- Plates on the site: PREVIEW stays (it matches the preview-… release tags); RC1 stays RC1 (the release-candidate plate since 2026-12-03, replacing PRE-ALPHA/«PREALFA»).
 
 ## Fixed translations
 
@@ -46,7 +46,10 @@ technical writer's sentence, facts exactly as in the English source.
 | SSH manager | gestor SSH |
 | MobaXterm alternative | alternativa a MobaXterm |
 | free, open-source | gratuito y de código abierto |
-| pre-alpha | prealfa (en fase prealfa) |
+| release candidate | versión candidata (release candidate, RC); «está en versión candidata» |
+| stable release | versión estable |
+| code-signed / signed and notarized | firmado con firma de código / firmado y notarizado por Apple |
+| pre-alpha (only in news posts written before 2026-12-03; never for the current status) | prealfa |
 | unsigned preview build | versión preliminar sin firmar (a build in general: compilación) |
 | signed release | versión firmada |
 | release (GitHub) | versión; GitHub Releases stays as a name |

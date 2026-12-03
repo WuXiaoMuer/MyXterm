@@ -26,7 +26,7 @@ prices as the vendor publishes them, written US$&nbsp;10, €&nbsp;49 (the amoun
   quotes in English and that has no fixed Portuguese form stays English (<q>Desktop development with C++</q>).
 - Common borrowings that Brazilian engineers use as they are: build, release, pre-release, commit, push, pull request,
   workflow, issue, log, shell, prompt, snippet, workspace, plugin, roadmap, changelog, loopback, headless, staging.
-- Plates on the site: PREVIEW stays (it matches the preview-… release tags); PRE-ALPHA becomes «PRÉ-ALFA».
+- Plates on the site: PREVIEW stays (it matches the preview-… release tags); RC1 stays RC1 (the release-candidate plate since 2026-12-03, replacing PRE-ALPHA/«PRÉ-ALFA»).
 
 ## Fixed translations
 
@@ -39,7 +39,10 @@ prices as the vendor publishes them, written US$&nbsp;10, €&nbsp;49 (the amoun
 | MobaXterm alternative | alternativa ao MobaXterm |
 | free, open-source | grátis e de código aberto (titles: «open source» only when space is short) |
 | free (price) | grátis; never «livre» (that is the free-software sense) |
-| pre-alpha | pré-alfa (em pré-alfa) |
+| release candidate | release candidate (versão candidata, RC); «está em release candidate» |
+| stable release | release estável |
+| code-signed / signed and notarized | assinado (assinatura de código) / assinado e notarizado pela Apple |
+| pre-alpha (only in news posts written before 2026-12-03; never for the current status) | pré-alfa |
 | unsigned preview build | build de prévia não assinado |
 | signed release | release assinado |
 | build from source | compilar a partir do código-fonte; a compilação a partir do código-fonte |

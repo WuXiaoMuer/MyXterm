@@ -2450,6 +2450,93 @@ severity = "medium"
 status = "fixed"
 regression = "REG-090"
 
+# ---------- RC1 test report (build 23922a6), small fixes ----------
+
+[[regression]]
+id = "REG-085"
+title = "Shift+F10 in a terminal reaches the program; Option as Meta sends ESC + key for the chosen Option key"
+expected = "With a terminal focused, no app shortcut takes Shift+F10 or a bare F-key, and Shift+F10 is sent as ESC [21;2~; on a tab or in the Sessions tree Shift+F10 still opens the menu. With Option as Meta set to Left, Right or Both, Option+B / Option+F send ESC b / ESC f for that key only; Off (the default) keeps the layout's characters."
+status = "passing"
+test = "myxterm-desktop: tests::shift_f10_belongs_to_the_terminal; keys::tests::option_as_meta_follows_the_setting_and_the_side; myxterm-kbd-probe: tests::option_sides_come_from_the_device_bits"
+
+[[bug]]
+id = "BUG-023"
+title = "Shift+F10 in a terminal sent nothing (the app-wide tab-menu shortcut took it), and Option+B / Option+F typed ∫ / ƒ with no way to make Option a Meta key"
+source = "RC1 test report S14.02 (macOS, build 23922a6)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-085"
+
+[[regression]]
+id = "REG-086"
+title = "A palette filter that leaves one saved host opens it on Enter, unless it is PROD"
+expected = "Typing a filter that matches exactly one saved host (other rows only commands or the typed-address row) preselects it, so Enter opens it. An empty box, two or more hosts, or a PROD host keep nothing selected (UI_SPEC §5)."
+status = "passing"
+test = "myxterm-desktop: palette::tests::a_filter_down_to_one_host_preselects_it_unless_prod; palette::tests::a_host_first_is_never_preselected"
+
+[[bug]]
+id = "BUG-024"
+title = "Search or connect: a filter that left one saved session still needed Down before Enter opened it"
+source = "RC1 test report S5.07 (macOS, build 23922a6)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-086"
+
+[[regression]]
+id = "REG-087"
+title = "The macOS menu bar offers Move tab left and Move tab right"
+expected = "The Window menu lists Move Tab Left and Move Tab Right (the Edit menu is at its 12-row cap)."
+status = "passing"
+test = "myxterm-desktop: tests::the_window_menu_moves_tabs"
+
+[[bug]]
+id = "BUG-025"
+title = "Move tab left / right were in no menu-bar menu (palette, tab menu and shortcuts only)"
+source = "RC1 test report S5.02 (macOS, build 23922a6)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-087"
+
+[[regression]]
+id = "REG-088"
+title = "⌘-click on a plain web address shows the link card before anything opens"
+expected = "⌘-click (Ctrl-click off macOS) on an http(s) address found in the text (no OSC 8 link) shows the link card with the full address; only Enter opens it, C copies, Esc cancels. Addresses the link policy treats as odd keep their stronger warning."
+status = "passing"
+test = "myxterm-terminal: links::tests::a_plain_web_address_is_confirmed_first"
+
+[[bug]]
+id = "BUG-026"
+title = "⌘-click on a plain web address opened the browser straight away with no confirmation"
+source = "RC1 test report S3.08 (macOS, build 23922a6)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-088"
+
+[[regression]]
+id = "REG-089"
+title = "Closing a local shell that is idle at its prompt asks nothing; a running command still asks"
+expected = "A local shell whose own process group owns its terminal (nothing in the foreground) closes, or lets the app quit, without the close sheet. A shell running a program in the foreground (top, vim, sleep, ssh), any remote session, and any shell whose state can't be read (Windows) keep the confirmation."
+status = "passing"
+test = "myxterm-desktop: shell_idle::tests::a_shell_at_its_prompt_is_idle_and_a_running_command_is_not (real PTY), shell_idle::tests::a_process_without_a_terminal_is_not_idle, shell_idle::tests::idle_only_when_the_shell_group_owns_the_terminal"
+
+[[bug]]
+id = "BUG-027"
+title = "Closing an idle local shell (after top and vim had exited) still asked Close and disconnect"
+source = "RC1 test report S3.01 (macOS, build 23922a6)"
+report_date = "2026-12-03"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-089"
+
 [[regression]]
 id = "REG-078"
 title = "Files of every size offered to the remote arrive whole, with progress, or fail with a reason"

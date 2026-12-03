@@ -21,7 +21,7 @@ facts exactly as in the English source.
 - Third-party UI labels: give the Russian label the reader sees on a Russian system, then the English one in
   parentheses, e.g. «Подробнее» (More info), «Выполнить в любом случае» (Run anyway), «Всё равно открыть» (Open Anyway),
   «Системные настройки» → «Конфиденциальность и безопасность», «Диспетчер учётных данных», «Связка ключей».
-- Plates on the site: PREVIEW stays (it matches the preview-… release tags); PRE-ALPHA becomes «ПРЕ-АЛЬФА».
+- Plates on the site: PREVIEW stays (it matches the preview-… release tags); RC1 stays RC1 (the release-candidate plate since 2026-12-03, replacing PRE-ALPHA/«ПРЕ-АЛЬФА»).
 
 ## Fixed translations
 
@@ -33,7 +33,10 @@ facts exactly as in the English source.
 | SSH manager | SSH-менеджер |
 | MobaXterm alternative | аналог MobaXterm (in a title or heading), альтернатива MobaXterm (in running text) |
 | free, open-source | бесплатный, с открытым исходным кодом (short: с открытым кодом) |
-| pre-alpha | пре-альфа (в стадии пре-альфа) |
+| release candidate | релиз-кандидат (RC); «это релиз-кандидат», «первый релиз-кандидат» |
+| stable release | стабильный релиз |
+| code-signed / signed and notarized | подписан (подпись кода) / подписан и нотаризован Apple |
+| pre-alpha (only in news posts written before 2026-12-03; never for the current status) | пре-альфа |
 | unsigned preview build | неподписанная предварительная сборка |
 | signed release | подписанный релиз |
 | build from source | собрать из исходного кода; сборка из исходного кода |
