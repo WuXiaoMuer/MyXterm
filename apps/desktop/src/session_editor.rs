@@ -66,6 +66,40 @@ enum ProxyMode {
 type PortScan = Option<Result<Vec<myxterm_serial::PortInfo>, String>>;
 
 /// One line under the type control describing the selected type.
+/// The sheet: 680 px wide (DES-007 §5.9), at most 94 % of the window either way.
+const SHEET_W: f32 = 680.0;
+const SHEET_MAX: f32 = 0.94;
+/// The sheet's side padding (`px_5`, both sides).
+const SHEET_PAD: f32 = 40.0;
+/// The type row with every name shown: seven equal tiles wide enough for the longest name ("Telnet": 6 + icon 14 + 6
+/// + ~44 + 6 px), 2 px apart, in a 2 px frame.
+const TYPE_ROW_NAMED_W: f32 = 7.0 * 76.0 + 6.0 * 2.0 + 4.0;
+/// The type row with only the selected type named: six icon tiles (6 + 14 + 6 px) and the named one.
+const TYPE_ROW_COMPACT_W: f32 = 6.0 * 26.0 + 76.0 + 6.0 * 2.0 + 4.0;
+/// Cancel, Save and Save & connect with their gaps: they never shrink.
+const FOOTER_BUTTONS_W: f32 = 300.0;
+/// The three keyboard hints (⌘↩ save · ⇧⌘↩ connect · tab next) with their gaps.
+const FOOTER_HINTS_W: f32 = 280.0;
+
+/// What the editor shows in a window `window_w` px wide.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct EditorFit {
+    /// Every type tile shows its name (else only the selected one; the others are icons with a tooltip).
+    type_labels: bool,
+    /// The footer shows the keyboard hints beside the buttons.
+    key_hints: bool,
+}
+
+/// RC1 S13.05: at the smallest window (480 px) the type row clipped its last name and the footer cut off most of
+/// Save & connect. What doesn't fit gives way (names, then hints) so every control stays on screen.
+fn editor_fit(window_w: f32) -> EditorFit {
+    let inner = SHEET_W.min(window_w * SHEET_MAX) - SHEET_PAD;
+    EditorFit {
+        type_labels: inner >= TYPE_ROW_NAMED_W,
+        key_hints: inner >= FOOTER_BUTTONS_W + FOOTER_HINTS_W,
+    }
+}
+
 fn kind_blurb(k: Kind) -> &'static str {
     match k {
         Kind::Ssh => "Terminal and files over SSH.",
@@ -1260,7 +1294,9 @@ impl SessionEditor {
             .into_any_element()
     }
 
-    fn type_tile(&self, kind: Kind, cx: &mut Context<Self>) -> gpui::AnyElement {
+    /// `compact` (a small window, [`editor_fit`]): only the selected type keeps its name; the others are icons with
+    /// the name as a tooltip, so all seven stay on screen.
+    fn type_tile(&self, kind: Kind, compact: bool, cx: &mut Context<Self>) -> gpui::AnyElement {
         let (id, text, sub) = match kind {
             Kind::Ssh => ("kind-ssh", "SSH", "terminal + files"),
             Kind::Local => ("kind-local", "Local", crate::platform::local_label()),
@@ -1273,10 +1309,13 @@ impl SessionEditor {
         let icon_name = crate::workspace::kind_icon(kind);
         let on = self.kind == kind;
         let _ = sub; // shown once, under the control, for the selected type
+        let named = on || !compact;
         // DES-007 §5.9: one segmented control (icon + name) instead of seven outlined two-line tiles.
         crate::workspace::focusable(div().id(id))
-            .flex_1()
-            .min_w_0()
+            .when(named, |d| d.flex_1().min_w_0())
+            .when(!named, |d| {
+                d.flex_none().tooltip(crate::files_panel::tip(text, &[]))
+            })
             .h(px(28.0))
             .px(px(6.0))
             .flex()
@@ -1349,7 +1388,16 @@ impl SessionEditor {
                     color::TEXT_TERTIARY
                 },
             ))
-            .child(div().whitespace_nowrap().overflow_hidden().child(text))
+            .when(named, |d| {
+                d.child(
+                    div()
+                        .min_w_0()
+                        .whitespace_nowrap()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .child(text),
+                )
+            })
             .into_any_element()
     }
 
@@ -2981,7 +3029,8 @@ fn reveal_offset(offset: f32, max: f32, view: (f32, f32), field: (f32, f32)) -> 
 }
 
 impl Render for SessionEditor {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let fit = editor_fit(f32::from(window.viewport_size().width));
         let title = if self.is_new {
             "New session".to_string()
         } else {
@@ -3193,9 +3242,9 @@ impl Render for SessionEditor {
                     .track_focus(&self.focus)
                     .on_key_down(cx.listener(Self::on_key))
                     // DES-007 §5.9 / R2 #4: 680 wide, subtle border; RAISED in dark/HC, SURFACE in light.
-                    .w(px(680.0))
-                    .max_w(gpui::relative(0.94))
-                    .max_h(gpui::relative(0.94))
+                    .w(px(SHEET_W))
+                    .max_w(gpui::relative(SHEET_MAX))
+                    .max_h(gpui::relative(SHEET_MAX))
                     .bg(c(if theme::theme() == theme::Theme::Light {
                         color::SURFACE
                     } else {
@@ -3278,7 +3327,9 @@ impl Render for SessionEditor {
                                     }))
                                     .flex()
                                     .gap(px(2.0))
-                                    .children(KINDS.map(|k| self.type_tile(k, cx))),
+                                    .children(
+                                        KINDS.map(|k| self.type_tile(k, !fit.type_labels, cx)),
+                                    ),
                             )
                             .child(
                                 div()
@@ -3333,41 +3384,50 @@ impl Render for SessionEditor {
                                     .flex()
                                     .items_center()
                                     .gap_3()
+                                    // RC1 S13.05: the hints give way first (they shrink, then go in a small
+                                    // window); the three buttons never shrink, so Save & connect stays whole.
                                     .child(
                                         div()
                                             .flex_1()
+                                            .min_w_0()
+                                            .overflow_hidden()
                                             .flex()
                                             .items_center()
                                             .gap_3()
                                             .text_size(px(size::UI_SECONDARY))
                                             .text_color(c(color::TEXT_TERTIARY))
-                                            .child(
-                                                div()
-                                                    .flex()
-                                                    .gap(px(2.0))
-                                                    .items_center()
-                                                    .child(keycap(crate::platform::SECONDARY))
-                                                    .child(keycap("↩"))
-                                                    .child(" save"),
-                                            )
-                                            .child(
-                                                div()
-                                                    .flex()
-                                                    .gap(px(2.0))
-                                                    .items_center()
-                                                    .child(keycap("⇧"))
-                                                    .child(keycap(crate::platform::SECONDARY))
-                                                    .child(keycap("↩"))
-                                                    .child(" connect"),
-                                            )
-                                            .child(
-                                                div()
-                                                    .flex()
-                                                    .gap(px(2.0))
-                                                    .items_center()
-                                                    .child(keycap("tab"))
-                                                    .child(" next"),
-                                            ),
+                                            .when(fit.key_hints, |d| {
+                                                d.child(
+                                                    div()
+                                                        .flex()
+                                                        .flex_none()
+                                                        .gap(px(2.0))
+                                                        .items_center()
+                                                        .child(keycap(crate::platform::SECONDARY))
+                                                        .child(keycap("↩"))
+                                                        .child(" save"),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .flex()
+                                                        .flex_none()
+                                                        .gap(px(2.0))
+                                                        .items_center()
+                                                        .child(keycap("⇧"))
+                                                        .child(keycap(crate::platform::SECONDARY))
+                                                        .child(keycap("↩"))
+                                                        .child(" connect"),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .flex()
+                                                        .flex_none()
+                                                        .gap(px(2.0))
+                                                        .items_center()
+                                                        .child(keycap("tab"))
+                                                        .child(" next"),
+                                                )
+                                            }),
                                     )
                                     .child(
                                         Workspace::button_kind(
@@ -3376,14 +3436,17 @@ impl Render for SessionEditor {
                                             "Cancel",
                                             crate::workspace::ButtonKind::Ghost,
                                         )
+                                        .flex_none()
                                         .on_click(
                                             cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Cancel)),
                                         ),
                                     )
                                     .child(
-                                        Workspace::button("ed-save", "", "Save", false).on_click(
-                                            cx.listener(|this, _, _, cx| this.save(false, cx)),
-                                        ),
+                                        Workspace::button("ed-save", "", "Save", false)
+                                            .flex_none()
+                                            .on_click(
+                                                cx.listener(|this, _, _, cx| this.save(false, cx)),
+                                            ),
                                     )
                                     .child(
                                         Workspace::button(
@@ -3392,6 +3455,7 @@ impl Render for SessionEditor {
                                             "Save & connect",
                                             true,
                                         )
+                                        .flex_none()
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.save(true, cx)),
                                         ),
@@ -3426,6 +3490,65 @@ mod tests {
     }
 
     use super::*;
+
+    /// RC1 S13.05: from the smallest window (480 × 300, `window_min_size` in main.rs) up, every type tile and all
+    /// three footer buttons fit inside the sheet; names and hints give way in that order and come back as the window
+    /// widens. Fails while the row needs its seven names and the footer its hints at any width.
+    #[test]
+    fn the_editor_fits_every_window_from_the_smallest_up() {
+        let inner = |w: f32| SHEET_W.min(w * SHEET_MAX) - SHEET_PAD;
+        let mut last = editor_fit(480.0);
+        assert_eq!(
+            last,
+            EditorFit {
+                type_labels: false,
+                key_hints: false
+            },
+            "480 px: compact type row, no hints"
+        );
+        for w in (480..3000).step_by(5) {
+            let w = w as f32;
+            let f = editor_fit(w);
+            let row = if f.type_labels {
+                TYPE_ROW_NAMED_W
+            } else {
+                TYPE_ROW_COMPACT_W
+            };
+            assert!(row <= inner(w), "{w}: type row {row} > {}", inner(w));
+            let footer = FOOTER_BUTTONS_W + if f.key_hints { FOOTER_HINTS_W } else { 0.0 };
+            assert!(footer <= inner(w), "{w}: footer {footer} > {}", inner(w));
+            // Wider never shows less.
+            assert!(f.type_labels >= last.type_labels && f.key_hints >= last.key_hints);
+            last = f;
+        }
+        assert_eq!(
+            editor_fit(1280.0),
+            EditorFit {
+                type_labels: true,
+                key_hints: true
+            },
+            "a normal window shows everything"
+        );
+    }
+
+    /// The render uses the fit: the sheet's width comes from the same constants, the hints are conditional and the
+    /// buttons never shrink.
+    #[test]
+    fn the_editor_render_follows_the_fit() {
+        let src = include_str!("session_editor.rs");
+        let render = &src[src
+            .find("fn render(&mut self, window: &mut Window")
+            .unwrap()..];
+        assert!(render.contains("let fit = editor_fit(f32::from(window.viewport_size().width));"));
+        assert!(render.contains(".w(px(SHEET_W))"));
+        assert!(render.contains("self.type_tile(k, !fit.type_labels, cx)"));
+        assert!(render.contains(".when(fit.key_hints, |d| {"));
+        for id in ["\"ed-cancel\"", "\"ed-save\"", "\"ed-connect\""] {
+            let at = render.find(id).expect(id);
+            let next = &render[at..at + 400];
+            assert!(next.contains(".flex_none()"), "{id}");
+        }
+    }
 
     #[test]
     fn tab_into_a_field_below_or_above_the_body_scrolls_just_enough() {
