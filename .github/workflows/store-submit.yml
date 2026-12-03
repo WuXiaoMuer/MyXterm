@@ -151,6 +151,9 @@ jobs:
           $published = [string]$app.LastPublishedApplicationSubmission.Id
           $pending = [string]$app.PendingApplicationSubmission.Id
           $status = ''
+          # Never published: Partner Center returns 1601-01-01 (a zero Windows file time), not null.
+          $first = 'never'
+          if ($app.FirstPublishedDate -and ([datetime]$app.FirstPublishedDate).Year -ge 2000) { $first = ([datetime]$app.FirstPublishedDate).ToString('yyyy-MM-dd') }
           if ($pending) {
             # Read-only: prints the pending submission's status, errors and warnings (no upload URLs).
             $out = (& msstore submission status $env:STORE_PRODUCT_ID 2>&1 | ForEach-Object { "$_" })
@@ -159,7 +162,7 @@ jobs:
             if ($m.Success) { $status = $m.Groups[1].Value }
           }
           Write-Output "product $($app.Id) ($($app.PrimaryName)), package $($app.PackageIdentityName)"
-          Write-Output "first published: $(if ($app.FirstPublishedDate) { $app.FirstPublishedDate } else { 'never' })"
+          Write-Output "first published: $first"
           Write-Output "last published submission: $(if ($published) { $published } else { 'none' })"
           Write-Output "pending submission: $(if ($pending) { "$pending ($(if ($status) { $status } else { 'status unknown' }))" } else { 'none' })"
           Summary ""
@@ -167,7 +170,7 @@ jobs:
           Summary "|---|---|"
           Summary "| Product | $($app.Id) ($($app.PrimaryName)) |"
           Summary "| Package identity | $($app.PackageIdentityName) |"
-          Summary "| First published | $(if ($app.FirstPublishedDate) { $app.FirstPublishedDate } else { 'never' }) |"
+          Summary "| First published | $first |"
           Summary "| Last published submission | $(if ($published) { $published } else { 'none' }) |"
           Summary "| Pending submission | $(if ($pending) { "$pending ($(if ($status) { $status } else { 'status unknown' }))" } else { 'none' }) |"
           Summary ""
