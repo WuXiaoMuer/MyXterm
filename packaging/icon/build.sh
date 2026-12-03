@@ -7,6 +7,7 @@
 #   packaging/icon/macos/AppIcon.icns     flattened icon for macOS < 26 (iconutil; macOS only)
 #   packaging/icon/macos/Assets.car       the layered AppIcon.icon compiled for macOS 26+ (actool from Xcode 26; macOS only)
 #   packaging/icon/png/                   mac-1024.png, mac-dark-1024.png, tile-<n>.png
+#   packaging/icon/macos/AppIcon.icon/Assets/   chevron.svg, accent.svg (copied from src) and glow.png
 #   packaging/windows/myxterm.ico         16-256 px
 #   website/favicon.ico, favicon.svg, apple-touch-icon.png
 #
@@ -49,8 +50,9 @@ cp "$work"/mac-1024.png "$work"/mac-dark-1024.png "$work"/tile-*.png "$here/png/
 cp "$work/myxterm.ico" "$repo/packaging/windows/myxterm.ico"
 cp "$work/favicon.ico" "$work/favicon.svg" "$work/apple-touch-icon.png" "$repo/website/"
 
-# The layered icon carries the same glyph master.
-cp "$here/src/glyph.svg" "$here/macos/AppIcon.icon/Assets/glyph.svg"
+# The layered icon carries the same masters: the chevron and accent layers (outlined, no strokes) and the glow.
+mkdir -p "$here/macos/AppIcon.icon/Assets"
+cp "$here/src/chevron.svg" "$here/src/accent.svg" "$work/glow.png" "$here/macos/AppIcon.icon/Assets/"
 
 if command -v iconutil >/dev/null; then
   iconutil -c icns "$work/AppIcon.iconset" -o "$here/macos/AppIcon.icns"

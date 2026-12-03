@@ -1,7 +1,8 @@
 # App icon
 
-The MyXterm icon is a white `>_` prompt on a blue tile: the same mark as the tile on the About screen, redrawn on
-Apple's icon grid so that it sits in the macOS Dock like a native utility. This page records what Apple asks for, what
+The MyXterm icon, "Trail": on a dark glass tile, a white `>` chevron and a blue cursor bar `_` whose end trails into a
+thin path that climbs to a small remote node (a ring). The prompt says "terminal"; the trail says "to a remote host".
+It is drawn on Apple's icon grid so that it sits in the macOS Dock like a native utility. This page records what Apple asks for, what
 was measured on a real system, what is shipped, how to rebuild it and how to replace the design.
 
 ![The flattened Mac icon](../../packaging/icon/png/mac-1024.png)
@@ -10,25 +11,32 @@ was measured on a real system, what is shipped, how to rebuild it and how to rep
 
 The owner's requirement: the icon must look natural in the macOS Dock next to Apple's own apps, not like a visitor.
 That rules out custom silhouettes, full-bleed squares, badges, neon colours and flat clip-art. What is left is
-deliberately plain: Apple's shape and margins, a soft top-down gradient, one glyph, the system's own lighting.
+deliberately plain: Apple's shape and margins, a soft top-down gradient, one glyph with one accent colour, the system's
+own lighting.
+
+The owner picked Trail from four dark-glass variants (trail, two panes, arc, node), which came out of six earlier
+concepts; the first shipped draft (white `>_` on a blue tile) is replaced by it.
 
 ## Design
 
 | Part | Choice | Why |
 |---|---|---|
-| Mark | `>_` (chevron + cursor bar), round caps, one weight | Already the app's mark (About screen, session tree). Reads as "terminal" at a glance; no letters, nothing to localise. |
-| Background | Blue, `#6A8BFB` at the top to `#3549D8` at the bottom | The app's accent blue family (`#8FA6FF` in the UI). Blue separates it from Terminal (black), iTerm2 (black), Ghostty (blue ghost on dark), Warp (dark) and WezTerm (dark), which are nearly all dark tiles. |
-| Glyph size | 572 of 1024 units wide (56 %), centred | About the share Mail's envelope and App Store's "A" take. Terminal's own prompt is much smaller because its icon depicts a window; ours is a symbol, not a picture of a screen. |
-| Depth | Background gradient only. On macOS 26 the system adds the glass edge, highlight and shadow; in the flattened icon render.py adds a faint sheen, a top edge light and a soft glyph shadow | Apple: "let the system handle blurring and other visual effects". |
-| Dark appearance | Graphite background (`#2E3240` to `#14161B`, the app's own window colour), glyph in the accent blue `#8FA6FF` | Apple: use the light icon as the basis, keep the features, make it more subdued. |
-| Tinted / clear | Nothing custom: the white glyph on a plain background is what the system needs to derive them | Checked with Apple's `ictool` (see "Verified"). |
+| Mark | `>` chevron (white, 92 units wide, round caps and join) + cursor pill `_` (156 x 92) that runs into a 26-wide trail, bends (radius 96) and climbs into a ring (radii 73 and 39) | The app's `>_` mark plus the one thing a remote workstation adds: a path from your prompt to another host. Reads as "terminal" first at every size. |
+| Background | Graphite glass, `#30333F` at the top to `#0D0E12` at the bottom | Dark like the neighbours it belongs with (Terminal, iTerm2, Ghostty), set apart from them by the blue accent and the trail. |
+| Accent | One colour family only: the app's blue, `#B3C3FF` to `#6F8BFF` top to bottom across cursor, trail and node (`#8FA6FF` solid in the hinted sizes) | One accent keeps it calm in a Dock full of colour. |
+| Glow | One restrained radial pool of `#5673FF` (50 % at the centre, gone by 440 units) under the cursor and trail; dropped from the hinted 16-32 px drawings, where it only blurs into a halo | Gives the glass depth without a second colour or a neon look. |
+| Glyph size | 572 x 410 units, inside the middle 60 % | About the share Mail's envelope and App Store's "A" take. |
+| Depth | On macOS 26 the system adds the glass edge, highlight and shadows (chevron: neutral shadow; accent: shadow in its own colour). In the flattened icon render.py adds a faint sheen, a top edge light and a soft black glyph shadow | Apple: "let the system handle blurring and other visual effects". |
+| Dark appearance | The same drawing on a deeper graphite (`#262833` to `#09090C`) | Apple: keep the features, make it more subdued. The default is already dark, so dark only deepens it. |
+| Tinted / clear | Nothing custom: the system derives them from the white chevron and the blue accent | Checked with Apple's `ictool` (see "Verified"). |
+| Small sizes | Redrawn on the pixel grid: chevron, blue cursor bar and a blue dot for the node; the trail drops out | A 1-2 px curve only blurs at 16 and 32 px. |
 
-The three earlier drafts in `docs/design/logo/` (split panes, crossed chevrons, hop chain) were not used: each needs
-two colours or small parts that vanish at 16 px, and none is the mark users already see in the app.
+The three earlier drafts in `docs/design/logo/` (split panes, crossed chevrons, hop chain) were not used.
 
-One honest weakness: a white `>_` on blue is also what PowerShell uses (on a slanted shape). On a Mac that is not
-a neighbour, and the Windows build keeps its file name and tooltip; if it ever causes confusion, the background colour
-is one edit away (see "Swapping the design").
+Every shape in the layers is a filled outline: no strokes, no text. An earlier render of this design from stroked
+paths showed two artifacts in Apple's glass renderer (a thin vertical line beside the chevron and a chord across the
+curved link); outlining the strokes removed both. The cursor, trail and ring are one outline (the ring's hole a
+second sub-path), so nothing overlaps.
 
 ## What Apple asks for (researched 2026-12-02)
 
@@ -80,12 +88,14 @@ no design tools.
 
 | File | Use |
 |---|---|
-| `packaging/icon/src/background.svg`, `background-dark.svg` | Layer 1: full-bleed gradient (default, dark). |
-| `packaging/icon/src/glyph.svg` | Layer 2: the `>_`, outlined, white, transparent canvas. |
-| `packaging/icon/src/highlight.svg` | Layer 3: top sheen, flattened icon only. |
-| `packaging/icon/src/glyph-grid12.svg`, `glyph-grid14.svg`, `glyph-grid26.svg` | The glyph redrawn heavier on a pixel grid for a 12, 14 and 26 px body (small raster sizes). |
-| `packaging/icon/macos/AppIcon.icon/` | The layered Icon Composer document: gradient fill (default and dark), one glass group with `glyph.svg`, glyph recoloured in dark. Opens in Icon Composer. |
-| `packaging/icon/macos/Assets.car` | `AppIcon.icon` compiled by `actool`. **macOS 26 and later.** About 1.6 MB. |
+| `packaging/icon/src/background.svg`, `background-dark.svg` | Full-bleed graphite gradient (default, dark). |
+| `packaging/icon/src/glow.svg` | The blue glow on a transparent canvas (ships in the `.icon` as `glow.png`). |
+| `packaging/icon/src/chevron.svg` | The white `>`, one filled outline. |
+| `packaging/icon/src/accent.svg` | Cursor, trail and node in the accent gradient, one filled outline. |
+| `packaging/icon/src/highlight.svg` | Top sheen, flattened icon only. |
+| `packaging/icon/src/glyph-grid12.svg`, `glyph-grid14.svg`, `glyph-grid26.svg` | Chevron, cursor bar and node dot redrawn on a pixel grid for a 12, 14 and 26 px body (small raster sizes). |
+| `packaging/icon/macos/AppIcon.icon/` | The layered Icon Composer document: gradient fill (default and dark) and three groups: Prompt (`chevron.svg`, glass), Trail (`accent.svg`, glass, shadow in its own colour), Glow (`glow.png`, not glass). Opens in Icon Composer. |
+| `packaging/icon/macos/Assets.car` | `AppIcon.icon` compiled by `actool`. **macOS 26 and later.** About 2.2 MB (the glow bitmap is most of the growth). |
 | `packaging/icon/macos/AppIcon.icns` | The flattened icon. **macOS before 26.** |
 | `packaging/icon/png/mac-1024.png`, `mac-dark-1024.png` | The flattened Mac icon as PNG (README, store listings). |
 | `packaging/icon/png/tile-<n>.png` | The tile without margin art or shadow, for Windows, the web and the MSIX logos (`scripts/website/icons.py` reads them). |
@@ -114,10 +124,11 @@ read. The names must stay `AppIcon` (it is the name compiled into `Assets.car`).
 | 32 px (`icon_16x16@2x`) | 24 px at (4, 4) | `glyph-grid12.svg` |
 | 32 px (`icon_32x32`) | 26 px at (3, 3) | `glyph-grid26.svg` |
 | 64 px (`icon_32x32@2x`) | 52 px at (6, 6) | `glyph-grid26.svg` |
-| 128 px and up | 824/1024 of the canvas, 100/1024 margin | `glyph.svg` |
+| 128 px and up | 824/1024 of the canvas, 100/1024 margin | `chevron.svg` + `accent.svg`, with the glow |
 
-The hinted sizes are composed at 8x and box-filtered, so the body's edges and the cursor bar land exactly on pixel
-boundaries. Windows and web tiles have no grid to follow; they keep a one-sixteenth margin (a 14 px body at 16 px)
+The hinted sizes are composed at 8x and box-filtered, so the body's edges, the cursor bar and the node dot land
+exactly on pixel boundaries (cursor 3 x 2 px and dot 2 x 2 px at 16 px; 6 x 3 and 3 x 3 at 32 px). They carry no
+glow and no trail. Windows and web tiles have no grid to follow; they keep a one-sixteenth margin (a 14 px body at 16 px)
 and use `glyph-grid14.svg` up to 32 px.
 
 ## Rebuilding
@@ -140,10 +151,11 @@ packaging/icon/build.sh
 ## Swapping the design
 
 - **Colour**: edit the two stops in `src/background.svg` (and `background-dark.svg`), and the same colours in
-  `macos/AppIcon.icon/icon.json` (`fill-specializations`, components 0 to 1). Run `build.sh`.
-- **Glyph**: replace the path in `src/glyph.svg` (1024 canvas, outlined shapes only, no strokes or text, keep it
-  inside the middle 60 %), and redraw the three `glyph-grid*.svg` files on their pixel grids. `build.sh` copies
-  `glyph.svg` into the `.icon`.
+  `macos/AppIcon.icon/icon.json` (`fill-specializations`, components 0 to 1); the accent is the gradient in
+  `src/accent.svg` and the fill of the `glyph-grid*.svg` cursor and dot; the glow is `src/glow.svg`. Run `build.sh`.
+- **Glyph**: replace the paths in `src/chevron.svg` and `src/accent.svg` (1024 canvas, filled outlines only, no
+  strokes or text, no overlapping sub-paths, keep it inside the middle 60 %), and redraw the three `glyph-grid*.svg`
+  files on their pixel grids. `build.sh` copies both layers and the rendered glow into the `.icon`.
 - **Liquid Glass settings** (shadow, translucency, specular): open `macos/AppIcon.icon` in Icon Composer, adjust,
   save, run `build.sh` to recompile `Assets.car`. If you edit `icon.json` by hand: Icon Composer 1.2 refused the
   document ("not in the correct format") when it carried `"color-space-for-untagged-svg-colors": "srgb"`; leave that
@@ -154,13 +166,15 @@ packaging/icon/build.sh
 
 Verified on the development Mac (macOS 26.6.2, Apple silicon):
 
-- `AppIcon.icon` loads in Apple's `ictool` and renders all six appearances; `actool` compiles it.
+- `AppIcon.icon` loads in Apple's `ictool` and renders all six appearances at 1024, 128, 32 and 16 px with no stray
+  lines or chords (2026-12-03, after outlining every stroke); `actool` compiles it.
+- The flattened icon's hinted 16 and 32 px drawings were inspected magnified: cursor bar and node dot on whole pixels.
 - A test bundle with `Assets.car` + `AppIcon.icns` + both plist keys is drawn by the system (`NSWorkspace` icon) as a
   native layered icon at 16, 32, 64, 128, 256 and 1024 px, with the same body box and corner as Terminal, Finder and Mail.
 - A test bundle with only `AppIcon.icns` is re-masked correctly at large sizes and put on a grey plate at 16 and 32 px
   (the reason `Assets.car` is shipped).
-- The flattened icon was compared side by side with the real Finder, Terminal, System Settings, Mail and App Store
-  icons at Dock size on light and dark backgrounds, and at 16 and 32 px magnified.
+- The `ictool` default and dark renders were compared with the real Finder, Terminal and System Settings icons at
+  Dock size on light and dark backgrounds.
 - `scripts/release/msix_assets.py` writes its 40 images from the new tiles.
 
 Not verified:
@@ -168,6 +182,8 @@ Not verified:
 - The real `MyXterm.app` in the real Dock, Finder, Launchpad and the app switcher (the bundle is wired up separately).
 - Any macOS before 26: the flattened icon follows the measured template but was not seen on such a system.
 - The clear and tinted appearances on a real desktop (only `ictool` renders).
+- On macOS 26 the system draws the layered icon at 16 and 32 px from the full drawing (the hinted drawings are only in
+  the `.icns`); there the trail is a soft blur. Icon Composer has no per-size layers for macOS.
 - Windows: the `.ico` in Explorer, the taskbar and Add/Remove Programs at 100 to 200 % scaling; the MSIX logos in
   the Start menu.
 - Browsers: the favicon in a real tab; `apple-touch-icon.png` on an iOS home screen.
