@@ -1,6 +1,8 @@
 # Code signing: getting MyXterm past SmartScreen and Gatekeeper
 
-Status 2026-12-02: **every build is unsigned** (macOS: ad-hoc signature only). The signing steps are in the release
+Status 2026-12-03: **every build is unsigned** (macOS: ad-hoc signature only). **Apple: account active (Team
+GSP98WGP7L), certificate pending** the first signed run: the certificate `Developer ID Application: Pavel Stegnii
+(GSP98WGP7L)` (valid until 2028-01-01) and the notarization key are in the `macos-signing` environment (section 3). The signing steps are in the release
 workflow and switch on by themselves when the secrets listed under "Secrets to add" exist; until then each run prints
 a notice saying signing was skipped. On Windows, SmartScreen says "Windows protected your PC… Unknown
 publisher" (seen on a lab Windows Server 2022 with `preview-2396081`). On macOS, Gatekeeper refuses to open a
@@ -18,7 +20,7 @@ applying.**
 |---|---|---|---|---|
 | Windows | **SignPath Foundation** (free code signing for open-source projects) | free | owner applies; CI does the rest | signed `.exe`/`.msi`, publisher "SignPath Foundation"; SmartScreen reputation builds over downloads |
 | Windows | **Microsoft Store** (MSIX) + **winget** | free (individual developer account) | owner creates the Partner Center account; CI builds the MSIX | Store packages are signed by Microsoft: no SmartScreen warning |
-| macOS | **Apple Developer Program** → Developer ID Application certificate + notarization | **$99 / year** | owner enrols and creates the certificate; CI signs and notarizes | opens with no warning; Homebrew cask possible |
+| macOS | **Apple Developer Program** → Developer ID Application certificate + notarization | **$99 / year** (paid; account active, Team GSP98WGP7L) | owner creates the certificate and API key; CI signs and notarizes | opens with no warning; Homebrew cask possible |
 | Linux | none required; optional GPG-signed apt/dnf repository, Flathub | free | later | — |
 
 Alternatives, if the plan above stalls:
@@ -50,13 +52,67 @@ package is the signed Windows route and the `.msi` / `.zip` stay marked unsigned
 3. Note the publisher identity string the account shows (`CN=…`); it goes into `packaging/msix/store-identity.json`
    (full checklist: `MICROSOFT_STORE.md`).
 
-### 3. Apple Developer Program (macOS, $99 / year)
-Not urgent: buy it when the first real release is close.
-1. Enrol as an individual at developer.apple.com with your Apple ID (identity check).
-2. In Certificates, Identifiers & Profiles, create a **Developer ID Application** certificate; export it as `.p12`
-   with a strong password.
-3. Create an **app-specific password** (appleid.apple.com) or an App Store Connect API key for notarization.
-4. Add the GitHub secrets listed under "Secrets to add" below.
+### 3. Apple Developer ID (macOS)
+**Status: account active (Team GSP98WGP7L), certificate pending** its first signed run. Everything below runs on the
+owner's Mac; the certificate's private key, the .p12 password and the API key leave it only as GitHub secrets.
+
+**3.1 Certificate signing request (CSR).** Keychain Access → menu Keychain Access → Certificate Assistant → Request a
+Certificate From a Certificate Authority. User Email Address: your Apple ID email; Common Name: `Pavel Stegnii`;
+CA Email Address: empty; **Saved to disk** → Continue. This writes `CertificateSigningRequest.certSigningRequest` and
+keeps the private key in the login keychain.
+
+**3.2 Developer ID Application certificate.** developer.apple.com → Account → Certificates, Identifiers & Profiles →
+Certificates → **+** → **Developer ID Application** → Continue → Profile Type **G2 Sub-CA (Xcode 11.4.1 or later)** →
+upload the CSR → Continue → Download `developerID_application.cer` and double-click it, so it joins its private key
+in the login keychain. Check: `security find-identity -v -p codesigning` lists
+`"Developer ID Application: Pavel Stegnii (GSP98WGP7L)"`.
+
+**3.3 Export the .p12.** Keychain Access → login → My Certificates → expand `Developer ID Application: Pavel Stegnii
+(GSP98WGP7L)` so the private key shows → select the certificate → File → Export Items → Personal Information
+Exchange (.p12) → `cert.p12` → a new, strong export password (keep it in your password manager). Keep the file out of
+any repository folder and delete it after 3.5.
+
+**3.4 App Store Connect API key (notarization).** appstoreconnect.apple.com → Users and Access → Integrations →
+App Store Connect API → Team Keys → **+** → name `MyXterm notarization`, Access **Developer** → Generate. Note the
+**Key ID** and the **Issuer ID** (above the table), then **Download API Key**: `AuthKey_<KEYID>.p8` (downloadable once).
+
+**3.5 GitHub environment and secrets.** The secrets live in the environment `macos-signing`, which only the branch
+`main` and `v*` tags may use, so no pull request or other branch ever sees them. Create or update it (safe to rerun):
+```sh
+repo=adramelech/MyXterm
+gh api -X PUT "repos/$repo/environments/macos-signing" --input - <<'JSON'
+{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+JSON
+gh api -X POST "repos/$repo/environments/macos-signing/deployment-branch-policies" -f name=main -f type=branch
+gh api -X POST "repos/$repo/environments/macos-signing/deployment-branch-policies" -f name='v*' -f type=tag
+gh api "repos/$repo/environments/macos-signing/deployment-branch-policies" --jq '.branch_policies[] | "\(.type) \(.name)"'
+```
+(Web UI: Settings → Environments → New environment `macos-signing` → Deployment branches and tags → Selected branches
+and tags → branch `main`, tag `v*`. Add no required reviewers: they would hold every push to `main`.)
+
+Set the secrets from the files, never pasting a value into a command line or a chat (run in the folder that holds the
+files; `gh secret set` without a value prompts with hidden input):
+```sh
+repo=adramelech/MyXterm
+base64 -i cert.p12 | gh secret set MACOS_CERT_P12_BASE64 --env macos-signing --repo "$repo"
+gh secret set MACOS_CERT_PASSWORD --env macos-signing --repo "$repo"        # prompts: the .p12 export password
+base64 -i AuthKey_<KEYID>.p8 | gh secret set ASC_KEY_P8_BASE64 --env macos-signing --repo "$repo"
+gh secret set ASC_KEY_ID --env macos-signing --repo "$repo"                 # prompts: the Key ID
+gh secret set ASC_ISSUER_ID --env macos-signing --repo "$repo"              # prompts: the Issuer ID
+gh variable set APPLE_TEAM_ID --env macos-signing --repo "$repo" --body GSP98WGP7L   # not a secret
+gh secret list --env macos-signing --repo "$repo"; gh variable list --env macos-signing --repo "$repo"
+```
+Then delete `cert.p12` (the key stays in the login keychain) and keep `AuthKey_<KEYID>.p8` in your password manager or
+delete it (a lost key is revoked and replaced in App Store Connect).
+
+**3.6 Verify.** Start the workflow by hand on `main`: `gh workflow run release-build.yml --ref main --repo
+adramelech/MyXterm` (or Actions → release-build → Run workflow → main). In the `macos-15` job, "Sign and notarize
+MyXterm.app (Developer ID)" and "Sign and notarize the .dmg (Developer ID)" must show `Accepted` from the notary
+service, `The validate action worked!` from the stapler and `source=Notarized Developer ID` from `spctl`; the archives
+carry `SIGNED.txt`. Then download the `.dmg` artifact on a Mac and open it: no Gatekeeper prompt.
+
+Renewal: the certificate is valid until 2028-01-01; repeat 3.1–3.3 and replace `MACOS_CERT_P12_BASE64` and
+`MACOS_CERT_PASSWORD` before then. Apps signed earlier keep working (secure timestamp).
 
 ## Secrets to add
 
@@ -64,7 +120,8 @@ GitHub → repository → Settings → Secrets and variables → Actions → **N
 Nothing else has to change: the next `release-build` run on `main`, on a tag or started by hand signs. Pull requests
 never sign (and never see the secrets).
 
-**macOS (Developer ID + notarization)**
+**macOS (Developer ID + notarization)**: in the **`macos-signing` environment** (section 3.5), not as repository
+secrets; `APPLE_TEAM_ID` there is a variable. A repository secret of the same name is still read, as a fallback.
 
 | Secret | Value |
 |---|---|
