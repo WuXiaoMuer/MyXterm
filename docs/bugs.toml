@@ -2318,3 +2318,22 @@ verification = "confirmed"
 severity = "high"
 status = "fixed"
 regression = "REG-076"
+# ---------- Found in RC1 manual testing (build 23922a6, report "MyXterm RC1 Testing Report") ----------
+
+[[regression]]
+id = "REG-080"
+title = "No OS secret-store call on the UI thread"
+expected = "Saving, rotating, deleting or changing a credential, confirming a password-manager program, and reading a credential's login name before connecting all run on a separate thread. While the OS store hasn't answered the window stays responsive and says what it is doing; after 15 seconds it says the store hasn't answered and keeps waiting; the result (or the error, with nothing written to another store) is shown when it comes. A remembered password's write that hangs is reported in the pane the same way."
+status = "passing"
+test = "myxterm-desktop: vault_io::tests::ui_modules_never_call_the_os_store_directly, vault_io::tests::a_blocked_store_call_never_holds_the_caller_and_still_reports_late, vault_io::tests::a_panicking_job_is_reported_not_hung; myxterm-sshterm: broker::tests::a_stuck_store_write_is_reported_slow_and_still_finishes, broker::tests::a_store_that_panics_reports_an_error_instead_of_hanging"
+
+[[bug]]
+id = "BUG-019"
+title = "macOS: saving a credential froze the whole window (main thread blocked in SecItemAdd)"
+source = "RC1 manual testing, additional finding next to S6.03/S6.04: a process sample showed the main thread waiting in SecItemAdd inside macOS Security after Save in the Credentials window"
+report_date = "2026-12-02"
+affected_version = "0.1.0-rc.1 (23922a6)"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-080"
