@@ -25,7 +25,7 @@ use crate::file_list::{
 };
 use crate::files_panel::{
     CONFLICT_ACTIONS, CardAction, Field, FieldKey, NavKey, PressOutcome, combo, conflict_choice,
-    conflict_lines, keys, move_selection, nav_key, press_outcome, tip,
+    conflict_lines, conflict_target_line, keys, move_selection, nav_key, press_outcome, tip,
 };
 use crate::terminal_view::TerminalView;
 use crate::theme::{self, c, color, size};
@@ -1363,6 +1363,17 @@ impl CommanderView {
             }
             Cmd::ToggleHidden => self.panel_mut(side).list.toggle_hidden(),
             Cmd::Escape => {
+                // A conflict question on screen is answered first, with Skip (S8.05: Esc is the safe choice even
+                // while the keyboard is on a list, not on the card).
+                let pending = self.fc.read(cx).transfers.conflicts.first().map(|c| c.id);
+                if let Some(id) = pending
+                    && self.card.is_none()
+                {
+                    self.answer_conflict(id, CardAction::Skip, window, cx);
+                    cx.stop_propagation();
+                    cx.notify();
+                    return;
+                }
                 let list = &mut self.panel_mut(side).list;
                 if !list.marked.is_empty() {
                     list.marked.clear();
@@ -2297,13 +2308,17 @@ impl CommanderView {
                         ),
                 )
                 .child(
+                    // Where it goes: the file name always whole, the folder part shortened in the middle if
+                    // needed, the full path in the tooltip (S8.05).
                     div()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .text_ellipsis()
+                        .id("cmd-conflict-target")
                         .font_family(theme::MONO_FONT)
                         .text_color(c(color::TEXT_TERTIARY))
-                        .child(display_name(&card.target).into_owned()),
+                        .tooltip(tip(display_name(&card.target).into_owned(), &[]))
+                        .child(conflict_target_line(
+                            card,
+                            ((self.width.get() - 48.0) / MONO_CHAR_PX).max(16.0) as usize,
+                        )),
                 )
                 .child(
                     div()
