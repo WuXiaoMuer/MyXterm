@@ -2430,6 +2430,26 @@ severity = "high"
 status = "fixed"
 regression = "REG-082"
 
+# ---------- User feedback 2026-12-03 ----------
+
+[[regression]]
+id = "REG-090"
+title = "RDP/VNC user names follow Windows rules: spaces, any script, DOMAIN\\user and user@domain are accepted and reach every client intact"
+expected = "Saving or opening an RDP session whose user name is `John Smith`, `Иван Петров`, `CORP\\John Smith`, `.\\John Smith`, `john.smith@corp.example` or `O'Brien` works (session editor, Connect box `rdp://…`, built-in tab). Names are checked trimmed and kept trimmed. Refused: empty, more than 256 characters, control or invisible characters (newline, tab, DEL, NEL, U+2028, bidi overrides, zero-width), any of \" / [ ] : ; | = , + * ? < >, a leading `-`, an empty side or a second `\\` in DOMAIN\\user. The space survives the .rdp `username:s:` line, FreeRDP's `/u:` argument and Remmina's percent-encoded URL; mstsc gets a non-ASCII name in a UTF-16LE .rdp file. SSH user names keep the SSH rules."
+status = "passing"
+test = "myxterm-desktop: remote_desktop::tests::windows_user_names_with_spaces_and_other_scripts_are_accepted, remote_desktop::tests::a_user_name_with_a_space_reaches_every_client_intact, remote_desktop::tests::rdp_file_bytes_keep_a_non_ascii_name, palette::tests::rdp_and_vnc_addresses_parse_strictly"
+
+[[bug]]
+id = "BUG-028"
+title = "RDP: a user name with a space (a Windows local account such as `John Smith`) was refused with \"invalid user name\""
+source = "user feedback 2026-12-03"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.1"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-090"
+
 # ---------- RC1 test report (build 23922a6), small fixes ----------
 
 [[regression]]

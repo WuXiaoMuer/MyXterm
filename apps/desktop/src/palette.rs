@@ -709,7 +709,9 @@ pub fn desktop_entry(query: &str) -> Option<myxterm_sessions::Entry> {
         && host
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '_'));
-    if !host_ok || user.is_some_and(|u| u.chars().any(|c| c.is_control() || c == ' ')) {
+    // A Windows account may hold spaces and any letters (`rdp://CORP\John Smith@host`): the RDP rules, not SSH's.
+    let user = user.map(str::trim);
+    if !host_ok || user.is_some_and(|u| !crate::remote_desktop::valid_desktop_user(u)) {
         return None;
     }
     let mut e = myxterm_sessions::entry(host, host, user, port);
@@ -1011,7 +1013,24 @@ mod tests {
             (Kind::Vnc, "2001:db8::7", Some(5901))
         );
         assert_eq!(desktop_entry("rdp://192.0.2.5").unwrap().port, None);
+        // Windows account names (user feedback 2026-12-03): spaces, other scripts, UPN.
+        for (q, user) in [
+            ("rdp://John Smith@win.example.test", "John Smith"),
+            (
+                "rdp://CORP\\John Smith@win.example.test",
+                "CORP\\John Smith",
+            ),
+            ("rdp://Иван Петров@192.0.2.5:3390", "Иван Петров"),
+            (
+                "rdp://john.smith@corp.example@win.example.test",
+                "john.smith@corp.example",
+            ),
+        ] {
+            assert_eq!(desktop_entry(q).unwrap().user.as_deref(), Some(user), "{q}");
+        }
         for bad in [
+            "rdp://a|b@host",
+            "rdp://a\"b@host",
             "rdp://",
             "rdp://host:0",
             "rdp://host:99999",

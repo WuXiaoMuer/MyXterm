@@ -8,6 +8,14 @@
   <updated>2026-12-03T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <entry>
+    <title>Why our SSH engine cut off servers that did nothing wrong</title>
+    <id>tag:myxterm.org,2026-12-03:articles/ssh-flow-control</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/articles/ssh-flow-control"/>
+    <published>2026-12-03T00:00:00Z</published>
+    <updated>2026-12-03T00:00:00Z</updated>
+    <summary>Our SSH engine closed channels on honest fast servers: russh re-opened the window on arrival. The patch, its supply-chain cost, the tests and the numbers.</summary>
+  </entry>
+  <entry>
     <title>Is MyXterm safe to install? Signed and notarized on macOS, Microsoft Store on Windows</title>
     <id>tag:myxterm.org,2026-12-03:articles/is-myxterm-safe-to-install</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/articles/is-myxterm-safe-to-install"/>
