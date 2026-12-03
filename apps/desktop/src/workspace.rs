@@ -873,6 +873,16 @@ impl Workspace {
             self.connect_cold(i, workspaces_view::Why::Asked, window, cx);
             return;
         }
+        // An RDP tab already open for this session at the same host, port and user is focused (UI_SPEC §3); never a
+        // tab of another session on the same host. Shift opens another. Checked before the credential read: focusing
+        // an open tab needs no keychain access.
+        if !force_new
+            && matches!(entry.kind, Kind::Rdp | Kind::Vnc)
+            && let Some(i) = self.rdp_tab_for(entry, cx)
+        {
+            self.activate(i, window, cx);
+            return;
+        }
         if entry.kind == Kind::Local {
             // The session's shell or WSL distribution (TERM-111), re-checked now; a vanished shell falls back to
             // the default with a notice.
@@ -1095,6 +1105,24 @@ impl Workspace {
                 )
             },
         )
+    }
+
+    /// The index of the RDP tab showing saved session `entry` at its current endpoint (see
+    /// [`crate::rdp_view::find_tab`]).
+    fn rdp_tab_for(&self, entry: &Entry, cx: &App) -> Option<usize> {
+        let want = crate::rdp_view::Endpoint::of(entry);
+        let mut index = Vec::new();
+        let mut tabs = Vec::new();
+        for (i, t) in self.tabs.iter().enumerate() {
+            if let Tab::Rdp(v) = t {
+                index.push(i);
+                tabs.push((
+                    self.rdp_ids.get(&v.entity_id()).map(String::as_str),
+                    v.read(cx).endpoint(),
+                ));
+            }
+        }
+        crate::rdp_view::find_tab(tabs, &entry.id, &want).map(|k| index[k])
     }
 
     /// Whether RDP tab `v` shows saved session `id` (kept here because `is_open` has no `App` to read the view).
@@ -2953,6 +2981,15 @@ impl Workspace {
         match tab {
             Tab::Terminal(t) => self.pane_title(&t.panes[0], cx),
             Tab::Cold(t) => self.cold_title(t),
+            // Two RDP tabs on one host at different ports: each title names its port.
+            Tab::Rdp(v) => {
+                let me = v.read(cx);
+                let others = self.tabs.iter().filter_map(|t| match t {
+                    Tab::Rdp(o) if o.entity_id() != v.entity_id() => Some(o.read(cx).endpoint()),
+                    _ => None,
+                });
+                crate::rdp_view::tab_title(&me.title(), me.endpoint(), others)
+            }
             _ => tab.tool_title(cx),
         }
     }
