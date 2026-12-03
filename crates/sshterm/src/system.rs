@@ -635,7 +635,10 @@ impl Core {
             return;
         };
         let store = vault.store_name();
-        let saved = vault.remember(held).map_err(|e| e.to_string());
+        let saved =
+            crate::broker::remember_blocking(&vault, held, crate::broker::STORE_SLOW, || {
+                self.note(NoteLevel::Warn, crate::broker::store_slow_text(&store))
+            });
         let (text, error) = myxterm_vault::remember::notice(&saved, &store);
         self.note(
             if error {

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Hardened-runtime entitlements of MyXterm.app (Developer ID builds; docs/release/SIGNING.md).
+  Deliberately the minimum. MyXterm runs no JIT, loads no third-party plug-in libraries and needs no unsigned
+  executable memory, so none of allow-jit, allow-unsigned-executable-memory, disable-library-validation,
+  allow-dyld-environment-variables or get-task-allow is here. It is not sandboxed (a terminal starts the user's
+  shell and tools), so network, files, serial devices and the keychain need no entitlement.
+
+  The one entitlement: programs the user runs in a terminal tab (osascript, tools that script other apps) send
+  Apple Events as MyXterm. Without it macOS refuses them silently under the hardened runtime; with it macOS asks
+  the user for consent per target app (NSAppleEventsUsageDescription in Info.plist), exactly as in Terminal.app.
+
+  Not included on purpose (add only with a reason and a test): camera, microphone, location, contacts, calendars,
+  photos. A command-line tool that needs one of them will be refused when started from a MyXterm tab.
+
+  The RDP helper (Contents/MacOS/myxterm-rdp-engine) is signed with the hardened runtime and no entitlements.
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.automation.apple-events</key>
+  <true/>
+</dict>
+</plist>

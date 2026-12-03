@@ -85,6 +85,8 @@ pub struct RunOnView {
     groups: Option<Rc<(Vec<Group>, Vec<Item>)>>,
     _events: Option<Task<()>>,
     _dwell: Option<Task<()>>,
+    /// Reading the selected sessions' credential records off the UI thread before a preview (BUG-019).
+    _read: Option<Task<()>>,
     _typed_sub: Option<Subscription>,
     focus: FocusHandle,
 }
@@ -151,6 +153,7 @@ impl RunOnView {
             groups: None,
             _events: None,
             _dwell: None,
+            _read: None,
             _typed_sub: Some(sub),
             focus: cx.focus_handle(),
         }
@@ -253,8 +256,56 @@ impl RunOnView {
                 return;
             }
         };
-        let (cands, kh) =
-            run_on::resolve_all(&self.selected, &(self.sessions)(cx), &AuthEnv::detect());
+        // The credentials' keychain records (login names) are read off the UI thread first (BUG-019); the preview
+        // is built when they are in.
+        let sessions = (self.sessions)(cx);
+        let unread: Vec<String> = sessions
+            .iter()
+            .filter(|e| self.selected.contains(&e.id))
+            .flat_map(|e| crate::vault_io::uncached_for(e, &[]))
+            .collect();
+        if !unread.is_empty() {
+            if self._read.is_some() {
+                return;
+            }
+            self.error = Some(format!(
+                "Reading the sessions' credentials from the {}\u{2026}",
+                crate::credentials_view::store_name()
+            ));
+            let rx =
+                crate::vault_io::spawn(move || crate::vault_io::read_details_blocking(&unread));
+            self._read = Some(cx.spawn(async move |this, cx| {
+                let timer = cx
+                    .background_executor()
+                    .timer(crate::vault_io::STORE_TIMEOUT);
+                let result = match crate::vault_io::first_or_late(rx, timer).await {
+                    crate::vault_io::Waited::Done(r) => r,
+                    crate::vault_io::Waited::Late(rx) => {
+                        let _ = this.update(cx, |v, cx| {
+                            v.error = Some(crate::vault_io::slow_text(
+                                crate::credentials_view::store_name(),
+                            ));
+                            cx.notify();
+                        });
+                        rx.await.ok()
+                    }
+                };
+                let _ = this.update(cx, |v, cx| {
+                    v._read = None;
+                    match result {
+                        Some(Ok(())) => {
+                            v.error = None;
+                            v.preview(how, cx);
+                        }
+                        Some(Err(e)) => v.error = Some(format!("Can't preview: {e}")),
+                        None => v.error = Some(format!("Can't preview: {}", crate::vault_io::LOST)),
+                    }
+                    cx.notify();
+                });
+            }));
+            return;
+        }
+        let (cands, kh) = run_on::resolve_all(&self.selected, &sessions, &AuthEnv::detect());
         if cands.is_empty() {
             self.error = Some("None of the selected sessions exist any more.".into());
             return;
