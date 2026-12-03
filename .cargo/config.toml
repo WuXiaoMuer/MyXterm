@@ -3,9 +3,11 @@ xtask = "run --quiet --package xtask --"
 
 # Windows: link the C runtime statically, so myxterm.exe runs on a clean Windows (no Visual C++ redistributable
 # installed). Found on a lab Windows Server 2022: "VCRUNTIME140.dll was not found". CI sets RUSTFLAGS, which overrides
-# this table, so the Windows CI jobs pass the same flag themselves.
+# this table, so the Windows CI jobs pass the same flags themselves.
+# Control Flow Guard (/guard:cf): indirect calls are checked against the table of valid targets, a standard Windows
+# exploit mitigation; the release build checks the GUARD_CF bit of both programs.
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "control-flow-guard=yes"]
 
 [target.aarch64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "control-flow-guard=yes"]

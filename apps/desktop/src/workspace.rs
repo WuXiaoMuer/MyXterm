@@ -418,6 +418,9 @@ pub struct Workspace {
     highlight: bool,
     /// The Rich highlighting profile (ENV_COLOUR_R1 §4.2), app-wide.
     highlight_rich: bool,
+    /// "Copy on select" and "Paste with the mouse" (TERM-124), app-wide, both off by default.
+    copy_on_select: bool,
+    mouse_paste: crate::app_settings::MousePaste,
     /// Session logging preferences (TERM-014).
     log_settings: crate::app_settings::LogSettings,
     /// The Settings page's log folder and file name fields (created with the page).
@@ -695,6 +698,14 @@ impl Workspace {
             highlight_rich: {
                 crate::terminal_view::set_highlight_rich(settings.highlight_rich);
                 settings.highlight_rich
+            },
+            copy_on_select: {
+                crate::terminal_view::set_copy_on_select(settings.copy_on_select);
+                settings.copy_on_select
+            },
+            mouse_paste: {
+                crate::terminal_view::set_mouse_paste(settings.mouse_paste);
+                settings.mouse_paste
             },
             log_settings: settings.logging.clone(),
             log_inputs: None,
@@ -5844,6 +5855,8 @@ impl Workspace {
             files_auto_open: self.files_auto,
             highlight_output: self.highlight,
             highlight_rich: self.highlight_rich,
+            copy_on_select: self.copy_on_select,
+            mouse_paste: self.mouse_paste,
             recent: self.recent.clone(),
             logging: self.log_settings.clone(),
             collapsed_folders: self.tree.collapsed_for_settings(),
