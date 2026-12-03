@@ -1,8 +1,8 @@
 # Roadmap
 
-Tiers come from `docs/design/UI_SPEC.md` §8. Nothing is released yet; dates are not promised. Every tier is free.
+Tiers come from `docs/design/UI_SPEC.md` §8. Nothing is released yet; dates are targets, not promises. Every tier is free.
 
-## Where we are (2026-12-01)
+## Where we are (2026-12-02)
 The public version of this summary is [myxterm.org/roadmap](https://myxterm.org/roadmap); statuses come from
 `docs/features.toml` (nothing is `verified` yet; most shipped items are `partial`).
 
@@ -27,12 +27,34 @@ tab reordering by drag and keys (TERM-003, #57); per-session logging settings an
 and copy last output (TERM-008, TERM-010, #53); ZMODEM sz/rz in the terminal (XFER-101, #60); remembered passwords,
 now also with system OpenSSH on macOS and Linux (VAULT-101, #25); X11 with a running XQuartz without a log-out and the
 pane note bar (SSH-018, PROTO-005, #62); known_hosts writers lock a sidecar file and replace atomically, unreadable
-known_hosts fails closed (BUG-001, #67).
+known_hosts fails closed (BUG-001, #67). Landed 2026-12-02 (partial): RDP tab with TLS without NLA, the graphics
+pipeline and GNOME servers (PROTO-003, #28) and copy and paste of text and files (#74), the built-in tab as the default RDP client (#93); workspaces with cold tabs
+(WS-001, #70); durable atomic stores (#73); local crash reports (#83); view-offset and find fixes (BUG-003, BUG-004,
+#81); fuzz targets for the OSC filter and ZMODEM (#85) and parser fuzzing on every CI run (#91); consumer-driven SSH
+flow control (BUG-010, #80); the owner's update signing public keys, so builds from rc.1 on can receive signed update
+notices (UPD-001, #94); application-wide threat model (#92).
 
-**In review:** RDP tab TLS without NLA, graphics pipeline, GNOME servers, Linux packages with the RDP helper and a
-glibc 2.34 baseline (#28); RDP copy and paste of text and files (`feature/rdp-clipboard`); resizable splits (#4).
+**In review:** copy on select (#95); new app icon (#96); damage-tracked rendering (TERM-002, #72); release
+blockers for v0.1.0-rc.1: third-party notices, packaging rehearsal, install matrix, signing steps (#84); resizable
+splits (#4).
 
-**Next (P0, not started):** workspaces (WS-001); FIDO2, certificates, smart cards (SSH-007, SSH-006, SSH-105); bulk
+**From user feedback (Discussions #86-#90, #66; state on 2026-12-02):** fixed: saved RDP sessions open in the
+built-in RDP tab by default, so Microsoft's app is not needed on a Mac (Discussion #89, PR #93). In progress: copy on
+select and paste with a mouse button (#90, PR #95 in review); Dock icon on the newest macOS (#88, PR #96 in review);
+change or forget a stored password (#87); custom environment labels with a production-like flag (#86). Git
+integration (#66) comes with the plugin system (PLUG-001); Git works in a terminal tab today.
+
+**Found in independent manual testing of the first release-candidate build (fix before RC1; none fixed yet):** a
+credential-save freeze on macOS; Remember password; a PROD paste-guard gap; portable Linux packages crashing on start;
+RDP redraw after a resize.
+
+**Planned (rough dates; dates may move):** December 2026: RC1 after those fixes, #96 and #84. December 2026 or
+January 2027: RC2, to test signed in-app update notifications (keys built in by #94). Next build after PR #98 (in review): Mac downloads
+signed with Developer ID and notarized (no Mac App Store: the sandbox blocks shells, ssh-agent, serial ports and
+~/.ssh). Q1 2027: the Microsoft Store listing, Homebrew for macOS. 2027: the plugin system (PLUG-001) with Git, an encrypted
+vault UI, a built-in VNC client (PROTO-004).
+
+**Next (P0, not started):** FIDO2, certificates, smart cards (SSH-007, SSH-006, SSH-105); bulk
 edit, CSV import/export, backups (SESS-007, APP-104); full MobaXterm import incl. passwords with consent (VAULT-103);
 screen-reader support (TERM-013); reproducible performance numbers (BENCH-001).
 

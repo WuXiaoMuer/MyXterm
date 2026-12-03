@@ -6,7 +6,7 @@
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Roadmap: done, in review and next | MyXterm</title>
-  <meta data-i18n="fact" name="description" content="What works in the MyXterm preview builds, what is in review now and what comes next, with each item's status. No dates promised, no paid editions.">
+  <meta data-i18n="fact" name="description" content="What works in the MyXterm preview builds, what is in review, what users asked for and what comes next. Rough dates that may move. No paid editions.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -27,7 +27,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MyXterm">
   <meta property="og:title" content="Roadmap: done, in review and next | MyXterm">
-  <meta data-i18n="fact" property="og:description" content="What works in the MyXterm preview builds, what is in review now and what comes next, with each item's status. No dates promised, no paid editions.">
+  <meta data-i18n="fact" property="og:description" content="What works in the MyXterm preview builds, what is in review, what users asked for and what comes next. Rough dates that may move. No paid editions.">
   <meta property="og:url" content="https://myxterm.org/roadmap">
   <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
@@ -35,7 +35,7 @@
   <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Roadmap: done, in review and next | MyXterm">
-  <meta data-i18n="fact" name="twitter:description" content="What works in the MyXterm preview builds, what is in review now and what comes next, with each item's status. No dates promised, no paid editions.">
+  <meta data-i18n="fact" name="twitter:description" content="What works in the MyXterm preview builds, what is in review, what users asked for and what comes next. Rough dates that may move. No paid editions.">
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
@@ -65,10 +65,10 @@
     <div class="wrap">
       <h1>Roadmap</h1>
 
-      <p data-i18n="fact" class="lede">MyXterm is a free, open-source SSH client and connection manager for macOS, Linux and Windows. It is pre-alpha. This page says what works in the preview builds, what is in review now and what comes next. No dates are promised, and every feature is free.</p>
+      <p data-i18n="fact" class="lede">MyXterm is a free, open-source SSH client and connection manager for macOS, Linux and Windows. It is pre-alpha. This page says what works in the preview builds, what is in review now, what the first users asked for and what comes next. The dates in the plan are rough and may move, and every feature is free.</p>
       <p data-i18n="fact">Status as of <time datetime="2026-12-02">2026-12-02</time>. The status next to each item comes from the <a href="/docs/features">feature list</a>; <q>partial</q> means it works but not yet everything in its specification does.</p>
 
-      <nav class="faq-index" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#done">Done (in preview builds)</a></li><li><a href="#review">In review now</a></li><li><a href="#next">Next</a></li><li><a href="#later">Later</a></li><li><a href="#wont">What we won't do</a></li></ul></nav>
+      <nav class="faq-index" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#done">Done (in preview builds)</a></li><li><a href="#review">In review now</a></li><li><a href="#feedback">From user feedback</a></li><li><a href="#rc">Found in release-candidate testing</a></li><li><a href="#when">What's next and when</a></li><li><a href="#next">Next</a></li><li><a href="#later">Later</a></li><li><a href="#wont">What we won't do</a></li></ul></nav>
 
       <section data-i18n="fact" aria-labelledby="done">
         <h2 id="done">Done (in preview builds)</h2>
@@ -85,7 +85,7 @@
           <li><strong>Builds:</strong> a fresh unsigned preview after every merge, published only when all eight packages pass their checks; downloads that start on a clean Windows and open on macOS without the "damaged" message; a Microsoft Store package, not submitted yet <span class="st st-partial">partial</span> <span class="id">APP-102</span></li>
           <li><strong>Landed on 30 November:</strong> X11 forwarding in both SSH engines, untrusted by default <span class="st st-partial">partial</span> <span class="id">SSH-018</span>, and finding the local X server <span class="st st-partial">partial</span> <span class="id">PROTO-005</span>; an SSH keys tab with key generation, the agent's keys, known hosts and deploying a public key to a host <span class="st st-partial">partial</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>; SFTP transfers that no longer time out on slow links, cancel promptly and upload faster over high latency <span class="st st-partial">partial</span> <span class="id">SFTP-001</span></li>
           <li><strong>Landed on 1 December:</strong> a tab menu (duplicate, rename, disconnect but keep the tab, close other tabs) and tabs that reorder by drag or by keys <span class="st st-partial">partial</span> <span class="id">TERM-003</span>; per-session logging settings and saving output to a file or as HTML <span class="st st-partial">partial</span> <span class="id">TERM-014</span>; terminal links that show their real address, and command marks for jumping between prompts <span class="st st-partial">partial</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; ZMODEM transfers in the terminal <span class="st st-partial">partial</span> <span class="id">XFER-101</span>; remembered passwords for SSH, now also with the system ssh on macOS and Linux <span class="st st-partial">partial</span> <span class="id">VAULT-101</span>; X11 right after installing XQuartz, without logging out <span class="st st-partial">partial</span> <span class="id">PROTO-005</span>; saving a host key no longer breaks a connection that opens at the same moment</li>
-          <li><strong>Landed on 2 December:</strong> RDP in a tab, experimental and off by default, now with TLS without NLA, the graphics pipeline and GNOME servers <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; named workspaces that save tabs and splits and restore them as cold tabs, which connect only when you ask <span class="st st-partial">partial</span> <span class="id">WS-001</span></li>
+          <li><strong>Landed on 2 December:</strong> RDP in a tab, now with TLS without NLA, the graphics pipeline and GNOME servers <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; saved RDP sessions open in this built-in tab by default, and the system's RDP app stays an option (<a href="https://github.com/adramelech/MyXterm/pull/93">#93</a>); named workspaces that save tabs and splits and restore them as cold tabs, which connect only when you ask <span class="st st-partial">partial</span> <span class="id">WS-001</span>; copy and paste of text and files in RDP tabs (<a href="https://github.com/adramelech/MyXterm/pull/74">#74</a>); crash reports that stay on your computer (<a href="https://github.com/adramelech/MyXterm/pull/83">#83</a>); settings and session files that survive a crash in the middle of a save (<a href="https://github.com/adramelech/MyXterm/pull/73">#73</a>); SSH flow control, so a fast remote command can't flood a tab (<a href="https://github.com/adramelech/MyXterm/pull/80">#80</a>); the keys that sign update notices, so builds from the first release candidate on can receive them (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>); an application-wide threat model (<a href="https://github.com/adramelech/MyXterm/pull/92">#92</a>) and fuzzing of the terminal and ZMODEM parsers on every CI run (<a href="https://github.com/adramelech/MyXterm/pull/91">#91</a>)</li>
         </ul>
       </section>
 
@@ -93,9 +93,54 @@
         <h2 id="review">In review now</h2>
         <p>Written and being tested; each item reaches the preview builds when its review is through.</p>
         <ul>
-          <li>Copy and paste of text and files in RDP tabs (described in the <a href="/news">news</a>)</li>
+          <li>Damage-tracked rendering: the terminal redraws only the rows that changed (<a href="https://github.com/adramelech/MyXterm/pull/72">#72</a>)</li>
+          <li>Release blockers for the first release candidate: third-party notices, an install test matrix, signing steps (<a href="https://github.com/adramelech/MyXterm/pull/84">#84</a>)</li>
+          <li>Copy on select and paste with a mouse button, both off by default (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>)</li>
+          <li>A new app icon, with the format the newest macOS versions expect (<a href="https://github.com/adramelech/MyXterm/pull/96">#96</a>)</li>
           <li>Resizable splits (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)</li>
         </ul>
+      </section>
+
+      <section data-i18n="fact" aria-labelledby="feedback">
+        <h2 id="feedback">From user feedback</h2>
+        <p>What the first testers asked for in <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> on 1 and 2 December 2026. "Fixed" means the pull request is merged; "in progress" means nothing of it is in a build yet. The <a href="/news/first-user-feedback-and-plans">news post</a> has the details.</p>
+        <ul>
+          <li>Saved RDP sessions open in the built-in RDP tab, so Microsoft's app is no longer needed on a Mac (<a href="https://github.com/adramelech/MyXterm/discussions/89">#89</a>): fixed in <a href="https://github.com/adramelech/MyXterm/pull/93">#93</a></li>
+          <li>Copy on select, as in PuTTY, and an optional paste on a mouse button (<a href="https://github.com/adramelech/MyXterm/discussions/90">#90</a>): in progress, in review (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>)</li>
+          <li>The app icon in the Dock on the newest macOS versions (<a href="https://github.com/adramelech/MyXterm/discussions/88">#88</a>): in progress, in review (<a href="https://github.com/adramelech/MyXterm/pull/96">#96</a>)</li>
+          <li>Change or forget a stored password (<a href="https://github.com/adramelech/MyXterm/discussions/87">#87</a>): in progress</li>
+          <li>Custom environment labels with a production-like flag (<a href="https://github.com/adramelech/MyXterm/discussions/86">#86</a>): in progress</li>
+        </ul>
+        <p>Git integration (<a href="https://github.com/adramelech/MyXterm/discussions/66">#66</a>) is planned together with the plugin system. Until then, Git works in any terminal tab.</p>
+      </section>
+
+      <section data-i18n="fact" aria-labelledby="rc">
+        <h2 id="rc">Found in release-candidate testing</h2>
+        <p>Independent manual testing of the first release-candidate build on macOS, Windows and Linux found these problems. They are being fixed before RC1 ships; none is fixed yet.</p>
+        <ul>
+          <li>On macOS, saving a credential could freeze the app</li>
+          <li>Remember password did not always work as it should</li>
+          <li>One paste path into a PROD session skipped the paste guard</li>
+          <li>The portable Linux packages crashed on start</li>
+          <li>An RDP tab did not always redraw correctly after a resize</li>
+        </ul>
+      </section>
+
+      <section data-i18n="fact" aria-labelledby="when">
+        <h2 id="when">What's next and when</h2>
+        <p>Everything in this table is planned. The dates are rough, and dates may move.</p>
+        <div class="table-wrap" role="region" aria-label="Planned work by date" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">When (rough)</th><th scope="col">What</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">December 2026</th><td>RC1 (v0.1.0 release candidate 1), after the fixes above, the new Mac icon and the release blockers in <a href="https://github.com/adramelech/MyXterm/pull/84">#84</a> are merged</td></tr>
+              <tr><th scope="row">December 2026 or January 2027</th><td>RC2, to test signed update notifications inside the app; the owner's update signing keys are now built in (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>), so RC1 can be told about RC2</td></tr>
+              <tr><th scope="row">Next build after <a href="https://github.com/adramelech/MyXterm/pull/98">#98</a></th><td>Mac downloads signed with Developer ID and notarized by Apple, so they open without the "damaged" or "unidentified developer" warning (in review). Not in the Mac App Store: its sandbox blocks shells, ssh-agent, serial ports and <code>~/.ssh</code></td></tr>
+              <tr><th scope="row">Q1 2027</th><td>The Microsoft Store listing; Homebrew for macOS</td></tr>
+              <tr><th scope="row">2027</th><td>The plugin system <span class="st st-planned">planned</span> <span class="id">PLUG-001</span>, and Git integration with it; a screen for the encrypted vault; a built-in VNC client <span class="st st-planned">planned</span> <span class="id">PROTO-004</span></td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section data-i18n="fact" aria-labelledby="next">
@@ -134,7 +179,7 @@
       </section>
 
       <h2 id="matters">Tell us what matters</h2>
-      <p>Missing something you use every day? <a href="https://github.com/adramelech/MyXterm/issues">Open an issue on GitHub</a> and say what you need it for. The <a href="/docs/roadmap">milestone roadmap</a> and the <a href="/docs/features">feature list</a> have the details.</p>
+      <p>Missing something you use every day? Start a thread in <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> or <a href="https://github.com/adramelech/MyXterm/issues">open an issue</a> and say what you need it for. The <a href="/docs/roadmap">milestone roadmap</a> and the <a href="/docs/features">feature list</a> have the details.</p>
     </div>
   </main>
   <footer class="site-footer">

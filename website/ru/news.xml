@@ -5,9 +5,59 @@
   <id>tag:myxterm.org,2026:news-ru</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/ru/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/ru/news"/>
-  <updated>2026-12-01T00:00:00Z</updated>
+  <updated>2026-12-02T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>Первые пользователи пробуют MyXterm. Вот о чём они попросили</title>
+    <id>tag:myxterm.org,2026-12-02:ru/news/first-user-feedback-and-plans</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/ru/news/first-user-feedback-and-plans"/>
+    <published>2026-12-02T00:00:00Z</published>
+    <updated>2026-12-02T00:00:00Z</updated>
+    <summary>Встроенный RDP по умолчанию исправлен; Copy on select, значок для Mac, смена пароля и свои метки в работе. Плюс находки тестов RC и план.</summary>
+    <content type="html">&lt;p&gt;Предварительными сборками начали пользоваться люди со стороны, и они пишут нам в &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;. 1 и 2 декабря 2026 г. пришло шесть обсуждений. Спасибо. Ниже — положение дел на вечер 2 декабря.&lt;/p&gt;
+&lt;h2 id=&quot;о-чём-просили-тестировщики&quot;&gt;О чём просили тестировщики&lt;/h2&gt;
+&lt;div class=&quot;table-wrap&quot;&gt;&lt;table&gt;
+&lt;thead&gt;&lt;tr&gt;&lt;th scope=&quot;col&quot;&gt;Запрос&lt;/th&gt;&lt;th scope=&quot;col&quot;&gt;Статус&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;Открывать RDP-сессии на Mac без приложения Microsoft (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/89&quot;&gt;#89&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;&lt;strong&gt;Исправлено&lt;/strong&gt; в &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/93&quot;&gt;#93&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Copy on select, как в PuTTY (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/90&quot;&gt;#90&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;В работе, на ревью (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/95&quot;&gt;#95&lt;/a&gt;)&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Пустой значок в Dock в новейшей macOS (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/88&quot;&gt;#88&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;В работе, на ревью (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/96&quot;&gt;#96&lt;/a&gt;)&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Изменить или забыть сохранённый пароль (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/87&quot;&gt;#87&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;В работе&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Свои метки окружений рядом с PROD (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/86&quot;&gt;#86&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;В работе&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Плагин для Git (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/66&quot;&gt;#66&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;Появится вместе с системой плагинов, позже&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;&lt;/div&gt;
+&lt;p&gt;«Исправлено» мы пишем только после того, как pull request влит.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;RDP.&lt;/strong&gt; Тестировщик открыл сохранённую RDP-сессию на Mac, и ему предложили сначала установить Windows App, хотя у MyXterm есть своя вкладка RDP. Теперь RDP-сессии по умолчанию открываются в этой вкладке. Пункт &lt;strong&gt;Settings → Remote desktop → RDP client&lt;/strong&gt; переключает между Built-in и System app, а у каждой сессии есть свой выбор &lt;strong&gt;Open in&lt;/strong&gt;. Остались два ограничения: сессии через SSH-туннель по-прежнему нужно системное приложение, а VNC пока открывается в системном просмотрщике. Изменение войдёт в следующую предварительную сборку.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;В работе.&lt;/strong&gt; Copy on select — это настройка, по умолчанию выключенная, с необязательной вставкой кнопкой мыши; вставка в PROD-сессию по-прежнему сначала спрашивает подтверждение. Новый значок приходит в формате, которого ждут новые версии macOS. Мы разрабатываем на macOS 26 и сами пустого значка не видели, поэтому попросим автора обсуждения подтвердить исправление. &lt;strong&gt;Change password&lt;/strong&gt; и &lt;strong&gt;Forget password&lt;/strong&gt; появятся в редакторе сессии и в окне Credentials. Свои метки (DEV, QA, DR, имя заказчика) получат собственный цвет и необязательный флаг «как продакшен» с теми же подтверждениями, что у PROD. Пока плагинов нет, &lt;code&gt;git&lt;/code&gt;, &lt;code&gt;lazygit&lt;/code&gt; и &lt;code&gt;tig&lt;/code&gt; работают в любой вкладке.&lt;/p&gt;
+&lt;h2 id=&quot;что-нашло-тестирование-релиз-кандидата&quot;&gt;Что нашло тестирование релиз-кандидата&lt;/h2&gt;
+&lt;p&gt;Первую сборку релиз-кандидата независимо проверили вручную на macOS, Windows и Linux. Нашлись настоящие проблемы, и с ними RC1 не выйдет:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;в macOS сохранение учётных данных могло подвесить приложение;&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Remember password&lt;/strong&gt; срабатывал не всегда;&lt;/li&gt;
+&lt;li&gt;один из путей вставки в PROD-сессию обходил защиту вставки;&lt;/li&gt;
+&lt;li&gt;переносимые пакеты для Linux падали при запуске;&lt;/li&gt;
+&lt;li&gt;вкладка RDP не всегда перерисовывалась после изменения размера.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Ничего из этого пока не исправлено.&lt;/p&gt;
+&lt;h2 id=&quot;подписанные-сборки-для-mac-в-работе&quot;&gt;Подписанные сборки для Mac: в работе&lt;/h2&gt;
+&lt;p&gt;У MyXterm теперь есть аккаунт Apple Developer и сертификат Developer ID. Подпись и нотаризация в CI сейчас на ревью (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/98&quot;&gt;#98&lt;/a&gt;). Начиная со следующей сборки после того, как это изменение будет влито, загрузки для Mac будут подписаны Developer ID и нотаризованы Apple, поэтому они будут открываться без предупреждения «повреждено» или «неустановленный разработчик». Mac App Store мы использовать не будем: его песочница блокирует оболочки, ssh-agent, последовательные порты и &lt;code&gt;~/.ssh&lt;/code&gt;. Вместо этого мы планируем Homebrew.&lt;/p&gt;
+&lt;h2 id=&quot;что-дальше-и-когда&quot;&gt;Что дальше и когда&lt;/h2&gt;
+&lt;p&gt;Всё это — &lt;strong&gt;в планах&lt;/strong&gt;. Сроки примерные, и даты могут сдвинуться.&lt;/p&gt;
+&lt;div class=&quot;table-wrap&quot;&gt;&lt;table&gt;
+&lt;thead&gt;&lt;tr&gt;&lt;th scope=&quot;col&quot;&gt;Когда (примерно)&lt;/th&gt;&lt;th scope=&quot;col&quot;&gt;Что&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;Декабрь 2026 г.&lt;/td&gt;&lt;td&gt;&lt;strong&gt;RC1&lt;/strong&gt;, после исправлений выше и нового значка для Mac.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Декабрь 2026 г. или январь 2027 г.&lt;/td&gt;&lt;td&gt;&lt;strong&gt;RC2&lt;/strong&gt;, чтобы проверить подписанные уведомления об обновлениях внутри приложения. Ключи владельца для подписи обновлений уже встроены (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/94&quot;&gt;#94&lt;/a&gt;), так что RC1 сможет узнать о выходе RC2.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;1-й квартал 2027 г.&lt;/td&gt;&lt;td&gt;Microsoft Store; Homebrew для macOS.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;2027 г.&lt;/td&gt;&lt;td&gt;Система плагинов (а с ней и Git), экран хранилища, встроенный VNC.&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;&lt;/div&gt;
+&lt;p&gt;Тот же план есть на странице &lt;a href=&quot;https://myxterm.org/ru/roadmap&quot;&gt;дорожной карты&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 id=&quot;расскажите-чего-не-хватает&quot;&gt;Расскажите, чего не хватает&lt;/h2&gt;
+&lt;p&gt;Пробовали предварительную сборку? Напишите в &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;, что сломалось или чего не хватает. Пожалуйста, скрывайте имена хостов и адреса на снимках экрана.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>Меню вкладки, ссылки в терминале, ZMODEM и журналы для каждой сессии</title>
     <id>tag:myxterm.org,2026-12-01:ru/news/tab-menu-terminal-links-and-zmodem</id>
