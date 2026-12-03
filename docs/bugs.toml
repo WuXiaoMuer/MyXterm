@@ -2388,3 +2388,20 @@ verification = "confirmed"
 severity = "medium"
 status = "fixed"
 regression = "REG-088"
+
+[[regression]]
+id = "REG-089"
+title = "Closing a local shell that is idle at its prompt asks nothing; a running command still asks"
+expected = "A local shell whose own process group owns its terminal (nothing in the foreground) closes, or lets the app quit, without the close sheet. A shell running a program in the foreground (top, vim, sleep, ssh), any remote session, and any shell whose state can't be read (Windows) keep the confirmation."
+status = "passing"
+test = "myxterm-desktop: shell_idle::tests::a_shell_at_its_prompt_is_idle_and_a_running_command_is_not (real PTY), shell_idle::tests::a_process_without_a_terminal_is_not_idle, shell_idle::tests::idle_only_when_the_shell_group_owns_the_terminal"
+
+[[bug]]
+id = "BUG-027"
+title = "Closing an idle local shell (after top and vim had exited) still asked Close and disconnect"
+source = "RC1 test report S3.01 (macOS, build 23922a6)"
+report_date = "2026-12-03"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-089"

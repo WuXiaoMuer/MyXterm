@@ -35,6 +35,7 @@ mod self_check;
 mod session_editor;
 mod session_log;
 mod session_tree;
+mod shell_idle;
 mod shells;
 mod ssh_tab;
 mod tab_menu;

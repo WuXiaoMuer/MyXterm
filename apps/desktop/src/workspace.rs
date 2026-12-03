@@ -2432,14 +2432,44 @@ impl Workspace {
         }
     }
 
+    /// Whether closing `tabs` needs the close guard: a live remote session, a running Run on hosts, or a local shell
+    /// that isn't idle at its prompt (S3.01). Asked once per close request, never while drawing; the local shells are
+    /// checked together (one `ps` on macOS) and only when nothing else already decided it.
+    fn close_asks(&self, tabs: &[usize], cx: &App) -> bool {
+        let mut shells = Vec::new();
+        for &i in tabs {
+            let (live, _) = self.live_panes(i, cx);
+            if live == 0 {
+                continue;
+            }
+            let Some(Tab::Terminal(t)) = self.tabs.get(i) else {
+                return true; // a live RDP tab or a running Run on hosts
+            };
+            for p in &t.panes {
+                let v = p.view.read(cx);
+                if v.exited() {
+                    continue;
+                }
+                match v.local_shell_pid() {
+                    Some(pid) => shells.push(pid),
+                    None => return true,
+                }
+            }
+        }
+        if shells.is_empty() {
+            return false;
+        }
+        let idle = crate::shell_idle::idle_of(&shells);
+        shells.iter().any(|pid| !idle.contains(pid))
+    }
+
     /// Closes tabs, asking first when any of them still has a live session (TERM-105 close guard).
     fn request_close(&mut self, mut tabs: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) {
         tabs.retain(|&i| i < self.tabs.len() && !matches!(self.tabs[i], Tab::Home));
         if tabs.is_empty() {
             return;
         }
-        let live: usize = tabs.iter().map(|&i| self.live_panes(i, cx).0).sum();
-        if live == 0 {
+        if !self.close_asks(&tabs, cx) {
             self.close_now(tabs, window, cx);
         } else {
             self.menu = None;
@@ -3814,7 +3844,11 @@ impl Render for Workspace {
                 match ws.tabs.get(ws.active) {
                     Some(Tab::Terminal(t)) if t.panes.len() > 1 => {
                         let view = t.pane().view.clone();
-                        if view.read(cx).exited() {
+                        let idle_shell = view
+                            .read(cx)
+                            .local_shell_pid()
+                            .is_some_and(|pid| crate::shell_idle::idle_of(&[pid]).contains(&pid));
+                        if view.read(cx).exited() || idle_shell {
                             ws.close_pane_of(&view, window, cx)
                         } else {
                             // A live pane gets the same close guard as a tab.
@@ -5747,8 +5781,7 @@ impl Workspace {
     /// Asks before quitting when sessions are live (same guard as closing tabs). True: nothing live, go ahead.
     fn request_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let all: Vec<usize> = (0..self.tabs.len()).collect();
-        let live: usize = all.iter().map(|&i| self.live_panes(i, cx).0).sum();
-        if live == 0 {
+        if !self.close_asks(&all, cx) {
             return true;
         }
         self.pending_quit = true;

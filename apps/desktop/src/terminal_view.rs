@@ -919,6 +919,14 @@ impl TerminalView {
         self.exited
     }
 
+    /// The shell's process id when this is a live local shell (for the idle check at close, S3.01).
+    pub fn local_shell_pid(&self) -> Option<u32> {
+        if self.exited || !matches!(self.identity, Identity::Local { .. }) {
+            return None;
+        }
+        self.session.child_pid()
+    }
+
     pub fn set_broadcast(&mut self, on: bool) {
         self.broadcast = on;
     }
