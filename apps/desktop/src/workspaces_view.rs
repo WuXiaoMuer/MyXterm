@@ -332,6 +332,16 @@ impl Workspace {
         now || myxterm_sessions::is_prod_tag(p.environment.as_deref())
     }
 
+    /// A saved (or imported) session by id, for what a cold tab will connect to. Unlike `entry_by_id` this skips the
+    /// identities kept for open tabs of deleted sessions: a deleted session is missing here (RC1 S12.06: a
+    /// workspace tab of a session deleted while open still showed its endpoint and a working Connect).
+    fn saved_entry(&self, id: &str) -> Option<&Entry> {
+        self.store
+            .as_ref()
+            .and_then(|s| s.get(id))
+            .or_else(|| self.imported.iter().find(|e| e.id == id))
+    }
+
     fn pane_facts(&self, p: &SavedPane) -> PaneFacts {
         match p.kind {
             PaneKind::Local => PaneFacts::default(),
@@ -341,7 +351,7 @@ impl Workspace {
                 ..PaneFacts::default()
             },
             PaneKind::Session => {
-                let e = p.session.as_deref().and_then(|id| self.entry_by_id(id));
+                let e = p.session.as_deref().and_then(|id| self.saved_entry(id));
                 PaneFacts {
                     missing: e.is_none(),
                     prod: self.pane_prod(p),
@@ -458,7 +468,7 @@ impl Workspace {
             .panes
             .iter()
             .map(
-                |p| match p.session.as_deref().and_then(|id| self.entry_by_id(id)) {
+                |p| match p.session.as_deref().and_then(|id| self.saved_entry(id)) {
                     Some(e) => e.label(),
                     None => self.saved_pane_title(p),
                 },
@@ -640,7 +650,7 @@ impl Workspace {
                 .map(|t| Plan::Ssh(Box::new(t))),
             PaneKind::Session => {
                 let id = p.session.as_deref().unwrap_or_default();
-                let Some(e) = self.entry_by_id(id).cloned() else {
+                let Some(e) = self.saved_entry(id).cloned() else {
                     // R1 M10: "unavailable" is not "deleted".
                     return Err(cold::missing_session_text(
                         self.store.is_some(),
@@ -1737,7 +1747,7 @@ impl Workspace {
         let connect_on = t.connect_focus.is_focused(window);
         let mut panes = div().flex().flex_col().gap_2();
         for (j, p) in t.saved.panes.iter().enumerate() {
-            let entry = p.session.as_deref().and_then(|id| self.entry_by_id(id));
+            let entry = p.session.as_deref().and_then(|id| self.saved_entry(id));
             let (what, how) = match (p.kind, entry) {
                 (PaneKind::Session, Some(e)) => (e.name.clone(), e.label()),
                 (PaneKind::Session, None) => (self.saved_pane_title(p), "missing".to_string()),
@@ -1979,9 +1989,14 @@ impl Workspace {
             .collect()
     }
 
+    /// A name sheet or a confirmation is up: the page's keys and clicks leave the keyboard alone (RC1 S12.06).
+    fn page_blocked(&self) -> bool {
+        self.wsp.sheet.is_some() || self.tree.confirm.is_some()
+    }
+
     fn page_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let rows = self.ws_page_rows();
-        if rows.is_empty() {
+        if rows.is_empty() || self.page_blocked() {
             return;
         }
         let k = &ev.keystroke;
@@ -2150,7 +2165,7 @@ impl Workspace {
             let missing = x
                 .session_ids()
                 .iter()
-                .filter(|id| self.entry_by_id(id).is_none())
+                .filter(|id| self.saved_entry(id).is_none())
                 .count();
             let mut facts = vec![format!(
                 "{} {}",
@@ -2245,7 +2260,12 @@ impl Workspace {
                     .border_color(c(if on { color::ACCENT } else { color::BORDER }))
                     .on_click(cx.listener(move |ws, _, window, cx| {
                         ws.wsp.page_cursor = n;
-                        window.focus(&ws.wsp.page_focus, cx);
+                        // RC1 S12.06: a click on the row's Rename or Delete… also lands here, after that button opened
+                        // its sheet. Taking the keyboard back to the page then sent Backspace in the name field to
+                        // the page, which opened Delete. The sheet keeps the keyboard.
+                        if !ws.page_blocked() {
+                            window.focus(&ws.wsp.page_focus, cx);
+                        }
                         cx.notify();
                     }))
                     .child(icon("grid", 16.0, color::TEXT_SECONDARY))
@@ -2351,5 +2371,47 @@ impl Workspace {
                     .child(list),
             )
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The body of `fn <name>` in this file (to its first closing brace at method indentation).
+    fn body(name: &str) -> &'static str {
+        let src = include_str!("workspaces_view.rs");
+        let start = src.find(&format!("fn {name}(")).expect(name);
+        &src[start..start + src[start..].find("\n    }\n").unwrap()]
+    }
+
+    /// RC1 S12.06: whether a cold tab's saved session still exists is asked of the saved sessions only, never of the
+    /// identities kept for open tabs of deleted sessions; else a deleted session's tab showed its endpoint and a
+    /// working Connect instead of "This session no longer exists…" and Remove from tab.
+    #[test]
+    fn a_deleted_session_is_missing_on_cold_tabs() {
+        let lookup = body("saved_entry");
+        assert!(lookup.contains("s.get(id)") && !lookup.contains("detached"));
+        for f in ["pane_facts", "plan_pane", "cold_card", "cold_hosts"] {
+            let b = body(f);
+            assert!(b.contains("self.saved_entry(id)"), "{f}");
+        }
+        assert!(!body("pane_facts").contains("entry_by_id"));
+        assert!(!body("plan_pane").contains("entry_by_id"));
+    }
+
+    /// RC1 S12.06: Rename / Delete… on a workspace row open a sheet; the row's own click handler (which runs for the
+    /// same click) must not take the keyboard back to the page, and the page's keys do nothing while a sheet is up.
+    /// Fails while Backspace in the Rename field opened Delete workspace.
+    #[test]
+    fn a_workspace_sheet_keeps_the_keyboard() {
+        assert!(
+            body("page_blocked")
+                .contains("self.wsp.sheet.is_some() || self.tree.confirm.is_some()")
+        );
+        assert!(body("page_key").contains("|| self.page_blocked()"));
+        let page = body("workspaces_page");
+        let row = &page[page.find(".id((\"wsp-row\", n))").expect("row")..];
+        let click = &row[row.find(".on_click(").expect("row click")..];
+        let click = &click[..click.find("cx.notify();").expect("end of the click")];
+        assert!(click.contains("if !ws.page_blocked() {\n"), "{click}");
     }
 }
