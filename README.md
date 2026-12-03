@@ -11,19 +11,21 @@ alternative that also runs natively on Mac and Linux.
 [![CI](https://github.com/adramelech/MyXterm/actions/workflows/ci.yml/badge.svg)](https://github.com/adramelech/MyXterm/actions/workflows/ci.yml)
 [![Security](https://github.com/adramelech/MyXterm/actions/workflows/security.yml/badge.svg)](https://github.com/adramelech/MyXterm/actions/workflows/security.yml)
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to/)
-![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)
+![Status: release candidate (v0.1.0-rc.1)](https://img.shields.io/badge/status-release%20candidate%20v0.1.0--rc.1-orange.svg)
 ![Rust 1.100](https://img.shields.io/badge/rust-1.100-dea584.svg)
 
 ![MyXterm connection manager: the Hosts page with saved SSH hosts tagged PROD, STG and LAB, dark theme](docs/screenshots/hosts-dark.png)
 
 </div>
 
-> **Status: pre-alpha.** MyXterm runs day to day on macOS (Apple Silicon). No stable release yet. Preview builds for
-> Windows, macOS and Linux ([GitHub Releases](https://github.com/adramelech/MyXterm/releases),
-> [download page](https://myxterm.org/download)), or build from source. **macOS builds are signed with Developer ID and
-> notarized by Apple** (since 3 December 2026), so they open without the "Open Anyway" step; Windows and Linux builds
-> are not code-signed yet. Windows and Linux builds compile in CI; one Windows preview has been started by hand on a
-> clean Windows Server 2022, Linux has not been tested by hand yet.
+> **Status: release candidate [v0.1.0-rc.1](https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.1)
+> (2026-12-03); no stable release yet.** MyXterm runs day to day on macOS (Apple Silicon). Builds for Windows, macOS
+> and Linux are on [GitHub Releases](https://github.com/adramelech/MyXterm/releases) and the
+> [download page](https://myxterm.org/download), or build from source. **macOS builds are signed with Developer ID and
+> notarized by Apple**, so they open without the "Open Anyway" step; on a Mac, `brew install --cask
+> adramelech/tap/myxterm@rc` installs the release candidate. Windows and Linux builds are not code-signed yet, so
+> Windows SmartScreen may warn. Windows was checked by hand on a clean Windows Server 2022 and in CI; Linux packages
+> are install-tested in CI on 10 distributions, not by hand on a desktop.
 > Everything shown here is synthetic demo data (RFC 5737 documentation addresses).
 
 **Homebrew (macOS):** for release candidates, `brew install --cask adramelech/tap/myxterm@rc`; once a stable release
