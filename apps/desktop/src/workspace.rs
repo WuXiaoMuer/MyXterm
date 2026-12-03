@@ -808,6 +808,8 @@ impl Workspace {
             Ok("updates") => ws.open_updates(window, cx),
             // AUTO-002 layout check: the Run on hosts tab (nothing runs until its buttons are pressed).
             Ok("run-on") => ws.open_run_on(window, cx),
+            // The About page (its app icon is checked in dark, light and high contrast).
+            Ok("about") => ws.open_about(window, cx),
             Ok("updates-sheet") => {
                 ws.open_updates(window, cx);
                 ws.upd_sheet = Some(update_view::UpdateSheet {
