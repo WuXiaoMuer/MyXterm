@@ -333,6 +333,9 @@ mod tests {
     #[test]
     fn sh_c_sleep_under_a_pty_is_busy() {
         let (s, pid) = pty("/bin/sh", &["-c", "sleep 30"]);
+        // The instant before the shell starts `sleep` it really is a lone shell (Linux CI saw it): wait for sleep to
+        // run, then it must stay busy. With the group check alone it never became busy at all.
+        assert!(becomes(pid, false), "sleep started");
         assert!(stays_busy(pid, 2000));
         drop(s);
     }
