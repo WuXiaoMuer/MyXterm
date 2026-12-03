@@ -144,7 +144,7 @@ case "$kind" in
   appimage-fuse | appimage-nofuse)
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
-    # What a stock Ubuntu desktop already has (the AppImage brings libxkbcommon-x11 and libxcb-xkb itself).
+    # What a stock Ubuntu desktop already has (the AppImage brings libxkbcommon, libxkbcommon-x11 and libxcb-xkb itself, one matching set: BUG-018).
     pkgs="libxkbcommon0 libxcb1 libx11-xcb1 libfontconfig1 libfreetype6 libwayland-client0 libvulkan1"
     if [ "$kind" = appimage-fuse ]; then pkgs="$pkgs fuse3"; fi
     # shellcheck disable=SC2086
