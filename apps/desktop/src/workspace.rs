@@ -866,6 +866,16 @@ impl Workspace {
             self.connect_cold(i, workspaces_view::Why::Asked, window, cx);
             return;
         }
+        // An RDP tab already open for this session at the same host, port and user is focused (UI_SPEC §3); never a
+        // tab of another session on the same host. Shift opens another. Checked before the credential read: focusing
+        // an open tab needs no keychain access.
+        if !force_new
+            && matches!(entry.kind, Kind::Rdp | Kind::Vnc)
+            && let Some(i) = self.rdp_tab_for(entry, cx)
+        {
+            self.activate(i, window, cx);
+            return;
+        }
         if entry.kind == Kind::Local {
             // The session's shell or WSL distribution (TERM-111), re-checked now; a vanished shell falls back to
             // the default with a notice.
@@ -944,12 +954,6 @@ impl Workspace {
     fn open_entry_ready(&mut self, entry: &Entry, window: &mut Window, cx: &mut Context<Self>) {
         match entry.kind {
             Kind::Rdp | Kind::Vnc => {
-                // An RDP tab already open for this session at the same host, port and user is focused (UI_SPEC §3);
-                // never a tab of another session on the same host. Shift opens another.
-                if !force_new && let Some(i) = self.rdp_tab_for(entry, cx) {
-                    self.activate(i, window, cx);
-                    return;
-                }
                 self.open_remote_desktop(entry, window, cx);
                 return;
             }
