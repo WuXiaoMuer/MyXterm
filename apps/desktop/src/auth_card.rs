@@ -150,6 +150,9 @@ pub struct AuthPane {
     focus: FocusHandle,
     /// The "Remember this password" checkbox (a Tab stop after the fields).
     remember_focus: FocusHandle,
+    /// The card's buttons, in order, as Tab stops after the fields and the checkbox (RC1 S7.04: Tab never reached
+    /// them). Enter or Space on a focused button presses that button and nothing else.
+    button_focus: [FocusHandle; 3],
     /// Where focus goes back after a card is answered.
     terminal_focus: FocusHandle,
     _task: Task<()>,
@@ -197,6 +200,7 @@ impl AuthPane {
             failure: None,
             focus: cx.focus_handle(),
             remember_focus: cx.focus_handle(),
+            button_focus: [cx.focus_handle(), cx.focus_handle(), cx.focus_handle()],
             terminal_focus,
             _task: task,
         }
@@ -298,7 +302,7 @@ impl AuthPane {
         }
     }
 
-    /// The Tab stops of the visible card: its fields, then the checkbox.
+    /// The Tab stops of the visible card: its fields, then the checkbox, then its buttons.
     fn tab_stops(&self, cx: &App) -> Vec<FocusHandle> {
         let Some(a) = &self.active else {
             return Vec::new();
@@ -307,6 +311,12 @@ impl AuthPane {
         if self.remember_offered() {
             v.push(self.remember_focus.clone());
         }
+        v.extend(
+            self.button_focus
+                .iter()
+                .take(button_count(&a.card.ask))
+                .cloned(),
+        );
         v
     }
 
@@ -434,10 +444,13 @@ impl AuthPane {
         let Some(a) = &self.active else { return };
         let host_key =
             matches!(&a.card.ask, Ask::Ssh(p) if matches!(p.kind, PromptKind::HostKey { .. }));
+        let on_button = self.button_focus.iter().any(|h| h.is_focused(window));
         match k.key.as_str() {
+            // A focused button gets Enter and Space as its own click (on key up): nothing else may act on them.
+            "enter" | "space" if on_button => return,
             "enter" => self.submit(Some(window), cx),
             "escape" => self.cancel(Some(window), cx),
-            "tab" if self.tab_stops(cx).len() > 1 => {
+            "tab" if !self.tab_stops(cx).is_empty() => {
                 let stops = self.tab_stops(cx);
                 let focused = stops.iter().position(|h| h.is_focused(window));
                 let n = stops.len();
@@ -617,13 +630,33 @@ fn hint(text: String) -> gpui::Div {
         .child(text)
 }
 
+/// How many buttons a card shows (see [`AuthPane::buttons`]).
+fn button_count(ask: &Ask) -> usize {
+    match ask {
+        Ask::Ssh(p) => match &p.kind {
+            PromptKind::HostKey { .. } | PromptKind::KeyPassphrase { .. } => 3,
+            _ => 2,
+        },
+        Ask::SystemPassword { .. }
+        | Ask::ConfirmRelease { .. }
+        | Ask::ConfirmProxyRelease { .. } => 2,
+    }
+}
+
 impl AuthPane {
     fn buttons(&self, cx: &mut Context<Self>) -> gpui::Div {
         let row = div().flex().justify_end().gap_2().pt_1();
         let Some(a) = &self.active else { return row };
+        // Each button is a Tab stop with its own focus handle, in the order drawn.
+        let next = std::cell::Cell::new(0usize);
+        let focus = &self.button_focus;
         let btn =
             |id: &'static str, icon_name: &'static str, label: &'static str, primary: bool| {
-                Workspace::button(id, icon_name, label, primary).h(px(26.0))
+                let i = next.get();
+                next.set(i + 1);
+                Workspace::button(id, icon_name, label, primary)
+                    .h(px(26.0))
+                    .track_focus(&focus[i.min(focus.len() - 1)])
             };
         match &a.card.ask {
             Ask::Ssh(p) => match &p.kind {
@@ -1135,6 +1168,26 @@ impl Render for AuthPane {
 
 #[cfg(test)]
 mod tests {
+    /// RC1 S7.04: every button of every card is a Tab stop, and Enter / Space on a focused button are left to that
+    /// button (nothing else acts on them). `button_count` must match what `buttons` draws.
+    #[test]
+    fn every_card_button_is_a_tab_stop_and_enter_on_it_presses_only_it() {
+        let src = include_str!("auth_card.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        let buttons = code
+            .split("fn buttons(&self")
+            .nth(1)
+            .and_then(|b| b.split("\n    fn ").next())
+            .expect("fn buttons");
+        // Host key 3, passphrase 3, password 2, system password 2, confirm release 2, proxy release 2.
+        assert_eq!(buttons.matches("btn(\"").count(), 3 + 3 + 2 + 2 + 2 + 2);
+        assert!(buttons.contains(".track_focus(&focus["));
+        assert!(code.contains("v.extend(\n            self.button_focus"));
+        assert!(code.contains("\"enter\" | \"space\" if on_button => return,"));
+        // PROD host key: Enter on the card itself trusts nothing (no default button, UI_SPEC §5).
+        assert!(code.contains("PromptKind::HostKey { .. } => return,"));
+    }
+
     /// VAULT_R1 §5: the card's checkbox starts unticked (PROD included) and only a password or keyboard-interactive
     /// answer can carry "remember"; a passphrase or host key never does.
     #[test]

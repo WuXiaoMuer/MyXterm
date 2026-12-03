@@ -1793,6 +1793,17 @@ impl Workspace {
                 .child(
                     div()
                         .track_focus(&self.close_focus)
+                        // Tab / Shift+Tab are bound to FocusNextControl / FocusPrevControl for the whole workspace,
+                        // which moved focus out of the sheet before its key handler saw them (RC1 S7.04: Tab never
+                        // reached Close). The sheet takes the actions itself and moves between its two buttons.
+                        .on_action(cx.listener(|ws, _: &FocusNextControl, _, cx| {
+                            ws.close_on_confirm = !ws.close_on_confirm;
+                            cx.notify();
+                        }))
+                        .on_action(cx.listener(|ws, _: &FocusPrevControl, _, cx| {
+                            ws.close_on_confirm = !ws.close_on_confirm;
+                            cx.notify();
+                        }))
                         .on_key_down(cx.listener(move |ws, ev: &KeyDownEvent, window, cx| {
                             // Keyboard path (UI review R2 B2/B3): Cancel is selected first; Tab / arrows move between
                             // the two buttons; Enter or Space presses the selected one. Enter alone never disconnects.
@@ -7283,7 +7294,9 @@ impl Workspace {
         }
         let mut armed = 0;
         for v in down {
-            let p = v.update(cx, |v, cx| v.press(crate::reconnect::Ask::Reconnect, cx));
+            let p = v.update(cx, |v, cx| {
+                v.press_from_menu(crate::reconnect::Ask::Reconnect, cx)
+            });
             if matches!(p, crate::reconnect::Press::Armed(_)) {
                 armed += 1;
             }
@@ -7353,6 +7366,23 @@ fn no_client_fallback(
 
 #[cfg(test)]
 mod tests {
+    /// RC1 S7.04: Tab / Shift+Tab are workspace bindings (FocusNextControl / FocusPrevControl) that run before key
+    /// handlers, so the close sheet must take those actions itself to move between Cancel and Close.
+    #[test]
+    fn the_close_sheet_takes_tab_and_shift_tab() {
+        let src = include_str!("workspace.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        let sheet = code
+            .split("fn close_box(&self")
+            .nth(1)
+            .and_then(|b| b.split("\n    fn ").next())
+            .expect("fn close_box");
+        assert!(sheet.contains("_: &FocusNextControl"));
+        assert!(sheet.contains("_: &FocusPrevControl"));
+        // Cancel is selected first; Enter presses the selected button only.
+        assert!(sheet.contains("if ws.close_on_confirm {"));
+    }
+
     /// REG-015: the note after a crash says where the report is and that nothing was sent; it promises nothing else.
     #[test]
     fn the_crash_note_names_the_report_and_says_nothing_was_sent() {

@@ -263,6 +263,8 @@ pub struct TerminalView {
     link: Link,
     /// key_down already gave this keystroke to the reconnect bar (so the committed-text path skips it).
     bar_key_taken: bool,
+    /// The reconnect bar's buttons (Reconnect, Duplicate, Close) as Tab stops (RC1 S7.04).
+    bar_focus: [FocusHandle; 3],
     /// The pane's session log (TERM-014).
     log: Option<PaneLog>,
     /// Telnet / serial: the saved password offered as "Send saved password" (never sent by itself).
@@ -491,6 +493,7 @@ impl TerminalView {
             link: Link::default(),
             environment: None,
             bar_key_taken: false,
+            bar_focus: [cx.focus_handle(), cx.focus_handle(), cx.focus_handle()],
             log: None,
             saved_password: None,
             _saved_task: None,
@@ -669,6 +672,45 @@ impl TerminalView {
         let p = self.link.press(ask);
         self.apply_press(p, cx);
         p
+    }
+
+    /// A reconnect requested from outside the pane (tab menu "Reconnect this tab"): a PROD pane arms first.
+    pub fn press_from_menu(&mut self, ask: Ask, cx: &mut Context<Self>) -> Press {
+        let p = self.link.press_from_menu(ask);
+        self.apply_press(p, cx);
+        p
+    }
+
+    /// Keys while one of the reconnect bar's buttons has focus: Tab / Shift+Tab move between the buttons and back to
+    /// the terminal, Esc returns to the terminal, R and N work as in the terminal. Enter and Space press the focused
+    /// button (its own click), never anything else.
+    fn bar_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(i) = self.bar_focus.iter().position(|h| h.is_focused(window)) else {
+            return;
+        };
+        let k = &ev.keystroke;
+        if k.modifiers.platform || k.modifiers.control || k.modifiers.alt {
+            return;
+        }
+        match k.key.as_str() {
+            "tab" => {
+                let next =
+                    crate::reconnect::bar_tab(Some(i), k.modifiers.shift, self.bar_focus.len());
+                match next {
+                    Some(j) => window.focus(&self.bar_focus[j], cx),
+                    None => window.focus(&self.focus, cx),
+                }
+            }
+            "escape" => window.focus(&self.focus, cx),
+            "r" | "n" => {
+                let p = self.link.key_with(&k.key, k.modifiers.shift);
+                self.apply_press(p, cx);
+                window.focus(&self.focus, cx);
+            }
+            _ => return,
+        }
+        cx.stop_propagation();
+        cx.notify();
     }
 
     fn apply_press(&mut self, p: Press, cx: &mut Context<Self>) {
@@ -1195,7 +1237,18 @@ impl TerminalView {
             return;
         }
         if self.exited {
-            // Reconnect bar keys (SSH-012). Nothing runs in the pane, so no key is taken from a shell.
+            // Reconnect bar keys (SSH-012). Nothing runs in the pane, so no key is taken from a shell. Tab and
+            // Shift+Tab reach the bar's buttons (RC1 S7.04).
+            if k.key == "tab" && !k.modifiers.control && !k.modifiers.alt {
+                if let Some(j) =
+                    crate::reconnect::bar_tab(None, k.modifiers.shift, self.bar_focus.len())
+                {
+                    window.focus(&self.bar_focus[j], cx);
+                }
+                cx.stop_propagation();
+                cx.notify();
+                return;
+            }
             if !k.modifiers.control && !k.modifiers.alt && !k.modifiers.function {
                 let p = self
                     .link
@@ -2575,11 +2628,11 @@ impl TerminalView {
         let dest = self.identity.default_title();
         let (detail, detail_col) = match link.armed() {
             Some(Ask::Reconnect) => (
-                format!("PROD: press R again or click Reconnect to connect to {dest}"),
+                format!("PROD: press R or click Reconnect to connect to {dest}"),
                 color::PROD_TEXT,
             ),
             Some(Ask::Duplicate) => (
-                format!("PROD: press N again or click Duplicate to open {dest} in a new tab"),
+                format!("PROD: press N or click Duplicate to open {dest} in a new tab"),
                 color::PROD_TEXT,
             ),
             _ => match (link.error(), link.reason()) {
@@ -2605,9 +2658,12 @@ impl TerminalView {
                       label: &'static str,
                       key: &'static str,
                       ask: Ask,
+                      focus: &FocusHandle,
                       cx: &mut Context<Self>| {
-            div()
-                .id(id)
+            crate::workspace::focusable(div().id(id))
+                .track_focus(focus)
+                .role(gpui::Role::Button)
+                .aria_label(label)
                 .h(px(20.0))
                 .px_2()
                 .flex()
@@ -2675,12 +2731,21 @@ impl TerminalView {
                 )
             })
             .when(prod, |d| d.child(crate::workspace::env_plate("prod", true)))
-            .child(button("rc-reconnect", "Reconnect", "R", Ask::Reconnect, cx))
+            .on_key_down(cx.listener(Self::bar_key))
+            .child(button(
+                "rc-reconnect",
+                "Reconnect",
+                "R",
+                Ask::Reconnect,
+                &self.bar_focus[0],
+                cx,
+            ))
             .child(button(
                 "rc-duplicate",
                 "Duplicate as new tab",
                 "N",
                 Ask::Duplicate,
+                &self.bar_focus[1],
                 cx,
             ))
             .child(button(
@@ -2688,6 +2753,7 @@ impl TerminalView {
                 "Close",
                 crate::platform::key("⌘W", "Ctrl+Shift+W"),
                 Ask::Close,
+                &self.bar_focus[2],
                 cx,
             ))
     }
