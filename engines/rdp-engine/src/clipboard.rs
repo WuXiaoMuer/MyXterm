@@ -11,13 +11,15 @@
 //! - one local-text request to the app at a time, answered within [`ANSWER_TIMEOUT`] or refused;
 //! - a format-data response is accepted only while a fetch is outstanding and only up to the size cap;
 //! - files: one remote chunk fetch at a time, answers no longer than asked; at most [`MAX_NEED_CHUNKS`] server
-//!   requests with the app; an offer is all-or-nothing (no silent filtering that would shift indexes, R1 B1) and a
+//!   requests with the app and [`MAX_QUEUED_CHUNKS`] more waiting for a slot; a request for more than
+//!   [`MAX_CHUNK`] is answered with [`MAX_CHUNK`] bytes (a short read, as `IStream::Read` allows: the server asks
+//!   again from where the answer ended); every refusal is told to the app ([`Event::ServeRefused`]); an offer is all-or-nothing (no silent filtering that would shift indexes, R1 B1) and a
 //!   server request is served only for the offer generation its clipboard lock was taken on.
 //!
 //! The channel isn't registered at all when the session's clipboard is Off (R1 B7), and with Text only no file
 //! capabilities are advertised.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -29,15 +31,17 @@ use ironrdp_cliprdr::pdu::{
 };
 use myxterm_rdp::proto::{
     Event, LocalFile, MAX_CHUNK, MAX_CLIPBOARD_TEXT, MAX_FILE_NAME, MAX_REMOTE_FILES, RemoteFile,
-    clipboard_text_fits,
+    ServeRefusal, clipboard_text_fits,
 };
 
 /// How long the app has to answer a NeedText, and the server to answer a fetch.
 pub const ANSWER_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long a file chunk may take (either way) before it is failed.
 pub const CHUNK_TIMEOUT: Duration = Duration::from_secs(30);
-/// Server file requests waiting for the app at once (R1 B2); more are refused at once.
+/// Server file requests with the app at once (R1 B2); more wait in a queue of [`MAX_QUEUED_CHUNKS`].
 pub const MAX_NEED_CHUNKS: usize = 4;
+/// Server file requests waiting for a slot with the app; beyond that they are refused (still bounded, R1 B2).
+pub const MAX_QUEUED_CHUNKS: usize = 64;
 /// Clipboard locks remembered for an offer (the crate caps its own at 100).
 const MAX_LOCKS: usize = 100;
 /// Seconds between 1601-01-01 (FILETIME) and 1970-01-01.
@@ -108,8 +112,13 @@ pub struct Shared {
     offer: Option<Offer>,
     /// Clipboard lock id → offer generation it was taken on.
     locks: HashMap<u32, u32>,
-    /// Server file requests with the app: stream → deadline.
-    needs: HashMap<u32, Instant>,
+    /// Every outstanding server file request (with the app or waiting): stream → (deadline, offer generation,
+    /// file index).
+    needs: HashMap<u32, (Instant, u32, u32)>,
+    /// The streams the app was asked for (at most [`MAX_NEED_CHUNKS`]).
+    with_app: HashSet<u32>,
+    /// NeedChunk events waiting for a slot with the app, oldest first (at most [`MAX_QUEUED_CHUNKS`]).
+    waiting: VecDeque<Event>,
 }
 
 impl Shared {
@@ -130,7 +139,7 @@ impl Shared {
         ]
         .into_iter()
         .flatten()
-        .chain(self.needs.values().copied())
+        .chain(self.needs.values().map(|n| n.0))
         .min()
     }
 
@@ -149,18 +158,50 @@ impl Shared {
             self.chunk = None;
             self.to_app.push(Event::ChunkFailed);
         }
-        let overdue: Vec<u32> = self
+        let mut overdue: Vec<(u32, u32, u32)> = self
             .needs
             .iter()
-            .filter(|(_, d)| **d <= now)
-            .map(|(s, _)| *s)
+            .filter(|(_, n)| n.0 <= now)
+            .map(|(s, n)| (*s, n.1, n.2))
             .collect();
-        for stream in overdue {
-            self.needs.remove(&stream);
+        overdue.sort_unstable();
+        for (stream, generation, index) in overdue {
+            self.drop_need(stream);
             self.actions
                 .push(Action::SubmitContents(FileContentsResponse::new_error(
                     stream,
                 )));
+            self.to_app.push(Event::ServeRefused {
+                generation,
+                index,
+                why: ServeRefusal::TimedOut,
+            });
+        }
+        self.release_waiting();
+    }
+
+    /// Forgets outstanding request `stream`, wherever it is (with the app or waiting).
+    fn drop_need(&mut self, stream: u32) -> bool {
+        if self.needs.remove(&stream).is_none() {
+            return false;
+        }
+        if !self.with_app.remove(&stream) {
+            self.waiting
+                .retain(|e| !matches!(e, Event::NeedChunk { stream: s, .. } if *s == stream));
+        }
+        true
+    }
+
+    /// Hands waiting requests to the app while it has free slots, oldest first.
+    fn release_waiting(&mut self) {
+        while self.with_app.len() < MAX_NEED_CHUNKS {
+            let Some(e) = self.waiting.pop_front() else {
+                break;
+            };
+            if let Event::NeedChunk { stream, .. } = e {
+                self.with_app.insert(stream);
+            }
+            self.to_app.push(e);
         }
     }
 
@@ -229,7 +270,11 @@ impl Shared {
             return;
         }
         self.locks.clear();
-        for stream in self.needs.drain().map(|(s, _)| s).collect::<Vec<_>>() {
+        self.with_app.clear();
+        self.waiting.clear();
+        let mut streams: Vec<u32> = self.needs.drain().map(|(s, _)| s).collect();
+        streams.sort_unstable();
+        for stream in streams {
             self.actions
                 .push(Action::SubmitContents(FileContentsResponse::new_error(
                     stream,
@@ -245,7 +290,7 @@ impl Shared {
 
     /// The app's bytes for a server file request. Anything not outstanding is ignored.
     pub fn answer_chunk(&mut self, stream: u32, data: Option<Vec<u8>>) {
-        if self.needs.remove(&stream).is_none() {
+        if !self.with_app.contains(&stream) || !self.drop_need(stream) {
             return;
         }
         let response = match data {
@@ -253,6 +298,7 @@ impl Shared {
             _ => FileContentsResponse::new_error(stream),
         };
         self.actions.push(Action::SubmitContents(response));
+        self.release_waiting();
     }
 
     /// The app's clipboard holds text: advertise it (again) when the channel is up.
@@ -495,15 +541,24 @@ impl CliprdrBackend for Bridge {
     fn on_file_contents_request(&mut self, request: FileContentsRequest) {
         self.with(|s| {
             let stream = request.stream_id;
-            let refuse = |s: &mut Shared| {
+            let index = u32::try_from(request.index).unwrap_or(u32::MAX);
+            // Every refusal goes to the server as an error answer and to the app with why: a copy on the remote
+            // that can't finish is never silent (RC1: a 16 MB file never arrived and nothing said so).
+            let refuse = |s: &mut Shared, generation: u32, why: ServeRefusal| {
                 s.actions
                     .push(Action::SubmitContents(FileContentsResponse::new_error(
                         stream,
                     )));
+                s.to_app.push(Event::ServeRefused {
+                    generation,
+                    index,
+                    why,
+                });
             };
             let Some(offer) = s.offer.as_ref() else {
-                return refuse(s);
+                return refuse(s, 0, ServeRefusal::NotOffered);
             };
+            let current = offer.generation;
             // The offer the request means: the one its lock was taken on, else the current one (R1 B1).
             let generation = match request.data_id {
                 Some(id) => s.locks.get(&id).copied(),
@@ -512,37 +567,47 @@ impl CliprdrBackend for Bridge {
             let size = usize::try_from(request.index)
                 .ok()
                 .and_then(|i| offer.sizes.get(i).copied());
-            let (Some(generation), Some(size)) = (generation, size) else {
-                return refuse(s);
+            let Some(generation) = generation else {
+                return refuse(s, current, ServeRefusal::NotOffered);
             };
-            if generation != offer.generation {
-                return refuse(s);
+            if generation != current {
+                return refuse(s, generation, ServeRefusal::NotOffered);
             }
+            let Some(size) = size else {
+                return refuse(s, generation, ServeRefusal::OutOfRange);
+            };
             if request.flags.contains(FileContentsFlags::SIZE) {
                 s.actions.push(Action::SubmitContents(
                     FileContentsResponse::new_size_response(stream, size),
                 ));
                 return;
             }
-            let wanted = request.requested_size as usize;
-            if wanted == 0 || wanted > MAX_CHUNK || s.needs.len() >= MAX_NEED_CHUNKS {
-                return refuse(s);
-            }
-            if request.position >= size {
+            // Nothing asked or nothing left: an empty answer (end of file), as on any stream.
+            if request.requested_size == 0 || request.position >= size {
                 s.actions.push(Action::SubmitContents(
                     FileContentsResponse::new_data_response(stream, Vec::new()),
                 ));
                 return;
             }
-            let len = (size - request.position).min(wanted as u64) as u32;
-            s.needs.insert(stream, Instant::now() + CHUNK_TIMEOUT);
-            s.to_app.push(Event::NeedChunk {
+            if s.needs.contains_key(&stream) || s.needs.len() >= MAX_NEED_CHUNKS + MAX_QUEUED_CHUNKS
+            {
+                return refuse(s, generation, ServeRefusal::TooManyRequests);
+            }
+            // More than MAX_CHUNK asked (Windows asks for larger pieces of larger files): a short answer of
+            // MAX_CHUNK, never a refusal. The server asks again from where the answer ended.
+            let len = (size - request.position)
+                .min(u64::from(request.requested_size))
+                .min(MAX_CHUNK as u64) as u32;
+            s.needs
+                .insert(stream, (Instant::now() + CHUNK_TIMEOUT, generation, index));
+            s.waiting.push_back(Event::NeedChunk {
                 generation,
                 stream,
-                index: request.index as u32,
+                index,
                 offset: request.position,
                 len,
             });
+            s.release_waiting();
         });
     }
 
@@ -879,7 +944,9 @@ mod tests {
         shared.lock().unwrap().take();
         b.on_file_contents_request(range(3, 0, 0, 10, Some(7)));
         b.on_file_contents_request(range(4, 9, 0, 10, None)); // index out of range
-        b.on_file_contents_request(range(5, 0, 0, MAX_CHUNK as u32 + 1, None)); // over the cap
+        b.on_file_contents_request(range(6, 0, 0, 10, Some(99))); // a lock never taken
+        // More than MAX_CHUNK asked: served short, never refused.
+        b.on_file_contents_request(range(5, 0, 0, MAX_CHUNK as u32 + 1, None));
         let (actions, events) = shared.lock().unwrap().take();
         assert_eq!(actions.len(), 3);
         assert!(
@@ -887,7 +954,47 @@ mod tests {
                 .iter()
                 .all(|a| matches!(a, Action::SubmitContents(r) if r.is_error()))
         );
-        assert!(events.is_empty());
+        // Each refusal is told to the app, with why.
+        assert_eq!(
+            events,
+            vec![
+                // The newer offer dropped the old locks: the request is for a file no longer on offer.
+                Event::ServeRefused {
+                    generation: 2,
+                    index: 0,
+                    why: ServeRefusal::NotOffered
+                },
+                Event::ServeRefused {
+                    generation: 2,
+                    index: 9,
+                    why: ServeRefusal::OutOfRange
+                },
+                Event::ServeRefused {
+                    generation: 2,
+                    index: 0,
+                    why: ServeRefusal::NotOffered
+                },
+                Event::NeedChunk {
+                    generation: 2,
+                    stream: 5,
+                    index: 0,
+                    offset: 0,
+                    len: 10
+                },
+            ]
+        );
+        // No offer at all.
+        shared.lock().unwrap().withdraw_files();
+        shared.lock().unwrap().take();
+        b.on_file_contents_request(range(7, 0, 0, 10, None));
+        assert_eq!(
+            shared.lock().unwrap().take().1,
+            vec![Event::ServeRefused {
+                generation: 0,
+                index: 0,
+                why: ServeRefusal::NotOffered
+            }]
+        );
     }
 
     #[test]
@@ -899,28 +1006,171 @@ mod tests {
             .unwrap()
             .offer_files(1, vec![local("a.txt", 100)]);
         shared.lock().unwrap().take();
-        for stream in 1..=(MAX_NEED_CHUNKS as u32 + 1) {
+        let total = (MAX_NEED_CHUNKS + MAX_QUEUED_CHUNKS) as u32;
+        for stream in 1..=total + 1 {
             b.on_file_contents_request(range(stream, 0, 0, 10, None));
         }
         let (actions, events) = shared.lock().unwrap().take();
-        assert_eq!(events.len(), MAX_NEED_CHUNKS);
+        // MAX_NEED_CHUNKS go to the app; the rest wait; the one past the queue is refused and reported.
+        let asked = |e: &[Event]| {
+            e.iter()
+                .filter(|e| matches!(e, Event::NeedChunk { .. }))
+                .count()
+        };
+        assert_eq!(asked(&events), MAX_NEED_CHUNKS);
+        assert!(events.contains(&Event::ServeRefused {
+            generation: 1,
+            index: 0,
+            why: ServeRefusal::TooManyRequests
+        }));
         assert!(
             matches!(&actions[..], [Action::SubmitContents(r)] if r.is_error()),
             "the one over the cap"
         );
+        // The same stream asked twice while outstanding is refused, not served twice.
+        b.on_file_contents_request(range(1, 0, 0, 10, None));
+        assert_eq!(shared.lock().unwrap().take().0.len(), 1);
         let mut s = shared.lock().unwrap();
         s.answer_chunk(1, Some(vec![0; 10]));
         s.answer_chunk(1, Some(vec![0; 10])); // twice: the second is ignored
         s.answer_chunk(99, Some(vec![0; 10])); // unknown
-        assert_eq!(s.take().0.len(), 1);
+        s.answer_chunk(total, Some(vec![0; 10])); // still waiting: the app was never asked for it
+        let (actions, events) = s.take();
+        assert_eq!(actions.len(), 1);
+        // A freed slot hands the oldest waiting request to the app.
+        assert!(matches!(
+            &events[..],
+            [Event::NeedChunk {
+                stream,
+                ..
+            }] if *stream == MAX_NEED_CHUNKS as u32 + 1
+        ));
         assert!(s.deadline().is_some());
         s.expire(Instant::now() + CHUNK_TIMEOUT * 2);
-        let (actions, _) = s.take();
-        assert_eq!(actions.len(), MAX_NEED_CHUNKS - 1);
+        let (actions, events) = s.take();
+        assert_eq!(actions.len(), total as usize - 1);
+        assert!(events.iter().all(|e| matches!(
+            e,
+            Event::ServeRefused {
+                why: ServeRefusal::TimedOut,
+                ..
+            }
+        )));
+        assert_eq!(events.len(), total as usize - 1);
         assert!(s.deadline().is_none(), "nothing left armed");
         // Withdrawing the offer empties the remote clipboard.
         s.withdraw_files();
         assert!(matches!(&s.take().0[..], [Action::Advertise(f)] if f.is_empty()));
+    }
+
+    /// RC1: a 16,873,216-byte file offered to Windows never arrived (a 31-byte one did). A server that reads with
+    /// pieces larger than MAX_CHUNK, or many at once, gets every byte in order at every size, and the copy matches.
+    #[test]
+    fn offered_files_of_every_size_arrive_whole_whatever_the_server_asks_for() {
+        const RC1_ZIP: u64 = 16_873_216;
+        let sizes = [
+            31u64,
+            4096,
+            MAX_CHUNK as u64 - 1,
+            MAX_CHUNK as u64,
+            MAX_CHUNK as u64 + 1,
+            5 * MAX_CHUNK as u64 + 17,
+            RC1_ZIP,
+        ];
+        // What a server may ask for per request: small pieces, exactly the cap, Explorer-sized pieces, and the
+        // whole file at once.
+        let pieces = [64 * 1024u32, MAX_CHUNK as u32, 8 << 20, u32::MAX];
+        for size in sizes {
+            let file: Vec<u8> = (0..size).map(|i| (i * 31 % 251) as u8).collect();
+            for piece in pieces {
+                for parallel in [1usize, 8] {
+                    let (mut b, shared) = bridge();
+                    b.on_ready();
+                    shared
+                        .lock()
+                        .unwrap()
+                        .offer_files(1, vec![local("rc1.zip", size)]);
+                    shared.lock().unwrap().take();
+                    b.on_lock(LockDataId(3));
+                    let mut got = vec![0u8; file.len()];
+                    let mut written = 0u64;
+                    let mut next = 0u64; // where the server asks next
+                    let mut stream = 0u32;
+                    let mut asked: HashMap<u32, (u64, u64)> = HashMap::new(); // stream → (from, to)
+                    let mut rounds = 0;
+                    let mut events: Vec<Event> = Vec::new();
+                    while written < size {
+                        rounds += 1;
+                        assert!(rounds < 100_000, "no progress at {size}/{piece}/{parallel}");
+                        // The server keeps up to `parallel` requests outstanding.
+                        while asked.len() < parallel && next < size {
+                            stream += 1;
+                            b.on_file_contents_request(range(stream, 0, next, piece, Some(3)));
+                            let to = next.saturating_add(u64::from(piece)).min(size);
+                            asked.insert(stream, (next, to));
+                            next = to;
+                        }
+                        // The app answers what it was asked, from the file.
+                        events.extend(shared.lock().unwrap().take().1);
+                        for e in std::mem::take(&mut events) {
+                            match e {
+                                Event::NeedChunk {
+                                    stream,
+                                    offset,
+                                    len,
+                                    ..
+                                } => {
+                                    let at = offset as usize;
+                                    shared.lock().unwrap().answer_chunk(
+                                        stream,
+                                        Some(file[at..at + len as usize].to_vec()),
+                                    );
+                                }
+                                other => panic!("{other:?} at {size}/{piece}/{parallel}"),
+                            }
+                        }
+                        // The server takes the answers; a short one is asked again from where it ended.
+                        let (actions, released) = shared.lock().unwrap().take();
+                        events.extend(released);
+                        for a in actions {
+                            let Action::SubmitContents(r) = a else {
+                                panic!("{a:?}");
+                            };
+                            assert!(!r.is_error(), "{size}/{piece}/{parallel}");
+                            let (at, asked_end) =
+                                asked.remove(&r.stream_id()).expect("answer to a request");
+                            let d = r.data();
+                            assert!(d.len() <= MAX_CHUNK && !d.is_empty());
+                            got[at as usize..at as usize + d.len()].copy_from_slice(d);
+                            written += d.len() as u64;
+                            let end = at + d.len() as u64;
+                            assert!(end <= asked_end, "no more than asked");
+                            if end < asked_end {
+                                stream += 1;
+                                b.on_file_contents_request(range(
+                                    stream,
+                                    0,
+                                    end,
+                                    (asked_end - end) as u32,
+                                    Some(3),
+                                ));
+                                asked.insert(stream, (end, asked_end));
+                            }
+                        }
+                    }
+                    assert_eq!(written, size, "{size}/{piece}/{parallel}: every byte once");
+                    assert!(asked.is_empty() && events.is_empty());
+                    assert!(got == file, "{size}/{piece}/{parallel}: the copy differs");
+                    // Past the end: an empty answer, not an error.
+                    b.on_file_contents_request(range(stream + 1, 0, size, piece, Some(3)));
+                    let (actions, events) = shared.lock().unwrap().take();
+                    assert!(events.is_empty());
+                    assert!(
+                        matches!(&actions[..], [Action::SubmitContents(r)] if !r.is_error() && r.data().is_empty())
+                    );
+                }
+            }
+        }
     }
 
     #[test]

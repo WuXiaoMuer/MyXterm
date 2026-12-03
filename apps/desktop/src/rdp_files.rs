@@ -11,7 +11,9 @@
 //! - **Offering local files** ([`Offer`]): regular files only (no folders, no symlinks), opened once when offered
 //!   and read through that handle afterwards, with size and modification time re-checked on every read (R1 B11).
 
-use myxterm_rdp::proto::{LocalFile, MAX_CHUNK, MAX_FILE_NAME, MAX_OFFER_FILES, RemoteFile};
+use myxterm_rdp::proto::{
+    LocalFile, MAX_CHUNK, MAX_FILE_NAME, MAX_OFFER_FILES, RemoteFile, ServeRefusal,
+};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -22,6 +24,9 @@ pub const FETCH_CHUNK: u32 = 256 * 1024;
 
 /// How long a file offer stays on the remote clipboard (R1 B5: offers don't linger).
 pub const OFFER_LIFETIME: Duration = Duration::from_secs(10 * 60);
+
+/// A copy to the remote that started and then got no request for this long has stopped: said so, never silent.
+pub const SEND_STALL: Duration = Duration::from_secs(45);
 
 /// Windows device names that open a device instead of a file (also checked after trimming, R1 B9).
 const DEVICE_NAMES: [&str; 24] = [
@@ -577,6 +582,168 @@ pub struct Offer {
     pub generation: u32,
     pub files: Vec<OfferedFile>,
     pub since: std::time::Instant,
+    /// How far the remote has read each file.
+    pub sending: Sending,
+}
+
+/// How much of each offered file the remote has read (the byte ranges served, merged), for the progress notice and
+/// to know whether a copy is under way (RC1: a 16 MB copy showed nothing, neither progress nor failure).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sending {
+    names: Vec<String>,
+    sizes: Vec<u64>,
+    /// Per file: the ranges served, sorted, disjoint, at most [`MAX_RANGES`].
+    served: Vec<Vec<(u64, u64)>>,
+}
+
+/// Ranges kept per file; past that the two closest are joined (a progress figure, never a correctness one).
+const MAX_RANGES: usize = 64;
+
+impl Sending {
+    pub fn new(files: &[OfferedFile]) -> Sending {
+        Sending::of(files.iter().map(|f| (f.name.clone(), f.size)))
+    }
+
+    /// From (name, size) pairs, in offer order.
+    pub fn of(files: impl IntoIterator<Item = (String, u64)>) -> Sending {
+        let (names, sizes): (Vec<String>, Vec<u64>) = files.into_iter().unzip();
+        let served = vec![Vec::new(); sizes.len()];
+        Sending {
+            names,
+            sizes,
+            served,
+        }
+    }
+
+    /// Bytes of file `i` served.
+    fn done(&self, i: usize) -> u64 {
+        self.served[i].iter().map(|(a, b)| b - a).sum()
+    }
+
+    /// A piece `offset..offset + len` of file `index` was sent.
+    pub fn served(&mut self, index: u32, offset: u64, len: u32) {
+        let i = index as usize;
+        let (Some(ranges), Some(size)) = (self.served.get_mut(i), self.sizes.get(i)) else {
+            return;
+        };
+        let (mut a, mut b) = (
+            offset.min(*size),
+            offset.saturating_add(u64::from(len)).min(*size),
+        );
+        if a >= b {
+            return;
+        }
+        // Merge with every range it touches or overlaps.
+        ranges.retain(|&(x, y)| {
+            if y < a || x > b {
+                true
+            } else {
+                a = a.min(x);
+                b = b.max(y);
+                false
+            }
+        });
+        let at = ranges.partition_point(|&(x, _)| x < a);
+        ranges.insert(at, (a, b));
+        if ranges.len() > MAX_RANGES {
+            let k = (1..ranges.len())
+                .min_by_key(|k| ranges[*k].0 - ranges[*k - 1].1)
+                .unwrap_or(1);
+            ranges[k - 1].1 = ranges[k].1;
+            ranges.remove(k);
+        }
+    }
+
+    /// The name of file `index` (for messages).
+    pub fn name(&self, index: u32) -> &str {
+        self.names
+            .get(index as usize)
+            .map_or("a file", String::as_str)
+    }
+
+    /// The files the remote has started reading.
+    fn started(&self) -> impl Iterator<Item = usize> + '_ {
+        (0..self.sizes.len()).filter(|i| !self.served[*i].is_empty())
+    }
+
+    /// Some file was read in part, not to its end: a copy is under way.
+    pub fn in_progress(&self) -> bool {
+        self.started().any(|i| self.done(i) < self.sizes[i])
+    }
+
+    /// Bytes read so far and in all, over the files the remote has started reading.
+    pub fn totals(&self) -> (u64, u64) {
+        self.started()
+            .fold((0, 0), |(d, t), i| (d + self.done(i), t + self.sizes[i]))
+    }
+
+    /// "Copying a.zip to the remote: 4.0 MB of 16 MB" / "Copied a.zip to the remote (16 MB)", over the files the remote
+    /// has started reading; `None` before it reads anything.
+    pub fn text(&self) -> Option<String> {
+        let started: Vec<usize> = self.started().collect();
+        let what = match started.as_slice() {
+            [] => return None,
+            [i] => format!("\u{201c}{}\u{201d}", self.names[*i]),
+            many => format!("{} files", many.len()),
+        };
+        let (done, total) = self.totals();
+        Some(if self.in_progress() {
+            format!(
+                "Copying {what} to the remote: {} of {}\u{2026}",
+                crate::file_list::human_size(done),
+                crate::file_list::human_size(total)
+            )
+        } else {
+            format!(
+                "Copied {what} to the remote ({}).",
+                crate::file_list::human_size(total)
+            )
+        })
+    }
+
+    /// The copy stopped without an error from either side: the remote stopped asking.
+    pub fn stalled_text(&self) -> String {
+        let (done, total) = self.totals();
+        format!(
+            "The copy to the remote stopped at {} of {}: the remote stopped asking for data. Paste again on the remote to retry.",
+            crate::file_list::human_size(done),
+            crate::file_list::human_size(total)
+        )
+    }
+}
+
+/// Why a file didn't reach the remote, in words, for the helper's refusal `why` of file `name` (`None`: a file of an
+/// offer that is gone, name unknown).
+pub fn refusal_text(why: ServeRefusal, name: Option<&str>) -> String {
+    let who = name.map_or_else(|| "A file".to_string(), |n| format!("\u{201c}{n}\u{201d}"));
+    match why {
+        ServeRefusal::NotOffered => format!(
+            "{who} didn't reach the remote: it was no longer on the remote clipboard when the remote asked for it. Copy it again."
+        ),
+        ServeRefusal::OutOfRange => {
+            "The remote asked for a file that wasn't offered; nothing was sent.".to_string()
+        }
+        ServeRefusal::TooManyRequests => format!(
+            "{who} didn't reach the remote: it asked for more pieces at once than MyXterm serves. Paste again on the remote."
+        ),
+        ServeRefusal::TimedOut => format!(
+            "{who} didn't reach the remote: reading it on this computer took longer than 30 seconds."
+        ),
+    }
+}
+
+/// The local read for file `name` failed (it changed or vanished since it was offered, or the offer expired).
+pub fn read_failed_text(name: &str, expired: bool) -> String {
+    if expired {
+        format!(
+            "\u{201c}{name}\u{201d} didn't reach the remote: files stay on the remote clipboard for {} minutes. Copy it again.",
+            OFFER_LIFETIME.as_secs() / 60
+        )
+    } else {
+        format!(
+            "\u{201c}{name}\u{201d} didn't reach the remote: it changed or couldn't be read on this computer after it was copied. Copy it again."
+        )
+    }
 }
 
 /// Opens local paths for an offer: regular files only, never through a symlink (the path's own metadata, not
@@ -881,10 +1048,12 @@ mod tests {
         let (files, skipped) = open_for_offer(&paths);
         assert_eq!(files.len(), 1);
         assert_eq!(skipped.len(), paths.len() - 1);
+        let sending = Sending::new(&files);
         let offer = Offer {
             generation: 3,
             files,
             since: std::time::Instant::now(),
+            sending,
         };
         assert_eq!(offer.listing()[0].size, 10);
         assert_eq!(offer.reader(3, 0, 2, 4).unwrap().read().unwrap(), b"2345");
@@ -895,5 +1064,90 @@ mod tests {
         std::fs::write(&a, b"0123456789abc").unwrap();
         assert!(offer.reader(3, 0, 0, 4).unwrap().read().is_none());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// RC1: a 16,873,216-byte copy to the remote showed nothing at all. Progress at several sizes, served in the
+    /// pieces the helper hands out (at most MAX_CHUNK), out of order and repeated; done only at the last byte.
+    #[test]
+    fn a_copy_to_the_remote_shows_progress_and_its_end_at_every_size() {
+        for size in [
+            31u64,
+            4096,
+            MAX_CHUNK as u64,
+            MAX_CHUNK as u64 + 1,
+            16_873_216,
+        ] {
+            let mut s = Sending::of([("rc1.zip".to_string(), size)]);
+            assert_eq!(s.text(), None, "nothing read yet: no notice");
+            assert!(!s.in_progress());
+            let piece = MAX_CHUNK as u64;
+            let mut offsets: Vec<u64> = (0..size.div_ceil(piece)).map(|i| i * piece).collect();
+            // The last piece first (a server may ask out of order), then the rest, one of them twice.
+            offsets.rotate_right(1);
+            offsets.push(0);
+            for (k, at) in offsets.iter().enumerate() {
+                let len = (size - at).min(piece) as u32;
+                s.served(0, *at, len);
+                let text = s.text().expect("a notice once reading started");
+                let last = k + 1 >= offsets.len() - 1;
+                if last {
+                    assert!(!s.in_progress(), "{size}: done");
+                    assert!(
+                        text.starts_with("Copied \u{201c}rc1.zip\u{201d} to the remote"),
+                        "{text}"
+                    );
+                } else if size > piece {
+                    assert!(s.in_progress(), "{size} at {at}");
+                    assert!(
+                        text.starts_with("Copying \u{201c}rc1.zip\u{201d} to the remote: "),
+                        "{text}"
+                    );
+                }
+            }
+            assert_eq!(s.totals(), (size, size));
+        }
+        // Pieces count once, never past the end; a piece of an unknown file is ignored.
+        let mut s = Sending::of([("a".to_string(), 10), ("b".to_string(), 16_873_216)]);
+        s.served(1, 0, MAX_CHUNK as u32);
+        s.served(1, 0, 10);
+        s.served(0, 5, 100);
+        s.served(9, 0, 1);
+        // Bytes 5..10 of `a` (clamped to its end) and the first MiB of `b`, counted once.
+        assert_eq!(s.totals(), (5 + MAX_CHUNK as u64, 10 + 16_873_216));
+        assert!(s.in_progress());
+        assert_eq!(
+            s.text().unwrap(),
+            "Copying 2 files to the remote: 1.0 MB of 16 MB\u{2026}"
+        );
+        assert_eq!(
+            s.stalled_text(),
+            "The copy to the remote stopped at 1.0 MB of 16 MB: the remote stopped asking for data. Paste again on the remote to retry."
+        );
+        assert_eq!(s.name(1), "b");
+        assert_eq!(s.name(7), "a file");
+    }
+
+    /// Every way a copy to the remote can fail has its own words, naming the file when it is known.
+    #[test]
+    fn each_failure_of_a_copy_to_the_remote_says_why() {
+        let all = [
+            ServeRefusal::NotOffered,
+            ServeRefusal::OutOfRange,
+            ServeRefusal::TooManyRequests,
+            ServeRefusal::TimedOut,
+        ];
+        let texts: Vec<String> = all
+            .iter()
+            .map(|w| refusal_text(*w, Some("rc1.zip")))
+            .collect();
+        for (i, t) in texts.iter().enumerate() {
+            for u in &texts[i + 1..] {
+                assert_ne!(t, u);
+            }
+        }
+        assert!(texts[0].starts_with("\u{201c}rc1.zip\u{201d} didn't reach the remote"));
+        assert!(refusal_text(ServeRefusal::TimedOut, None).starts_with("A file didn't reach"));
+        assert!(read_failed_text("rc1.zip", true).contains("10 minutes"));
+        assert!(read_failed_text("rc1.zip", false).contains("changed or couldn't be read"));
     }
 }

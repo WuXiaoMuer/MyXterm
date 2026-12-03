@@ -169,7 +169,8 @@ impl Sequence {
                 | Event::RemoteFilesRefused { .. }
                 | Event::RemoteChunk { .. }
                 | Event::ChunkFailed
-                | Event::NeedChunk { .. },
+                | Event::NeedChunk { .. }
+                | Event::ServeRefused { .. },
             ) => self.step,
             (
                 _,
@@ -181,7 +182,8 @@ impl Sequence {
                 | Event::RemoteFilesRefused { .. }
                 | Event::RemoteChunk { .. }
                 | Event::ChunkFailed
-                | Event::NeedChunk { .. },
+                | Event::NeedChunk { .. }
+                | Event::ServeRefused { .. },
             ) => {
                 return Err(OutOfOrder("clipboard before connecting"));
             }
