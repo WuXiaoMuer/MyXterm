@@ -59,6 +59,7 @@ pages = [
   "articles/terminals-and-ssh-clients-2026",
   "articles/free-ssh-connection-manager",
   "articles/is-myxterm-safe-to-install",
+  "articles/ssh-flow-control",
 ]
 months = [
   "janvier",
@@ -154,82 +155,82 @@ src = "MyXterm news"
 tgt = "Actualités MyXterm"
 
 [segments.ba9fc2c8aba2]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = "The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data)."
 tgt = "La page Hosts de MyXterm avec des fiches d’hôtes étiquetées PROD, STG et LAB (données de démonstration fictives)."
 
 [segments.375b4198285d]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = '''<a href="#main" class="skip">Skip to content</a>'''
 tgt = '''<a href="#main" class="skip">Aller au contenu</a>'''
 
 [segments.2b39f4a63043]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = '''<a href="/" class="wordmark">MyXterm</a>'''
 tgt = '''<a href="/" class="wordmark">MyXterm</a>'''
 
 [segments.eb814be3ca3b]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = "Main"
 tgt = "Navigation principale"
 
 [segments.1ac8e91cae6d]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="/docs/">Docs</a>'''
 tgt = '''<a href="/docs/">Docs</a>'''
 
 [segments.1a23c62189f7]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = '''<a href="/articles/">Articles</a>'''
 tgt = '''<a href="/articles/">Articles</a>'''
 
 [segments.d5977145d876]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="/alternatives">Compare</a>'''
 tgt = '''<a href="/alternatives">Comparer</a>'''
 
 [segments.b8f457eeb157]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="/faq">FAQ</a>'''
 tgt = '''<a href="/faq">FAQ</a>'''
 
 [segments.41f5d013d368]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="/roadmap">Roadmap</a>'''
 tgt = '''<a href="/roadmap">Feuille de route</a>'''
 
 [segments.779cb563714e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="/news">News</a>'''
 tgt = '''<a href="/news">Actualités</a>'''
 
 [segments.3d80ff82f738]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = '''<a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 
 [segments.7dcffa8ee0dc]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = '''<a href="/download" class="header-download">Download</a>'''
 tgt = '''<a href="/download" class="header-download">Télécharger</a>'''
 
 [segments.99af6606ff9d]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = "Menu"
 tgt = "Menu"
 
 [segments.5e0ab8653107]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = "Mobile main"
 tgt = "Navigation principale (mobile)"
 
 [segments.d1588ee4c17e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = '''<a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 tgt = '''<a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Comparer</a><a href="/faq">FAQ</a><a href="/roadmap">Feuille de route</a><a href="/news">Actualités</a><a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 
@@ -1030,102 +1031,102 @@ src = "None. Secrets are stored only in the OS keychain"
 tgt = "Aucune. Les secrets sont stockés uniquement dans le trousseau du système"
 
 [segments.2b903e814146]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = "<strong>Free and open source forever. No accounts. No telemetry.</strong>"
 tgt = "<strong>Gratuit et open source pour toujours. Sans compte. Sans télémétrie.</strong>"
 
 [segments.fa7955814e32]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = "Site"
 tgt = "Site"
 
 [segments.382b6dcb12f0]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="/download">Download</a>'''
 tgt = '''<a href="/download">Télécharger</a>'''
 
 [segments.51dca4f04640]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="/mobaxterm-alternative">MobaXterm alternative</a>'''
 tgt = '''<a href="/mobaxterm-alternative">Alternative à MobaXterm</a>'''
 
 [segments.4058cce50815]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="/docs/guides/">Guides</a>'''
 tgt = '''<a href="/docs/guides/">Guides</a>'''
 
 [segments.a817f8e4f094]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="/docs/security">Security</a>'''
 tgt = '''<a href="/docs/security">Sécurité</a>'''
 
 [segments.e7188d05cb9e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="/privacy">Privacy</a>'''
 tgt = '''<a href="/privacy">Confidentialité</a>'''
 
 [segments.3aaff8dd4415]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="/llms.txt">llms.txt</a>'''
 tgt = '''<a href="/llms.txt">llms.txt</a>'''
 
 [segments.f911e414cf6b]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = "GitHub"
 tgt = "GitHub"
 
 [segments.d0a3dd59ad1e]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm">Repository</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm">Dépôt</a>'''
 
 [segments.2f3114176b77]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/issues">Issues</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/issues">Tickets</a>'''
 
 [segments.7d7598b15dbf]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a>'''
 
 [segments.bd1a2b4265ee]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/releases">Releases</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/releases">Versions</a>'''
 
 [segments.f6d2c620c7a5]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="https://github.com/adramelech/MyXterm/security">Security policy</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm/security">Politique de sécurité</a>'''
 
 [segments.db28f942bc39]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = '''© 2026 Pavel Stegnii and MyXterm contributors · Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>'''
 tgt = '''© 2026 Pavel Stegnii et les contributeurs de MyXterm · Sous licence <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Développé par Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>'''
 
 [segments.4ed65ff3a404]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.'''
 tgt = '''MyXterm est un projet indépendant, sans lien avec Mobatek ni MobaXterm. MobaXterm est une marque de Mobatek. Ce site utilise Google Analytics, qui dépose des cookies, pour compter les visites (<a href="/privacy#analytics">confidentialité et désactivation</a>)&nbsp;; les pages de téléchargement et des versions interrogent aussi l’API publique de GitHub pour obtenir la liste des versions.'''
 
 [segments.dd9f28597d0b]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = '''Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.'''
 tgt = '''Apple et macOS sont des marques d’Apple Inc. Windows est une marque de Microsoft Corporation. Linux est une marque déposée de Linus Torvalds. Icônes Apple et Linux issues de <a href="https://simpleicons.org/">Simple Icons</a> (CC0) ; l’icône Windows est une fenêtre générique dessinée pour ce site.'''
 
@@ -1135,7 +1136,7 @@ src = "As seen on Open Source Alternatives"
 tgt = "Présenté sur Open Source Alternatives"
 
 [segments.58941b5f64e0]
-pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = "Last updated <time/>"
 tgt = "Dernière mise à jour : <time/>"
@@ -1457,7 +1458,7 @@ src = '''Found a problem? See <a href="/docs/security#report">how to report a vu
 tgt = '''Vous avez trouvé un problème ? Consultez <a href="/docs/security#report">comment signaler une vulnérabilité</a> ; merci de ne pas ouvrir de ticket public pour un problème de sécurité.'''
 
 [segments.c7ab00e643d4]
-pages = ["download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = '''<a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a>'''
 tgt = '''<a href="/termius-securecrt-alternative">Alternative à Termius et SecureCRT</a>'''
@@ -1531,13 +1532,13 @@ src = "The result must equal the value on this page or the file's line in <code>
 tgt = "Le résultat doit être identique à la valeur indiquée sur cette page ou à la ligne du fichier dans <code>SHA256SUMS</code>. <code>certutil -hashfile &lt;file&gt; SHA256</code> fonctionne aussi. L’empreinte provient de la même API GitHub que le fichier : elle détecte un téléchargement corrompu, pas un compte compromis."
 
 [segments.b5658fc8edda]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "roadmap", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/features", "docs/roadmap", "docs/security", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "roadmap", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/features", "docs/roadmap", "docs/security", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = "On this page"
 tgt = "Sur cette page"
 
 [segments.e00823b139e0]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/features", "docs/roadmap", "docs/security", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/features", "docs/roadmap", "docs/security", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = "<strong>On this page</strong>"
 tgt = "<strong>Sur cette page</strong>"
@@ -2044,7 +2045,7 @@ src = "free SSH client for Windows, SFTP client for Windows, SSH connection mana
 tgt = "client SSH gratuit pour Windows, client SFTP pour Windows, gestionnaire de connexions SSH, alternative à PuTTY"
 
 [segments.3a78695388b3]
-pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["download-windows", "download-macos", "download-linux", "termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 fact = true
 src = "Home"
 tgt = "Accueil"
@@ -3568,7 +3569,7 @@ src = '''<a href="#move">Moving your sessions</a>'''
 tgt = '''<a href="#move">Transférer vos sessions</a>'''
 
 [segments.039390cab2b6]
-pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = '''<a href="#sources">Sources</a>'''
 tgt = '''<a href="#sources">Sources</a>'''
 
@@ -3916,7 +3917,7 @@ src = "Not yet for remote-desktop-heavy work. MyXterm keeps RDP and VNC sessions
 tgt = "Pas encore pour un usage centré sur le bureau à distance. MyXterm garde les sessions RDP et VNC dans la même arborescence, mais les ouvre par défaut dans le client du système ; un onglet RDP intégré est expérimental et un visualiseur VNC intégré est prévu. Il n’offre pas de partage en équipe. L’import Royal TS est prévu."
 
 [segments.caf85b0888d7]
-pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = "Sources"
 tgt = "Sources"
 
@@ -9596,11 +9597,6 @@ pages = ["news"]
 src = '''Last commit <strong><time/></strong> · <strong><data/></strong> commits since <time/> (merges not listed) · <a href="https://github.com/adramelech/MyXterm/commits/main">All commits on GitHub</a>'''
 tgt = '''Dernier commit <strong><time/></strong> · commits depuis le <time/>&nbsp;: <strong><data/></strong> (fusions non listées) · <a href="https://github.com/adramelech/MyXterm/commits/main">Tous les commits sur GitHub</a>'''
 
-[segments.fdefc43ecf32]
-pages = ["news"]
-src = "RDP in a tab with TLS without NLA, a graphics pipeline and copy and paste of text and files; named workspaces whose tabs connect only when you ask; settings and session files that survive a crash in the middle of a save; crash reports that stay on your computer; fixes for the scrollback view and for find after a resize; fuzz tests for the terminal and ZMODEM parsers, now on every CI run; SSH flow control, so fast output can't flood a tab; the keys that sign update notices; a threat model for the whole application; Linux packages that build again; and two new articles on the website."
-tgt = "Le RDP dans un onglet avec TLS sans NLA, un pipeline graphique et le copier-coller de texte et de fichiers ; des espaces de travail nommés dont les onglets ne se connectent que lorsque vous le demandez ; des fichiers de réglages et de sessions qui survivent à un plantage en pleine sauvegarde ; des rapports de plantage qui restent sur votre ordinateur ; des correctifs pour la vue de l’historique de défilement et pour la recherche après un redimensionnement ; des tests de fuzzing pour les analyseurs du terminal et de ZMODEM, désormais à chaque exécution de la CI ; le contrôle de flux SSH, pour qu’une sortie rapide ne puisse pas saturer un onglet ; les clés qui signent les avis de mise à jour ; un modèle de menaces pour toute l’application ; des paquets Linux qui se construisent de nouveau ; et deux nouveaux articles sur le site."
-
 [segments.430d86bee4b6]
 pages = ["news"]
 src = "Every commit of <time/> (<data/>)"
@@ -9616,11 +9612,6 @@ pages = ["news"]
 src = '''Fixed <span class="muted small">(<data/>)</span>'''
 tgt = '''Corrections <span class="muted small">(<data/>)</span>'''
 
-[segments.f128c3e56451]
-pages = ["news"]
-src = '''Performance <span class="muted small">(<data/>)</span>'''
-tgt = '''Performances <span class="muted small">(<data/>)</span>'''
-
 [segments.6465d1ef5aae]
 pages = ["news"]
 src = '''Design, research and docs <span class="muted small">(<data/>)</span>'''
@@ -9630,6 +9621,16 @@ tgt = '''Conception, recherche et documentation <span class="muted small">(<data
 pages = ["news"]
 src = '''Under the hood <span class="muted small">(<data/>)</span>'''
 tgt = '''Sous le capot <span class="muted small">(<data/>)</span>'''
+
+[segments.fdefc43ecf32]
+pages = ["news"]
+src = "RDP in a tab with TLS without NLA, a graphics pipeline and copy and paste of text and files; named workspaces whose tabs connect only when you ask; settings and session files that survive a crash in the middle of a save; crash reports that stay on your computer; fixes for the scrollback view and for find after a resize; fuzz tests for the terminal and ZMODEM parsers, now on every CI run; SSH flow control, so fast output can't flood a tab; the keys that sign update notices; a threat model for the whole application; Linux packages that build again; and two new articles on the website."
+tgt = "Le RDP dans un onglet avec TLS sans NLA, un pipeline graphique et le copier-coller de texte et de fichiers ; des espaces de travail nommés dont les onglets ne se connectent que lorsque vous le demandez ; des fichiers de réglages et de sessions qui survivent à un plantage en pleine sauvegarde ; des rapports de plantage qui restent sur votre ordinateur ; des correctifs pour la vue de l’historique de défilement et pour la recherche après un redimensionnement ; des tests de fuzzing pour les analyseurs du terminal et de ZMODEM, désormais à chaque exécution de la CI ; le contrôle de flux SSH, pour qu’une sortie rapide ne puisse pas saturer un onglet ; les clés qui signent les avis de mise à jour ; un modèle de menaces pour toute l’application ; des paquets Linux qui se construisent de nouveau ; et deux nouveaux articles sur le site."
+
+[segments.f128c3e56451]
+pages = ["news"]
+src = '''Performance <span class="muted small">(<data/>)</span>'''
+tgt = '''Performances <span class="muted small">(<data/>)</span>'''
 
 [segments.ec2ccf239b1a]
 pages = ["news"]
@@ -17478,7 +17479,7 @@ src = "Engineering notes from building MyXterm, a free SSH client and connection
 tgt = "Notes techniques sur le développement de MyXterm, client SSH et gestionnaire de connexions gratuit : bugs traqués, tests, choix de conception."
 
 [segments.21ba5b1f8b0d]
-pages = ["articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = "MyXterm articles"
 tgt = "Articles MyXterm"
 
@@ -17496,6 +17497,16 @@ tgt = "Articles"
 pages = ["articles/index"]
 src = '''Engineering notes from building MyXterm: bugs we hunted down, how we test, and why we decided what we did. Newest first. Release news is in <a href="/news">News</a>; step-by-step how-tos are in the <a href="/docs/guides/">guides</a>.'''
 tgt = '''Notes techniques sur le développement de MyXterm : les bugs que nous avons traqués, notre façon de tester et les raisons de nos choix. Les plus récentes en premier. Les nouveautés des versions sont dans les <a href="/news">Actualités</a> ; les explications pas à pas, dans les <a href="/docs/guides/">guides</a>.'''
+
+[segments.e59789f75c84]
+pages = ["articles/index"]
+src = '''<a href="/articles/ssh-flow-control">Why our SSH engine cut off servers that did nothing wrong</a>'''
+tgt = '''<a href="/articles/ssh-flow-control">Pourquoi notre moteur SSH coupait des serveurs qui n’avaient rien fait de mal</a>'''
+
+[segments.d0c7ffd5c274]
+pages = ["articles/index"]
+src = "A paused tab could lose its SSH channel to a server that did nothing wrong. Why the window re-opened too early, the library patch we now carry, what it costs, and the tests behind it."
+tgt = "Un onglet en pause pouvait perdre son canal SSH vers un serveur qui n’avait rien fait de mal. Pourquoi la fenêtre se rouvrait trop tôt, le correctif de bibliothèque que nous embarquons désormais, ce qu’il coûte et les tests qui le couvrent."
 
 [segments.504e66c7140c]
 pages = ["articles/index"]
@@ -17590,7 +17601,7 @@ src = '''"MyXterm.app is damaged": what macOS actually checks'''
 tgt = "« MyXterm.app est endommagé » : ce que macOS vérifie vraiment"
 
 [segments.bc438ed2b08c]
-pages = ["articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install"]
+pages = ["articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
 src = '''By Pavel Stegnii · Published <time/> · <a href="/articles/">All articles</a>'''
 tgt = '''Par Pavel Stegnii · Publié le <time/> · <a href="/articles/">Tous les articles</a>'''
 
@@ -21529,6 +21540,366 @@ pages = ["articles/is-myxterm-safe-to-install"]
 fact = true
 src = '''Microsoft, Sign an MSIX package (signing options and Store signing): <a href="https://learn.microsoft.com/en-us/windows/msix/package/signing-package-overview">learn.microsoft.com</a>'''
 tgt = '''Microsoft, Sign an MSIX package (options de signature et signature par le Store) : <a href="https://learn.microsoft.com/en-us/windows/msix/package/signing-package-overview">learn.microsoft.com</a>'''
+
+[segments.d7982a22dfaa]
+pages = ["articles/ssh-flow-control"]
+src = "Why our SSH engine cut off honest servers | MyXterm"
+tgt = "Notre moteur SSH coupait des serveurs honnêtes | MyXterm"
+old_src = "Why our SSH engine cut off servers that did nothing wrong | MyXterm"
+
+[segments.e9a88145fa4e]
+pages = ["articles/ssh-flow-control"]
+fact = true
+src = "Our SSH engine closed channels on honest fast servers: russh re-opened the window on arrival. The patch, its supply-chain cost, the tests and the numbers."
+tgt = "Notre moteur SSH fermait les canaux de serveurs rapides et corrects : russh rouvrait la fenêtre à l’arrivée des données. Le correctif, son coût, les tests."
+
+[segments.e4ed4a993c2e]
+pages = ["articles/ssh-flow-control"]
+src = '''<a href="/">Home</a> / <a href="/articles/">Articles</a> / SSH flow control'''
+tgt = '''<a href="/">Accueil</a> / <a href="/articles/">Articles</a> / Contrôle de flux SSH'''
+
+[segments.c5f9f87a4095]
+pages = ["articles/ssh-flow-control"]
+src = "Why our SSH engine cut off servers that did nothing wrong"
+tgt = "Pourquoi notre moteur SSH coupait des serveurs qui n’avaient rien fait de mal"
+
+[segments.0b098243f669]
+pages = ["articles/ssh-flow-control"]
+src = "<strong>Short version.</strong> MyXterm's built-in SSH engine closed a channel when the server sent data faster than the app took it: a shell after 16 MiB of unread output, an X11 window after 4 MiB. The server had done nothing wrong. The real cause sat in the SSH library we use, which re-opens a channel's receive window as soon as data arrives instead of when the reader takes it. We now carry a small, checked patch to that library, and a paused channel holds one 2 MiB window and stays open. Merged on 2 December 2026 in pull request #80."
+tgt = "<strong>En bref.</strong> Le moteur SSH intégré de MyXterm fermait un canal quand le serveur envoyait des données plus vite que l’application ne les prenait : un shell après 16 MiB de sortie non lue, une fenêtre X11 après 4 MiB. Le serveur n’avait rien fait de mal. La vraie cause se trouvait dans la bibliothèque SSH que nous utilisons, qui rouvre la fenêtre de réception d’un canal dès que des données arrivent, et non quand le lecteur les prend. Nous embarquons désormais un petit correctif vérifié pour cette bibliothèque, et un canal en pause ne retient plus qu’une fenêtre de 2 MiB et reste ouvert. Fusionné le 2 décembre 2026 dans la pull request #80."
+
+[segments.fb0f5cfa1993]
+pages = ["articles/ssh-flow-control"]
+src = '''<a href="#window">How SSH says "slow down"</a>'''
+tgt = '''<a href="#window">Comment SSH dit « ralentis »</a>'''
+
+[segments.2ea8945643d9]
+pages = ["articles/ssh-flow-control"]
+src = '''<a href="#trap">The trap in the library</a>'''
+tgt = '''<a href="#trap">Le piège dans la bibliothèque</a>'''
+
+[segments.3e9c1d5f4962]
+pages = ["articles/ssh-flow-control"]
+src = '''<a href="#interim">Our first answer, and why it was wrong</a>'''
+tgt = '''<a href="#interim">Notre première réponse, et pourquoi elle était fausse</a>'''
+
+[segments.1e4f04e49fbd]
+pages = ["articles/ssh-flow-control"]
+src = '''<a href="#fix">The fix: credit on consumption</a>'''
+tgt = '''<a href="#fix">La correction : créditer à la consommation</a>'''
+
+[segments.6f3fab4104a1]
+pages = ["articles/ssh-flow-control"]
+src = '''<a href="#cost">What a patched library costs</a>'''
+tgt = '''<a href="#cost">Ce que coûte une bibliothèque modifiée</a>'''
+
+[segments.98d1e178d6f3]
+pages = ["articles/ssh-flow-control"]
+src = '''<a href="#tests">How we tested it</a>'''
+tgt = '''<a href="#tests">Comment nous l’avons testé</a>'''
+
+[segments.0f919086db0a]
+pages = ["articles/ssh-flow-control"]
+src = '''<a href="#numbers">Before and after</a>'''
+tgt = '''<a href="#numbers">Avant et après</a>'''
+
+[segments.09b1fd6dc326]
+pages = ["articles/ssh-flow-control"]
+src = '''<a href="#open">What is still open</a>'''
+tgt = '''<a href="#open">Ce qui reste ouvert</a>'''
+
+[segments.9a928fad61be]
+pages = ["articles/ssh-flow-control"]
+src = '''How SSH says "slow down"'''
+tgt = "Comment SSH dit « ralentis »"
+
+[segments.785ea8d53e30]
+pages = ["articles/ssh-flow-control"]
+src = '''One SSH connection carries many channels: your shell, an SFTP session, port forwards, X11 windows. They share a single TCP stream, so TCP's own flow control can't slow one of them down without stalling all of them. SSH solves this with a window per channel <a href="#s-rfc" class="src">[5]</a>. The receiver tells the sender how many bytes it may send. Each data packet uses up part of that allowance, and the receiver tops it up with a <code>WINDOW_ADJUST</code> message. A sender that has used up its window must wait.'''
+tgt = '''Une connexion SSH transporte de nombreux canaux : votre shell, une session SFTP, des redirections de port, des fenêtres X11. Ils partagent un seul flux TCP, si bien que le contrôle de flux de TCP ne peut pas ralentir l’un d’eux sans bloquer tous les autres. SSH règle cela avec une fenêtre par canal <a href="#s-rfc" class="src">[5]</a>. Le récepteur indique à l’émetteur combien d’octets il peut envoyer. Chaque paquet de données consomme une partie de ce quota, et le récepteur le réalimente avec un message <code>WINDOW_ADJUST</code>. Un émetteur qui a épuisé sa fenêtre doit attendre.'''
+
+[segments.ac4387a57d48]
+pages = ["articles/ssh-flow-control"]
+src = "The whole idea depends on one choice: <em>when</em> the receiver sends that top-up. Send it when the data has actually been read, and a slow reader slows the sender down. Send it when the data merely arrives, and the window never closes. The sender keeps going at full speed, and the bytes pile up somewhere in the receiver."
+tgt = "Tout le mécanisme repose sur un seul choix : <em>quand</em> le récepteur envoie ce complément. S’il l’envoie quand les données ont réellement été lues, un lecteur lent ralentit l’émetteur. S’il l’envoie dès que les données arrivent, la fenêtre ne se ferme jamais. L’émetteur continue à pleine vitesse, et les octets s’accumulent quelque part chez le récepteur."
+
+[segments.b6311aacd860]
+pages = ["articles/ssh-flow-control"]
+src = "The trap in the library"
+tgt = "Le piège dans la bibliothèque"
+
+[segments.d5bd66e2fd42]
+pages = ["articles/ssh-flow-control"]
+src = '''Our native engine is built on russh 0.65.4, a pure-Rust SSH library <a href="#s-adr" class="src">[2]</a>. Upstream russh re-opens a channel's window when data <em>arrives</em>, then hands the data to a bounded queue for that channel. If the application reads slower than the server writes, that queue fills, and the library's session loop waits until there is room. That loop serves every channel on the connection, so one unread channel freezes the shell, keepalives and even disconnect.'''
+tgt = '''Notre moteur natif repose sur russh 0.65.4, une bibliothèque SSH écrite entièrement en Rust <a href="#s-adr" class="src">[2]</a>. Le russh d’origine rouvre la fenêtre d’un canal quand les données <em>arrivent</em>, puis les transmet à une file bornée propre à ce canal. Si l’application lit plus lentement que le serveur n’écrit, cette file se remplit, et la boucle de session de la bibliothèque attend qu’il y ait de la place. Cette boucle sert tous les canaux de la connexion : un seul canal non lu fige donc le shell, les keepalives et même la déconnexion.'''
+
+[segments.64d0baf407ea]
+pages = ["articles/ssh-flow-control"]
+src = '''This is not a niche case for us. A terminal in a background tab parses output but doesn't draw it; a <code>cat</code> of a big log produces output faster than any screen can show; an X11 client can outrun a busy local X server. Upstream knows the mechanism: issue #829 describes it on the server side, and two pull requests have proposed a fix, #831 (open) and #730 (closed without merging) <a href="#s-patch" class="src">[3]</a>.'''
+tgt = '''Pour nous, ce n’est pas un cas marginal. Un terminal dans un onglet en arrière-plan analyse la sortie sans l’afficher ; un <code>cat</code> sur un gros journal produit de la sortie plus vite qu’aucun écran ne peut l’afficher ; un client X11 peut aller plus vite qu’un serveur X local occupé. Le projet amont connaît le mécanisme : l’issue #829 le décrit côté serveur, et deux pull requests ont proposé une correction, #831 (ouverte) et #730 (fermée sans fusion) <a href="#s-patch" class="src">[3]</a>.'''
+
+[segments.ae0ff6140c8f]
+pages = ["articles/ssh-flow-control"]
+src = "Our first answer, and why it was wrong"
+tgt = "Notre première réponse, et pourquoi elle était fausse"
+
+[segments.a032890dcf03]
+pages = ["articles/ssh-flow-control"]
+src = "When a design review of the engine pointed at the frozen loop on 27 November, we did what we could without touching the library. Every channel got its own pump task that always drained the library's queue into our own queue, capped in bytes. If a channel fell 16 MiB behind (4 MiB for X11), we closed that channel. One stuck channel no longer froze the others. We wrote that up as a fix."
+tgt = "Quand une revue de conception du moteur a signalé la boucle figée le 27 novembre, nous avons fait ce qui était possible sans toucher à la bibliothèque. Chaque canal a reçu sa propre tâche de pompage, qui vidait en permanence la file de la bibliothèque dans notre propre file, plafonnée en octets. Si un canal accusait 16 MiB de retard (4 MiB pour X11), nous fermions ce canal. Un canal bloqué ne figeait plus les autres. Nous l’avons présenté comme une correction."
+
+[segments.166c2a077739]
+pages = ["articles/ssh-flow-control"]
+src = '''It was only half of one. A code review on 2 December read the pump again and filed it as bug BUG-010, severity high <a href="#s-bugs" class="src">[4]</a>. Because the library still re-opened the window on arrival, the server never got told to slow down. An honest server sending a large log to a paused tab hit our cap and lost its channel. The cap was a memory limit dressed up as flow control. Raising it would only have moved the cutoff, and 16 MiB per channel times many tabs is already a lot of memory spent on bytes nobody is looking at.'''
+tgt = '''Ce n’en était qu’une moitié. Une revue de code le 2 décembre a relu la pompe et l’a enregistrée comme bug BUG-010, gravité élevée <a href="#s-bugs" class="src">[4]</a>. Comme la bibliothèque rouvrait toujours la fenêtre à l’arrivée des données, le serveur n’était jamais prié de ralentir. Un serveur correct qui envoyait un gros journal à un onglet en pause atteignait notre plafond et perdait son canal. Ce plafond était une limite mémoire déguisée en contrôle de flux. Le relever n’aurait fait que déplacer la coupure, et 16 MiB par canal multipliés par de nombreux onglets, c’est déjà beaucoup de mémoire pour des octets que personne ne regarde.'''
+
+[segments.3cf19f641daa]
+pages = ["articles/ssh-flow-control"]
+src = "When the window re-opens: on arrival versus on consumption"
+tgt = "Quand la fenêtre se rouvre : à l’arrivée ou à la consommation"
+
+[segments.3ae3e106d9a7]
+pages = ["articles/ssh-flow-control"]
+src = "Before: the client re-opens the window as soon as data arrives, so the server never stops, the queue grows to 16 MiB and the channel is closed. After: the client re-opens the window only when the reader takes data, so the server stops after one 2 MiB window and the channel stays open."
+tgt = "Avant : le client rouvre la fenêtre dès que des données arrivent, donc le serveur ne s’arrête jamais, la file grossit jusqu’à 16 MiB et le canal est fermé. Après : le client ne rouvre la fenêtre que lorsque le lecteur prend des données, donc le serveur s’arrête après une fenêtre de 2 MiB et le canal reste ouvert."
+
+[segments.76c6fe877508]
+pages = ["articles/ssh-flow-control"]
+src = "Before: window re-opened on arrival"
+tgt = "Avant : fenêtre rouverte à l’arrivée"
+
+[segments.aef7de28d529]
+pages = ["articles/ssh-flow-control"]
+src = "Server"
+tgt = "Serveur"
+
+[segments.0dc3c7f35a84]
+pages = ["articles/ssh-flow-control"]
+src = "never told to stop"
+tgt = "jamais prié de s’arrêter"
+
+[segments.32c4d584b17d]
+pages = ["articles/ssh-flow-control"]
+src = "Client queue"
+tgt = "File du client"
+
+[segments.4ecadbafb5fb]
+pages = ["articles/ssh-flow-control"]
+src = "grows to 16 MiB"
+tgt = "grossit jusqu’à 16 MiB"
+
+[segments.67c7272059bf]
+pages = ["articles/ssh-flow-control"]
+src = "Channel closed"
+tgt = "Canal fermé"
+
+[segments.1a2c680ebd48]
+pages = ["articles/ssh-flow-control"]
+src = "reader was paused"
+tgt = "le lecteur était en pause"
+
+[segments.46c600feaf70]
+pages = ["articles/ssh-flow-control"]
+src = "After: window re-opened on consumption"
+tgt = "Après : fenêtre rouverte à la consommation"
+
+[segments.e360c3ca5e04]
+pages = ["articles/ssh-flow-control"]
+src = "waits after 2 MiB"
+tgt = "attend après 2 MiB"
+
+[segments.8208ee8f0a55]
+pages = ["articles/ssh-flow-control"]
+src = "at most one window"
+tgt = "une fenêtre au plus"
+
+[segments.b7d7a5e46741]
+pages = ["articles/ssh-flow-control"]
+src = "Reader takes data"
+tgt = "Le lecteur prend les données"
+
+[segments.3e167b3350f6]
+pages = ["articles/ssh-flow-control"]
+src = "then credit is sent"
+tgt = "puis le crédit est envoyé"
+
+[segments.9418cffdb332]
+pages = ["articles/ssh-flow-control"]
+src = "The same pause, before and after: the only difference is when the client sends <code>WINDOW_ADJUST</code>."
+tgt = "La même pause, avant et après : la seule différence est le moment où le client envoie <code>WINDOW_ADJUST</code>."
+
+[segments.e5b7f4a3c54e]
+pages = ["articles/ssh-flow-control"]
+src = "The fix: credit on consumption"
+tgt = "La correction : créditer à la consommation"
+
+[segments.64b6b628cec6]
+pages = ["articles/ssh-flow-control"]
+src = '''The right answer needed a change inside russh, so we carry one <a href="#s-patch" class="src">[3]</a>. It is a single patch file, about 340 changed lines including tests and comments, behind a client option that is off by default. With <code>consumer_window_adjust</code> on, incoming data only uses up the window:'''
+tgt = '''La bonne réponse exigeait une modification dans russh lui-même, nous en embarquons donc une <a href="#s-patch" class="src">[3]</a>. C’est un seul fichier de correctif, environ 340 lignes modifiées tests et commentaires compris, derrière une option client désactivée par défaut. Avec <code>consumer_window_adjust</code> activé, les données entrantes ne font que consommer la fenêtre :'''
+
+[segments.1bb20d646bdb]
+pages = ["articles/ssh-flow-control"]
+src = "The application gives the window back with <code>WindowCredit::consumed(bytes)</code>. That call is synchronous, never blocks and never allocates: it adds to a per-channel counter and wakes the session loop, which has one extra branch that sends a <code>WINDOW_ADJUST</code> for every channel with credit. A credit can never push the window above its configured size, a credit for a closed channel does nothing, and each channel has its own counter, so a stale handle can't top up a newer channel that reuses the same id."
+tgt = "L’application rend la fenêtre avec <code>WindowCredit::consumed(bytes)</code>. Cet appel est synchrone, ne bloque jamais et n’alloue jamais : il incrémente un compteur par canal et réveille la boucle de session, qui comporte une branche supplémentaire envoyant un <code>WINDOW_ADJUST</code> pour chaque canal ayant du crédit. Un crédit ne peut jamais porter la fenêtre au-delà de sa taille configurée, un crédit pour un canal fermé n’a aucun effet, et chaque canal a son propre compteur, si bien qu’un handle périmé ne peut pas réalimenter un canal plus récent qui réutilise le même identifiant."
+
+[segments.537b3b0f7c15]
+pages = ["articles/ssh-flow-control"]
+src = "Our engine credits when the reader <em>takes</em> data, in batches of a quarter window, with no timer. It also credits bytes it throws away on purpose and whatever is still queued when a reader goes away; forget one of those and a channel would stall forever. Each channel's window is 2 MiB. There are now three different close reasons instead of one: a server that sends more than it was allowed (a protocol violation), a memory backstop that an honest server can't reach, and the 64 KiB limit for X11 data before its cookie is checked."
+tgt = "Notre moteur crédite quand le lecteur <em>prend</em> les données, par lots d’un quart de fenêtre, sans minuterie. Il crédite aussi les octets qu’il jette volontairement et tout ce qui reste en file quand un lecteur disparaît ; oubliez l’un de ces cas et un canal resterait bloqué pour toujours. La fenêtre de chaque canal fait 2 MiB. Il y a désormais trois motifs de fermeture distincts au lieu d’un seul : un serveur qui envoie plus que ce qui lui était permis (une violation du protocole), un garde-fou mémoire qu’un serveur correct ne peut pas atteindre, et la limite de 64 KiB pour les données X11 avant la vérification de leur cookie."
+
+[segments.bbab387ae3a3]
+pages = ["articles/ssh-flow-control"]
+src = "Switching the window logic flushed out a second bug. When a request on a new channel failed (a refused <code>pty</code>, say), the engine dropped the channel without sending <code>CLOSE</code>. Under the old logic nobody noticed. Under the new one, the server side of that channel would block after 2 MiB and stay that way until the connection ended. That became BUG-011 and was fixed in the same pull request."
+tgt = "Changer la logique de fenêtre a fait apparaître un second bug. Quand une requête sur un nouveau canal échouait (un <code>pty</code> refusé, par exemple), le moteur abandonnait le canal sans envoyer <code>CLOSE</code>. Avec l’ancienne logique, personne ne s’en apercevait. Avec la nouvelle, le côté serveur de ce canal se bloquait après 2 MiB et le restait jusqu’à la fin de la connexion. C’est devenu BUG-011, corrigé dans la même pull request."
+
+[segments.a8f96db7103b]
+pages = ["articles/ssh-flow-control"]
+src = "What a patched library costs"
+tgt = "Ce que coûte une bibliothèque modifiée"
+
+[segments.deb4972f9154]
+pages = ["articles/ssh-flow-control"]
+src = '''Carrying a modified dependency is a supply-chain decision, so we wrote down what it costs <a href="#s-adr" class="src">[2]</a>. The copy lives in <code>third_party/russh</code>: the crates.io tarball, unmodified, plus the patch. A script rebuilds it from the checksummed tarball and fails CI on any drift, and the same CI job runs russh's own test suite against the copy.'''
+tgt = '''Embarquer une dépendance modifiée est une décision de chaîne d’approvisionnement, nous avons donc noté ce qu’elle coûte <a href="#s-adr" class="src">[2]</a>. La copie se trouve dans <code>third_party/russh</code> : l’archive de crates.io, non modifiée, plus le correctif. Un script la reconstruit à partir de l’archive vérifiée par somme de contrôle et fait échouer la CI au moindre écart, et le même job de CI exécute la suite de tests de russh sur la copie.'''
+
+[segments.a03796f348f3]
+pages = ["articles/ssh-flow-control"]
+src = "The less obvious cost: cargo-deny and cargo-audit only match security advisories against registry packages. We checked with a fake advisory: reported for the registry lockfile, silent for the patched one. So a second script audits a copy of our lockfile with russh pointed back at crates.io, on every push and weekly. The exit plan is written down as well: re-vendor within 14 days of any upstream security release, and drop the copy when upstream ships an equivalent client-side mechanism. A public fork would have the same advisory blind spot, so it is not an exit. Proposing the patch upstream is the owner's decision and hasn't happened yet."
+tgt = "Le coût moins visible : cargo-deny et cargo-audit ne comparent les avis de sécurité qu’aux paquets du registre. Nous l’avons vérifié avec un faux avis : signalé pour le lockfile pointant vers le registre, muet pour le lockfile corrigé. Un second script audite donc, à chaque push et chaque semaine, une copie de notre lockfile où russh pointe à nouveau vers crates.io. Le plan de sortie est lui aussi écrit : réintégrer la copie dans les 14 jours suivant toute version de sécurité en amont, et abandonner la copie quand le projet amont livrera un mécanisme équivalent côté client. Un fork public aurait le même angle mort pour les avis de sécurité, ce n’est donc pas une porte de sortie. Proposer le correctif en amont relève de la décision du propriétaire du projet et n’a pas encore eu lieu."
+
+[segments.0aa88d1e3078]
+pages = ["articles/ssh-flow-control"]
+src = "How we tested it"
+tgt = "Comment nous l’avons testé"
+
+[segments.3817543c8132]
+pages = ["articles/ssh-flow-control"]
+src = '''The release gate is <code>crates/ssh/tests/flow_control.rs</code>, against an in-process test server that counts exactly what it sends <a href="#s-pr80" class="src">[1]</a>. The main test pauses a reader while the server floods it, keeps echoing through a shell on the same connection, and checks that:'''
+tgt = '''La barrière de version est <code>crates/ssh/tests/flow_control.rs</code>, face à un serveur de test dans le même processus qui compte exactement ce qu’il envoie <a href="#s-pr80" class="src">[1]</a>. Le test principal met un lecteur en pause pendant que le serveur l’inonde, continue de faire passer de l’écho par un shell sur la même connexion, et vérifie que :'''
+
+[segments.66774715dce7]
+pages = ["articles/ssh-flow-control"]
+src = "the server sent exactly one window, 2048 KiB, and then stopped;"
+tgt = "le serveur a envoyé exactement une fenêtre, 2048 KiB, puis s’est arrêté ;"
+
+[segments.2cc6f6ecb0a2]
+pages = ["articles/ssh-flow-control"]
+src = "the channel is still open, and the shell's echo stayed under 500 ms;"
+tgt = "le canal est toujours ouvert, et l’écho du shell est resté sous 500 ms ;"
+
+[segments.a91d1fb84e14]
+pages = ["articles/ssh-flow-control"]
+src = "after the reader resumes, every byte arrives in order (16 MiB locally, 128 MiB with a 5 s pause in CI);"
+tgt = "après la reprise du lecteur, chaque octet arrive dans l’ordre (16 MiB en local, 128 MiB avec une pause de 5 s en CI) ;"
+
+[segments.da370c035ccc]
+pages = ["articles/ssh-flow-control"]
+src = "once everything is read, no <code>WINDOW_ADJUST</code> is sent while idle."
+tgt = "une fois tout lu, aucun <code>WINDOW_ADJUST</code> n’est envoyé au repos."
+
+[segments.971f013c81c0]
+pages = ["articles/ssh-flow-control"]
+src = "Other tests cover 1-byte and 32-byte packet floods, a reader dropped with a full queue, credit arriving after close, a rekey every 1 MiB in the middle of a flood, a forward whose local peer stalls, and every channel kind moving more than three windows. A counting-allocator test checks that taking data and crediting it allocates nothing."
+tgt = "D’autres tests couvrent des inondations de paquets de 1 octet et de 32 octets, un lecteur abandonné avec une file pleine, un crédit arrivant après la fermeture, un rekey tous les 1 MiB au milieu d’une inondation, une redirection dont le pair local se bloque, et chaque type de canal transférant plus de trois fenêtres. Un test avec allocateur compteur vérifie que prendre des données et les créditer n’alloue rien."
+
+[segments.d542f9918e39]
+pages = ["articles/ssh-flow-control"]
+src = "Before and after"
+tgt = "Avant et après"
+
+[segments.21b29252275c]
+pages = ["articles/ssh-flow-control"]
+src = '''Same binary, same machine, with a test-only switch between the old and new window logic <a href="#s-bench" class="src">[6]</a>. Loopback, debug build, one run each (SFTP: median of three):'''
+tgt = '''Même binaire, même machine, avec un interrupteur réservé aux tests entre l’ancienne et la nouvelle logique de fenêtre <a href="#s-bench" class="src">[6]</a>. Loopback, build de débogage, une exécution chacun (SFTP : médiane de trois) :'''
+
+[segments.7eb623c31858]
+pages = ["articles/ssh-flow-control"]
+src = "Throughput and echo latency are the same within single-run noise. The difference is in the last column: the paused channel survives, and it holds one window instead of up to 16 MiB."
+tgt = "Le débit et la latence d’écho sont identiques, aux variations près d’une exécution unique. La différence se voit dans la dernière colonne : le canal en pause survit, et il retient une fenêtre au lieu de jusqu’à 16 MiB."
+
+[segments.282e3719c101]
+pages = ["articles/ssh-flow-control"]
+src = "What is still open"
+tgt = "Ce qui reste ouvert"
+
+[segments.c85647328eb6]
+pages = ["articles/ssh-flow-control"]
+src = "<strong>Not verified by hand on Windows or Linux</strong>; those ran in CI only."
+tgt = "<strong>Pas vérifié à la main sous Windows ni sous Linux</strong> ; ces plateformes n’ont tourné qu’en CI."
+
+[segments.fe739bd95741]
+pages = ["articles/ssh-flow-control"]
+src = "<strong>Not tested against a real OpenSSH server at full volume</strong> in CI. A 256 MiB paused-flood test against the Docker OpenSSH fixtures exists, but it runs only by hand."
+tgt = "<strong>Pas testé contre un vrai serveur OpenSSH à plein volume</strong> en CI. Un test d’inondation de 256 MiB sur un canal en pause existe contre les fixtures Docker OpenSSH, mais il ne s’exécute qu’à la main."
+
+[segments.eccdeffb1ded]
+pages = ["articles/ssh-flow-control"]
+src = "<strong>No release-build numbers and no WAN latency numbers</strong> yet."
+tgt = "<strong>Pas encore de chiffres pour un build de release ni de chiffres de latence sur WAN</strong>."
+
+[segments.59df4d12b901]
+pages = ["articles/ssh-flow-control"]
+src = "<strong>BUG-012 is open</strong>: after we close a channel first, russh keeps its handle until the connection ends, so one parked task stays per closed channel. Found by reading the code, not yet reproduced."
+tgt = "<strong>BUG-012 est ouvert</strong> : quand c’est nous qui fermons un canal, russh garde son handle jusqu’à la fin de la connexion, si bien qu’une tâche en attente subsiste par canal fermé. Trouvé en lisant le code, pas encore reproduit."
+
+[segments.c883eb1f3832]
+pages = ["articles/ssh-flow-control"]
+src = '''The lesson we keep relearning: a cap is not flow control. If the protocol has a way to say "slow down", the fix belongs where that signal is sent, even when that place is inside someone else's library.'''
+tgt = "La leçon que nous réapprenons sans cesse : un plafond n’est pas du contrôle de flux. Si le protocole a un moyen de dire « ralentis », la correction a sa place là où ce signal est envoyé, même quand cet endroit se trouve dans la bibliothèque de quelqu’un d’autre."
+
+[segments.756810e6c32a]
+pages = ["articles/ssh-flow-control"]
+fact = true
+src = "Read on 3 December 2026. Pull requests, commits, decision records and benchmark results are in the MyXterm repository."
+tgt = "Consulté le 3 décembre 2026. Les pull requests, commits, documents de décision et résultats de benchmark se trouvent dans le dépôt MyXterm."
+
+[segments.16a3431db5fb]
+pages = ["articles/ssh-flow-control"]
+fact = true
+src = '''Pull request #80, <q>consumer-driven SSH flow control via a vendored russh patch</q>: <a href="https://github.com/adramelech/MyXterm/pull/80">github.com/adramelech/MyXterm/pull/80</a>, commits <a href="https://github.com/adramelech/MyXterm/commit/671f0f6">671f0f6</a> and <a href="https://github.com/adramelech/MyXterm/commit/e59108c">e59108c</a>'''
+tgt = '''Pull request #80, <q>consumer-driven SSH flow control via a vendored russh patch</q> : <a href="https://github.com/adramelech/MyXterm/pull/80">github.com/adramelech/MyXterm/pull/80</a>, commits <a href="https://github.com/adramelech/MyXterm/commit/671f0f6">671f0f6</a> et <a href="https://github.com/adramelech/MyXterm/commit/e59108c">e59108c</a>'''
+
+[segments.59b62b57f97c]
+pages = ["articles/ssh-flow-control"]
+fact = true
+src = '''ADR-0004, native SSH engine on russh, point 5 (flow control): <a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/adr/ADR-0004-native-ssh-russh.md">docs/architecture/adr/ADR-0004-native-ssh-russh.md</a>'''
+tgt = '''ADR-0004, moteur SSH natif basé sur russh, point 5 (contrôle de flux) : <a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/adr/ADR-0004-native-ssh-russh.md">docs/architecture/adr/ADR-0004-native-ssh-russh.md</a>'''
+
+[segments.375d2f106ce3]
+pages = ["articles/ssh-flow-control"]
+fact = true
+src = '''What the russh patch changes, and the related upstream issue and pull requests: <a href="https://github.com/adramelech/MyXterm/blob/main/third_party/russh/MYXTERM_PATCH.md">third_party/russh/MYXTERM_PATCH.md</a>'''
+tgt = '''Ce que change le correctif de russh, avec l’issue et les pull requests amont liées : <a href="https://github.com/adramelech/MyXterm/blob/main/third_party/russh/MYXTERM_PATCH.md">third_party/russh/MYXTERM_PATCH.md</a>'''
+
+[segments.6f30990e6106]
+pages = ["articles/ssh-flow-control"]
+fact = true
+src = '''BUG-010, BUG-011 and BUG-012: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/bugs.toml">docs/bugs.toml</a>'''
+tgt = '''BUG-010, BUG-011 et BUG-012 : <a href="https://github.com/adramelech/MyXterm/blob/main/docs/bugs.toml">docs/bugs.toml</a>'''
+
+[segments.07ce818647cb]
+pages = ["articles/ssh-flow-control"]
+fact = true
+src = '''RFC 4254, section 5.2, data transfer and window adjustment: <a href="https://www.rfc-editor.org/rfc/rfc4254#section-5.2">rfc-editor.org/rfc/rfc4254</a>'''
+tgt = '''RFC 4254, section 5.2, transfert de données et ajustement de fenêtre : <a href="https://www.rfc-editor.org/rfc/rfc4254#section-5.2">rfc-editor.org/rfc/rfc4254</a>'''
+
+[segments.4c4dfa670221]
+pages = ["articles/ssh-flow-control"]
+fact = true
+src = '''Benchmark, 2 December 2026: <a href="https://github.com/adramelech/MyXterm/tree/main/benchmarks/results/2026-12-02-ssh-flow-control">benchmarks/results/2026-12-02-ssh-flow-control</a>'''
+tgt = '''Benchmark, 2 décembre 2026 : <a href="https://github.com/adramelech/MyXterm/tree/main/benchmarks/results/2026-12-02-ssh-flow-control">benchmarks/results/2026-12-02-ssh-flow-control</a>'''
+
+[segments.08345c2a224c]
+pages = ["articles/ssh-flow-control"]
+src = "Rust and Cargo are trademarks of the Rust Foundation. Docker is a trademark of Docker, Inc."
+tgt = "Rust et Cargo sont des marques de la Rust Foundation. Docker est une marque de Docker, Inc."
+
+[segments.b4fd080da22b]
+pages = ["articles/ssh-flow-control"]
+fact = true
+src = "SSH flow control"
+tgt = "Contrôle de flux SSH"
 
 [segments.64d42ab1ea93]
 pages = ["scripts"]

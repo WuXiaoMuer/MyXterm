@@ -109,6 +109,7 @@ TEMPLATES = {
     "articles/terminals-and-ssh-clients-2026": ("articles/terminals-and-ssh-clients-2026", "articles/terminals-and-ssh-clients-2026.html"),
     "articles/free-ssh-connection-manager": ("articles/free-ssh-connection-manager", "articles/free-ssh-connection-manager.html"),
     "articles/is-myxterm-safe-to-install": ("articles/is-myxterm-safe-to-install", "articles/is-myxterm-safe-to-install.html"),
+    "articles/ssh-flow-control": ("articles/ssh-flow-control", "articles/ssh-flow-control.html"),
     "404": (None, "404.html"),
 }
 # Files a language gets next to its pages, written by news.py (posts, feed): i18n.py renders news.html and news.py

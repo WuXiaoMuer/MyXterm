@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Warum unsere SSH-Engine ehrliche Server abwürgte | MyXterm</title>
+  <meta name="description" content="Unsere SSH-Engine schloss Kanäle schneller, korrekter Server: russh öffnete das Fenster beim Eintreffen der Daten. Der Patch, seine Kosten, Tests, Zahlen.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/de/articles/ssh-flow-control">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/ssh-flow-control">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Warum unsere SSH-Engine ehrliche Server abwürgte | MyXterm">
+  <meta property="og:description" content="Unsere SSH-Engine schloss Kanäle schneller, korrekter Server: russh öffnete das Fenster beim Eintreffen der Daten. Der Patch, seine Kosten, Tests, Zahlen.">
+  <meta property="og:url" content="https://myxterm.org/de/articles/ssh-flow-control">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Die Seite Hosts in MyXterm: Host-Karten mit den Markierungen PROD, STG und LAB (fiktive Demodaten).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Warum unsere SSH-Engine ehrliche Server abwürgte | MyXterm">
+  <meta name="twitter:description" content="Unsere SSH-Engine schloss Kanäle schneller, korrekter Server: russh öffnete das Fenster beim Eintreffen der Daten. Der Patch, seine Kosten, Tests, Zahlen.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="MyXterm-Artikel" href="/articles.xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Start", "item": "https://myxterm.org/de/"}, {"@type": "ListItem", "position": 2, "name": "Artikel", "item": "https://myxterm.org/de/articles/"}, {"@type": "ListItem", "position": 3, "name": "SSH-Flusskontrolle", "item": "https://myxterm.org/de/articles/ssh-flow-control"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Warum unsere SSH-Engine Server abschnitt, die nichts falsch gemacht hatten", "description": "Unsere SSH-Engine schloss Kanäle schneller, korrekter Server: russh öffnete das Fenster beim Eintreffen der Daten. Der Patch, seine Kosten, Tests, Zahlen.", "datePublished": "2026-12-03", "dateModified": "2026-12-03", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/de/"}, "mainEntityOfPage": "https://myxterm.org/de/articles/ssh-flow-control", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics ist in diesem Browser eingeschaltet.", "analytics_off": "Sie haben widersprochen: Google Analytics ist in diesem Browser ausgeschaltet.", "analytics_gpc": "Ihr Browser sendet Global Privacy Control, daher ist Google Analytics ausgeschaltet.", "analytics_opt_out": "Analytics deaktivieren", "analytics_opt_in": "Analytics wieder einschalten"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Zum Inhalt springen</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/de/">MyXterm</a>
+      <nav class="site-nav" aria-label="Hauptnavigation">
+        <ul>
+          <li><a href="/de/docs/">Doku</a></li>
+          <li><a href="/de/articles/" aria-current="true">Artikel</a></li>
+          <li><a href="/de/alternatives">Vergleich</a></li>
+          <li><a href="/de/faq">FAQ</a></li>
+          <li><a href="/de/roadmap">Roadmap</a></li>
+          <li><a href="/de/news">News</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Sprache: Deutsch DE"><span class="lang-name" lang="de">Deutsch</span><span class="lang-code" aria-hidden="true">DE</span></summary><nav aria-label="Sprache"><a class="lang-link" href="/articles/ssh-flow-control" hreflang="en" lang="en">English</a><a class="lang-link" href="/es/articles/ssh-flow-control" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/ssh-flow-control" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/ssh-flow-control" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/ssh-flow-control" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/articles/ssh-flow-control" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/de/download">Download</a>
+      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/articles/">Artikel</a><a href="/de/alternatives">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/roadmap">Roadmap</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Die Oberfläche der App und der Issue-Tracker auf GitHub sind auf Englisch. Issues lesen wir auf Englisch (auf Russisch geht es auch).</p>
+      <p class="breadcrumbs"><a href="/de/">Start</a> / <a href="/de/articles/">Artikel</a> / SSH-Flusskontrolle</p>
+      <article class="doc guide">
+      <h1>Warum unsere SSH-Engine Server abschnitt, die nichts falsch gemacht hatten</h1>
+      <p class="guide-meta">Von Pavel Stegnii · Veröffentlicht: <time datetime="2026-12-03">03.12.2026</time> · <a href="/de/articles/">Alle Artikel</a></p>
+      <div class="tldr">
+        <p><strong>Kurz gesagt.</strong> Die eingebaute SSH-Engine von MyXterm schloss einen Kanal, wenn der Server Daten schneller schickte, als die App sie abnahm: eine Shell nach 16 MiB ungelesener Ausgabe, ein X11-Fenster nach 4 MiB. Der Server hatte nichts falsch gemacht. Die eigentliche Ursache lag in der SSH-Bibliothek, die wir verwenden: Sie öffnet das Empfangsfenster eines Kanals wieder, sobald Daten eintreffen, statt erst dann, wenn der Leser sie abnimmt. Wir führen jetzt einen kleinen, geprüften Patch für diese Bibliothek mit, und ein pausierter Kanal hält genau ein Fenster von 2 MiB und bleibt offen. Zusammengeführt am 2. Dezember 2026 in Pull Request #80.</p>
+      </div>
+
+      <nav class="on-this-page" aria-label="Auf dieser Seite"><strong>Auf dieser Seite</strong><ul><li><a href="#window">Wie SSH „langsamer“ sagt</a></li><li><a href="#trap">Die Falle in der Bibliothek</a></li><li><a href="#interim">Unsere erste Antwort und warum sie falsch war</a></li><li><a href="#fix">Die Lösung: Freigabe beim Verbrauch</a></li><li><a href="#cost">Was eine gepatchte Bibliothek kostet</a></li><li><a href="#tests">Wie wir es getestet haben</a></li><li><a href="#numbers">Vorher und nachher</a></li><li><a href="#open">Was noch offen ist</a></li><li><a href="#sources">Quellen</a></li></ul></nav>
+
+      <h2 id="window">Wie SSH „langsamer“ sagt</h2>
+      <p>Eine SSH-Verbindung trägt viele Kanäle: Ihre Shell, eine SFTP-Session, Port-Weiterleitungen, X11-Fenster. Sie teilen sich einen einzigen TCP-Stream, deshalb kann die Flusskontrolle von TCP keinen davon bremsen, ohne alle anzuhalten. SSH löst das mit einem Fenster pro Kanal <a class="src" href="#s-rfc">[5]</a>. Der Empfänger teilt dem Sender mit, wie viele Bytes er schicken darf. Jedes Datenpaket verbraucht einen Teil dieses Kontingents, und der Empfänger füllt es mit einer <code>WINDOW_ADJUST</code>-Nachricht wieder auf. Ein Sender, der sein Fenster aufgebraucht hat, muss warten.</p>
+      <p>Das ganze Verfahren hängt an einer Entscheidung: <em>wann</em> der Empfänger diese Auffüllung schickt. Schickt er sie, wenn die Daten tatsächlich gelesen wurden, bremst ein langsamer Leser den Sender. Schickt er sie, sobald die Daten nur eintreffen, schließt sich das Fenster nie. Der Sender macht mit voller Geschwindigkeit weiter, und die Bytes stauen sich irgendwo im Empfänger.</p>
+
+      <h2 id="trap">Die Falle in der Bibliothek</h2>
+      <p>Unsere native Engine baut auf russh 0.65.4 auf, einer reinen Rust-SSH-Bibliothek <a class="src" href="#s-adr">[2]</a>. Das unveränderte russh öffnet das Fenster eines Kanals wieder, wenn Daten <em>eintreffen</em>, und reicht die Daten dann an eine begrenzte Warteschlange dieses Kanals weiter. Liest die Anwendung langsamer, als der Server schreibt, füllt sich diese Warteschlange, und die Session-Schleife der Bibliothek wartet, bis wieder Platz ist. Diese Schleife bedient jeden Kanal der Verbindung, also friert ein einziger ungelesener Kanal die Shell, die Keepalives und sogar den Verbindungsabbau ein.</p>
+      <p>Für uns ist das kein Randfall. Ein Terminal in einem Hintergrund-Tab parst die Ausgabe, zeichnet sie aber nicht; ein <code>cat</code> auf ein großes Log erzeugt Ausgabe schneller, als irgendein Bildschirm sie anzeigen kann; ein X11-Client kann einem ausgelasteten lokalen X-Server davonlaufen. Upstream kennt den Mechanismus: Issue #829 beschreibt ihn auf der Serverseite, und zwei Pull Requests haben eine Lösung vorgeschlagen, #831 (offen) und #730 (ohne Merge geschlossen) <a class="src" href="#s-patch">[3]</a>.</p>
+
+      <h2 id="interim">Unsere erste Antwort und warum sie falsch war</h2>
+      <p>Als ein Design-Review der Engine am 27. November auf die eingefrorene Schleife hinwies, taten wir, was ohne Eingriff in die Bibliothek möglich war. Jeder Kanal bekam eine eigene Pump-Task, die die Warteschlange der Bibliothek ständig in unsere eigene, in Bytes begrenzte Warteschlange leerte. Lag ein Kanal 16 MiB zurück (4 MiB bei X11), schlossen wir diesen Kanal. Ein hängender Kanal fror die anderen nicht mehr ein. Wir haben das als Fix dokumentiert.</p>
+      <p>Es war nur ein halber. Ein Code-Review am 2. Dezember las die Pumpe noch einmal und erfasste sie als Bug BUG-010, Schweregrad hoch <a class="src" href="#s-bugs">[4]</a>. Weil die Bibliothek das Fenster weiterhin beim Eintreffen wieder öffnete, erfuhr der Server nie, dass er langsamer werden sollte. Ein korrekter Server, der ein großes Log an einen pausierten Tab schickte, lief in unser Limit und verlor seinen Kanal. Das Limit war eine Speichergrenze, die sich als Flusskontrolle ausgab. Es anzuheben hätte die Abschaltung nur verschoben, und 16 MiB pro Kanal mal viele Tabs sind schon reichlich Speicher für Bytes, die niemand ansieht.</p>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dgf-title dgf-desc" viewBox="0 0 720 320" xmlns="http://www.w3.org/2000/svg">
+          <title id="dgf-title">Wann sich das Fenster wieder öffnet: beim Eintreffen oder beim Verbrauch</title>
+          <desc id="dgf-desc">Vorher: Der Client öffnet das Fenster wieder, sobald Daten eintreffen, also hört der Server nie auf, die Warteschlange wächst auf 16 MiB und der Kanal wird geschlossen. Nachher: Der Client öffnet das Fenster erst wieder, wenn der Leser Daten abnimmt, also stoppt der Server nach einem Fenster von 2 MiB und der Kanal bleibt offen.</desc>
+          <defs><marker id="dgf-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <text class="dg-head" x="20" y="28">Vorher: Fenster öffnet beim Eintreffen</text>
+          <rect class="dg-box" x="20" y="44" width="150" height="64" rx="8"/>
+          <text class="dg-mono" x="36" y="72">Server</text>
+          <text class="dg-small" x="36" y="94">erfährt nie, dass er stoppen soll</text>
+          <line class="dg-line" x1="170" y1="76" x2="262" y2="76" marker-end="url(#dgf-ah)"/>
+          <rect class="dg-box" x="264" y="44" width="190" height="64" rx="8"/>
+          <text class="dg-mono" x="280" y="72">Client-Warteschlange</text>
+          <text class="dg-small" x="280" y="94">wächst auf 16 MiB</text>
+          <line class="dg-dash" x1="454" y1="76" x2="530" y2="76"/>
+          <rect class="dg-prod" x="532" y="44" width="168" height="64" rx="8"/>
+          <text class="dg-prod-text" x="548" y="72">Kanal geschlossen</text>
+          <text class="dg-small" x="548" y="94">Leser war pausiert</text>
+          <text class="dg-head" x="20" y="178">Nachher: Fenster öffnet beim Verbrauch</text>
+          <rect class="dg-box" x="20" y="194" width="150" height="64" rx="8"/>
+          <text class="dg-mono" x="36" y="222">Server</text>
+          <text class="dg-small" x="36" y="244">wartet nach 2 MiB</text>
+          <line class="dg-line" x1="170" y1="226" x2="262" y2="226" marker-end="url(#dgf-ah)"/>
+          <rect class="dg-box" x="264" y="194" width="190" height="64" rx="8"/>
+          <text class="dg-mono" x="280" y="222">Client-Warteschlange</text>
+          <text class="dg-small" x="280" y="244">höchstens ein Fenster</text>
+          <line class="dg-line" x1="454" y1="226" x2="530" y2="226" marker-end="url(#dgf-ah)"/>
+          <rect class="dg-ok" x="532" y="194" width="168" height="64" rx="8"/>
+          <text class="dg-ok-text" x="548" y="222">Leser nimmt Daten ab</text>
+          <text class="dg-small" x="548" y="244">dann wird Guthaben gesendet</text>
+          <path class="dg-dash" d="M616,258 C616,300 95,300 95,262" marker-end="url(#dgf-ah)"/>
+          <text class="dg-small" x="250" y="292" data-i18n="skip">WINDOW_ADJUST</text>
+        </svg>
+        <figcaption>Dieselbe Pause, vorher und nachher: Der einzige Unterschied ist, wann der Client <code>WINDOW_ADJUST</code> sendet.</figcaption>
+      </figure>
+
+      <h2 id="fix">Die Lösung: Freigabe beim Verbrauch</h2>
+      <p>Die richtige Lösung erforderte eine Änderung in russh selbst, also führen wir eine mit <a class="src" href="#s-patch">[3]</a>. Es ist eine einzige Patch-Datei mit rund 340 geänderten Zeilen einschließlich Tests und Kommentaren, hinter einer Client-Option, die standardmäßig aus ist. Mit eingeschaltetem <code>consumer_window_adjust</code> verbrauchen eingehende Daten nur das Fenster:</p>
+      <pre data-i18n="skip"><code>if self.common.config.consumer_window_adjust {
+    // MyXterm: the window re-opens when the consumer credits it (WindowCredit).
+    enc.consume_window(channel_num, data.len());
+} else if enc.adjust_window_size(channel_num, &amp;data, target)? {</code></pre>
+      <p>Die Anwendung gibt das Fenster mit <code>WindowCredit::consumed(bytes)</code> zurück. Dieser Aufruf ist synchron, blockiert nie und alloziert nie: Er erhöht einen Zähler pro Kanal und weckt die Session-Schleife, die einen zusätzlichen Zweig hat, der für jeden Kanal mit Guthaben ein <code>WINDOW_ADJUST</code> sendet. Ein Guthaben kann das Fenster nie über seine konfigurierte Größe heben, ein Guthaben für einen geschlossenen Kanal bewirkt nichts, und jeder Kanal hat seinen eigenen Zähler, sodass ein veraltetes Handle keinen neueren Kanal auffüllen kann, der dieselbe ID wiederverwendet.</p>
+      <p>Unsere Engine gibt Guthaben, wenn der Leser Daten <em>abnimmt</em>, in Portionen von einem Viertelfenster, ohne Timer. Sie gibt auch Guthaben für Bytes, die sie absichtlich verwirft, und für alles, was noch in der Warteschlange liegt, wenn ein Leser verschwindet; fehlt einer dieser Fälle, bliebe ein Kanal für immer hängen. Das Fenster jedes Kanals ist 2 MiB groß. Statt eines Schließgrunds gibt es jetzt drei verschiedene: einen Server, der mehr sendet, als ihm erlaubt war (eine Protokollverletzung), eine Speicher-Notbremse, die ein korrekter Server nicht erreichen kann, und das Limit von 64 KiB für X11-Daten, bevor deren Cookie geprüft ist.</p>
+      <p>Die Umstellung der Fensterlogik brachte einen zweiten Bug ans Licht. Schlug eine Anfrage auf einem neuen Kanal fehl (etwa ein abgelehntes <code>pty</code>), verwarf die Engine den Kanal, ohne <code>CLOSE</code> zu senden. Mit der alten Logik fiel das niemandem auf. Mit der neuen blockierte die Serverseite dieses Kanals nach 2 MiB und blieb so, bis die Verbindung endete. Daraus wurde BUG-011, behoben im selben Pull Request.</p>
+
+      <h2 id="cost">Was eine gepatchte Bibliothek kostet</h2>
+      <p>Eine veränderte Abhängigkeit mitzuführen ist eine Entscheidung über die Lieferkette, deshalb haben wir aufgeschrieben, was sie kostet <a class="src" href="#s-adr">[2]</a>. Die Kopie liegt in <code>third_party/russh</code>: der Tarball von crates.io, unverändert, plus der Patch. Ein Skript baut sie aus dem per Prüfsumme gesicherten Tarball neu auf und lässt die CI bei jeder Abweichung scheitern, und derselbe CI-Job lässt die Testsuite von russh gegen die Kopie laufen.</p>
+      <p>Die weniger offensichtlichen Kosten: cargo-deny und cargo-audit gleichen Sicherheitshinweise nur mit Paketen aus der Registry ab. Wir haben das mit einem fingierten Hinweis geprüft: gemeldet für das Lockfile mit der Registry-Version, stumm für die gepatchte. Deshalb prüft ein zweites Skript bei jedem Push und wöchentlich eine Kopie unseres Lockfiles, in der russh wieder auf crates.io zeigt. Auch der Ausstiegsplan ist festgehalten: innerhalb von 14 Tagen nach jedem Sicherheits-Release von upstream neu vendoren und die Kopie aufgeben, sobald upstream einen gleichwertigen clientseitigen Mechanismus ausliefert. Ein öffentlicher Fork hätte denselben blinden Fleck bei den Sicherheitshinweisen, ist also kein Ausweg. Ob der Patch upstream vorgeschlagen wird, entscheidet der Projektinhaber; das ist noch nicht geschehen.</p>
+
+      <h2 id="tests">Wie wir es getestet haben</h2>
+      <p>Das Release-Gate ist <code>crates/ssh/tests/flow_control.rs</code>, gegen einen Testserver im selben Prozess, der genau zählt, was er sendet <a class="src" href="#s-pr80">[1]</a>. Der Haupttest pausiert einen Leser, während der Server ihn flutet, lässt über eine Shell auf derselben Verbindung weiter Echos laufen und prüft, dass:</p>
+      <ul>
+        <li>der Server genau ein Fenster, 2048 KiB, gesendet und dann aufgehört hat;</li>
+        <li>der Kanal noch offen ist und das Echo der Shell unter 500 ms blieb;</li>
+        <li>nach dem Fortsetzen des Lesers jedes Byte in der richtigen Reihenfolge ankommt (16 MiB lokal, 128 MiB mit 5 s Pause in der CI);</li>
+        <li>im Leerlauf kein <code>WINDOW_ADJUST</code> gesendet wird, sobald alles gelesen ist.</li>
+      </ul>
+      <p>Weitere Tests decken Fluten aus 1-Byte- und 32-Byte-Paketen ab, einen Leser, der mit voller Warteschlange verworfen wird, Guthaben, das nach dem Schließen eintrifft, ein Rekey alle 1 MiB mitten in einer Flut, eine Weiterleitung, deren lokale Gegenstelle hängt, und jede Kanalart beim Übertragen von mehr als drei Fenstern. Ein Test mit zählendem Allokator prüft, dass das Abnehmen von Daten und das Gutschreiben nichts allozieren.</p>
+
+      <h2 id="numbers">Vorher und nachher</h2>
+      <p>Dasselbe Binary, dieselbe Maschine, mit einem nur für Tests vorhandenen Schalter zwischen alter und neuer Fensterlogik <a class="src" href="#s-bench">[6]</a>. Loopback, Debug-Build, je ein Lauf (SFTP: Median aus drei):</p>
+      <pre data-i18n="skip"><code>mode       exec MiB/s  SFTP MiB/s  echo p50 / p99   paused 128 MiB flood after 3 s
+receipt        92         189      3.42 / 3.94 ms   closed: Overflow { cap: 16 MiB }
+consumer       93         190      3.48 / 3.98 ms   open, 2052 KiB queued</code></pre>
+      <p>Durchsatz und Echo-Latenz sind innerhalb des Rauschens eines Einzellaufs gleich. Der Unterschied steht in der letzten Spalte: Der pausierte Kanal überlebt und hält ein Fenster statt bis zu 16 MiB.</p>
+
+      <h2 id="open">Was noch offen ist</h2>
+      <ul>
+        <li><strong>Unter Windows und Linux nicht von Hand geprüft</strong>; dort lief es nur in der CI.</li>
+        <li><strong>Nicht mit vollem Volumen gegen einen echten OpenSSH-Server getestet</strong> in der CI. Ein Test mit 256 MiB Flut auf einen pausierten Kanal gegen die Docker-OpenSSH-Fixtures existiert, läuft aber nur von Hand.</li>
+        <li><strong>Noch keine Zahlen für Release-Builds und keine Latenzzahlen über WAN</strong>.</li>
+        <li><strong>BUG-012 ist offen</strong>: Wenn wir einen Kanal zuerst schließen, behält russh sein Handle, bis die Verbindung endet, also bleibt pro geschlossenem Kanal eine geparkte Task übrig. Beim Lesen des Codes gefunden, noch nicht reproduziert.</li>
+      </ul>
+      <p>Die Lektion, die wir immer wieder neu lernen: Ein Limit ist keine Flusskontrolle. Wenn das Protokoll eine Möglichkeit hat, „langsamer“ zu sagen, gehört die Lösung an die Stelle, an der dieses Signal gesendet wird, auch wenn diese Stelle in der Bibliothek von jemand anderem liegt.</p>
+
+      <h2 id="sources">Quellen</h2>
+      <p data-i18n="fact" class="small muted">Gelesen am 3. Dezember 2026. Pull Requests, Commits, Entscheidungsdokumente und Benchmark-Ergebnisse liegen im MyXterm-Repository.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-pr80">Pull Request #80, <q>consumer-driven SSH flow control via a vendored russh patch</q>: <a href="https://github.com/adramelech/MyXterm/pull/80">github.com/adramelech/MyXterm/pull/80</a>, Commits <a href="https://github.com/adramelech/MyXterm/commit/671f0f6">671f0f6</a> und <a href="https://github.com/adramelech/MyXterm/commit/e59108c">e59108c</a></li>
+        <li id="s-adr">ADR-0004, native SSH-Engine auf Basis von russh, Punkt 5 (Flusskontrolle): <a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/adr/ADR-0004-native-ssh-russh.md">docs/architecture/adr/ADR-0004-native-ssh-russh.md</a></li>
+        <li id="s-patch">Was der russh-Patch ändert, dazu das zugehörige Upstream-Issue und die Pull Requests: <a href="https://github.com/adramelech/MyXterm/blob/main/third_party/russh/MYXTERM_PATCH.md">third_party/russh/MYXTERM_PATCH.md</a></li>
+        <li id="s-bugs">BUG-010, BUG-011 und BUG-012: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/bugs.toml">docs/bugs.toml</a></li>
+        <li id="s-rfc">RFC 4254, Abschnitt 5.2, Datenübertragung und Fensteranpassung: <a href="https://www.rfc-editor.org/rfc/rfc4254#section-5.2">rfc-editor.org/rfc/rfc4254</a></li>
+        <li id="s-bench">Benchmark, 2. Dezember 2026: <a href="https://github.com/adramelech/MyXterm/tree/main/benchmarks/results/2026-12-02-ssh-flow-control">benchmarks/results/2026-12-02-ssh-flow-control</a></li>
+      </ol>
+      <p class="updated">Zuletzt aktualisiert: <time datetime="2026-12-03">03.12.2026</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Für immer kostenlos und Open Source. Keine Konten. Keine Telemetrie.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Website">
+          <h2 class="footer-h">Website</h2>
+          <ul>
+            <li><a href="/de/download">Download</a></li>
+            <li><a href="/de/docs/">Doku</a></li>
+            <li><a href="/de/alternatives">Vergleich</a></li>
+            <li><a href="/de/mobaxterm-alternative">MobaXterm-Alternative</a></li>
+            <li><a href="/de/docs/guides/">Ratgeber</a></li>
+            <li><a href="/de/articles/">Artikel</a></li>
+            <li><a href="/de/termius-securecrt-alternative">Alternative zu Termius, SecureCRT</a></li>
+            <li><a href="/de/faq">FAQ</a></li>
+            <li><a href="/de/news">News</a></li>
+            <li><a href="/de/roadmap">Roadmap</a></li>
+            <li><a href="/de/docs/security">Sicherheit</a></li>
+            <li><a href="/de/privacy">Datenschutz</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Sicherheitsrichtlinie</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Sprache">
+          <h2 class="footer-h">Sprache</h2>
+          <ul><li><a href="/articles/ssh-flow-control" hreflang="en" lang="en">English</a></li><li><a href="/de/articles/ssh-flow-control" hreflang="de" lang="de" aria-current="true">Deutsch</a></li><li><a href="/es/articles/ssh-flow-control" hreflang="es" lang="es">Español</a></li><li><a href="/fr/articles/ssh-flow-control" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/articles/ssh-flow-control" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/articles/ssh-flow-control" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/articles/ssh-flow-control" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Diese Übersetzung hat noch kein Muttersprachler geprüft. Helfen Sie mit, sie auf GitHub zu verbessern: <a href="/de/docs/contributing#translations">So helfen Sie bei der Übersetzung</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii und die Mitwirkenden von MyXterm · Lizenziert unter <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Entwickelt von Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
+      <p>Rust und Cargo sind Marken der Rust Foundation. Docker ist eine Marke von Docker, Inc.</p>
+      <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-03">03.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>
