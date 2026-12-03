@@ -1,13 +1,13 @@
 # Code signing: getting MyXterm past SmartScreen and Gatekeeper
 
-Status 2026-12-03: **every build is unsigned** (macOS: ad-hoc signature only). **Apple: account active (Team
-GSP98WGP7L), certificate pending** the first signed run: the certificate `Developer ID Application: Pavel Stegnii
-(GSP98WGP7L)` (valid until 2028-01-01) and the notarization key are in the `macos-signing` environment (section 3). The signing steps are in the release
-workflow and switch on by themselves when the secrets listed under "Secrets to add" exist; until then each run prints
-a notice saying signing was skipped. On Windows, SmartScreen says "Windows protected your PC… Unknown
-publisher" (seen on a lab Windows Server 2022 with `preview-2396081`). On macOS, Gatekeeper refuses to open a
-downloaded MyXterm.app until the user goes to System Settings → Privacy & Security → Open Anyway. Linux has no such
-gate.
+Status 2026-12-03: **Apple: active, signed and notarized since 2026-12-03.** Every `main` and `v*` build signs
+`MyXterm.app` and the `.dmg` with `Developer ID Application: Pavel Stegnii (GSP98WGP7L)`, notarizes and staples both
+(section 3, "What CI does"). First verified on main build 0bbbf8d (run 47037657767): on a Mac, `spctl -a -vv -t install`
+on the downloaded `.dmg` and `spctl -a -vv` on the app inside both say `accepted, source=Notarized Developer ID`, and
+`xcrun stapler validate` passes for both. **Windows: unsigned** (SignPath declined, see section 1; the Store package is
+signed by Microsoft): SmartScreen says "Windows protected your PC… Unknown publisher" (seen on a lab Windows Server 2022
+with `preview-2396081`). **Linux:** no GPG signature yet; Linux has no install gate. Previews built before 2026-12-03
+are ad-hoc signed only and still need System Settings → Privacy & Security → Open Anyway on macOS.
 
 Only a signature from a certificate the OS trusts removes the warning. Each route below needs the owner's identity
 (and, for Apple, money), so **applying is an owner action**. The build side is in place (see "What CI does"), so signing
@@ -53,7 +53,7 @@ package is the signed Windows route and the `.msi` / `.zip` stay marked unsigned
    (full checklist: `MICROSOFT_STORE.md`).
 
 ### 3. Apple Developer ID (macOS)
-**Status: account active (Team GSP98WGP7L), certificate pending** its first signed run. Everything below runs on the
+**Status: active, signed and notarized since 2026-12-03** (Team GSP98WGP7L; certificate valid until 2028-01-01). Everything below runs on the
 owner's Mac; the certificate's private key, the .p12 password and the API key leave it only as GitHub secrets.
 
 **3.1 Certificate signing request (CSR).** Keychain Access → menu Keychain Access → Certificate Assistant → Request a
@@ -191,10 +191,10 @@ All of it is in `.github/workflows/release-build.yml`; the scripts are `scripts/
 - **winget**: a manifest pointing at the GitHub release asset and its SHA-256, submitted as a PR to
   `microsoft/winget-pkgs` after each real release.
 
-Not verified, because no certificate exists yet: the Developer ID path (import, notarization, stapling) and the
-real Authenticode path (timestamp server, `Valid` status) have never run. Expect to fix small things on the first
-signed run. When signing is on, the words "unsigned" in the release title, the preview notes and on the website's
-download pages must be changed by hand.
+The Developer ID path (import, signing, notarization, stapling) has run and was verified on 2026-12-03 (Status
+above). The release title and notes follow the build: `publish-preview.sh` and the draft-release step say "macOS signed
+and notarized" only when the macOS archive carries `SIGNED.txt`. Not verified, because no certificate exists: the real
+Authenticode path (timestamp server, `Valid` status).
 
 ## SignPath application text (ready to paste)
 

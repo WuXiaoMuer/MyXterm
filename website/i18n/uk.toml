@@ -1157,11 +1157,11 @@ pages = ["download"]
 src = "Download for Windows, macOS and Linux | MyXterm"
 tgt = "Завантажити SSH-клієнт для Windows, macOS і Linux | MyXterm"
 
-[segments.1b8b134737da]
+[segments.d59e5f3877b4]
 pages = ["download"]
 fact = true
-src = "Download MyXterm, the free SSH client and connection manager, for Windows, macOS and Linux: unsigned preview builds with SHA-256, or build from source."
-tgt = "Завантажити MyXterm, безкоштовний SSH-клієнт і менеджер підключень, для Windows, macOS і Linux: непідписані попередні збірки з SHA-256 або вихідний код."
+src = "Download MyXterm, the free SSH client and connection manager, for Windows, macOS and Linux: preview builds with SHA-256 (notarized on macOS), or source."
+tgt = "Завантажити MyXterm, безкоштовний SSH-клієнт і менеджер підключень, для Windows, macOS і Linux: попередні збірки з SHA-256 (macOS нотаризована) або код."
 
 [segments.baefd458d62b]
 pages = ["download"]
@@ -1315,11 +1315,11 @@ pages = ["download"]
 src = "Before you run it"
 tgt = "Перш ніж запускати"
 
-[segments.7a5fbc6dc8a5]
+[segments.88fe758b3170]
 pages = ["download"]
 fact = true
-src = "<strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong> MyXterm is pre-alpha. A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest preview build instead, labelled <q>Download unsigned preview</q>. Builds are <strong>unsigned</strong> (no Windows Authenticode, no Apple notarization), so Windows SmartScreen and macOS Gatekeeper may warn before the app opens. Do not use preview builds against production hosts."
-tgt = "<strong>Підписаного релізу немає. Непідписані попередні збірки для деяких платформ або збирання з вихідного коду.</strong> MyXterm на стадії пре-альфа. Кнопка стає активною, коли в найновішому стабільному релізі на GitHub є файл для неї; поки стабільного релізу немає, вона натомість пропонує найновішу попередню збірку з написом <q>Завантажити непідписану попередню збірку</q>. Збірки <strong>не підписані</strong> (без Windows Authenticode, без нотаризації Apple), тому Windows SmartScreen і macOS Gatekeeper можуть показати попередження перед відкриттям застосунку. Не використовуйте попередні збірки з продакшн-хостами."
+src = "<strong>No signed release. Unsigned preview builds for some platforms, or build from source.</strong> MyXterm is pre-alpha. A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest preview build instead, labelled <q>Download preview</q>. <strong>macOS builds are signed with an Apple Developer ID and notarized by Apple</strong> (since 3 December 2026), so they open without a Gatekeeper warning. Windows and Linux builds are <strong>unsigned</strong> (no Windows Authenticode yet), so Windows SmartScreen may warn before the app opens. Do not use preview builds against production hosts."
+tgt = "<strong>Підписаного релізу немає. Непідписані попередні збірки для деяких платформ або збирання з вихідного коду.</strong> MyXterm на стадії пре-альфа. Кнопка стає активною, коли в найновішому стабільному релізі на GitHub є файл для неї; поки стабільного релізу немає, вона натомість пропонує найновішу попередню збірку з написом <q>Завантажити попередню збірку</q>. <strong>Збірки для macOS підписані Apple Developer ID і нотаризовані Apple</strong> (з 3 грудня 2026&nbsp;р.), тому відкриваються без попередження Gatekeeper. Збірки для Windows і Linux <strong>не підписані</strong> (Windows Authenticode поки немає), тому Windows SmartScreen може показати попередження перед відкриттям застосунку. Не використовуйте попередні збірки з продакшн-хостами."
 
 [segments.c3580f2cb17b]
 pages = ["download"]
@@ -1327,16 +1327,22 @@ fact = true
 src = "When a release has a <code>SHA256SUMS</code> file it is linked above, and each file's SHA-256 is shown when GitHub provides it. The hash comes from the same GitHub API as the file, so it detects a corrupted download, not a compromised account. Check it with <code>shasum -a 256 &lt;file&gt;</code> (macOS), <code>sha256sum &lt;file&gt;</code> (Linux) or <code>Get-FileHash &lt;file&gt;</code> (PowerShell)."
 tgt = "Якщо в релізі є файл <code>SHA256SUMS</code>, посилання на нього наведено вище, а SHA-256 кожного файлу показано, коли GitHub його надає. Хеш надходить із того самого API GitHub, що й файл, тож він виявляє пошкоджене завантаження, а не скомпрометований обліковий запис. Перевірте його командою <code>shasum -a 256 &lt;file&gt;</code> (macOS), <code>sha256sum &lt;file&gt;</code> (Linux) або <code>Get-FileHash &lt;file&gt;</code> (PowerShell)."
 
-[segments.1bfdae68a4c9]
+[segments.99c05387f1b2]
 pages = ["download"]
-src = "Unsigned CI preview builds"
-tgt = "Непідписані попередні збірки з CI"
+src = "CI preview builds"
+tgt = "Попередні збірки з CI"
 
-[segments.3c45cc15bf41]
+[segments.2de9433775bf]
 pages = ["download"]
 fact = true
-src = '''Every change merged into <code>main</code> (website-only changes excepted) runs the <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">release workflow</a> in GitHub Actions. Only when every package on every system has built and passed its checks are all eight files and <code>SHA256SUMS</code> published together as a GitHub pre-release named <code>preview-</code> plus the commit, so the buttons above always offer the newest complete set: Windows <code>.msi</code> and <code>.zip</code>, macOS <code>.dmg</code> and <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage and <code>.tar.gz</code>. The newest five previews are kept. These are <strong>unsigned test builds</strong> with the release profile, checked by a launch test on each system; the macOS app is signed ad hoc, which proves the files are intact, not who made them. The in-app update check never offers them. Do not use them against production hosts.'''
-tgt = '''Кожна зміна, злита в <code>main</code> (крім змін лише вебсайту), запускає <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">робочий процес релізу</a> в GitHub Actions. Лише коли кожен пакет на кожній системі зібрано й він пройшов перевірки, усі вісім файлів і <code>SHA256SUMS</code> публікуються разом як пре-реліз GitHub з назвою <code>preview-</code> плюс коміт, тож кнопки вище завжди пропонують найновіший повний набір: Windows <code>.msi</code> і <code>.zip</code>, macOS <code>.dmg</code> і <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage і <code>.tar.gz</code>. Зберігаються п’ять найновіших попередніх збірок. Це <strong>непідписані тестові збірки</strong> з профілем релізу, перевірені тестом запуску на кожній системі; застосунок для macOS підписано ad hoc, що доводить цілісність файлів, але не те, хто їх створив. Вбудована перевірка оновлень ніколи їх не пропонує. Не використовуйте їх із продакшн-хостами.'''
+src = '''Every change merged into <code>main</code> (website-only changes excepted) runs the <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">release workflow</a> in GitHub Actions. Only when every package on every system has built and passed its checks are all eight files and <code>SHA256SUMS</code> published together as a GitHub pre-release named <code>preview-</code> plus the commit, so the buttons above always offer the newest complete set: Windows <code>.msi</code> and <code>.zip</code>, macOS <code>.dmg</code> and <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage and <code>.tar.gz</code>. The newest five previews are kept. These are <strong>test builds</strong> with the release profile, checked by a launch test on each system. The macOS app and <code>.dmg</code> are signed with the Developer ID of Pavel Stegnii and notarized by Apple; the Windows and Linux files are unsigned. The in-app update check never offers them. Do not use them against production hosts.'''
+tgt = '''Кожна зміна, злита в <code>main</code> (крім змін лише вебсайту), запускає <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">робочий процес релізу</a> в GitHub Actions. Лише коли кожен пакет на кожній системі зібрано й він пройшов перевірки, усі вісім файлів і <code>SHA256SUMS</code> публікуються разом як пре-реліз GitHub з назвою <code>preview-</code> плюс коміт, тож кнопки вище завжди пропонують найновіший повний набір: Windows <code>.msi</code> і <code>.zip</code>, macOS <code>.dmg</code> і <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage і <code>.tar.gz</code>. Зберігаються п’ять найновіших попередніх збірок. Це <strong>тестові збірки</strong> з профілем релізу, перевірені тестом запуску на кожній системі. Застосунок для macOS і <code>.dmg</code> підписані Developer ID Павла Стегнія й нотаризовані Apple; файли для Windows і Linux не підписані. Вбудована перевірка оновлень ніколи їх не пропонує. Не використовуйте їх із продакшн-хостами.'''
+
+[segments.5419a05e0398]
+pages = ["download"]
+fact = true
+src = '''<strong>Homebrew (macOS):</strong> <code>brew install --cask adramelech/tap/myxterm@rc</code> for release candidates, <code>brew install --cask adramelech/tap/myxterm</code> once a stable release ships. The casks are made from <code>v*</code> releases only, never from preview builds (<a href="/download-macos#formats">details</a>).'''
+tgt = '''<strong>Homebrew (macOS):</strong> <code>brew install --cask adramelech/tap/myxterm@rc</code> для реліз-кандидатів, <code>brew install --cask adramelech/tap/myxterm</code>, щойно вийде стабільний реліз. Cask-и збираються лише з релізів <code>v*</code>, ніколи з попередніх збірок (<a href="/download-macos#formats">докладніше</a>).'''
 
 [segments.2f6a2e837148]
 pages = ["download"]
@@ -2054,11 +2060,11 @@ pages = ["download-macos"]
 src = "Free SSH and SFTP client for Mac | MyXterm"
 tgt = "Безкоштовний SSH-клієнт для Mac із SFTP | MyXterm"
 
-[segments.5fac165b5751]
+[segments.b5aeeb97ed72]
 pages = ["download-macos"]
 fact = true
-src = "MyXterm is a free, open-source SSH and SFTP client for Apple silicon Macs, with tabs, tunnels and Keychain secrets. .dmg and Open Anyway steps. Pre-alpha."
-tgt = "Безкоштовний SSH-клієнт для Mac з Apple silicon: MyXterm із SFTP, вкладками, тунелями й секретами у В’язці ключів. .dmg і «Усе одно відкрити». Пре-альфа."
+src = "MyXterm is a free, open-source SSH and SFTP client for Apple silicon Macs, with tabs, tunnels and Keychain secrets. Signed and notarized .dmg. Pre-alpha."
+tgt = "Безкоштовний SSH-клієнт для Mac з Apple silicon: MyXterm із SFTP, вкладками, тунелями й секретами у В’язці ключів. Нотаризований .dmg. Пре-альфа."
 
 [segments.669a093ceb90]
 pages = ["download-macos"]
@@ -2147,11 +2153,11 @@ fact = true
 src = "macOS package formats"
 tgt = "Формати пакетів для macOS"
 
-[segments.0edc827cfc49]
+[segments.d5469890dff2]
 pages = ["download-macos"]
 fact = true
-src = "Disk image with <code>MyXterm.app</code>, a shortcut to Applications and an <code>UNSIGNED.txt</code> note."
-tgt = "Образ диска з <code>MyXterm.app</code>, ярликом на «Програми» (Applications) і приміткою <code>UNSIGNED.txt</code>."
+src = "Disk image with <code>MyXterm.app</code>, a shortcut to Applications and a <code>SIGNED.txt</code> note (<code>UNSIGNED.txt</code> in builds before 3 December 2026)."
+tgt = "Образ диска з <code>MyXterm.app</code>, ярликом на «Програми» (Applications) і приміткою <code>SIGNED.txt</code> (<code>UNSIGNED.txt</code> у збірках до 3 грудня 2026&nbsp;р.)."
 
 [segments.81268cbe9f16]
 pages = ["download-macos"]
@@ -2171,11 +2177,17 @@ fact = true
 src = "You prefer an archive."
 tgt = "Вам зручніше архів."
 
-[segments.3139ad7910ef]
+[segments.ef6da0816515]
 pages = ["download-macos"]
 fact = true
-src = "The release workflow builds both for Apple silicon only. A Homebrew cask is possible once builds are signed and notarized."
-tgt = "Процес релізу збирає обидва лише для Apple silicon. Cask для Homebrew можливий, щойно збірки будуть підписані й нотаризовані."
+src = "The release workflow builds both for Apple silicon only."
+tgt = "Процес релізу збирає обидва лише для Apple silicon."
+
+[segments.441b5716d16e]
+pages = ["download-macos"]
+fact = true
+src = "<strong>Homebrew:</strong> <code>brew install --cask adramelech/tap/myxterm@rc</code> installs the newest release candidate, and <code>brew install --cask adramelech/tap/myxterm</code> the newest stable release once one ships. The casks are made from <code>v*</code> releases on GitHub, never from preview builds, so they exist from the first such release with a .dmg."
+tgt = "<strong>Homebrew:</strong> <code>brew install --cask adramelech/tap/myxterm@rc</code> встановлює найновіший реліз-кандидат, а <code>brew install --cask adramelech/tap/myxterm</code> — найновіший стабільний реліз, щойно він з’явиться. Cask-и збираються з релізів <code>v*</code> на GitHub, ніколи з попередніх збірок, тож вони з’являться з першим таким релізом, що містить .dmg."
 
 [segments.2f29814166e0]
 pages = ["download-macos"]
@@ -2192,26 +2204,32 @@ pages = ["download-macos"]
 src = "Eject the MyXterm disk image in Finder."
 tgt = "Вийміть образ диска MyXterm у Finder."
 
-[segments.5092c7ff66bd]
+[segments.d25d11bc3105]
 pages = ["download-macos"]
-src = '''Open MyXterm from Applications or Launchpad, then follow the <a href="#first-run">first-run steps</a> once.'''
-tgt = '''Відкрийте MyXterm із «Програм» або Launchpad, потім один раз виконайте <a href="#first-run">кроки першого запуску</a>.'''
+src = '''Open MyXterm from Applications or Launchpad (see <a href="#first-run">First run</a>).'''
+tgt = '''Відкрийте MyXterm із «Програм» або Launchpad (див. <a href="#first-run">Перший запуск</a>).'''
 
 [segments.853601cacc4d]
 pages = ["download-macos"]
 src = "From the .zip: double-click it to unpack, then move <code>MyXterm.app</code> into Applications."
 tgt = "Із .zip: двічі клацніть архів, щоб розпакувати, потім перемістіть <code>MyXterm.app</code> у «Програми»."
 
-[segments.5a2c1d283b48]
-pages = ["download-macos"]
-src = "First run: Gatekeeper and Open Anyway"
-tgt = "Перший запуск: Gatekeeper і «Усе одно відкрити»"
+[segments.4f35f7ed49ec]
+pages = ["download-macos", "download-linux"]
+src = "First run"
+tgt = "Перший запуск"
 
-[segments.febf838ea263]
+[segments.1c22ffe3e6fa]
 pages = ["download-macos"]
 fact = true
-src = "<strong>Preview builds only.</strong> MyXterm builds are not signed with an Apple Developer ID and not notarized yet, so Gatekeeper refuses to open a downloaded copy the first time. <strong>Signed and notarized builds are coming</strong>; then MyXterm will open without this step."
-tgt = "<strong>Лише для попередніх збірок.</strong> Збірки MyXterm поки не підписані Apple Developer ID і не нотаризовані, тому Gatekeeper відмовляється відкривати завантажену копію з першого разу. <strong>Підписані й нотаризовані збірки готуються</strong>; тоді MyXterm відкриватиметься без цього кроку."
+src = "<strong>Signed and notarized.</strong> Builds from 3 December 2026 on are signed with the Developer ID of Pavel Stegnii and notarized by Apple. The first time you open MyXterm, macOS only asks whether to open an app downloaded from the internet: click <strong>Open</strong>."
+tgt = "<strong>Підписано й нотаризовано.</strong> Збірки від 3 грудня 2026&nbsp;р. підписані Developer ID Павла Стегнія й нотаризовані Apple. Під час першого відкриття MyXterm macOS лише запитує, чи відкрити застосунок, завантажений з інтернету: натисніть <strong>«Відкрити»</strong>."
+
+[segments.85fc2ca363ea]
+pages = ["download-macos"]
+fact = true
+src = "<strong>Older preview builds only</strong> (before 3 December 2026, signed ad hoc): Gatekeeper refuses to open a downloaded copy the first time."
+tgt = "<strong>Лише для старих попередніх збірок</strong> (до 3 грудня 2026&nbsp;р., підпис ad hoc): Gatekeeper під час першого запуску відмовляється відкривати завантажену копію."
 
 [segments.35ba1e3c41ad]
 pages = ["download-macos"]
@@ -2261,11 +2279,11 @@ fact = true
 src = "<strong>Passwords and other secrets:</strong> your login keychain, as generic passwords labelled <code>MyXterm credential &lt;id&gt;</code>. They are not synced to iCloud Keychain, and labels never contain host or user names. There is no file fallback."
 tgt = "<strong>Паролі та інші секрети:</strong> ваша в’язка «Вхід» (login), як загальні паролі з мітками <code>MyXterm credential &lt;id&gt;</code>. Вони не синхронізуються з В’язкою iCloud, а мітки ніколи не містять імен хостів чи користувачів. Резервного зберігання у файлі немає."
 
-[segments.8a697974273c]
+[segments.ce4749f34a0a]
 pages = ["download-macos"]
 fact = true
-src = "Because the builds are unsigned, macOS may ask whether a new build of MyXterm may use its existing keychain items. Choose <strong>Always Allow</strong> only for a build you trust."
-tgt = "Оскільки збірки не підписані, macOS може запитати, чи можна новій збірці MyXterm користуватися наявними елементами в’язки. Вибирайте <strong>«Завжди дозволяти»</strong> (Always Allow) лише для збірки, якій ви довіряєте."
+src = "The first signed build may ask once whether it may use keychain items that an older, ad hoc signed preview saved. Choose <strong>Always Allow</strong> only for a build you trust."
+tgt = "Перша підписана збірка може один раз запитати, чи можна їй користуватися елементами в’язки, які зберегла стара попередня збірка з підписом ad hoc. Вибирайте <strong>«Завжди дозволяти»</strong> (Always Allow) лише для збірки, якій ви довіряєте."
 
 [segments.2cc70495c7a0]
 pages = ["download-macos"]
@@ -2339,11 +2357,11 @@ pages = ["download-macos"]
 src = "Honest status on macOS"
 tgt = "Чесно про стан на macOS"
 
-[segments.a1851cc441e8]
-pages = ["download-macos", "download-linux"]
+[segments.4220bfeb58a2]
+pages = ["download-macos"]
 fact = true
-src = "As of 2 December 2026:"
-tgt = "Станом на 02.12.2026:"
+src = "As of 3 December 2026:"
+tgt = "Станом на 03.12.2026:"
 
 [segments.4cab6d059e60]
 pages = ["download-macos"]
@@ -2362,6 +2380,12 @@ pages = ["download-macos"]
 fact = true
 src = '''On 30 November a preview downloaded onto a second Mac was refused as <q>damaged</q>. Since then the app is signed ad hoc and the build fails if the signature doesn't verify, so a download gets the usual Open Anyway step instead (<a href="/articles/macos-app-is-damaged">what happened</a>). That dialog has not been seen on screen with a new download yet.'''
 tgt = '''30 листопада попередню збірку, завантажену на другий Mac, було відхилено як <q>пошкоджену</q>. Відтоді застосунок підписується ad hoc, а збирання завершується помилкою, якщо підпис не проходить перевірку, тож завантажений файл натомість отримує звичайний крок «Усе одно відкрити» (Open Anyway) (<a href="/articles/macos-app-is-damaged">що сталося</a>). Цей діалог із новим завантаженням на екрані ще не бачили.'''
+
+[segments.58dba5bc9907]
+pages = ["download-macos"]
+fact = true
+src = "Since 3 December 2026 the release workflow signs the app and the .dmg with the Developer ID, notarizes them and staples the tickets. On a Mac with macOS 26, Gatekeeper (<code>spctl</code>) accepted a downloaded .dmg and the app inside it as <q>Notarized Developer ID</q>."
+tgt = "З 3 грудня 2026&nbsp;р. робочий процес релізу підписує застосунок і .dmg за допомогою Developer ID, відправляє їх на нотаризацію й прикріплює тікети. На Mac з macOS 26 Gatekeeper (<code>spctl</code>) прийняв завантажений .dmg і застосунок у ньому як <q>Notarized Developer ID</q>."
 
 [segments.1bd8540cbaa0]
 pages = ["download-macos"]
@@ -2410,11 +2434,11 @@ fact = true
 src = "Why does macOS say MyXterm can't be opened?"
 tgt = "Чому macOS каже, що MyXterm не вдається відкрити?"
 
-[segments.fb275350a2cc]
+[segments.401183c102b9]
 pages = ["download-macos"]
 fact = true
-src = "Gatekeeper blocks apps that are not signed with an Apple Developer ID and notarized, and the preview builds are neither yet. Open it once, then go to System Settings, Privacy &amp; Security, and click Open Anyway. Signed and notarized builds are coming."
-tgt = "Gatekeeper блокує застосунки, не підписані Apple Developer ID і не нотаризовані, а попередні збірки поки не мають ні того, ні іншого. Один раз відкрийте застосунок, потім перейдіть у «Системні параметри» → «Приватність і безпека» (System Settings, Privacy &amp; Security) і натисніть «Усе одно відкрити» (Open Anyway). Підписані й нотаризовані збірки готуються."
+src = "Builds from 3 December 2026 on are signed with an Apple Developer ID and notarized, so macOS only asks whether to open an app downloaded from the internet. An older, ad hoc signed preview build is blocked the first time: open it once, then go to System Settings, Privacy &amp; Security, and click Open Anyway."
+tgt = "Збірки від 3 грудня 2026&nbsp;р. підписані Apple Developer ID і нотаризовані, тому macOS лише запитує, чи відкрити застосунок, завантажений з інтернету. Стару попередню збірку з підписом ad hoc під час першого запуску заблоковано: відкрийте її один раз, потім перейдіть у «Системні параметри» → «Приватність і безпека» й натисніть «Усе одно відкрити»."
 
 [segments.eb4226e81bdf]
 pages = ["download-macos"]
@@ -2695,11 +2719,6 @@ pages = ["download-linux"]
 src = "Missing libraries on Debian or Ubuntu: <code>sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers</code>."
 tgt = "Якщо в Debian або Ubuntu бракує бібліотек: <code>sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers</code>."
 
-[segments.4f35f7ed49ec]
-pages = ["download-linux"]
-src = "First run"
-tgt = "Перший запуск"
-
 [segments.889bf43cf835]
 pages = ["download-linux"]
 fact = true
@@ -2806,6 +2825,12 @@ tgt = "<strong>Ідентифікація вікна:</strong> ідентифі�
 pages = ["download-linux"]
 src = "Honest status on Linux"
 tgt = "Чесно про стан справ у Linux"
+
+[segments.a1851cc441e8]
+pages = ["download-linux"]
+fact = true
+src = "As of 2 December 2026:"
+tgt = "Станом на 02.12.2026:"
 
 [segments.00e34fbc148b]
 pages = ["download-linux"]
@@ -21187,11 +21212,11 @@ name = "download"
 src = "Download"
 tgt = "Завантажити"
 
-[segments.d03d3a6be4ce]
+[segments.d0f155af17a4]
 pages = ["scripts"]
 name = "download_preview"
-src = "Download unsigned preview"
-tgt = "Завантажити непідписану попередню збірку"
+src = "Download preview"
+tgt = "Завантажити попередню збірку"
 
 [segments.644ad01e9a57]
 pages = ["scripts"]
@@ -21199,11 +21224,11 @@ name = "download_aria"
 src = "Download {name}"
 tgt = "Завантажити {name}"
 
-[segments.96bfd957ec53]
+[segments.a347c96fb8a1]
 pages = ["scripts"]
 name = "download_preview_aria"
-src = "Download unsigned preview {name}"
-tgt = "Завантажити непідписану попередню збірку {name}"
+src = "Download preview {name}"
+tgt = "Завантажити попередню збірку {name}"
 
 [segments.cd5a23e0264e]
 pages = ["scripts"]
@@ -21211,11 +21236,11 @@ name = "preview_plate"
 src = "PREVIEW"
 tgt = "PREVIEW"
 
-[segments.b4eaeed3f12f]
+[segments.38193ee0fbf5]
 pages = ["scripts"]
 name = "preview_note"
-src = "Preview build (unsigned, not a release)"
-tgt = "Попередня збірка (непідписана, не реліз)"
+src = "Preview build (not a release)"
+tgt = "Попередня збірка (не реліз)"
 
 [segments.8c13c523e0c9]
 pages = ["scripts"]
@@ -21313,11 +21338,11 @@ name = "no_stable"
 src = "No stable release yet."
 tgt = "Стабільного релізу ще немає."
 
-[segments.92e86f0f238d]
+[segments.144245f5127f]
 pages = ["scripts"]
 name = "newest_preview"
-src = "Newest preview build (unsigned, not a release): {name}"
-tgt = "Найновіша попередня збірка (непідписана, не реліз): {name}"
+src = "Newest preview build (not a release): {name}"
+tgt = "Найновіша попередня збірка (не реліз): {name}"
 
 [segments.8e4ba58354e8]
 pages = ["scripts"]
@@ -21361,29 +21386,29 @@ name = "list_build_meantime"
 src = "{link} in the meantime."
 tgt = "Тим часом: {link}."
 
-[segments.627265625ea8]
+[segments.b8d969a946d9]
 pages = ["scripts"]
 name = "entries_one"
-src = "{n} entry on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases."
-tgt = "{n} запис на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи."
+src = "{n} entry on GitHub Releases, newest first. Entries marked PREVIEW are test builds, not releases."
+tgt = "{n} запис на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — тестові збірки, а не релізи."
 
-[segments.607566054a95]
+[segments.fe6f7103fcf5]
 pages = ["scripts"]
 name = "entries_few"
-src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases."
-tgt = "{n} записи на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи."
+src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are test builds, not releases."
+tgt = "{n} записи на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — тестові збірки, а не релізи."
 
-[segments.13e6114b6030]
+[segments.e7e2c73e7038]
 pages = ["scripts"]
 name = "entries_many"
-src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases."
-tgt = "{n} записів на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи."
+src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are test builds, not releases."
+tgt = "{n} записів на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — тестові збірки, а не релізи."
 
-[segments.61278c1a92c5]
+[segments.4ba5c613cb91]
 pages = ["scripts"]
 name = "entries_other"
-src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are unsigned test builds, not releases."
-tgt = "{n} записи на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — непідписані тестові збірки, а не релізи."
+src = "{n} entries on GitHub Releases, newest first. Entries marked PREVIEW are test builds, not releases."
+tgt = "{n} записи на GitHub Releases, нові вгорі. Записи з позначкою PREVIEW — тестові збірки, а не релізи."
 
 [segments.39ccd2bb8907]
 pages = ["scripts"]
