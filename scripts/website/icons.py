@@ -1,76 +1,66 @@
 #!/usr/bin/env python3
-"""Write the site's tab icons: website/favicon.svg, favicon.ico (16/32/48) and apple-touch-icon.png (180).
+"""Read the app icon at any size, for scripts that must run without third-party packages (the MSIX job on Windows).
 
-A plain geometric "M" monogram on the app's graphite colour, not a logo (the owner has not chosen one;
-see docs/design/logo/). Standard library only: polygons are rasterised with 4x4 supersampling.
-Usage: python3 scripts/website/icons.py
+The icon itself is drawn in packaging/icon/src and rendered by packaging/icon/build.sh, which also writes the
+website's favicon.ico, favicon.svg and apple-touch-icon.png and packaging/windows/myxterm.ico; this module only
+reads the committed tiles in packaging/icon/png (tile-<n>.png: the rounded tile on a transparent square) and
+scales them down. Standard library only. Design: docs/design/APP_ICON.md.
 """
 import pathlib
 import struct
 import zlib
 
-SITE = pathlib.Path(__file__).resolve().parents[2] / "website"
-BG = (0x13, 0x14, 0x18)
-FG = (0x8F, 0xA6, 0xFF)
-RADIUS = 12  # on the 64-unit grid
-STEMS = [((15, 15), (23, 49)), ((41, 15), (49, 49))]
-CHEVRON = [(15, 15), (24, 15), (32, 28), (40, 15), (49, 15), (32, 40)]
+TILES = pathlib.Path(__file__).resolve().parents[2] / "packaging" / "icon" / "png"
+_decoded = {}
 
 
-def in_rounded_square(x, y):
-    if not (0 <= x <= 64 and 0 <= y <= 64):
-        return False
-    cx = min(max(x, RADIUS), 64 - RADIUS)
-    cy = min(max(y, RADIUS), 64 - RADIUS)
-    return (x - cx) ** 2 + (y - cy) ** 2 <= RADIUS ** 2
+def tile_sizes():
+    return sorted(int(p.stem.split("-")[1]) for p in TILES.glob("tile-*.png"))
 
 
-def in_polygon(x, y, pts):
-    inside = False
-    j = len(pts) - 1
-    for i in range(len(pts)):
-        xi, yi = pts[i]
-        xj, yj = pts[j]
-        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
-            inside = not inside
-        j = i
-    return inside
-
-
-def in_m(x, y):
-    return any(a[0] <= x <= b[0] and a[1] <= y <= b[1] for a, b in STEMS) or in_polygon(x, y, CHEVRON)
-
-
-def render(n):
-    ss = 4
-    rows = []
-    for py in range(n):
-        row = bytearray([0])  # PNG filter: none
-        for px in range(n):
-            bg = fg = 0
-            for sy in range(ss):
-                for sx in range(ss):
-                    x = (px + (sx + 0.5) / ss) * 64 / n
-                    y = (py + (sy + 0.5) / ss) * 64 / n
-                    if in_rounded_square(x, y):
-                        if in_m(x, y):
-                            fg += 1
-                        else:
-                            bg += 1
-            total = ss * ss
-            cover = bg + fg
-            if cover == 0:
-                row += bytes((0, 0, 0, 0))
-                continue
-            r = (BG[0] * bg + FG[0] * fg) // cover
-            g = (BG[1] * bg + FG[1] * fg) // cover
-            b = (BG[2] * bg + FG[2] * fg) // cover
-            row += bytes((r, g, b, 255 * cover // total))
-        rows.append(bytes(row))
-    return png(n, n, b"".join(rows))
+def read_png(data):
+    """8-bit RGBA, non-interlaced PNG bytes -> (width, height, list of row bytes)."""
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("not a PNG")
+    pos, idat, w, h = 8, b"", 0, 0
+    while pos < len(data):
+        length, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + length]
+        pos += 12 + length
+        if kind == b"IHDR":
+            w, h, depth, colour, _, _, interlace = struct.unpack(">IIBBBBB", body)
+            if (depth, colour, interlace) != (8, 6, 0):
+                raise ValueError("expected an 8-bit RGBA, non-interlaced PNG")
+        elif kind == b"IDAT":
+            idat += body
+    raw, stride, rows, prev = zlib.decompress(idat), w * 4, [], bytearray(w * 4)
+    for y in range(h):
+        start = y * (stride + 1)
+        kind, line = raw[start], bytearray(raw[start + 1:start + 1 + stride])
+        if kind == 1:
+            for i in range(4, stride):
+                line[i] = (line[i] + line[i - 4]) & 255
+        elif kind == 2:
+            for i in range(stride):
+                line[i] = (line[i] + prev[i]) & 255
+        elif kind == 3:
+            for i in range(stride):
+                line[i] = (line[i] + ((line[i - 4] if i >= 4 else 0) + prev[i]) // 2) & 255
+        elif kind == 4:
+            for i in range(stride):
+                a, b, c = (line[i - 4] if i >= 4 else 0), prev[i], (prev[i - 4] if i >= 4 else 0)
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        elif kind != 0:
+            raise ValueError("bad PNG filter")
+        rows.append(bytes(line))
+        prev = line
+    return w, h, rows
 
 
 def png(w, h, raw):
+    """Filter-0 scanlines (each row prefixed with a zero byte) -> PNG bytes."""
     def chunk(kind, data):
         c = struct.pack(">I", len(data)) + kind + data
         return c + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
@@ -79,6 +69,7 @@ def png(w, h, raw):
 
 
 def ico(images):
+    """[(size, png bytes)] -> .ico with PNG entries."""
     header = struct.pack("<HHH", 0, 1, len(images))
     offset = 6 + 16 * len(images)
     entries, data = b"", b""
@@ -88,22 +79,46 @@ def ico(images):
     return header + entries + data
 
 
-def svg():
-    stems = "".join(f'<rect x="{a[0]}" y="{a[1]}" width="{b[0] - a[0]}" height="{b[1] - a[1]}"/>' for a, b in STEMS)
-    chevron = " ".join(f"{x},{y}" for x, y in CHEVRON)
-    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">\n'
-            '  <!-- Plain "M" monogram for the browser tab, not a logo; generated by scripts/website/icons.py -->\n'
-            f'  <rect width="64" height="64" rx="{RADIUS}" fill="#{BG[0]:02X}{BG[1]:02X}{BG[2]:02X}"/>\n'
-            f'  <g fill="#{FG[0]:02X}{FG[1]:02X}{FG[2]:02X}">{stems}<polygon points="{chevron}"/></g>\n'
-            '</svg>\n')
+def tile_rows(n):
+    """The icon tile as n rows of n RGBA pixels: the committed tile of that size, else the next larger one scaled down
+    by area averaging (alpha-weighted, so the transparent corners do not darken the edge)."""
+    sizes = tile_sizes()
+    src = next((s for s in sizes if s >= n), sizes[-1])
+    if src not in _decoded:
+        _decoded[src] = read_png((TILES / f"tile-{src}.png").read_bytes())[2]
+    rows = _decoded[src]
+    if src == n:
+        return rows
+
+    def spans(i):
+        """Source pixels under destination pixel i, with the share of each that it covers."""
+        lo, hi = i * src / n, (i + 1) * src / n
+        return [(j, min(hi, j + 1) - max(lo, j)) for j in range(int(lo), min(src, int(hi) + 1)) if min(hi, j + 1) > max(lo, j)]
+
+    cols = [[(j * 4, w) for j, w in spans(x)] for x in range(n)]
+    area = (src / n) ** 2
+    out = []
+    for y in range(n):
+        line = bytearray()
+        ys = [(rows[j], w) for j, w in spans(y)]
+        for x in range(n):
+            r = g = b = a = 0.0
+            for row, wy in ys:
+                for i, wx in cols[x]:
+                    alpha = row[i + 3] * wy * wx
+                    r += row[i] * alpha
+                    g += row[i + 1] * alpha
+                    b += row[i + 2] * alpha
+                    a += alpha
+            line += bytes((round(r / a), round(g / a), round(b / a), min(255, round(a / area)))) if a > 0 else bytes(4)
+        out.append(bytes(line))
+    return out
 
 
-def main():
-    (SITE / "favicon.svg").write_text(svg())
-    (SITE / "favicon.ico").write_bytes(ico([(n, render(n)) for n in (16, 32, 48)]))
-    (SITE / "apple-touch-icon.png").write_bytes(render(180))
-    print("icons: wrote favicon.svg, favicon.ico, apple-touch-icon.png")
+def render(n):
+    """The icon tile as an n x n PNG."""
+    return png(n, n, b"".join(b"\x00" + row for row in tile_rows(n)))
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit("The icon files are written by packaging/icon/build.sh (see docs/design/APP_ICON.md).")

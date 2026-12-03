@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- AppStream metadata (installed as usr/share/metainfo/org.myxterm.MyXterm.metainfo.xml).
      Identity values mirror docs/PROJECT_INFO.md.
-     TODO(logo): no <icon> or screenshots yet; the owner has not chosen a logo (candidates in docs/design/logo/).
-     The desktop file uses the theme icon "utilities-terminal" until then. -->
+     The icon comes from the desktop file (Icon=org.myxterm.MyXterm, installed under usr/share/icons/hicolor/). -->
 <component type="desktop-application">
   <id>org.myxterm.MyXterm</id>
   <metadata_license>CC0-1.0</metadata_license>
