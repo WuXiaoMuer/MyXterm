@@ -2304,9 +2304,9 @@ regression = "REG-075"
 [[regression]]
 id = "REG-083"
 title = "PROD dialogs: Tab reaches every button, Enter acts only on a focused button, single-key choices take one press"
-expected = "In the close confirmation, the in-pane sign-in cards (host key, password, passphrase, stored-password confirmations) and the reconnect bar, Tab and Shift+Tab reach every button. Enter or Space on a focused button presses that button and nothing else; on PROD Enter alone never trusts a host key, closes a live session or reconnects. R, N, S and O work with one press, PROD included; Reconnect this tab from the tab menu still asks twice for a PROD pane."
+expected = "In the close confirmation, the in-pane sign-in cards (host key, password, passphrase, stored-password confirmations) and the reconnect bar, Tab and Shift+Tab reach every button. Enter or Space on a focused button presses that button and nothing else; on PROD Enter alone never trusts a host key, closes a live session or reconnects. S and O on the cards work with one press; a PROD reconnect or duplicate needs the same press twice (REG-100, which replaced the one-press R of the first fix)."
 status = "passing"
-test = "myxterm-desktop: reconnect::tests::prod_runs_on_one_explicit_press_and_enter_never_confirms, reconnect::tests::tab_and_shift_tab_reach_every_bar_button, reconnect::tests::after_a_user_disconnect_only_plain_r_reconnects, auth_card::tests::every_card_button_is_a_tab_stop_and_enter_on_it_presses_only_it, workspace::tests::the_close_sheet_takes_tab_and_shift_tab"
+test = "myxterm-desktop: reconnect::tests::prod_needs_a_second_press_and_enter_never_confirms,reconnect::tests::tab_and_shift_tab_reach_every_bar_button, reconnect::tests::after_a_user_disconnect_only_plain_r_reconnects, auth_card::tests::every_card_button_is_a_tab_stop_and_enter_on_it_presses_only_it, workspace::tests::the_close_sheet_takes_tab_and_shift_tab"
 
 [[bug]]
 id = "BUG-022"
@@ -2569,6 +2569,61 @@ status = "open"
 # allocation-free but the warm-up is too short for Windows timer resolution; the fix belongs in the test or in a
 # capacity reserved up front, never in loosening the assertion.
 
+# ---------- Found in the RC1 re-test (build 98805c1, report "MyXterm v0.1.0-rc.1 re-test report") ----------
+
+[[regression]]
+id = "REG-100"
+title = "A PROD pane reconnects only on a second deliberate press, by keyboard and by mouse"
+expected = "On a dropped PROD pane (environment prod or production) the first R, N, click on Reconnect / Duplicate or Reconnect this tab only arms and the bar says \"PROD: press R again or click Reconnect to connect to …\"; only the same press again connects. Enter alone never reconnects PROD, Esc disarms, a new drop starts unarmed, Close needs one press. Non-PROD panes reconnect on one press and on Enter."
+status = "passing"
+test = "myxterm-desktop: reconnect::tests::prod_needs_a_second_press_and_enter_never_confirms, reconnect::tests::the_armed_bar_says_press_again, reconnect::tests::after_a_user_disconnect_only_plain_r_reconnects, reconnect::tests::a_user_disconnect_is_a_down_state_with_its_own_reason"
+
+[[bug]]
+id = "BUG-039"
+title = "PROD reconnect: one click on Reconnect after a server-side drop started a new SSH connection (no second confirmation)"
+source = "RC1 re-test S7.02 (macOS, build 98805c1); caused by the one-press R of BUG-022 (#104)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.1 (98805c1)"
+verification = "confirmed"
+severity = "critical"
+status = "fixed"
+regression = "REG-100"
+
+[[regression]]
+id = "REG-101"
+title = "A cold PROD tab: Enter alone does nothing; Tab reaches Connect, then Enter connects"
+expected = "A PROD tab left unconnected by restore or Open all starts with focus on its card. Tab and Shift+Tab move between the card and its Connect button only (never to New session or another control); Enter connects only on a focused Connect. Bulk connect and restore never connect it."
+status = "passing"
+test = "myxterm-desktop: cold::tests::a_prod_cold_card_is_tab_then_enter, cold::tests::looking_at_a_cold_tab_never_connects_a_remote_session, cold::tests::prod_startup_commands_unsaved_and_missing_never_connect_in_bulk"
+
+[[bug]]
+id = "BUG-040"
+title = "Cold PROD tab: \"Tab to Connect\" moved focus to New session, and Enter then opened the session editor"
+source = "RC1 re-test S7.06 (macOS, builds 0bbbf8d and 98805c1)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.1 (98805c1)"
+verification = "confirmed"
+severity = "critical"
+status = "fixed"
+regression = "REG-101"
+
+[[regression]]
+id = "REG-102"
+title = "Bulk connect: at most four tabs sign in at once, and a failed sign-in pauses the rest"
+expected = "A tab started by the bulk-connect queue keeps its place until every pane is signed in (built-in engine: connected; system OpenSSH: its own control master is up, or 10 s without a sign-in question when nothing can confirm it; a card waiting for the user always holds). A pane that fails or ends before signing in pauses the queue with Resume and Cancel the rest, shown even if the restore bar was closed."
+status = "passing"
+test = "myxterm-desktop: cold::tests::a_tab_holds_its_slot_until_signed_in, cold::tests::open_all_signs_in_four_at_a_time_and_a_failed_sign_in_pauses, cold::tests::at_most_four_start_and_busy_tabs_hold_their_slots, cold::tests::a_failed_sign_in_pauses_everything_until_resumed; myxterm-sshterm: system::tests::the_sign_in_is_watched_from_the_start_and_reported_once"
+
+[[bug]]
+id = "BUG-041"
+title = "Open all (12): every queued tab reached the SSH server before the first sign-in finished, and a tab that ran out of password attempts didn't pause the queue"
+source = "RC1 re-test S12.07 (macOS, build 98805c1, 12 loopback SSH profiles)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.1 (98805c1)"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-102"
 # ---------- RC1 re-test report (build 98805c1), UI batch ----------
 
 [[regression]]

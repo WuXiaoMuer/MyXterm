@@ -249,6 +249,8 @@ pub struct TerminalView {
     _find_events: Option<Subscription>,
     /// Built-in-engine SSH: progress, sign-in cards and notes for this pane's connection (auth_card.rs).
     auth: Option<Entity<AuthPane>>,
+    /// When the pane's current session started (the first open, or the last reconnect).
+    opened: std::time::Instant,
     _auth_events: Option<Subscription>,
     /// System OpenSSH: stops the pane's askpass thread when the pane, or this `ssh`, goes away.
     #[cfg(unix)]
@@ -481,6 +483,7 @@ impl TerminalView {
             find: None,
             _find_events: None,
             auth: None,
+            opened: std::time::Instant::now(),
             _auth_events: None,
             _io: io,
             cwd: None,
@@ -661,16 +664,9 @@ impl TerminalView {
         &self.link
     }
 
-    /// A reconnect-bar action from outside the pane ("Reconnect dropped in tab"); PROD arms first.
+    /// A reconnect-bar action: the bar's buttons, or "Reconnect this tab" from the tab menu. PROD arms first.
     pub fn press(&mut self, ask: Ask, cx: &mut Context<Self>) -> Press {
         let p = self.link.press(ask);
-        self.apply_press(p, cx);
-        p
-    }
-
-    /// A reconnect requested from outside the pane (tab menu "Reconnect this tab"): a PROD pane arms first.
-    pub fn press_from_menu(&mut self, ask: Ask, cx: &mut Context<Self>) -> Press {
-        let p = self.link.press_from_menu(ask);
         self.apply_press(p, cx);
         p
     }
@@ -765,6 +761,7 @@ impl TerminalView {
         self.session = session;
         self.attach_zmodem(cx);
         self.auth = None;
+        self.opened = std::time::Instant::now();
         self._auth_events = None;
         #[cfg(unix)]
         {
@@ -938,6 +935,18 @@ impl TerminalView {
     }
 
     /// A sign-in card waits in this pane (the tab shows a badge; the card never takes focus from another tab).
+    /// How far this pane got since it was started, for the bulk-connect queue (RC2 S12.07).
+    pub fn queue_state(&self, cx: &App) -> crate::cold::PaneState {
+        crate::cold::PaneState {
+            exited: self.exited,
+            by_user: self.link.is_by_user(),
+            attention: self.zmodem_attention(),
+            auth: self.auth.as_ref().map(|a| a.read(cx).sign_in_facts()),
+            unreported_ssh: matches!(self.identity, Identity::Ssh(_) | Identity::Mosh { .. }),
+            age: self.opened.elapsed(),
+        }
+    }
+
     pub fn needs_attention(&self, cx: &App) -> bool {
         self.auth
             .as_ref()
@@ -2685,16 +2694,12 @@ impl TerminalView {
             _ => ("EXITED", color::WARN),
         };
         let dest = self.identity.default_title();
-        let (detail, detail_col) = match link.armed() {
-            Some(Ask::Reconnect) => (
-                format!("PROD: press R or click Reconnect to connect to {dest}"),
-                color::PROD_TEXT,
-            ),
-            Some(Ask::Duplicate) => (
-                format!("PROD: press N or click Duplicate to open {dest} in a new tab"),
-                color::PROD_TEXT,
-            ),
-            _ => match (link.error(), link.reason()) {
+        let armed = link
+            .armed()
+            .and_then(|a| crate::reconnect::armed_text(a, &dest));
+        let (detail, detail_col) = match armed {
+            Some(text) => (text, color::PROD_TEXT),
+            None => match (link.error(), link.reason()) {
                 (Some(e), _) => (format!("Couldn't reconnect: {e}"), color::ERROR),
                 (None, _) if link.is_by_user() => (
                     crate::reconnect::BY_USER_BAR.to_string(),

@@ -36,6 +36,9 @@ const CHECK_FIRST: Duration = Duration::from_millis(250);
 const CHECK_MAX: Duration = Duration::from_secs(2);
 /// An answer whose outcome isn't known after this long is dropped (a held password is wiped, never stored).
 const OUTCOME_WINDOW: Duration = Duration::from_secs(120);
+/// A sign-in nobody answered anything for is watched this long after ssh started or the last prompt was answered
+/// (checks back off to one per 2 s; while the control socket doesn't exist a check is a `stat`, no process).
+const WATCH_WINDOW: Duration = Duration::from_secs(120);
 
 /// Stored credentials whose last automatic sign-in never finished (ssh ended without signing in, e.g. a server that
 /// drops the connection after one wrong password): not known to be wrong, so not "rejected", but the next automatic
@@ -300,6 +303,12 @@ pub struct Core {
     held: Option<Held>,
     /// When the last answer was sent (pending outcome).
     answered_at: Option<Instant>,
+    /// OpenSSH confirmed the sign-in ([`Request::SignedIn`] was sent).
+    confirmed: bool,
+    /// Since when the sign-in is watched (ssh started, or the last prompt was answered).
+    watch_from: Instant,
+    /// Nothing more to watch: ssh ended, or the control socket belongs to another `ssh`.
+    watch_done: bool,
 }
 
 impl Core {
@@ -316,7 +325,39 @@ impl Core {
             rejected_label: None,
             held: None,
             answered_at: None,
+            confirmed: false,
+            watch_from: Instant::now(),
+            watch_done: false,
         }
+    }
+
+    /// Whether OpenSSH is asked if the connection is signed in yet, with no answer pending (RC2 S12.07: a bulk "Open
+    /// all" holds the tab's place in the queue until then, so no more than four tabs sign in at once). Only with a
+    /// known control socket path, which costs a `stat` per check while the socket doesn't exist, and for at most
+    /// [`WATCH_WINDOW`] since ssh started or the last prompt was answered.
+    pub fn watching(&self) -> bool {
+        !self.confirmed
+            && !self.watch_done
+            && self.watch_from.elapsed() < WATCH_WINDOW
+            && self
+                .resolved
+                .as_ref()
+                .is_some_and(|r| r.control_path.is_some())
+    }
+
+    /// Stops watching (ssh ended, or the socket is another `ssh`'s master: this one rides it or runs without one).
+    pub fn stop_watching(&mut self) {
+        self.watch_done = true;
+    }
+
+    /// A prompt was answered: the sign-in's outcome comes after this, so the watch window starts again.
+    pub fn answered(&mut self) {
+        self.watch_from = Instant::now();
+    }
+
+    /// Whether OpenSSH needs asking now: an answer's outcome is pending, or the sign-in is watched.
+    pub fn checking(&self) -> bool {
+        self.pending() || self.watching()
     }
 
     fn note(&self, level: NoteLevel, text: impl Into<String>) {
@@ -622,6 +663,11 @@ impl Core {
     /// OpenSSH says the connection is signed in: a released password was right (nothing to do), a held one is stored
     /// now and assigned to the saved session.
     pub fn signed_in(&mut self) {
+        if !self.confirmed {
+            // The pane learns it once (bulk connect frees the tab's place in the queue).
+            self.confirmed = true;
+            let _ = self.tx.blocking_send(Request::SignedIn);
+        }
         if let Some((id, _)) = self.released.take() {
             incomplete().remove(&id);
         }
@@ -669,7 +715,7 @@ impl Core {
 
     /// How long to wait before asking OpenSSH again: 250 ms right after the answer, doubling to 2 s (F-PERF-7).
     pub fn check_every(&self) -> Duration {
-        let since = self.answered_at.map_or(Duration::ZERO, |t| t.elapsed());
+        let since = self.answered_at.unwrap_or(self.watch_from).elapsed();
         check_interval(since)
     }
 
@@ -727,22 +773,16 @@ fn ask_pane(tx: &mpsc::Sender<Request>, incoming: &Incoming, card: Card) -> Repl
 fn serve(listener: &mut Listener, core: &mut Core, probe: &dyn Probe, ssh_pid: u32) {
     let tx = core.tx.clone();
     loop {
-        if core.pending() {
-            if !core.socket_absent() && probe.signed_in(ssh_pid) {
-                core.signed_in();
-            } else if !probe.alive(ssh_pid) || core.outcome_overdue() {
-                core.give_up();
-            }
-        }
+        check(core, probe, ssh_pid);
         if listener.is_closed() {
-            if !core.pending() {
+            if !core.checking() {
                 return;
             }
             std::thread::sleep(core.check_every());
             continue;
         }
-        // Idle: block until the helper or the canceller connects. Pending: wake up to ask OpenSSH again.
-        let timeout = core.pending().then(|| core.check_every());
+        // Idle: block until the helper or the canceller connects. Pending or watched: wake up to ask OpenSSH again.
+        let timeout = core.checking().then(|| core.check_every());
         let incoming = match listener.accept(timeout, ssh_pid) {
             Ok(Accepted::Request(i)) => i,
             Ok(Accepted::Cancelled) | Err(askpass::Error::Closed) => {
@@ -779,6 +819,32 @@ fn serve(listener: &mut Listener, core: &mut Core, probe: &dyn Probe, ssh_pid: u
         if !sent {
             core.give_up();
         }
+        core.answered();
+    }
+}
+
+/// One look at the sign-in: OpenSSH confirms it (the master is this `ssh`), or ssh ended, or an answer's outcome
+/// is overdue, or the control socket turned out to be another `ssh`'s (nothing of this one's to watch).
+fn check(core: &mut Core, probe: &dyn Probe, ssh_pid: u32) {
+    if !core.checking() {
+        return;
+    }
+    if !core.socket_absent() && probe.signed_in(ssh_pid) {
+        core.signed_in();
+        return;
+    }
+    if !probe.alive(ssh_pid) {
+        core.give_up();
+        core.stop_watching();
+        return;
+    }
+    if core.outcome_overdue() {
+        core.give_up();
+    }
+    if !core.pending() && core.watching() && !core.socket_absent() {
+        // The socket exists but isn't this ssh's master: it rides another tab's connection (no sign-in of its own)
+        // or signs in without a master. The pane then goes by what it sees (bulk connect waits a while instead).
+        core.stop_watching();
     }
 }
 
@@ -859,6 +925,10 @@ mod tests {
     fn drain(rx: &mut mpsc::Receiver<Request>) -> Vec<String> {
         let mut out = Vec::new();
         while let Ok(r) = rx.try_recv() {
+            if matches!(r, Request::SignedIn) {
+                // The sign-in fact for bulk connect, tested on its own: these tests look at notes and stores.
+                continue;
+            }
             out.push(match r {
                 Request::Note(n) => format!("note: {}", n.text),
                 Request::Remembered { session, label, .. } => {
@@ -1419,6 +1489,97 @@ mod tests {
         assert!(c.socket_absent());
         std::fs::write(&sock, b"").unwrap();
         assert!(!c.socket_absent());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// RC2 S12.07: the sign-in is watched from the start, not only after an answer, so a bulk "Open all" knows when
+    /// a system-ssh tab is signed in. The pane hears it once; a socket that isn't this ssh's master, a dead ssh or
+    /// an unknown socket path end the watch without a word; while the socket doesn't exist no `ssh` is started.
+    #[test]
+    fn the_sign_in_is_watched_from_the_start_and_reported_once() {
+        use std::sync::atomic::AtomicUsize;
+        struct Watch {
+            path: Option<PathBuf>,
+            ours: Arc<AtomicBool>,
+            alive: Arc<AtomicBool>,
+            asked: Arc<AtomicUsize>,
+        }
+        impl Probe for Watch {
+            fn resolve(&self) -> Result<Resolved, String> {
+                Ok(Resolved {
+                    control_path: self.path.clone(),
+                    ..resolved(true)
+                })
+            }
+            fn signed_in(&self, _: u32) -> bool {
+                self.asked.fetch_add(1, Ordering::SeqCst);
+                self.ours.load(Ordering::SeqCst)
+            }
+            fn alive(&self, _: u32) -> bool {
+                self.alive.load(Ordering::SeqCst)
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("myxterm-watch-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let sock = dir.join("cm");
+        let _ = std::fs::remove_file(&sock);
+        let probe = |path: Option<PathBuf>| Watch {
+            path,
+            ours: Arc::new(AtomicBool::new(false)),
+            alive: Arc::new(AtomicBool::new(true)),
+            asked: Arc::new(AtomicUsize::new(0)),
+        };
+        let signed_in = |rx: &mut mpsc::Receiver<Request>| {
+            std::iter::from_fn(|| rx.try_recv().ok())
+                .filter(|r| matches!(r, Request::SignedIn))
+                .count()
+        };
+
+        // Our master comes up: reported once.
+        let p = probe(Some(sock.clone()));
+        let (tx, mut rx) = mpsc::channel(QUEUE);
+        let mut c = Core::new(SignIn::default(), None, tx);
+        c.resolve(&p);
+        assert!(c.watching() && c.checking(), "watched before any answer");
+        check(&mut c, &p, 1);
+        assert_eq!(p.asked.load(Ordering::SeqCst), 0, "no ssh while no socket");
+        assert!(c.watching());
+        std::fs::write(&sock, b"").unwrap();
+        p.ours.store(true, Ordering::SeqCst);
+        check(&mut c, &p, 1);
+        assert!(!c.watching() && !c.checking());
+        check(&mut c, &p, 1);
+        c.signed_in();
+        assert_eq!(signed_in(&mut rx), 1, "the pane hears it once");
+
+        // The socket is another ssh's master (this one rides it): the watch ends, nothing is reported.
+        let p = probe(Some(sock.clone()));
+        let (tx, mut rx) = mpsc::channel(QUEUE);
+        let mut c = Core::new(SignIn::default(), None, tx);
+        c.resolve(&p);
+        check(&mut c, &p, 1);
+        assert!(!c.watching());
+        assert_eq!(signed_in(&mut rx), 0);
+
+        // ssh ended before signing in: the watch ends.
+        let _ = std::fs::remove_file(&sock);
+        let p = probe(Some(sock.clone()));
+        let (tx, mut rx) = mpsc::channel(QUEUE);
+        let mut c = Core::new(SignIn::default(), None, tx);
+        c.resolve(&p);
+        p.alive.store(false, Ordering::SeqCst);
+        check(&mut c, &p, 1);
+        assert!(!c.watching());
+        assert_eq!(signed_in(&mut rx), 0);
+
+        // No usable control socket path: nothing is watched (no `ssh -O check` loop).
+        let p = probe(None);
+        let (tx, _rx) = mpsc::channel(QUEUE);
+        let mut c = Core::new(SignIn::default(), None, tx);
+        c.resolve(&p);
+        assert!(!c.watching() && !c.checking());
+        check(&mut c, &p, 1);
+        assert_eq!(p.asked.load(Ordering::SeqCst), 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

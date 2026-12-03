@@ -456,6 +456,9 @@ pub enum Request {
     Note(Note),
     Connected(Connected),
     Failed(Failure),
+    /// System OpenSSH: OpenSSH confirmed that the pane's connection is signed in (its ControlMaster is up). The
+    /// built-in engine says this with [`Request::Connected`]. Sent once.
+    SignedIn,
     /// "Remember this password" stored the hop's password as credential `credential` (already in the OS store):
     /// assign it to saved session `session` (one write of the sessions file, which never holds a secret).
     Remembered {

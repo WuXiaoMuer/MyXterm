@@ -146,6 +146,10 @@ pub struct AuthPane {
     queue: VecDeque<Card>,
     connected: Option<Connected>,
     failure: Option<Failure>,
+    /// System OpenSSH: OpenSSH confirmed the sign-in ([`Request::SignedIn`]).
+    signed_in: bool,
+    /// The last sign-in activity: the pane opened, a card was shown or answered (bulk connect, RC2 S12.07).
+    last_activity: std::time::Instant,
     /// Card root: takes focus for cards without fields.
     focus: FocusHandle,
     /// The "Remember this password" checkbox (a Tab stop after the fields).
@@ -198,6 +202,8 @@ impl AuthPane {
             queue: VecDeque::new(),
             connected: None,
             failure: None,
+            signed_in: false,
+            last_activity: std::time::Instant::now(),
             focus: cx.focus_handle(),
             remember_focus: cx.focus_handle(),
             button_focus: [cx.focus_handle(), cx.focus_handle(), cx.focus_handle()],
@@ -239,6 +245,7 @@ impl AuthPane {
                 self.failure = Some(f);
                 self.step = None;
             }
+            Request::SignedIn => self.signed_in = true,
             Request::Remembered {
                 session,
                 credential,
@@ -279,6 +286,7 @@ impl AuthPane {
             Ask::ConfirmRelease { .. } | Ask::ConfirmProxyRelease { .. } => {}
         }
         let remember = self.choices.start(card_hop(&card));
+        self.last_activity = std::time::Instant::now();
         self.active = Some(Active {
             card,
             fields,
@@ -339,6 +347,17 @@ impl AuthPane {
         self.connected.as_ref()
     }
 
+    /// How far this pane's sign-in got, for the bulk-connect queue (RC2 S12.07).
+    pub fn sign_in_facts(&self) -> crate::cold::AuthFacts {
+        crate::cold::AuthFacts {
+            card: self.active.is_some(),
+            failed: self.failure.is_some(),
+            signed_in: self.connected.is_some() || self.signed_in,
+            system: self.pty,
+            quiet: self.last_activity.elapsed(),
+        }
+    }
+
     /// Where focus should be while this pane's terminal has it: the card's first field, or the card itself.
     pub fn focus_target(&self, cx: &App) -> Option<FocusHandle> {
         if let Some(a) = &self.active {
@@ -355,6 +374,7 @@ impl AuthPane {
     fn finish(&mut self, reply: Reply, window: Option<&mut Window>, cx: &mut Context<Self>) {
         if let Some(a) = self.active.take() {
             a.card.answer(reply);
+            self.last_activity = std::time::Instant::now();
         }
         if let Some(next) = self.queue.pop_front() {
             self.show(next, cx);

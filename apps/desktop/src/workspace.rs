@@ -7351,9 +7351,7 @@ impl Workspace {
         }
         let mut armed = 0;
         for v in down {
-            let p = v.update(cx, |v, cx| {
-                v.press_from_menu(crate::reconnect::Ask::Reconnect, cx)
-            });
+            let p = v.update(cx, |v, cx| v.press(crate::reconnect::Ask::Reconnect, cx));
             if matches!(p, crate::reconnect::Press::Armed(_)) {
                 armed += 1;
             }
