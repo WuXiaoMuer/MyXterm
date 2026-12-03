@@ -3792,6 +3792,7 @@ dependencies = [
  "myxterm-update",
  "myxterm-vault",
  "myxterm-zmodem",
+ "proptest",
  "serde",
  "serde_json",
  "tokio",
