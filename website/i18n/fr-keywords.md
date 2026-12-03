@@ -62,6 +62,7 @@ times as natural sentences. No phrase makes a claim stronger than the English pa
 | /fr/termius-securecrt-alternative | alternative à Termius et SecureCRT | alternative à Royal TS; clients SSH comparés |
 | /fr/alternatives | alternatives à PuTTY, Termius, SecureCRT | gestionnaires de connexions comparés |
 | /fr/faq | question forms: « MyXterm est-il gratuit ? », « Existe-t-il un MobaXterm pour Mac ou Linux ? » | où sont stockés les mots de passe SSH |
+| /fr/articles/free-ssh-connection-manager | client SSH gratuit (paired with gestionnaire de connexions SSH) | gestionnaire de connexions SSH; client SSH pour Windows, Mac et Linux; alternative à PuTTY / PuTTY pour Mac; alternative à MobaXterm pour Mac (FAQ question); client SSH et SFTP; open source; sans abonnement ni compte |
 
 ## To do with an account (owner)
 
