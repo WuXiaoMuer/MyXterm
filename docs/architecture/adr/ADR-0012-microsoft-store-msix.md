@@ -16,7 +16,7 @@ submits; the project builds the package.
    (`runFullTrust`, `EntryPoint="Windows.FullTrustApplication"`): MyXterm is an ordinary Win32 program (ConPTY shells,
    the system OpenSSH client, serial ports, the RDP helper process), not a sandboxed app. `myxterm` works on the
    command line through an app execution alias. Logos at scale 100/125/150/200/400 and target sizes 16–256 are drawn
-   from the interim monogram by `scripts/release/msix_assets.py` and indexed with `makepri` (`resources.pri`).
+   from the app icon by `scripts/release/msix_assets.py` and indexed with `makepri` (`resources.pri`).
 2. **No second build**: the release workflow's `msix` job packs the exact `myxterm.exe` and `myxterm-rdp-engine.exe`
    of the Windows zip with `makeappx` (Windows SDK on the runner), **unsigned**: the Store signs it. The `.msix` is a
    workflow artifact for Partner Center, never a GitHub release asset, never in `SHA256SUMS` or `latest.json` (an
