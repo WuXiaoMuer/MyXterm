@@ -104,6 +104,8 @@ pub(super) struct WsState {
     page_cursor: usize,
     last_task: Option<gpui::Task<()>>,
     last_written: Option<String>,
+    /// Tabs closed in this window, newest last (Reopen closed tab, at most `tab_menu::CLOSED_MAX`).
+    closed: Vec<SavedTab>,
 }
 
 impl WsState {
@@ -120,6 +122,7 @@ impl WsState {
             page_cursor: 0,
             last_task: None,
             last_written: None,
+            closed: Vec::new(),
         }
     }
 }
@@ -252,61 +255,65 @@ impl Workspace {
         }
     }
 
+    /// One tab as a workspace saves it, or `None` (a tool tab, or nothing in it can be saved). `transient`: as in
+    /// [`Self::snapshot`].
+    fn saved_tab_of(&self, tab: &Tab, transient: bool, cx: &App) -> Option<SavedTab> {
+        let title = self.tab_names.get(&tab.key()).cloned();
+        let saved = match tab {
+            Tab::Terminal(t) => {
+                let mut focused = 0;
+                let mut panes = Vec::new();
+                for (j, p) in t.panes.iter().enumerate() {
+                    if let Some(sp) = self.saved_pane_of(p, transient, cx) {
+                        if j == t.focused {
+                            focused = panes.len();
+                        }
+                        panes.push(sp);
+                    }
+                }
+                SavedTab {
+                    title,
+                    layout: layout_to_saved(t.layout),
+                    focused: if transient { focused } else { 0 },
+                    panes,
+                }
+            }
+            Tab::Cold(t) => {
+                let mut s = t.saved.clone();
+                s.title = title;
+                if !transient {
+                    s.focused = 0;
+                }
+                s
+            }
+            Tab::Rdp(v) => {
+                let id = self.rdp_ids.get(&v.entity_id())?;
+                let e = self.entry_by_id(id);
+                SavedTab {
+                    title,
+                    panes: vec![SavedPane::session(
+                        id,
+                        e.map_or("", |e| e.name.as_str()),
+                        e.and_then(|e| e.environment.as_deref()),
+                    )],
+                    ..SavedTab::default()
+                }
+            }
+            // Tool tabs (Settings, Tunnels, …) are window-wide, not part of a workspace.
+            _ => return None,
+        };
+        (!saved.panes.is_empty()).then_some(saved)
+    }
+
     /// The window's tabs as a workspace. `transient`: also local folders and the active tab (a saved workspace and the
     /// last session); a template takes neither.
     pub(super) fn snapshot(&self, transient: bool, cx: &App) -> SavedWorkspace {
         let mut tabs = Vec::new();
         let mut active = 0;
         for (i, tab) in self.tabs.iter().enumerate() {
-            let title = self.tab_names.get(&tab.key()).cloned();
-            let saved = match tab {
-                Tab::Terminal(t) => {
-                    let mut focused = 0;
-                    let mut panes = Vec::new();
-                    for (j, p) in t.panes.iter().enumerate() {
-                        if let Some(sp) = self.saved_pane_of(p, transient, cx) {
-                            if j == t.focused {
-                                focused = panes.len();
-                            }
-                            panes.push(sp);
-                        }
-                    }
-                    SavedTab {
-                        title,
-                        layout: layout_to_saved(t.layout),
-                        focused: if transient { focused } else { 0 },
-                        panes,
-                    }
-                }
-                Tab::Cold(t) => {
-                    let mut s = t.saved.clone();
-                    s.title = title;
-                    if !transient {
-                        s.focused = 0;
-                    }
-                    s
-                }
-                Tab::Rdp(v) => match self.rdp_ids.get(&v.entity_id()) {
-                    Some(id) => {
-                        let e = self.entry_by_id(id);
-                        SavedTab {
-                            title,
-                            panes: vec![SavedPane::session(
-                                id,
-                                e.map_or("", |e| e.name.as_str()),
-                                e.and_then(|e| e.environment.as_deref()),
-                            )],
-                            ..SavedTab::default()
-                        }
-                    }
-                    None => continue,
-                },
-                // Tool tabs (Settings, Tunnels, …) are window-wide, not part of a workspace.
-                _ => continue,
-            };
-            if saved.panes.is_empty() {
+            let Some(saved) = self.saved_tab_of(tab, transient, cx) else {
                 continue;
-            }
+            };
             if i == self.active && transient {
                 active = tabs.len();
             }
@@ -317,6 +324,44 @@ impl Workspace {
             tabs,
             ..SavedWorkspace::default()
         }
+    }
+
+    // ---------------------------------------------------------------- closed tabs
+
+    /// Remembers tab `i` just before it closes, for Reopen closed tab (RC1 S5.04): what a workspace would save of it
+    /// (saved sessions by id, local shells with their folder, unsaved SSH destinations). No connection, scrollback or
+    /// secret is kept; tool tabs aren't remembered.
+    pub(super) fn remember_closed_tab(&mut self, i: usize, cx: &App) {
+        if let Some(saved) = self
+            .tabs
+            .get(i)
+            .and_then(|t| self.saved_tab_of(t, true, cx))
+        {
+            crate::tab_menu::remember_closed(&mut self.wsp.closed, saved);
+        }
+    }
+
+    /// How many closed tabs can come back.
+    pub(super) fn closed_tabs(&self) -> usize {
+        self.wsp.closed.len()
+    }
+
+    /// Reopen closed tab: the newest one comes back as a waiting tab at the end of the strip. Local shells start when
+    /// it is shown (as a restored workspace's do); anything remote waits for its own Connect, PROD rules included.
+    pub(super) fn reopen_closed_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(saved) = self.wsp.closed.pop() else {
+            self.info = Some(format!("{}.", crate::tab_menu::NOTHING_CLOSED));
+            cx.notify();
+            return;
+        };
+        let title = saved.title.clone();
+        let cold = self.new_cold(saved, cx);
+        if let Some(title) = title {
+            self.tab_names.insert(cold.uid, title);
+        }
+        self.tabs.push(Tab::Cold(cold));
+        self.activate(self.tabs.len() - 1, window, cx);
+        cx.notify();
     }
 
     // ---------------------------------------------------------------- cold tabs
@@ -331,6 +376,16 @@ impl Workspace {
         now || myxterm_sessions::is_prod_tag(p.environment.as_deref())
     }
 
+    /// A saved (or imported) session by id, for what a cold tab will connect to. Unlike `entry_by_id` this skips the
+    /// identities kept for open tabs of deleted sessions: a deleted session is missing here (RC1 S12.06: a
+    /// workspace tab of a session deleted while open still showed its endpoint and a working Connect).
+    fn saved_entry(&self, id: &str) -> Option<&Entry> {
+        self.store
+            .as_ref()
+            .and_then(|s| s.get(id))
+            .or_else(|| self.imported.iter().find(|e| e.id == id))
+    }
+
     fn pane_facts(&self, p: &SavedPane) -> PaneFacts {
         match p.kind {
             PaneKind::Local => PaneFacts::default(),
@@ -340,7 +395,7 @@ impl Workspace {
                 ..PaneFacts::default()
             },
             PaneKind::Session => {
-                let e = p.session.as_deref().and_then(|id| self.entry_by_id(id));
+                let e = p.session.as_deref().and_then(|id| self.saved_entry(id));
                 PaneFacts {
                     missing: e.is_none(),
                     prod: self.pane_prod(p),
@@ -457,7 +512,7 @@ impl Workspace {
             .panes
             .iter()
             .map(
-                |p| match p.session.as_deref().and_then(|id| self.entry_by_id(id)) {
+                |p| match p.session.as_deref().and_then(|id| self.saved_entry(id)) {
                     Some(e) => e.label(),
                     None => self.saved_pane_title(p),
                 },
@@ -636,7 +691,7 @@ impl Workspace {
                 .map(|t| Plan::Ssh(Box::new(t))),
             PaneKind::Session => {
                 let id = p.session.as_deref().unwrap_or_default();
-                let Some(e) = self.entry_by_id(id).cloned() else {
+                let Some(e) = self.saved_entry(id).cloned() else {
                     // R1 M10: "unavailable" is not "deleted".
                     return Err(cold::missing_session_text(
                         self.store.is_some(),
@@ -1754,7 +1809,7 @@ impl Workspace {
         let connect_on = t.connect_focus.is_focused(window);
         let mut panes = div().flex().flex_col().gap_2();
         for (j, p) in t.saved.panes.iter().enumerate() {
-            let entry = p.session.as_deref().and_then(|id| self.entry_by_id(id));
+            let entry = p.session.as_deref().and_then(|id| self.saved_entry(id));
             let (what, how) = match (p.kind, entry) {
                 (PaneKind::Session, Some(e)) => (e.name.clone(), e.label()),
                 (PaneKind::Session, None) => (self.saved_pane_title(p), "missing".to_string()),
@@ -1989,9 +2044,14 @@ impl Workspace {
             .collect()
     }
 
+    /// A name sheet or a confirmation is up: the page's keys and clicks leave the keyboard alone (RC1 S12.06).
+    fn page_blocked(&self) -> bool {
+        self.wsp.sheet.is_some() || self.tree.confirm.is_some()
+    }
+
     fn page_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let rows = self.ws_page_rows();
-        if rows.is_empty() {
+        if rows.is_empty() || self.page_blocked() {
             return;
         }
         let k = &ev.keystroke;
@@ -2160,7 +2220,7 @@ impl Workspace {
             let missing = x
                 .session_ids()
                 .iter()
-                .filter(|id| self.entry_by_id(id).is_none())
+                .filter(|id| self.saved_entry(id).is_none())
                 .count();
             let mut facts = vec![format!(
                 "{} {}",
@@ -2255,7 +2315,12 @@ impl Workspace {
                     .border_color(c(if on { color::ACCENT } else { color::BORDER }))
                     .on_click(cx.listener(move |ws, _, window, cx| {
                         ws.wsp.page_cursor = n;
-                        window.focus(&ws.wsp.page_focus, cx);
+                        // RC1 S12.06: a click on the row's Rename or Delete… also lands here, after that button opened
+                        // its sheet. Taking the keyboard back to the page then sent Backspace in the name field to
+                        // the page, which opened Delete. The sheet keeps the keyboard.
+                        if !ws.page_blocked() {
+                            window.focus(&ws.wsp.page_focus, cx);
+                        }
                         cx.notify();
                     }))
                     .child(icon("grid", 16.0, color::TEXT_SECONDARY))
@@ -2361,5 +2426,63 @@ impl Workspace {
                     .child(list),
             )
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The body of `fn <name>` in this file (to its first closing brace at method indentation).
+    fn body(name: &str) -> &'static str {
+        let src = include_str!("workspaces_view.rs");
+        let start = src.find(&format!("fn {name}(")).expect(name);
+        &src[start..start + src[start..].find("\n    }\n").unwrap()]
+    }
+
+    /// RC1 S12.06: whether a cold tab's saved session still exists is asked of the saved sessions only, never of the
+    /// identities kept for open tabs of deleted sessions; else a deleted session's tab showed its endpoint and a
+    /// working Connect instead of "This session no longer exists…" and Remove from tab.
+    #[test]
+    fn a_deleted_session_is_missing_on_cold_tabs() {
+        let lookup = body("saved_entry");
+        assert!(lookup.contains("s.get(id)") && !lookup.contains("detached"));
+        for f in ["pane_facts", "plan_pane", "cold_card", "cold_hosts"] {
+            let b = body(f);
+            assert!(b.contains("self.saved_entry(id)"), "{f}");
+        }
+        assert!(!body("pane_facts").contains("entry_by_id"));
+        assert!(!body("plan_pane").contains("entry_by_id"));
+    }
+
+    /// RC1 S5.04: both ways a tab closes (the close guard's `close_now` and a last pane ending in `close`) remember it
+    /// for Reopen closed tab before it is removed, and the strip menu gets the count.
+    #[test]
+    fn closing_a_tab_remembers_it_for_reopen() {
+        let ws = include_str!("workspace.rs");
+        for f in ["fn close_now(", "fn close("] {
+            let at = ws.find(f).expect(f);
+            let b = &ws[at..at + ws[at..].find("\n    }\n").unwrap()];
+            let remember = b.find("self.remember_closed_tab(i, cx);").expect(f);
+            assert!(remember < b.find("self.tabs.remove(i)").expect(f), "{f}");
+        }
+        let view = include_str!("tab_menu_view.rs");
+        assert!(view.contains("tab_menu::strip_rows(self.closed_tabs())"));
+        assert!(view.contains("self.reopen_closed_tab(window, cx);"));
+    }
+
+    /// RC1 S12.06: Rename / Delete… on a workspace row open a sheet; the row's own click handler (which runs for the
+    /// same click) must not take the keyboard back to the page, and the page's keys do nothing while a sheet is up.
+    /// Fails while Backspace in the Rename field opened Delete workspace.
+    #[test]
+    fn a_workspace_sheet_keeps_the_keyboard() {
+        assert!(
+            body("page_blocked")
+                .contains("self.wsp.sheet.is_some() || self.tree.confirm.is_some()")
+        );
+        assert!(body("page_key").contains("|| self.page_blocked()"));
+        let page = body("workspaces_page");
+        let row = &page[page.find(".id((\"wsp-row\", n))").expect("row")..];
+        let click = &row[row.find(".on_click(").expect("row click")..];
+        let click = &click[..click.find("cx.notify();").expect("end of the click")];
+        assert!(click.contains("if !ws.page_blocked() {\n"), "{click}");
     }
 }

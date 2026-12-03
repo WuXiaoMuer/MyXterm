@@ -146,7 +146,7 @@ impl Workspace {
     /// The rows for a menu target (empty when the tab is gone).
     pub(super) fn menu_rows(&self, target: &MenuTarget, cx: &App) -> Vec<Row> {
         match target {
-            MenuTarget::Strip => tab_menu::strip_rows(),
+            MenuTarget::Strip => tab_menu::strip_rows(self.closed_tabs()),
             MenuTarget::Tab(k) => self
                 .tab_facts(*k, cx)
                 .map(|f| tab_menu::section_rows(&f, self.menu_section))
@@ -411,6 +411,10 @@ impl Workspace {
             (Action::Connect, _) => {
                 self.menu_return = None;
                 self.open_palette_with(CONNECT_PLACEHOLDER, "", window, cx);
+            }
+            (Action::ReopenClosed, _) => {
+                self.menu_return = None;
+                self.reopen_closed_tab(window, cx);
             }
             _ => self.give_focus_back(window, cx),
         }

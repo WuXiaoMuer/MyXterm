@@ -94,6 +94,8 @@ pub(crate) enum Action {
     NewLocal,
     NewSession,
     Connect,
+    /// The tab closed last comes back: local shells start, a remote session comes back not connected (its card).
+    ReopenClosed,
 }
 
 impl Action {
@@ -195,14 +197,39 @@ pub(crate) fn move_item<T>(v: &mut Vec<T>, from: usize, to: usize, keep: usize) 
     }
 }
 
+/// Why Reconnect is greyed on a remote tab whose sessions are all up.
+pub(crate) const NOTHING_DROPPED: &str = "No dropped connection in this tab";
+
+/// Why Reopen closed tab is greyed.
+pub(crate) const NOTHING_CLOSED: &str = "No tab closed in this window yet";
+
+/// How many closed tabs "Reopen closed tab" remembers (newest first; older ones are forgotten).
+pub(crate) const CLOSED_MAX: usize = 10;
+
+/// Remembers a closed tab for Reopen closed tab: newest last, the oldest forgotten past [`CLOSED_MAX`].
+pub(crate) fn remember_closed<T>(stack: &mut Vec<T>, closed: T) {
+    stack.push(closed);
+    if stack.len() > CLOSED_MAX {
+        stack.remove(0);
+    }
+}
+
 /// The rows of a tab's menu, in order (R1 final list).
 pub(crate) fn rows(f: &Facts) -> Vec<Row> {
     let terminal = matches!(f.kind, TabKind::Local | TabKind::Remote);
     let shortcut = |s: &'static str| f.active.then_some(s);
     let mut out = Vec::new();
-    // 1. Reconnect, only when something is dropped: then it is why the menu was opened (PROD panes arm first).
-    if terminal && f.dropped {
-        out.push(row(Action::Reconnect, "Reconnect", "r", 1));
+    // 1. Reconnect: a remote tab always lists it, greyed with the reason while nothing is dropped (RC1 S5.04: a hidden
+    // row looks like a missing feature). A local shell offers it only once it has ended. PROD panes arm first.
+    if f.kind == TabKind::Remote || (terminal && f.dropped) {
+        out.push(Row {
+            enabled: if f.dropped {
+                Ok(())
+            } else {
+                Err(NOTHING_DROPPED)
+            },
+            ..row(Action::Reconnect, "Reconnect", "r", 1)
+        });
     }
     if f.kind == TabKind::Cold {
         out.push(row(Action::ConnectTab, "Connect", "k", 1));
@@ -335,8 +362,8 @@ pub(crate) fn close_rows(f: &Facts) -> Vec<Row> {
 }
 
 /// The tab strip's empty area (and Shift+F10 on the Hosts tab): global commands, shortcuts always shown.
-/// "Reopen closed tab" is omitted: there is no closed-tab history to reopen from.
-pub(crate) fn strip_rows() -> Vec<Row> {
+/// `closed`: tabs closed in this window that can come back (RC1 S5.04); none greys "Reopen closed tab" with the reason.
+pub(crate) fn strip_rows(closed: usize) -> Vec<Row> {
     vec![
         Row {
             shortcut: Some(key("⌘T", "Ctrl+Shift+T")),
@@ -347,6 +374,14 @@ pub(crate) fn strip_rows() -> Vec<Row> {
             ..row(Action::NewSession, "New session…", "n", 1)
         },
         row(Action::Connect, "Connect…", "c", 1),
+        Row {
+            enabled: if closed > 0 {
+                Ok(())
+            } else {
+                Err(NOTHING_CLOSED)
+            },
+            ..row(Action::ReopenClosed, "Reopen closed tab", "r", 2)
+        },
     ]
 }
 
@@ -562,6 +597,7 @@ mod tests {
         assert_eq!(
             actions(&serial),
             [
+                Reconnect,
                 Duplicate,
                 Rename,
                 EditSession,
@@ -642,11 +678,15 @@ mod tests {
                 Some(5)
             );
         }
-        let s = strip_rows();
+        let s = strip_rows(0);
         assert_eq!(
             s.iter().map(|r| r.action).collect::<Vec<_>>(),
-            [NewLocal, NewSession, Connect]
+            [NewLocal, NewSession, Connect, ReopenClosed]
         );
+        let mut keys: Vec<&str> = s.iter().map(|r| r.key).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), s.len(), "strip: duplicate access key");
     }
 
     #[test]
@@ -663,17 +703,52 @@ mod tests {
         // A greyed row's key does nothing.
         assert_eq!(action_for_key(&r, "d"), None);
         assert_eq!(action_for_key(&r, "c"), Some(Close));
+        // RC1 S5.04: nothing dropped greys Reconnect with the reason; it is never hidden on a remote tab.
+        assert_eq!(get(Reconnect).enabled, Err(NOTHING_DROPPED));
+        assert_eq!(
+            rows(&f)[0].action,
+            Reconnect,
+            "first, where it is when dropped"
+        );
         assert_eq!(
             action_for_key(&r, "r"),
             None,
-            "nothing dropped: no Reconnect row"
+            "a greyed row's key does nothing"
         );
+        f.dropped = true;
+        assert_eq!(action_for_key(&rows(&f), "r"), Some(Reconnect));
+        f.dropped = false;
+        // A local shell that is still running has nothing to reconnect: no row.
+        assert!(!actions(&facts(TabKind::Local)).contains(&Reconnect));
         // Nothing to close beyond this tab: the section is hidden, not greyed.
         f.others = 0;
         f.left = 0;
         f.right = 0;
         let a = actions(&f);
         assert!(!a.contains(&CloseMore));
+    }
+
+    /// RC1 S5.04: the strip menu offers Reopen closed tab, greyed with the reason until a tab was closed; the
+    /// history keeps the newest [`CLOSED_MAX`] and gives back the newest first.
+    #[test]
+    fn reopen_closed_tab_is_offered_and_remembers_the_newest() {
+        let row = |n: usize| {
+            strip_rows(n)
+                .into_iter()
+                .find(|r| r.action == ReopenClosed)
+                .expect("Reopen closed tab row")
+        };
+        assert_eq!(row(0).enabled, Err(NOTHING_CLOSED));
+        assert_eq!(action_for_key(&strip_rows(0), "r"), None);
+        assert_eq!(row(1).enabled, Ok(()));
+        assert_eq!(action_for_key(&strip_rows(1), "r"), Some(ReopenClosed));
+        let mut stack = Vec::new();
+        for i in 0..CLOSED_MAX + 3 {
+            remember_closed(&mut stack, i);
+        }
+        assert_eq!(stack.len(), CLOSED_MAX);
+        assert_eq!(stack.pop(), Some(CLOSED_MAX + 2), "newest first");
+        assert_eq!(stack.first(), Some(&3), "the oldest were forgotten");
     }
 
     #[test]
@@ -796,9 +871,9 @@ mod tests {
         f.active = false;
         assert!(rows(&f).iter().all(|r| r.shortcut.is_none()));
         assert!(
-            strip_rows()
+            strip_rows(1)
                 .iter()
-                .filter(|r| r.action != Connect)
+                .filter(|r| !matches!(r.action, Connect | ReopenClosed))
                 .all(|r| r.shortcut.is_some())
         );
     }

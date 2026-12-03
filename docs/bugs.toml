@@ -2624,3 +2624,170 @@ verification = "confirmed"
 severity = "high"
 status = "fixed"
 regression = "REG-102"
+# ---------- RC1 re-test report (build 98805c1), UI batch ----------
+
+[[regression]]
+id = "REG-091"
+title = "High contrast: ANSI black text is readable on the black background; black backgrounds stay dark"
+expected = "In the High contrast theme every ANSI colour used as text (SGR 30–37, 90–97, 38;5;0–15, plain and bold) is at least 7:1 on the background; black text is a mid grey (#969696). Black as a background stays #3A3A3A, white and bright white text on it at least 7:1. Night and Day are unchanged."
+status = "passing"
+test = "myxterm-terminal: palette::tests::high_contrast_every_ansi_text_colour_is_readable, palette::tests::black_text_is_black_outside_high_contrast, palette::tests::high_contrast_contrast"
+
+[[bug]]
+id = "BUG-030"
+title = "High contrast: ANSI black text (printf '\\e[30m…') was nearly invisible on the black background (#3A3A3A, 1.8:1)"
+source = "RC1 re-test report S13.01 (macOS, builds 98805c1 and 0bbbf8d)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.1"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-091"
+
+[[regression]]
+id = "REG-092"
+title = "The session editor keeps every type and all three buttons on screen at the smallest window"
+expected = "From the minimum window (480 × 300) up, the type row fits the sheet (below about 626 px only the selected type keeps its name; the others are icons with the name as a tooltip) and the footer shows Cancel, Save and Save & connect whole (the keyboard hints give way first). A normal window shows every name and hint."
+status = "passing"
+test = "myxterm-desktop: session_editor::tests::the_editor_fits_every_window_from_the_smallest_up, session_editor::tests::the_editor_render_follows_the_fit"
+
+[[bug]]
+id = "BUG-031"
+title = "At about 480 × 300 the New session editor clipped its last type label and most of the Save & connect button"
+source = "RC1 re-test report S13.05 (macOS, build 98805c1)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.1"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-092"
+
+[[regression]]
+id = "REG-093"
+title = "Workspaces: the Rename sheet keeps the keyboard; a deleted session shows as missing on a workspace tab"
+expected = "Rename… or Delete… on a workspace row opens its sheet with the keyboard in it; Backspace edits the name and never opens Delete workspace; the page's keys do nothing while a sheet is up. A workspace tab of a saved session deleted while it was open says \"This session no longer exists in your saved sessions.\" with Remove from tab, and its Connect doesn't connect."
+status = "passing"
+test = "myxterm-desktop: workspaces_view::tests::a_workspace_sheet_keeps_the_keyboard, workspaces_view::tests::a_deleted_session_is_missing_on_cold_tabs"
+
+[[bug]]
+id = "BUG-032"
+title = "Workspaces: Backspace in Rename workspace opened Delete workspace behind it; a deleted session still showed a normal Connect on a duplicated workspace"
+source = "RC1 re-test report S12.06 (macOS, build 98805c1)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.1"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-093"
+
+[[regression]]
+id = "REG-094"
+title = "Renaming a session in the tree is undoable"
+expected = "F2 on a session, a new name, Enter, then ⌘Z (Ctrl+Z) restores the old name; the toast offers Undo. An empty name is refused; the same name writes nothing."
+status = "passing"
+test = "myxterm-sessions: tests::renaming_a_session_is_one_undoable_operation; myxterm-desktop: sidebar_tree::tests::renaming_a_session_in_the_tree_is_undoable"
+
+[[bug]]
+id = "BUG-033"
+title = "F2 rename then ⌘Z said \"Can't undo: the saved sessions changed since (nothing was changed)\""
+source = "RC1 re-test report S12.02 (macOS, build 98805c1)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.1"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-094"
+
+[[regression]]
+id = "REG-095"
+title = "Tab menu: Reconnect greyed with its reason while connected; the tab strip offers Reopen closed tab"
+expected = "A remote tab's menu always lists Reconnect first: greyed with \"No dropped connection in this tab\" while nothing is dropped, enabled once a pane drops. The tab strip's empty-area menu lists Reopen closed tab, greyed with \"No tab closed in this window yet\" until a tab closes; it brings back the newest of the last 10 closed tabs as a waiting tab (local shells start when shown; remote sessions wait for Connect, PROD rules included)."
+status = "passing"
+test = "myxterm-desktop: tab_menu::tests::state_greys_with_a_reason_and_kind_hides, tab_menu::tests::reopen_closed_tab_is_offered_and_remembers_the_newest, tab_menu::tests::no_kind_exceeds_twelve_rows_and_access_keys_are_unique, workspaces_view::tests::closing_a_tab_remembers_it_for_reopen"
+
+[[bug]]
+id = "BUG-034"
+title = "Tab menu: no Reopen closed tab after closing a tab, and Reconnect was hidden (not greyed) while connected"
+source = "RC1 re-test report S5.04 (macOS, build 98805c1)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.1"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-095"
+
+[[regression]]
+id = "REG-096"
+title = "In a text field ⌘⇧← / ⌘⇧→ select text and move no tab"
+expected = "With a text field focused (the session filter), ⌘⇧← / ⌘⇧→ (Ctrl+Shift+← / → off macOS) and Shift+Home / Shift+End select to the start / end of the line; typing replaces the selection. Outside a field ⌘⇧← / ⌘⇧→ still move the tab on macOS."
+status = "passing"
+test = "myxterm-desktop: tests::in_a_text_field_cmd_shift_arrows_select_and_move_no_tab"
+
+[[bug]]
+id = "BUG-035"
+title = "In the session filter ⌘⇧← did nothing: no selection, so typed text was appended"
+source = "RC1 re-test report S5.02 (macOS, build 98805c1)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.1"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-096"
+
+[[regression]]
+id = "REG-097"
+title = "Enter on the empty palette does nothing"
+expected = "⌘K (or ⌘⇧P) then Enter at once, without typing or an arrow key, selects nothing and does nothing: no tab switch, no connection. Typing a filter or pressing an arrow selects a row as before."
+status = "passing"
+test = "myxterm-desktop: palette::tests::empty_query_lists_tabs_by_recency_then_recent_hosts_then_six_commands"
+
+[[bug]]
+id = "BUG-036"
+title = "Search or connect: Enter on the empty box switched to the tab listed first"
+source = "RC1 re-test report S5.07 (macOS, build 98805c1)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.1"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-097"
+
+[[regression]]
+id = "REG-098"
+title = "Imports show a summary with Import / Cancel before anything is saved"
+expected = "After choosing a MobaXterm, PuTTY or SecureCRT file, a sheet lists the new sessions and their folders, those already saved, what is skipped and why, settings not applied, log folders reset and passwords not read; Cancel (the default) saves nothing; Import saves in one write and shows the counts. A file with nothing new asks nothing and says so."
+status = "passing"
+test = "myxterm-sessions: tests::an_import_preview_counts_without_writing; myxterm-desktop: import_view::tests::the_summary_says_what_will_be_saved_and_what_not, import_view::tests::choosing_a_file_saves_nothing_until_import_is_pressed"
+
+[[bug]]
+id = "BUG-037"
+title = "Imports were saved as soon as the file was chosen; the counts came only afterwards in a toast"
+source = "RC1 re-test report S12.01 (macOS, build 98805c1)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.1"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-098"
+
+[[regression]]
+id = "REG-099"
+title = "A local shell running any foreground program still asks before closing"
+expected = "⌘W (or closing the window) on a local shell tab asks first whenever anything but the shell itself is in the terminal's foreground process group, the process is no longer a shell (a shell that exec'd a program) or the shell's own group doesn't own the terminal: job-control shells (zsh, bash) running sleep / vim / top, shells without job control (`set +m`, `sh -c`), and `sh -c 'sleep 30'`. A shell alone at its prompt (background jobs in their own groups allowed) closes without asking. Windows always asks."
+status = "passing"
+test = "myxterm-desktop: shell_idle::tests::a_shell_without_job_control_running_a_command_is_busy (real PTY), shell_idle::tests::sh_c_sleep_under_a_pty_is_busy (real PTY), shell_idle::tests::a_shell_at_its_prompt_is_idle_and_a_running_command_is_not (real PTY), shell_idle::tests::any_foreground_process_besides_the_shell_is_busy, shell_idle::tests::shells_are_known_by_name"
+
+[[bug]]
+id = "BUG-038"
+title = "A local zsh tab running `sleep 300` in the foreground closed on ⌘W without the confirmation (regression from the idle-shell close, BUG-027)"
+source = "RC2 lead test S3.01 (macOS 26, signed build e694199)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.2"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-099"
+# The idle check looked only at whether the shell's own process group owned the terminal. That is true while a shell
+# without job control runs its command in its own group, and for a shell that exec'd the command; both read as idle.
+# Reproduced with real PTYs (`set +m; sleep 30` and `sh -c 'sleep 30'`). A plain `zsh -l` with job control was busy in
+# the same test here, so the exact cause on the lead's machine is not confirmed; the stricter rule covers it.
