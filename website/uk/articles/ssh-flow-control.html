@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Чому наш SSH-рушій обривав чесні сервери | MyXterm</title>
+  <meta name="description" content="Наш SSH-рушій закривав канали чесних швидких серверів: russh відкривав вікно щойно дані надходили. Патч, його ціна для ланцюга постачання, тести й цифри.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/uk/articles/ssh-flow-control">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/ssh-flow-control">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Чому наш SSH-рушій обривав чесні сервери | MyXterm">
+  <meta property="og:description" content="Наш SSH-рушій закривав канали чесних швидких серверів: russh відкривав вікно щойно дані надходили. Патч, його ціна для ланцюга постачання, тести й цифри.">
+  <meta property="og:url" content="https://myxterm.org/uk/articles/ssh-flow-control">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Сторінка Hosts у MyXterm: картки хостів із мітками PROD, STG і LAB (вигадані демонстраційні дані).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Чому наш SSH-рушій обривав чесні сервери | MyXterm">
+  <meta name="twitter:description" content="Наш SSH-рушій закривав канали чесних швидких серверів: russh відкривав вікно щойно дані надходили. Патч, його ціна для ланцюга постачання, тести й цифри.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Статті MyXterm" href="/articles.xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Статті", "item": "https://myxterm.org/uk/articles/"}, {"@type": "ListItem", "position": 3, "name": "Керування потоком у SSH", "item": "https://myxterm.org/uk/articles/ssh-flow-control"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Чому наш SSH-рушій обривав канали серверів, які нічого не порушували", "description": "Наш SSH-рушій закривав канали чесних швидких серверів: russh відкривав вікно щойно дані надходили. Патч, його ціна для ланцюга постачання, тести й цифри.", "datePublished": "2026-12-03", "dateModified": "2026-12-03", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/uk/"}, "mainEntityOfPage": "https://myxterm.org/uk/articles/ssh-flow-control", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти до вмісту</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/uk/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основна навігація">
+        <ul>
+          <li><a href="/uk/docs/">Документація</a></li>
+          <li><a href="/uk/articles/" aria-current="true">Статті</a></li>
+          <li><a href="/uk/alternatives">Порівняння</a></li>
+          <li><a href="/uk/faq">FAQ</a></li>
+          <li><a href="/uk/roadmap">Дорожня карта</a></li>
+          <li><a href="/uk/news">Новини</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/articles/ssh-flow-control" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/ssh-flow-control" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/ssh-flow-control" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/ssh-flow-control" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/ssh-flow-control" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/ssh-flow-control" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/uk/download">Завантажити</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Інтерфейс застосунку та трекер завдань (issues) на GitHub&nbsp;— англійською. Завдання ми читаємо англійською (також приймаємо російською).</p>
+      <p class="breadcrumbs"><a href="/uk/">Головна</a> / <a href="/uk/articles/">Статті</a> / Керування потоком у SSH</p>
+      <article class="doc guide">
+      <h1>Чому наш SSH-рушій обривав канали серверів, які нічого не порушували</h1>
+      <p class="guide-meta">Автор: Pavel Stegnii · Опубліковано <time datetime="2026-12-03">03.12.2026</time> · <a href="/uk/articles/">Усі статті</a></p>
+      <div class="tldr">
+        <p><strong>Коротко.</strong> Вбудований SSH-рушій MyXterm закривав канал, коли сервер надсилав дані швидше, ніж застосунок їх забирав: оболонку&nbsp;— після 16 MiB непрочитаного виводу, вікно X11&nbsp;— після 4 MiB. Сервер при цьому нічого не порушував. Справжня причина була в SSH-бібліотеці, яку ми використовуємо: вона знову відкриває вікно приймання каналу, щойно дані надходять, а не тоді, коли їх забирає читач. Тепер ми підтримуємо невеликий перевірений патч до цієї бібліотеки, і канал на паузі утримує одне вікно на 2 MiB та залишається відкритим. Злито 2&nbsp;грудня 2026&nbsp;р. у pull request #80.</p>
+      </div>
+
+      <nav class="on-this-page" aria-label="На цій сторінці"><strong>На цій сторінці</strong><ul><li><a href="#window">Як SSH просить «повільніше»</a></li><li><a href="#trap">Пастка в бібліотеці</a></li><li><a href="#interim">Наша перша відповідь і чому вона була хибною</a></li><li><a href="#fix">Виправлення: кредит після читання</a></li><li><a href="#cost">Чого коштує пропатчена бібліотека</a></li><li><a href="#tests">Як ми це тестували</a></li><li><a href="#numbers">До і після</a></li><li><a href="#open">Що ще не розв’язано</a></li><li><a href="#sources">Джерела</a></li></ul></nav>
+
+      <h2 id="window">Як SSH просить «повільніше»</h2>
+      <p>Одне SSH-підключення несе багато каналів: оболонку, SFTP-сесію, переспрямування портів, вікна X11. Усі вони йдуть одним TCP-потоком, тож власне керування потоком TCP не може пригальмувати один канал, не зупинивши всі інші. SSH розв’язує це вікном для кожного каналу <a class="src" href="#s-rfc">[5]</a>. Отримувач повідомляє відправникові, скільки байтів той може надіслати. Кожен пакет даних витрачає частину цього ліміту, а отримувач поповнює його повідомленням <code>WINDOW_ADJUST</code>. Відправник, що вичерпав вікно, мусить чекати.</p>
+      <p>Уся схема тримається на одному рішенні: <em>коли</em> отримувач надсилає це поповнення. Якщо надсилати його, коли дані справді прочитано, повільний читач гальмує відправника. Якщо надсилати, коли дані просто надійшли, вікно ніколи не закривається. Відправник і далі надсилає на повній швидкості, а байти десь накопичуються в отримувача.</p>
+
+      <h2 id="trap">Пастка в бібліотеці</h2>
+      <p>Наш власний рушій побудовано на russh 0.65.4, SSH-бібліотеці на чистому Rust <a class="src" href="#s-adr">[2]</a>. Оригінальний russh знову відкриває вікно каналу, коли дані <em>надходять</em>, а потім передає їх в обмежену чергу цього каналу. Якщо застосунок читає повільніше, ніж пише сервер, черга заповнюється, і цикл сесії бібліотеки чекає, поки в ній звільниться місце. Цей цикл обслуговує всі канали підключення, тож один непрочитаний канал заморожує оболонку, keepalive і навіть відключення.</p>
+      <p>Для нас це не рідкісний випадок. Термінал у фоновій вкладці розбирає вивід, але не малює його; <code>cat</code> великого логу видає вивід швидше, ніж його може показати будь-який екран; клієнт X11 може обігнати завантажений локальний X-сервер. В апстримі цей механізм відомий: завдання #829 описує його на боці сервера, а виправлення пропонували два pull request&nbsp;— #831 (відкритий) і #730 (закритий без злиття) <a class="src" href="#s-patch">[3]</a>.</p>
+
+      <h2 id="interim">Наша перша відповідь і чому вона була хибною</h2>
+      <p>Коли 27&nbsp;листопада рев’ю архітектури рушія вказало на завислий цикл, ми зробили те, що могли, не чіпаючи бібліотеку. Кожен канал отримав власне завдання-насос, яке постійно перекачувало чергу бібліотеки в нашу власну чергу з лімітом у байтах. Якщо канал відставав на 16 MiB (на 4 MiB для X11), ми закривали цей канал. Один застряглий канал більше не заморожував інші. Ми оформили це як виправлення.</p>
+      <p>Виправленням це було лише наполовину. Рев’ю коду 2&nbsp;грудня знову розібрало насос і зареєструвало баг BUG-010 з високою серйозністю <a class="src" href="#s-bugs">[4]</a>. Оскільки бібліотека й далі відкривала вікно, щойно дані надходили, серверу так і не повідомляли, що треба пригальмувати. Чесний сервер, який надсилав великий лог у вкладку на паузі, упирався в наш ліміт і втрачав канал. Ліміт був обмеженням пам’яті, що видавало себе за керування потоком. Його збільшення лише посунуло б точку обриву, а 16 MiB на канал, помножені на багато вкладок,&nbsp;— це вже чимало пам’яті, витраченої на байти, на які ніхто не дивиться.</p>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dgf-title dgf-desc" viewBox="0 0 720 320" xmlns="http://www.w3.org/2000/svg">
+          <title id="dgf-title">Коли вікно відкривається знову: після надходження чи після читання</title>
+          <desc id="dgf-desc">До: клієнт знову відкриває вікно, щойно надходять дані, тож сервер не зупиняється, черга зростає до 16 MiB, і канал закривається. Після: клієнт знову відкриває вікно лише тоді, коли читач забирає дані, тож сервер зупиняється після одного вікна на 2 MiB, і канал залишається відкритим.</desc>
+          <defs><marker id="dgf-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <text class="dg-head" x="20" y="28">До: вікно відкривається після надходження</text>
+          <rect class="dg-box" x="20" y="44" width="150" height="64" rx="8"/>
+          <text class="dg-mono" x="36" y="72">Сервер</text>
+          <text class="dg-small" x="36" y="94">не отримує сигналу зупинитися</text>
+          <line class="dg-line" x1="170" y1="76" x2="262" y2="76" marker-end="url(#dgf-ah)"/>
+          <rect class="dg-box" x="264" y="44" width="190" height="64" rx="8"/>
+          <text class="dg-mono" x="280" y="72">Черга клієнта</text>
+          <text class="dg-small" x="280" y="94">зростає до 16 MiB</text>
+          <line class="dg-dash" x1="454" y1="76" x2="530" y2="76"/>
+          <rect class="dg-prod" x="532" y="44" width="168" height="64" rx="8"/>
+          <text class="dg-prod-text" x="548" y="72">Канал закрито</text>
+          <text class="dg-small" x="548" y="94">читач був на паузі</text>
+          <text class="dg-head" x="20" y="178">Після: вікно відкривається після читання</text>
+          <rect class="dg-box" x="20" y="194" width="150" height="64" rx="8"/>
+          <text class="dg-mono" x="36" y="222">Сервер</text>
+          <text class="dg-small" x="36" y="244">чекає після 2 MiB</text>
+          <line class="dg-line" x1="170" y1="226" x2="262" y2="226" marker-end="url(#dgf-ah)"/>
+          <rect class="dg-box" x="264" y="194" width="190" height="64" rx="8"/>
+          <text class="dg-mono" x="280" y="222">Черга клієнта</text>
+          <text class="dg-small" x="280" y="244">не більше одного вікна</text>
+          <line class="dg-line" x1="454" y1="226" x2="530" y2="226" marker-end="url(#dgf-ah)"/>
+          <rect class="dg-ok" x="532" y="194" width="168" height="64" rx="8"/>
+          <text class="dg-ok-text" x="548" y="222">Читач забирає дані</text>
+          <text class="dg-small" x="548" y="244">потім надсилається кредит</text>
+          <path class="dg-dash" d="M616,258 C616,300 95,300 95,262" marker-end="url(#dgf-ah)"/>
+          <text class="dg-small" x="250" y="292" data-i18n="skip">WINDOW_ADJUST</text>
+        </svg>
+        <figcaption>Та сама пауза до і після: різниця лише в тому, коли клієнт надсилає <code>WINDOW_ADJUST</code>.</figcaption>
+      </figure>
+
+      <h2 id="fix">Виправлення: кредит після читання</h2>
+      <p>Правильне рішення потребувало змін усередині russh, тож ми їх підтримуємо <a class="src" href="#s-patch">[3]</a>. Це один файл патча, близько 340 змінених рядків разом із тестами й коментарями, за клієнтським параметром, який типово вимкнено. Коли <code>consumer_window_adjust</code> увімкнено, вхідні дані лише витрачають вікно:</p>
+      <pre data-i18n="skip"><code>if self.common.config.consumer_window_adjust {
+    // MyXterm: the window re-opens when the consumer credits it (WindowCredit).
+    enc.consume_window(channel_num, data.len());
+} else if enc.adjust_window_size(channel_num, &amp;data, target)? {</code></pre>
+      <p>Застосунок повертає вікно викликом <code>WindowCredit::consumed(bytes)</code>. Цей виклик синхронний, ніколи не блокується й ніколи не виділяє пам’ять: він додає значення до лічильника каналу й будить цикл сесії, у якому є одна додаткова гілка, що надсилає <code>WINDOW_ADJUST</code> для кожного каналу з кредитом. Кредит ніколи не може підняти вікно вище налаштованого розміру, кредит для закритого каналу нічого не робить, а кожен канал має власний лічильник, тож застарілий дескриптор не може поповнити вікно нового каналу з тим самим id.</p>
+      <p>Наш рушій нараховує кредит, коли читач <em>забирає</em> дані, порціями по чверті вікна, без таймера. Кредит нараховується й за байти, які рушій навмисно відкидає, і за все, що ще лежить у черзі, коли читач зникає; забудьте одне з цього&nbsp;— і канал зависне назавжди. Вікно кожного каналу&nbsp;— 2 MiB. Тепер причин закриття три замість однієї: сервер надіслав більше, ніж йому дозволено (порушення протоколу), страхувальний ліміт пам’яті, якого чесний сервер досягти не може, і ліміт 64 KiB для даних X11 до перевірки cookie.</p>
+      <p>Зміна логіки вікна виявила другий баг. Коли запит на новому каналі завершувався невдачею (скажімо, відхилений <code>pty</code>), рушій відкидав канал, не надіславши <code>CLOSE</code>. За старої логіки цього ніхто не помічав. За нової серверний бік такого каналу блокувався б після 2 MiB і залишався б так до кінця підключення. Це стало багом BUG-011, і його виправлено в тому самому pull request.</p>
+
+      <h2 id="cost">Чого коштує пропатчена бібліотека</h2>
+      <p>Підтримувати змінену залежність&nbsp;— це рішення щодо ланцюга постачання, тож ми записали, чого воно коштує <a class="src" href="#s-adr">[2]</a>. Копія лежить у <code>third_party/russh</code>: архів із crates.io без змін плюс патч. Скрипт перезбирає її з архіву з перевіреною контрольною сумою й провалює CI за будь-якої розбіжності, а те саме завдання CI проганяє на копії власний набір тестів russh.</p>
+      <p>Менш очевидна ціна: cargo-deny і cargo-audit звіряють бюлетені безпеки лише з пакетами з реєстру. Ми перевірили це на фальшивому бюлетені: для lock-файлу з версією з реєстру його показано, для пропатченого&nbsp;— ні. Тому другий скрипт перевіряє копію нашого lock-файлу, у якій russh знову вказує на crates.io, після кожного push і щотижня. План виходу теж записано: оновлювати копію протягом 14 днів після будь-якого релізу апстриму з виправленнями безпеки та прибрати її, коли апстрим випустить рівноцінний механізм на боці клієнта. Публічний форк мав би ту саму сліпу зону щодо бюлетенів, тож це не вихід. Чи пропонувати патч в апстрим, вирішує власник проєкту, і цього поки не зроблено.</p>
+
+      <h2 id="tests">Як ми це тестували</h2>
+      <p>Обов’язкова перевірка перед релізом&nbsp;— <code>crates/ssh/tests/flow_control.rs</code>, на тестовому сервері всередині процесу, який точно рахує все, що надсилає <a class="src" href="#s-pr80">[1]</a>. Основний тест ставить читача на паузу, поки сервер засипає його даними, продовжує ехо через оболонку на тому самому підключенні й перевіряє, що:</p>
+      <ul>
+        <li>сервер надіслав рівно одне вікно, 2048 KiB, і зупинився;</li>
+        <li>канал досі відкритий, а ехо оболонки залишалося в межах 500 ms;</li>
+        <li>після відновлення читання всі байти надходять по порядку (16 MiB локально, 128 MiB з паузою 5 s у CI);</li>
+        <li>коли все прочитано, у простої <code>WINDOW_ADJUST</code> не надсилається.</li>
+      </ul>
+      <p>Інші тести охоплюють потоки пакетів по 1 і 32 байти, читача, що зник із повною чергою, кредит, який надійшов після закриття, зміну ключів (rekey) кожен 1 MiB посеред потоку, переспрямування, локальний бік якого завис, і передавання понад трьох вікон каналом кожного типу. Тест із лічильним алокатором перевіряє, що забирання даних і нарахування кредиту нічого не виділяють.</p>
+
+      <h2 id="numbers">До і після</h2>
+      <p>Той самий бінарний файл, та сама машина, з перемикачем лише для тестів між старою й новою логікою вікна <a class="src" href="#s-bench">[6]</a>. Loopback, налагоджувальна збірка, по одному прогону (SFTP: медіана трьох):</p>
+      <pre data-i18n="skip"><code>mode       exec MiB/s  SFTP MiB/s  echo p50 / p99   paused 128 MiB flood after 3 s
+receipt        92         189      3.42 / 3.94 ms   closed: Overflow { cap: 16 MiB }
+consumer       93         190      3.48 / 3.98 ms   open, 2052 KiB queued</code></pre>
+      <p>Пропускна здатність і затримка ехо однакові в межах шуму одного прогону. Різниця в останньому стовпці: канал на паузі виживає й утримує одне вікно, а не накопичує до 16 MiB.</p>
+
+      <h2 id="open">Що ще не розв’язано</h2>
+      <ul>
+        <li><strong>Не перевірено вручну на Windows і Linux</strong>; там тести пройшли лише в CI.</li>
+        <li><strong>Не протестовано на справжньому сервері OpenSSH на повному обсязі</strong> в CI. Тест із потоком 256 MiB у канал на паузі на Docker-фікстурах OpenSSH існує, але запускається лише вручну.</li>
+        <li><strong>Цифр для релізної збірки й затримок у WAN</strong> поки немає.</li>
+        <li><strong>BUG-012 відкритий</strong>: коли канал закриваємо ми, russh тримає його дескриптор до кінця підключення, тож на кожен закритий канал лишається одне припарковане завдання. Знайдено під час читання коду, ще не відтворено.</li>
+      </ul>
+      <p>Урок, який ми засвоюємо знову й знову: ліміт&nbsp;— це не керування потоком. Якщо протокол має спосіб сказати «повільніше», виправлення має бути там, де надсилається цей сигнал, навіть якщо це місце всередині чужої бібліотеки.</p>
+
+      <h2 id="sources">Джерела</h2>
+      <p data-i18n="fact" class="small muted">Прочитано 3&nbsp;грудня 2026&nbsp;р. Pull request, коміти, записи рішень і результати бенчмарків&nbsp;— у репозиторії MyXterm.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-pr80">Pull request #80, <q>consumer-driven SSH flow control via a vendored russh patch</q>: <a href="https://github.com/adramelech/MyXterm/pull/80">github.com/adramelech/MyXterm/pull/80</a>, коміти <a href="https://github.com/adramelech/MyXterm/commit/671f0f6">671f0f6</a> і <a href="https://github.com/adramelech/MyXterm/commit/e59108c">e59108c</a></li>
+        <li id="s-adr">ADR-0004, власний SSH-рушій на russh, пункт 5 (керування потоком): <a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/adr/ADR-0004-native-ssh-russh.md">docs/architecture/adr/ADR-0004-native-ssh-russh.md</a></li>
+        <li id="s-patch">Що змінює патч russh, а також пов’язане завдання й pull request в апстримі: <a href="https://github.com/adramelech/MyXterm/blob/main/third_party/russh/MYXTERM_PATCH.md">third_party/russh/MYXTERM_PATCH.md</a></li>
+        <li id="s-bugs">BUG-010, BUG-011 і BUG-012: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/bugs.toml">docs/bugs.toml</a></li>
+        <li id="s-rfc">RFC 4254, розділ 5.2, передавання даних і коригування вікна: <a href="https://www.rfc-editor.org/rfc/rfc4254#section-5.2">rfc-editor.org/rfc/rfc4254</a></li>
+        <li id="s-bench">Бенчмарк, 2&nbsp;грудня 2026&nbsp;р.: <a href="https://github.com/adramelech/MyXterm/tree/main/benchmarks/results/2026-12-02-ssh-flow-control">benchmarks/results/2026-12-02-ssh-flow-control</a></li>
+      </ol>
+      <p class="updated">Оновлено <time datetime="2026-12-03">03.12.2026</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Безкоштовно й з відкритим кодом назавжди. Без облікових записів. Без телеметрії.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/uk/download">Завантажити</a></li>
+            <li><a href="/uk/docs/">Документація</a></li>
+            <li><a href="/uk/alternatives">Порівняння</a></li>
+            <li><a href="/uk/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/uk/docs/guides/">Посібники</a></li>
+            <li><a href="/uk/articles/">Статті</a></li>
+            <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
+            <li><a href="/uk/faq">FAQ</a></li>
+            <li><a href="/uk/news">Новини</a></li>
+            <li><a href="/uk/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/docs/security">Безпека</a></li>
+            <li><a href="/uk/privacy">Конфіденційність</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторій</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Завдання (issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обговорення</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релізи</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Політика безпеки</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Мова">
+          <h2 class="footer-h">Мова</h2>
+          <ul><li><a href="/articles/ssh-flow-control" hreflang="en" lang="en">English</a></li><li><a href="/de/articles/ssh-flow-control" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/articles/ssh-flow-control" hreflang="es" lang="es">Español</a></li><li><a href="/fr/articles/ssh-flow-control" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/articles/ssh-flow-control" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/articles/ssh-flow-control" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/articles/ssh-flow-control" hreflang="uk" lang="uk" aria-current="true">Українська</a></li></ul>
+          <p class="small lang-credits">Цей переклад ще не перевірив носій мови&nbsp;— допоможіть покращити його на GitHub: <a href="/uk/docs/contributing#translations">як допомогти з перекладом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
+      <p>Rust і Cargo&nbsp;— торговельні марки Rust Foundation. Docker&nbsp;— торговельна марка Docker, Inc.</p>
+      <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-12-03">03.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

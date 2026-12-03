@@ -10,8 +10,9 @@
 //!   RealVNC, TightVNC or UltraVNC from Program Files or `PATH` (`host::port`). Linux: `vncviewer host::port`, else
 //!   Remmina.
 //!
-//! Security: every program gets a structured argument vector (never a shell). Host, port and user are validated as
-//! for SSH ([`crate::connect`]), so no value can start with `-` or carry a newline into the `.rdp` file. There is no
+//! Security: every program gets a structured argument vector (never a shell). Host and port are validated as for SSH
+//! ([`crate::connect`]); the user name by [`valid_desktop_user`] (a Windows name may hold spaces and any letters), so
+//! no value can start with `-` or carry a newline into the `.rdp` file. There is no
 //! password anywhere in this module: the client asks for it. The `.rdp` file is written into a private directory
 //! (0700, the file 0600 on Unix), holds only address, user name and screen mode, and is deleted after launch.
 
@@ -123,6 +124,42 @@ fn percent_encode(s: &str) -> String {
         .collect()
 }
 
+/// Characters Windows forbids in a user name (they would also break a client's command line or `.rdp` line).
+const FORBIDDEN_IN_DESKTOP_USER: &[char] = &[
+    '"', '/', '[', ']', ':', ';', '|', '=', ',', '+', '*', '?', '<', '>',
+];
+
+/// Invisible characters that could make a user name look like another one in the identity strip, or end a line.
+fn invisible(c: char) -> bool {
+    matches!(
+        c,
+        '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}'
+    )
+}
+
+/// An RDP/VNC user name, checked after trimming. It names a Windows (or VNC server) account, so the SSH rules of
+/// [`crate::connect::valid_user`] don't apply: spaces, any letters (`Иван Петров`), apostrophes, `user@domain`
+/// (UPN) and one `DOMAIN\user` (`.\user` for a local account) are fine. At most 256 characters; no control or
+/// invisible characters (a `.rdp` line or the identity strip can't be split or faked); none of
+/// `" / [ ] : ; | = , + * ? < >`; no leading `-` (never read as an option by a client).
+pub(crate) fn valid_desktop_user(u: &str) -> bool {
+    let u = u.trim();
+    if u.is_empty() || u.chars().count() > 256 || u.starts_with('-') {
+        return false;
+    }
+    if u.chars()
+        .any(|c| c.is_control() || invisible(c) || FORBIDDEN_IN_DESKTOP_USER.contains(&c))
+    {
+        return false;
+    }
+    match u.split_once('\\') {
+        None => true,
+        Some((domain, name)) => {
+            !domain.trim().is_empty() && !name.trim().is_empty() && !name.contains('\\')
+        }
+    }
+}
+
 /// The validated target of a saved RDP/VNC session; the error names the field.
 pub fn target(e: &Entry) -> Result<Target, String> {
     let protocol = match e.kind {
@@ -137,11 +174,12 @@ pub fn target(e: &Entry) -> Result<Target, String> {
     if !crate::connect::valid_host(host) {
         return Err(format!("invalid host `{host}`"));
     }
-    if let Some(u) = e.user.as_deref()
-        && !crate::connect::valid_user(u)
-    {
-        return Err(format!("invalid user name `{u}`"));
-    }
+    // Checked and kept trimmed (the editor and the RDP tab trim it too); an all-blank name means none.
+    let user = match e.user.as_deref().map(str::trim) {
+        Some("") | None => None,
+        Some(u) if valid_desktop_user(u) => Some(u.to_string()),
+        Some(u) => return Err(format!("invalid user name `{}`", u.escape_debug())),
+    };
     if e.port == Some(0) {
         return Err("port must be 1–65535".into());
     }
@@ -157,14 +195,14 @@ pub fn target(e: &Entry) -> Result<Target, String> {
             Protocol::Rdp => RDP_PORT,
             Protocol::Vnc => VNC_PORT,
         }),
-        user: e.user.clone(),
+        user,
         fullscreen: e.desktop.fullscreen,
         cert_tofu: e.desktop.cert_tofu,
     })
 }
 
-/// Content of the temporary `.rdp` file: address, user name and screen mode only (CRLF, ASCII: mstsc reads it as
-/// ANSI, the Mac app as UTF-8). Never a password.
+/// Content of the temporary `.rdp` file: address, user name and screen mode only (CRLF; the user name as typed, spaces
+/// included: a `.rdp` value runs to the end of its line). Never a password. Written by [`rdp_file_bytes`].
 pub fn rdp_file(t: &Target) -> String {
     let mut s = format!("full address:s:{}\r\n", t.address());
     if let Some(u) = &t.user {
@@ -175,6 +213,20 @@ pub fn rdp_file(t: &Target) -> String {
         if t.fullscreen { 2 } else { 1 }
     ));
     s
+}
+
+/// The bytes of the `.rdp` file for `os`. ASCII content is written as is everywhere (unchanged). A non-ASCII user
+/// name (`Иван Петров`) is UTF-8 on macOS and Linux, and on Windows UTF-16LE with a byte-order mark, the encoding
+/// mstsc saves `.rdp` files in: plain bytes would be read in the ANSI code page and garble the name.
+pub fn rdp_file_bytes(os: Os, content: &str) -> Vec<u8> {
+    if os != Os::Windows || content.is_ascii() {
+        return content.as_bytes().to_vec();
+    }
+    let mut b = vec![0xFF, 0xFE];
+    for unit in content.encode_utf16() {
+        b.extend_from_slice(&unit.to_le_bytes());
+    }
+    b
 }
 
 /// What [`plan`] may look at: lookups are injected so the plan is pure and testable for every OS.
@@ -440,7 +492,7 @@ fn rdp_file_stem(name: &str) -> String {
 }
 
 /// Creates `path` (never overwrites; 0600 on Unix) with `content`.
-pub fn write_private(path: &Path, content: &str) -> std::io::Result<()> {
+pub fn write_private(path: &Path, content: &[u8]) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         #[cfg(unix)]
         let b = {
@@ -466,7 +518,7 @@ pub fn write_private(path: &Path, content: &str) -> std::io::Result<()> {
         o.mode(0o600);
     }
     let mut f = o.open(path)?;
-    f.write_all(content.as_bytes())?;
+    f.write_all(content)?;
     f.sync_all()
 }
 
@@ -922,7 +974,7 @@ fn run(
                         .into(),
                 );
             }
-            write_private(&path, content)
+            write_private(&path, &rdp_file_bytes(os, content))
                 .map_err(|e| format!("couldn't write the .rdp file: {e}"))?;
             Some(path)
         }
@@ -1150,6 +1202,140 @@ mod tests {
         );
     }
 
+    /// User feedback 2026-12-03: a Windows local account `John Smith` was refused with "invalid user name". RDP/VNC
+    /// names follow Windows rules, not SSH's; SSH's stay as they were.
+    #[test]
+    fn windows_user_names_with_spaces_and_other_scripts_are_accepted() {
+        for ok in [
+            "John Smith",
+            "Иван Петров",
+            "CORP\\John Smith",
+            ".\\John Smith",
+            "john.smith@corp.example",
+            "O'Brien",
+            "José Müller",
+            "ops",
+        ] {
+            assert!(valid_desktop_user(ok), "{ok}");
+            assert!(
+                !crate::connect::valid_user(ok) || ok == "ops",
+                "SSH rules unchanged: {ok}"
+            );
+            let t = rdp("win01.example", Some(ok));
+            assert_eq!(t.user.as_deref(), Some(ok));
+        }
+        let long = "a".repeat(300);
+        for bad in [
+            "",
+            "   ",
+            "a\"b",
+            "a|b",
+            "a/b",
+            "a:b",
+            "a;b",
+            "a=b",
+            "a,b",
+            "a+b",
+            "a*b",
+            "a?b",
+            "a<b",
+            "a>b",
+            "a[b]",
+            "John\nSmith",
+            "John\r\nfull address:s:evil",
+            "John\tSmith",
+            "a\u{7f}b",
+            "a\u{85}b",
+            "a\u{2028}b",
+            "admin\u{202E}nimda",
+            "zero\u{200B}width",
+            "-u",
+            "\\John",
+            "CORP\\",
+            "A\\B\\C",
+            long.as_str(),
+        ] {
+            assert!(!valid_desktop_user(bad), "{bad:?}");
+        }
+        assert!(valid_desktop_user(&"a".repeat(256)));
+        assert!(
+            !valid_desktop_user(&"я".repeat(257)),
+            "counted in characters"
+        );
+
+        let mut e = myxterm_sessions::entry("x", "win01.example", Some("a|b"), None);
+        e.kind = Kind::Rdp;
+        assert_eq!(target(&e).unwrap_err(), "invalid user name `a|b`");
+        e.user = Some("John\nSmith".into());
+        assert!(
+            !target(&e).unwrap_err().contains('\n'),
+            "the error never prints a raw newline"
+        );
+        // Kept trimmed; blank means none.
+        e.user = Some("  John Smith ".into());
+        assert_eq!(target(&e).unwrap().user.as_deref(), Some("John Smith"));
+        e.user = Some("  ".into());
+        assert_eq!(target(&e).unwrap().user, None);
+    }
+
+    /// The space (and the domain) survive every launch path intact: `.rdp` line, FreeRDP argv, Remmina URL.
+    #[test]
+    fn a_user_name_with_a_space_reaches_every_client_intact() {
+        let t = rdp("win01.example", Some("CORP\\John Smith"));
+        assert_eq!(
+            rdp_file(&t),
+            "full address:s:win01.example:3389\r\nusername:s:CORP\\John Smith\r\nscreen mode id:i:1\r\n"
+        );
+        let free = |n: &str| (n == "xfreerdp3").then(|| PathBuf::from("/usr/bin/xfreerdp3"));
+        let l = plan(Os::Linux, &t, &probe(&free, &|_| false), Path::new("x")).expect("plan");
+        assert_eq!(l.args, ["/v:win01.example:3389", "/u:CORP\\John Smith"]);
+        let remmina = |n: &str| (n == "remmina").then(|| PathBuf::from("/usr/bin/remmina"));
+        let l = plan(Os::Linux, &t, &probe(&remmina, &|_| false), Path::new("x")).expect("plan");
+        assert_eq!(
+            l.args,
+            ["-c", "rdp://CORP%5CJohn%20Smith@win01.example:3389"]
+        );
+        let mstsc = |p: &Path| p == Path::new("C:\\Windows\\System32").join("mstsc.exe");
+        let none = |_: &str| None;
+        let l = plan(Os::Windows, &t, &probe(&none, &mstsc), Path::new("x.rdp")).expect("plan");
+        assert!(
+            l.rdp_file
+                .as_deref()
+                .is_some_and(|f| f.contains("username:s:CORP\\John Smith\r\n"))
+        );
+        assert!(
+            !l.args.iter().any(|a| a.contains("John")),
+            "mstsc reads the user from the file"
+        );
+        let upn = rdp("win01.example", Some("john.smith@corp.example"));
+        assert_eq!(
+            upn.url(),
+            "rdp://john.smith%40corp.example@win01.example:3389"
+        );
+    }
+
+    /// ASCII `.rdp` files are written as before; a non-ASCII name is UTF-16LE with a BOM on Windows (mstsc's own
+    /// encoding) and UTF-8 elsewhere, so `Иван Петров` isn't garbled by the ANSI code page.
+    #[test]
+    fn rdp_file_bytes_keep_a_non_ascii_name() {
+        let ascii = rdp_file(&rdp("win01.example", Some("John Smith")));
+        for os in [Os::Mac, Os::Windows, Os::Linux] {
+            assert_eq!(rdp_file_bytes(os, &ascii), ascii.as_bytes());
+        }
+        let cyr = rdp_file(&rdp("win01.example", Some("Иван Петров")));
+        assert_eq!(rdp_file_bytes(Os::Mac, &cyr), cyr.as_bytes());
+        let w = rdp_file_bytes(Os::Windows, &cyr);
+        assert_eq!(&w[..2], &[0xFF, 0xFE]);
+        let units: Vec<u16> = w[2..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| u16::from_le_bytes(*c))
+            .collect();
+        assert_eq!(String::from_utf16(&units).unwrap(), cyr);
+        assert!(cyr.contains("username:s:Иван Петров\r\n"));
+    }
+
     #[test]
     fn macos_rdp_opens_a_file_with_the_microsoft_app_or_falls_back() {
         let t = rdp("win01.example", Some("ops"));
@@ -1334,8 +1520,8 @@ mod tests {
         assert_eq!(launch.parent(), Some(dir.as_path()));
         // Two launches of one session never share a folder or a file.
         assert_ne!(rdp_path(&dir, "win-lab"), p);
-        write_private(&p, "full address:s:h:3389\r\n").expect("write");
-        assert!(write_private(&p, "x").is_err(), "never overwrites");
+        write_private(&p, b"full address:s:h:3389\r\n").expect("write");
+        assert!(write_private(&p, b"x").is_err(), "never overwrites");
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -1350,7 +1536,7 @@ mod tests {
         let other = dir.join("keep.txt");
         std::fs::write(&other, "x").expect("write");
         let old_style = dir.join("myxterm-1-2-3.rdp");
-        write_private(&old_style, "x").expect("write");
+        write_private(&old_style, b"x").expect("write");
         sweep(&dir, std::time::Duration::from_secs(3600));
         assert!(p.exists(), "fresh files stay");
         sweep(&dir, std::time::Duration::ZERO);
