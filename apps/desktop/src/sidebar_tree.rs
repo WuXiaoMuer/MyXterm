@@ -1804,20 +1804,23 @@ impl Workspace {
                 }
             }
             EditTarget::RenameSession(id) => {
-                let Some(mut e) = self.store.as_ref().and_then(|s| s.get(&id)).cloned() else {
+                let Some(old) = self
+                    .store
+                    .as_ref()
+                    .and_then(|s| s.get(&id))
+                    .map(|e| e.name.clone())
+                else {
                     return self.end_edit(from_blur, window, cx);
                 };
-                if name.is_empty() || name == e.name {
+                if name.is_empty() || name == old {
                     return self.end_edit(from_blur, window, cx);
                 }
-                e.name = name.clone();
-                let r = self.store.as_mut().map(|s| s.update(e));
-                match r {
-                    Some(Err(err)) => fail(self, err.to_string(), window, cx),
-                    _ => {
-                        self.info = Some(format!("Renamed to {name}."));
-                        self.end_edit(from_blur, window, cx);
-                    }
+                // One undoable operation (RC1 S12.02): ⌘Z right after F2 restores the old name, and the toast
+                // offers Undo. A plain `update` here left the history pointing past it ("changed since").
+                let done = format!("Renamed {old} to {name}.");
+                match self.tree_apply(Op::RenameSession { id, name }, done, cx) {
+                    Ok(_) => self.end_edit(from_blur, window, cx),
+                    Err(why) => fail(self, why, window, cx),
                 }
             }
         }
@@ -3246,4 +3249,24 @@ fn chip(v: &DraggedNodes, ws: &gpui::WeakEntity<Workspace>, cx: &mut App) -> Ent
     };
     let ws = ws.clone();
     cx.new(|_| NodesChip { label, ws })
+}
+
+#[cfg(test)]
+mod tests {
+    /// RC1 S12.02: F2 on a session goes through the tree's undo history (one `Op::RenameSession`), so ⌘Z right after
+    /// it restores the old name instead of "Can't undo: the saved sessions changed since". Fails while the rename
+    /// wrote with `Store::update`. The store side: myxterm-sessions `renaming_a_session_is_one_undoable_operation`.
+    #[test]
+    fn renaming_a_session_in_the_tree_is_undoable() {
+        let src = include_str!("sidebar_tree.rs");
+        let start = src
+            .find("EditTarget::RenameSession(id) => {\n                let Some(old)")
+            .expect("the session rename arm");
+        let arm = &src[start..start + src[start..].find("\n            }\n").unwrap()];
+        assert!(arm.contains("self.tree_apply(Op::RenameSession { id, name }, done, cx)"));
+        assert!(
+            !arm.contains(".update("),
+            "a rename outside the undo history"
+        );
+    }
 }

@@ -847,6 +847,8 @@ pub enum Op {
     DeleteFolder(Vec<String>),
     /// Delete sessions by id (the tree's Delete key; undoable like every operation here).
     DeleteSessions(Vec<String>),
+    /// Rename one session (the tree's F2), undoable like the rest (RC1 S12.02). The name is trimmed; empty is refused.
+    RenameSession { id: String, name: String },
     /// Several operations as one: one write and one undo (a multi-selection move). If any part is refused,
     /// nothing changes.
     Batch(Vec<Op>),
@@ -1341,6 +1343,20 @@ impl Store {
                 self.entries.retain(|e| !ids.contains(&e.id));
                 self.entries.len() != before
             }
+            Op::RenameSession { id, name } => {
+                let name = name.trim();
+                if name.is_empty() {
+                    return invalid("A session needs a name.");
+                }
+                let Some(e) = self.entries.iter_mut().find(|e| e.id == id) else {
+                    return invalid("That session no longer exists.");
+                };
+                if e.name == name {
+                    return Ok(false);
+                }
+                e.name = name.to_string();
+                true
+            }
             Op::Batch(ops) => {
                 let mut changed = false;
                 for op in ops {
@@ -1811,6 +1827,42 @@ mod tests {
             .expect("changed");
         assert_eq!(s.entries().len(), 2);
         s.undo(undo).expect("undo");
+        assert_eq!(s.entries(), &original[..]);
+    }
+
+    /// RC1 S12.02: renaming is an operation too, so ⌘Z right after F2 restores the old name (fails while F2 wrote
+    /// through `update`, outside the undo history).
+    #[test]
+    fn renaming_a_session_is_one_undoable_operation() {
+        let mut s = store_with("rename-undo", &[("a", &["A"], None), ("b", &[], None)]);
+        let original: Vec<Entry> = s.entries().to_vec();
+        let undo = s
+            .apply(Op::RenameSession {
+                id: original[0].id.clone(),
+                name: "  renamed  ".into(),
+            })
+            .expect("rename")
+            .expect("changed");
+        assert_eq!(s.get(&original[0].id).expect("a").name, "renamed");
+        assert_eq!(
+            s.apply(Op::RenameSession {
+                id: original[0].id.clone(),
+                name: "renamed".into(),
+            })
+            .expect("same name")
+            .map(|_| ()),
+            None,
+            "the same name writes nothing"
+        );
+        s.undo(undo).expect("undo the rename");
+        assert_eq!(s.entries(), &original[..]);
+        for (id, name) in [(original[0].id.as_str(), " "), ("gone", "x")] {
+            let r = s.apply(Op::RenameSession {
+                id: id.into(),
+                name: name.into(),
+            });
+            assert!(matches!(r, Err(Error::Invalid(_))), "{r:?}");
+        }
         assert_eq!(s.entries(), &original[..]);
     }
 
