@@ -5,9 +5,60 @@
   <id>tag:myxterm.org,2026:news-pt-BR</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/pt-br/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/pt-br/news"/>
-  <updated>2026-12-01T00:00:00Z</updated>
+  <updated>2026-12-02T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>Os primeiros usuários estão testando o MyXterm. Veja o que eles pediram</title>
+    <id>tag:myxterm.org,2026-12-02:pt-br/news/first-user-feedback-and-plans</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/pt-br/news/first-user-feedback-and-plans"/>
+    <published>2026-12-02T00:00:00Z</published>
+    <updated>2026-12-02T00:00:00Z</updated>
+    <summary>Corrigido: RDP integrado por padrão, copiar ao selecionar e o ícone do Mac. Em andamento: troca de senha e rótulos próprios. E o plano após os testes do RC.</summary>
+    <content type="html">&lt;p&gt;Pessoas de fora do projeto já usam os builds de prévia e escrevem para nós no &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;. Seis threads chegaram em 1 e 2 de dezembro de 2026. Obrigado. Este é o estado em 3 de dezembro.&lt;/p&gt;
+&lt;h2 id=&quot;o-que-os-testadores-pediram&quot;&gt;O que os testadores pediram&lt;/h2&gt;
+&lt;div class=&quot;table-wrap&quot;&gt;&lt;table&gt;
+&lt;thead&gt;&lt;tr&gt;&lt;th scope=&quot;col&quot;&gt;Pedido&lt;/th&gt;&lt;th scope=&quot;col&quot;&gt;Status&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;Abrir sessões RDP no Mac sem o app da Microsoft (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/89&quot;&gt;#89&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;&lt;strong&gt;Corrigido&lt;/strong&gt; no &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/93&quot;&gt;#93&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Copiar ao selecionar, como no PuTTY (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/90&quot;&gt;#90&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;&lt;strong&gt;Corrigido&lt;/strong&gt; no &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/95&quot;&gt;#95&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Ícone em branco no Dock no macOS mais recente (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/88&quot;&gt;#88&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;&lt;strong&gt;Corrigido&lt;/strong&gt; no &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/96&quot;&gt;#96&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Trocar ou esquecer uma senha salva (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/87&quot;&gt;#87&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;Em andamento&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Rótulos de ambiente próprios ao lado de PROD (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/86&quot;&gt;#86&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;Em andamento&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Um plugin de Git (&lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/66&quot;&gt;#66&lt;/a&gt;)&lt;/td&gt;&lt;td&gt;Vem com o sistema de plugins, mais tarde&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;&lt;/div&gt;
+&lt;p&gt;Só escrevemos «corrigido» quando o pull request foi mesclado.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;RDP.&lt;/strong&gt; Um testador ouviu que precisava instalar o Windows App, embora o MyXterm tenha a própria aba RDP. Agora as sessões RDP abrem nessa aba por padrão. &lt;strong&gt;Settings → Remote desktop → RDP client&lt;/strong&gt; alterna entre Built-in e System app, e cada sessão tem a própria opção &lt;strong&gt;Open in&lt;/strong&gt;. Restam dois limites: uma sessão por túnel SSH ainda precisa do app do sistema, e o VNC continua abrindo no visualizador do sistema.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Copiar ao selecionar&lt;/strong&gt; é uma configuração desativada por padrão, com colagem opcional em um botão do mouse; colar em PROD continua pedindo confirmação. O &lt;strong&gt;ícone do Mac&lt;/strong&gt; agora usa o formato que as versões mais novas do macOS esperam; não vimos o ícone em branco no nosso macOS 26, então quem relatou vai confirmar a correção. As três correções entram no próximo build de prévia.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Em andamento.&lt;/strong&gt; &lt;strong&gt;Change password&lt;/strong&gt; e &lt;strong&gt;Forget password&lt;/strong&gt; chegam ao editor de sessões e à janela Credentials. Rótulos próprios (DEV, QA, um cliente) ganham uma cor e uma marcação opcional «tipo produção». Enquanto não houver plugins, &lt;code&gt;git&lt;/code&gt;, &lt;code&gt;lazygit&lt;/code&gt; e &lt;code&gt;tig&lt;/code&gt; funcionam em qualquer aba.&lt;/p&gt;
+&lt;h2 id=&quot;o-que-o-teste-do-release-candidate-encontrou&quot;&gt;O que o teste do release candidate encontrou&lt;/h2&gt;
+&lt;p&gt;Testes manuais independentes do primeiro build de release candidate no macOS, Windows e Linux acharam problemas reais, e o RC1 não sai com eles:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;No macOS, salvar uma credencial podia travar o app. &lt;strong&gt;Corrigido&lt;/strong&gt; no &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/99&quot;&gt;#99&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Remember password&lt;/strong&gt; nem sempre funcionava. Em andamento.&lt;/li&gt;
+&lt;li&gt;Um caminho de colagem em uma sessão PROD pulava a proteção de colagem. Em andamento.&lt;/li&gt;
+&lt;li&gt;Os pacotes portáteis para Linux fechavam com erro ao iniciar. &lt;strong&gt;Corrigido&lt;/strong&gt; no &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/107&quot;&gt;#107&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;Uma aba RDP nem sempre se redesenhava depois de um redimensionamento. Em andamento.&lt;/li&gt;
+&lt;li&gt;Os diálogos de PROD não podiam ser usados totalmente pelo teclado. &lt;strong&gt;Corrigido&lt;/strong&gt; no &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/104&quot;&gt;#104&lt;/a&gt;.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;downloads-assinados-para-mac-em-andamento&quot;&gt;Downloads assinados para Mac: em andamento&lt;/h2&gt;
+&lt;p&gt;O MyXterm já tem conta Apple Developer e um certificado Developer ID. A assinatura e a notarização na CI foram mescladas (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/98&quot;&gt;#98&lt;/a&gt;), mas nenhum build assinado foi verificado ainda. A partir do próximo build, os downloads para Mac serão assinados com Developer ID e notarizados pela Apple, então vão abrir sem o aviso de «danificado» ou de «desenvolvedor não identificado». Não vamos usar a Mac App Store: o sandbox dela bloqueia shells, ssh-agent, portas seriais e &lt;code&gt;~/.ssh&lt;/code&gt;. No lugar dela, planejamos o Homebrew.&lt;/p&gt;
+&lt;h2 id=&quot;o-que-vem-a-seguir-e-quando&quot;&gt;O que vem a seguir e quando&lt;/h2&gt;
+&lt;p&gt;Tudo isto está &lt;strong&gt;planejado&lt;/strong&gt;. As datas são aproximadas e podem mudar.&lt;/p&gt;
+&lt;div class=&quot;table-wrap&quot;&gt;&lt;table&gt;
+&lt;thead&gt;&lt;tr&gt;&lt;th scope=&quot;col&quot;&gt;Quando (aprox.)&lt;/th&gt;&lt;th scope=&quot;col&quot;&gt;O quê&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;Dezembro de 2026&lt;/td&gt;&lt;td&gt;&lt;strong&gt;RC1&lt;/strong&gt;, depois das correções restantes acima.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Dezembro de 2026 ou janeiro de 2027&lt;/td&gt;&lt;td&gt;&lt;strong&gt;RC2&lt;/strong&gt;, para testar dentro do app os avisos de atualização assinados. As chaves de assinatura do dono já estão embutidas (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/94&quot;&gt;#94&lt;/a&gt;), então o RC1 poderá saber que o RC2 existe.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;1º trimestre de 2027&lt;/td&gt;&lt;td&gt;A Microsoft Store; Homebrew para macOS.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;2027&lt;/td&gt;&lt;td&gt;O sistema de plugins (e o Git junto), uma tela para o cofre, VNC integrado.&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;&lt;/div&gt;
+&lt;p&gt;O &lt;a href=&quot;https://myxterm.org/pt-br/roadmap&quot;&gt;roadmap&lt;/a&gt; traz o mesmo plano.&lt;/p&gt;
+&lt;h2 id=&quot;conte-o-que-está-faltando&quot;&gt;Conte o que está faltando&lt;/h2&gt;
+&lt;p&gt;Testou um build de prévia? Conte o que quebrou ou o que está faltando no &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;. Nas capturas de tela, apague nomes de host e endereços.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>Um menu de aba, links no terminal, ZMODEM e log por sessão</title>
     <id>tag:myxterm.org,2026-12-01:pt-br/news/tab-menu-terminal-links-and-zmodem</id>

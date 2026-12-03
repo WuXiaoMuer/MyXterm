@@ -77,6 +77,12 @@ DAY_NOTES = {
                   "terminal; remembered SSH passwords with the system ssh; X11 with a running XQuartz without logging "
                   "out; a Windows fix for connections made while known_hosts was being saved; and an Articles section "
                   "and four more comparison pages on the website.",
+    "2026-12-02": "RDP in a tab with TLS without NLA, a graphics pipeline and copy and paste of text and files; named "
+                  "workspaces whose tabs connect only when you ask; settings and session files that survive a crash in "
+                  "the middle of a save; crash reports that stay on your computer; fixes for the scrollback view and "
+                  "for find after a resize; fuzz tests for the terminal and ZMODEM parsers, now on every CI run; SSH flow "
+                  "control, so fast output can't flood a tab; the keys that sign update notices; a threat model for "
+                  "the whole application; Linux packages that build again; and two new articles on the website.",
 }
 
 SECTIONS = [
