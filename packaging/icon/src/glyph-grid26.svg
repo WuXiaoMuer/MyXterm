@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- MyXterm app icon, the 32 px Mac drawing (26 px body): chevron, blue cursor bar, blue node dot (the trail drops out).
+       Drawn on a 26 x 26 pixel grid (one pixel = 39.385 units). Raster sizes only, never in the layered .icon. -->
+  <path fill="#F2F4FA" d="M280.87 250.83 L497.48 467.44 A63.02 63.02 0 0 1 497.48 556.56 L280.87 773.17 A63.02 63.02 0 0 1 191.75 684.06 L363.81 512 L191.75 339.94 A63.02 63.02 0 0 1 280.87 250.83 Z"/>
+  <rect fill="#8FA6FF" x="551.38" y="630.15" width="236.31" height="118.15" rx="39.38"/>
+  <rect fill="#8FA6FF" x="748.31" y="236.31" width="118.15" height="118.15" rx="39.38"/>
+</svg>

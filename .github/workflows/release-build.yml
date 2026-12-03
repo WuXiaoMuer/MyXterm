@@ -107,7 +107,7 @@ jobs:
           fi
 
   # THIRD_PARTY_LICENSES.md for this commit: every crate linked into myxterm and myxterm-rdp-engine with its licence
-  # text (cargo-about over both Cargo.lock files), the font, the two libraries bundled on Linux. Generated once, so
+  # text (cargo-about over both Cargo.lock files), the font, the libraries bundled on Linux. Generated once, so
   # every package of a run carries the same file. A failure here stops the run before anything is built.
   notices:
     name: third-party notices
@@ -297,10 +297,17 @@ jobs:
               export PATH=/root/.cargo/bin:$PATH
               cargo build --release -p myxterm-desktop --locked
               cargo build --release --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --locked
-              # The portable archive and the AppImage carry the two X11 keyboard libraries a stock Ubuntu desktop
-              # lacks (libxkbcommon-x11-0, libxcb-xkb1); the .deb and .rpm declare them instead. Licences go along.
+              # The portable archive and the AppImage carry the X11 keyboard libraries a stock Ubuntu desktop lacks
+              # (libxkbcommon-x11-0, libxcb-xkb1) AND the libxkbcommon they were built with: libxkbcommon-x11 is
+              # compiled from the private sources of libxkbcommon and fills its internal structures directly, so it only
+              # works with the exact libxkbcommon release it came from (distributions pin libxkbcommon-x11-0 to
+              # "= the same version"). With the 1.0.3 x11 part of AlmaLinux 9 beside a newer system libxkbcommon the
+              # program crashed in libxkbcommon-x11 before its first window (BUG-018, Ubuntu 26.04). One set from one build,
+              # always together. The .deb and .rpm declare the system packages instead. Licences go along.
               rm -rf target/bundle-libs && mkdir -p target/bundle-libs/licenses
-              cp -L /usr/lib64/libxkbcommon-x11.so.0 /usr/lib64/libxcb-xkb.so.1 target/bundle-libs/
+              rpm -q libxkbcommon libxkbcommon-x11
+              test "$(rpm -q --qf "%{VERSION}-%{RELEASE}" libxkbcommon)" = "$(rpm -q --qf "%{VERSION}-%{RELEASE}" libxkbcommon-x11)"
+              cp -L /usr/lib64/libxkbcommon.so.0 /usr/lib64/libxkbcommon-x11.so.0 /usr/lib64/libxcb-xkb.so.1 target/bundle-libs/
               lic() { f=$(find /usr/share/licenses /usr/share/doc -ipath "*/$1*/*" -type f \( -iname "*copying*" -o -iname "*licen*" \) | sort | head -n1); [ -n "$f" ] || { echo "::error::no licence file for $1"; exit 1; }; echo "$f"; }
               cp -L "$(lic libxkbcommon)" target/bundle-libs/licenses/libxkbcommon-LICENSE
               # libxcb ships no licence file in the AlmaLinux 9 image (the package is preinstalled without docs), so its
@@ -424,13 +431,13 @@ jobs:
               target/release/myxterm --version
               cp target/release/myxterm LICENSE NOTICE THIRD_PARTY_LICENSES.md packaging/portable/MyXterm.portable "$PKG_DIR/"
               if [ -f target/release/myxterm-rdp-engine ]; then cp target/release/myxterm-rdp-engine "$PKG_DIR/"; fi
-              # lib/: libxkbcommon-x11 and libxcb-xkb (absent on a stock Ubuntu desktop). The program looks there
-              # first (RUNPATH $ORIGIN/lib) and the bundled libxkbcommon-x11 finds libxcb-xkb beside it.
+              # lib/: libxkbcommon, libxkbcommon-x11 and libxcb-xkb from one build (BUG-018). The program looks there
+              # first (RUNPATH $ORIGIN/lib) and the bundled libxkbcommon-x11 finds the other two beside it.
               cp -r target/bundle-libs "$PKG_DIR/lib"
               patchelf --set-rpath '$ORIGIN/lib' "$PKG_DIR/myxterm"
               patchelf --set-rpath '$ORIGIN' "$PKG_DIR/lib/libxkbcommon-x11.so.0"
               "$PKG_DIR/myxterm" --version
-              echo "$note Needs libxkbcommon, libxcb, fontconfig, freetype, Wayland or X11 and a Vulkan driver (all on a normal desktop); lib/ carries libxkbcommon-x11 and libxcb-xkb." > "$PKG_DIR/$note_file"
+              echo "$note Needs libxkbcommon, libxcb, fontconfig, freetype, Wayland or X11 and a Vulkan driver (all on a normal desktop); lib/ carries libxkbcommon, libxkbcommon-x11 and libxcb-xkb (one matching set)." > "$PKG_DIR/$note_file"
               tar -czf "$PKG_DIR.tar.gz" "$PKG_DIR"
               echo "PKG=$PKG_DIR.tar.gz" >> "$GITHUB_ENV" ;;
           esac
@@ -474,7 +481,7 @@ jobs:
         env:
           RUSTFLAGS: ""   # third-party tools: their warnings are not ours to deny
         run: |
-          sudo apt-get install -y -qq --no-install-recommends desktop-file-utils appstream tango-icon-theme
+          sudo apt-get install -y -qq --no-install-recommends desktop-file-utils appstream
           cargo install --locked --version "$CARGO_DEB_VERSION" cargo-deb
           cargo install --locked --version "$CARGO_GENERATE_RPM_VERSION" cargo-generate-rpm
           cargo deb --version
@@ -494,6 +501,9 @@ jobs:
           echo "--- dpkg-deb -I"; dpkg-deb -I "$deb"
           echo "--- dpkg-deb -c"; dpkg-deb -c "$deb"
           if dpkg-deb -c "$deb" | grep -q 'MyXterm.portable'; then echo "::error::the .deb must not carry the portable marker"; exit 1; fi
+          # grep -c reads the whole listing: grep -q would close the pipe early, tar would fail with SIGPIPE and,
+          # under pipefail, the check would report a missing icon that is there.
+          if ! dpkg-deb -c "$deb" | grep -c 'hicolor/256x256/apps/org.myxterm.MyXterm.png' > /dev/null; then echo "::error::the .deb has no app icon"; exit 1; fi
           if ! dpkg-deb -c "$deb" | grep -q '\./usr/bin/myxterm-rdp-engine$'; then echo "::error::the .deb must carry the RDP helper"; exit 1; fi
           echo "PKG_DEB=$deb" >> "$GITHUB_ENV"
       - name: .rpm (unsigned)
@@ -504,6 +514,7 @@ jobs:
           echo "--- rpm -qip"; rpm -qip "$rpm"
           echo "--- rpm -qlp"; rpm -qlp "$rpm"
           if rpm -qlp "$rpm" | grep -q 'MyXterm.portable'; then echo "::error::the .rpm must not carry the portable marker"; exit 1; fi
+          if ! rpm -qlp "$rpm" | grep -c 'hicolor/256x256/apps/org.myxterm.MyXterm.png' > /dev/null; then echo "::error::the .rpm has no app icon"; exit 1; fi
           if ! rpm -qlp "$rpm" | grep -qx '/usr/bin/myxterm-rdp-engine'; then echo "::error::the .rpm must carry the RDP helper"; exit 1; fi
           echo "--- rpm -qp --requires"; rpm -qp --requires "$rpm"
           echo "PKG_RPM=$rpm" >> "$GITHUB_ENV"
@@ -520,17 +531,10 @@ jobs:
           echo "${APPIMAGE_RUNTIME_SHA256}  $tools/runtime-x86_64" | sha256sum -c -
           chmod +x "$tools/appimagetool"
 
-          # No MyXterm logo yet (owner decision pending, docs/design/logo/): the AppImage format requires an icon file,
-          # so it carries Tango's generic "utilities-terminal" icon (Tango icons are public domain), the same theme icon
-          # the desktop file names.
-          icon=$(find /usr/share/icons/Tango -path '*scalable*' -name 'utilities-terminal.svg' | head -n1)
-          test -n "$icon"
-          echo "icon: $icon"; grep -i -m3 "public domain" /usr/share/doc/tango-icon-theme/copyright
-
           appdir="$RUNNER_TEMP/MyXterm.AppDir"
           install -Dm755 target/release/myxterm "$appdir/usr/bin/myxterm"
           install -Dm755 target/release/myxterm-rdp-engine "$appdir/usr/bin/myxterm-rdp-engine"
-          # Same two libraries as the portable archive, found through RUNPATH.
+          # Same three libraries as the portable archive (one matching set, BUG-018), found through RUNPATH.
           mkdir -p "$appdir/usr/lib"
           cp -r target/bundle-libs/. "$appdir/usr/lib/"
           patchelf --set-rpath '$ORIGIN/../lib' "$appdir/usr/bin/myxterm"
@@ -539,8 +543,13 @@ jobs:
           install -Dm644 packaging/linux/org.myxterm.MyXterm.metainfo.xml "$appdir/usr/share/metainfo/org.myxterm.MyXterm.metainfo.xml"
           install -Dm644 -t "$appdir/usr/share/doc/myxterm" LICENSE NOTICE THIRD_PARTY_LICENSES.md
           cp packaging/linux/org.myxterm.MyXterm.desktop "$appdir/"
-          install -Dm644 "$icon" "$appdir/utilities-terminal.svg"
-          cp "$appdir/utilities-terminal.svg" "$appdir/.DirIcon"
+          # The app icon (docs/design/APP_ICON.md): hicolor sizes for the desktop, and at the AppDir root under the
+          # name the desktop file's Icon= gives, plus .DirIcon, which the AppImage format requires.
+          for n in 16 32 64 256 512; do
+            install -Dm644 "packaging/icon/png/tile-$n.png" "$appdir/usr/share/icons/hicolor/${n}x${n}/apps/org.myxterm.MyXterm.png"
+          done
+          install -Dm644 packaging/icon/png/tile-256.png "$appdir/org.myxterm.MyXterm.png"
+          cp "$appdir/org.myxterm.MyXterm.png" "$appdir/.DirIcon"
           ln -s usr/bin/myxterm "$appdir/AppRun"
           find "$appdir" | sort
           if find "$appdir" -iname 'MyXterm.portable' | grep -q .; then echo "::error::the AppImage must not carry the portable marker"; exit 1; fi
@@ -923,9 +932,60 @@ jobs:
           retention-days: ${{ env.MSIX_RETENTION }}
           if-no-files-found: error
 
+  # BUG-018 / REG-084: every Linux package starts as a desktop user would start it and shows its window, on a virtual
+  # X display (Xvfb, Mesa's software Vulkan), in clean Ubuntu 24.04, Ubuntu 26.04 and Debian 12 containers. The
+  # portable archive and the AppImage run WITHOUT the system's libxkbcommon-x11 (a stock desktop has none), so their
+  # own keyboard libraries are what loads. `--self-check` runs first; `--version` alone proved nothing (RC1 passed it
+  # and still crashed before its window). On a crash the script prints a gdb backtrace. SHA256SUMS, and with it every
+  # publish step and release-gate, waits for this job; it runs whenever the builds run (pull requests included).
+  linux-smoke:
+    name: linux-smoke ${{ matrix.kind }} ${{ matrix.os }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [tar, appimage, deb]
+        os: [ubuntu-24.04, ubuntu-26.04, debian-12]
+        include:
+          - os: ubuntu-24.04
+            image: ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
+          - os: ubuntu-26.04
+            image: ubuntu:26.04@sha256:2431ef40ba297198424288808116592542a461063c4abe97e2bbe048582b8d49
+          - os: debian-12
+            image: debian:12@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
+          - kind: tar
+            pattern: myxterm-linux-x86_64-*.tar.gz
+          - kind: appimage
+            pattern: MyXterm-*-x86_64.AppImage
+          - kind: deb
+            pattern: myxterm_*_amd64.deb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ matrix.pattern }}
+          path: pkg
+          merge-multiple: true
+          skip-decompress: true
+      - name: Start the package and wait for its window
+        env:
+          IMAGE: ${{ matrix.image }}
+          KIND: ${{ matrix.kind }}
+        run: |
+          ls -l pkg
+          test "$(find pkg -maxdepth 1 -type f | wc -l)" -eq 1
+          file=$(find pkg -maxdepth 1 -type f)
+          docker run --rm -v "$PWD:/w:ro" -e SMOKE_GDB=1 "$IMAGE" bash /w/scripts/release/linux-smoke.sh "$KIND" "/w/$file"
+
   checksums:
     name: SHA256SUMS
-    needs: build
+    needs: [build, linux-smoke]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -975,11 +1035,11 @@ jobs:
     permissions:
       contents: read
 
-  # The one required check of this workflow: passes when the notices, the three builds, the MSIX check and
-  # SHA256SUMS passed, or when the pull request needed none of them; fails if any failed or was cancelled.
+  # The one required check of this workflow: passes when the notices, the three builds, the MSIX check, the Linux
+  # package smoke test and SHA256SUMS passed, or when the pull request needed none of them; fails if any failed or was cancelled.
   release-gate:
     name: release-gate
-    needs: [changes, notices, build, msix, checksums]
+    needs: [changes, notices, build, msix, linux-smoke, checksums]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -987,15 +1047,15 @@ jobs:
       - name: Result
         run: |
           echo "build needed: ${{ needs.changes.outputs.build }}"
-          echo "changes=${{ needs.changes.result }} notices=${{ needs.notices.result }} build=${{ needs.build.result }} msix=${{ needs.msix.result }} checksums=${{ needs.checksums.result }}"
+          echo "changes=${{ needs.changes.result }} notices=${{ needs.notices.result }} build=${{ needs.build.result }} msix=${{ needs.msix.result }} linux-smoke=${{ needs.linux-smoke.result }} checksums=${{ needs.checksums.result }}"
           [[ "${{ needs.changes.result }}" == success ]] || exit 1
           if [[ "${{ needs.changes.outputs.build }}" == true ]]; then
             # Needed: every job must have succeeded (a skip here means something upstream failed).
-            for r in "${{ needs.notices.result }}" "${{ needs.build.result }}" "${{ needs.msix.result }}" "${{ needs.checksums.result }}"; do
+            for r in "${{ needs.notices.result }}" "${{ needs.build.result }}" "${{ needs.msix.result }}" "${{ needs.linux-smoke.result }}" "${{ needs.checksums.result }}"; do
               [[ "$r" == success ]] || exit 1
             done
           else
-            for r in "${{ needs.notices.result }}" "${{ needs.build.result }}" "${{ needs.msix.result }}" "${{ needs.checksums.result }}"; do
+            for r in "${{ needs.notices.result }}" "${{ needs.build.result }}" "${{ needs.msix.result }}" "${{ needs.linux-smoke.result }}" "${{ needs.checksums.result }}"; do
               [[ "$r" == skipped ]] || exit 1
             done
           fi

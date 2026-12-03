@@ -2337,3 +2337,21 @@ verification = "confirmed"
 severity = "high"
 status = "fixed"
 regression = "REG-080"
+# ---------- RC1 test report (build 23922a6): Linux portable packages ----------
+
+[[regression]]
+id = "REG-084"
+title = "The Linux portable archive, AppImage and .deb start and show their window on Ubuntu 24.04, Ubuntu 26.04 and Debian 12"
+expected = "Started as a desktop user on an X display in a clean container (no libxkbcommon-x11-0 installed for the archive and the AppImage), each Linux package passes --self-check, shows its MyXterm window and is still running 5 s later. The archive and the AppImage carry libxkbcommon, libxkbcommon-x11 and libxcb-xkb from one build, never libxkbcommon-x11 without its own libxkbcommon."
+status = "passing"
+test = "release-build.yml job linux-smoke (scripts/release/linux-smoke.sh; tar, appimage and deb on ubuntu:24.04, ubuntu:26.04 and debian:12); release-build.yml check that the bundled libxkbcommon and libxkbcommon-x11 come from the same release"
+
+[[bug]]
+id = "BUG-018"
+title = "The Linux portable archive and AppImage crashed (SIGSEGV in libxkbcommon-x11) before their first window on Ubuntu 26.04; the .deb worked"
+source = "RC1 test report S17.02 (Ubuntu 26.04, build 23922a6)"
+report_date = "2026-12-02"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-084"

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- MyXterm app icon, prompt layer: the ">" chevron, outlined into one filled shape (no strokes).
+       Centre line (232,330)-(414,512)-(232,694), 92 wide, round caps and join. -->
+  <path fill="#F2F4FA" d="M264.53 297.47 L446.53 479.47 A46 46 0 0 1 446.53 544.53 L264.53 726.53 A46 46 0 0 1 199.47 661.47 L348.95 512 L199.47 362.53 A46 46 0 0 1 264.53 297.47 Z"/>
+</svg>
