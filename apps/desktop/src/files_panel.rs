@@ -3758,7 +3758,7 @@ mod tests {
             upload: false,
             ..card
         };
-        // S8.05 (BUG-042): a download names the host it comes from.
+        // S8.05 (BUG-043): a download names the host it comes from.
         let l = conflict_lines(&down, "root@web01:22", now);
         assert_eq!(
             l.headline,
@@ -3794,7 +3794,7 @@ mod tests {
         assert!(!conflict_target_line(&card, 200).contains('\u{202E}'));
     }
 
-    /// S8.05 (BUG-042): the destination keeps the file name whole and shortens only the folder part.
+    /// S8.05 (BUG-043): the destination keeps the file name whole and shortens only the folder part.
     #[test]
     fn the_conflict_destination_keeps_the_file_name_whole() {
         let card = ConflictCard {
@@ -3832,7 +3832,7 @@ mod tests {
         assert_eq!(card_path_cols(0.0), 16);
     }
 
-    /// S8.05 (BUG-042): Esc is the safe choice for every card, also while the keyboard is on the list.
+    /// S8.05 (BUG-043): Esc is the safe choice for every card, also while the keyboard is on the list.
     #[test]
     fn escape_in_the_list_answers_the_card_with_its_safe_button() {
         assert_eq!(list_escape(None), None, "no card: Esc clears the selection");

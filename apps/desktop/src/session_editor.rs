@@ -12,6 +12,10 @@ use gpui::{
     App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     KeyDownEvent, SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
 use myxterm_sessions::{
     Engine, Entry, Flow, Kind, LogFormat, LogIfExists, LogMode, LogOptions, LogStamps, Parity,
     Proxy, ProxyKind, SerialOptions,
@@ -34,7 +38,7 @@ struct PasswordChange {
     again: Entity<TextInput>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Page {
     Advanced,
     Network,
@@ -53,8 +57,387 @@ fn logs(k: Kind) -> bool {
     )
 }
 
+/// The editor's text fields, as Tab stops.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Field {
+    Host,
+    User,
+    Port,
+    TelnetPort,
+    RdpPort,
+    VncPort,
+    Workdir,
+    SerialPort,
+    Baud,
+    ViaQuery,
+    PwSecret,
+    PwAgain,
+    Name,
+    Key,
+    RemoteCmd,
+    Keepalive,
+    Jump,
+    Timeout,
+    ProxyCmd,
+    ProxyHost,
+    ProxyPort,
+    ProxyUser,
+    BreakMs,
+    LogFolder,
+    LogTemplate,
+    Folder,
+    Notes,
+}
+
+/// Segmented controls and chip groups: each is ONE Tab stop; the arrow keys pick inside it (S14.01).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Group {
+    Kind,
+    Shell,
+    SerialPorts,
+    Baud,
+    DataBits,
+    Parity,
+    StopBits,
+    Flow,
+    Via,
+    OpenIn,
+    SignIn,
+    Env,
+    Pages,
+    Presets,
+    ProxyMode,
+    ProxyCred,
+    LogMode,
+    LogExists,
+    LogFormat,
+    LogStamps,
+    Folders,
+}
+
+impl Group {
+    fn id(self) -> &'static str {
+        match self {
+            Group::Kind => "g-kind",
+            Group::Shell => "g-shell",
+            Group::SerialPorts => "g-ports",
+            Group::Baud => "g-baud",
+            Group::DataBits => "g-db",
+            Group::Parity => "g-par",
+            Group::StopBits => "g-sb",
+            Group::Flow => "g-flow",
+            Group::Via => "g-via",
+            Group::OpenIn => "g-open-in",
+            Group::SignIn => "g-sign-in",
+            Group::Env => "g-env",
+            Group::Pages => "g-pages",
+            Group::Presets => "g-presets",
+            Group::ProxyMode => "g-proxy-mode",
+            Group::ProxyCred => "g-proxy-cred",
+            Group::LogMode => "g-log-mode",
+            Group::LogExists => "g-log-exists",
+            Group::LogFormat => "g-log-format",
+            Group::LogStamps => "g-log-stamps",
+            Group::Folders => "g-folders",
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Check {
+    Fullscreen,
+    Tofu,
+    RequireNla,
+    LegacyGraphics,
+    Compress,
+    X11,
+    Agent,
+    X11Trusted,
+    Engine,
+    Favorite,
+}
+
+impl Check {
+    fn id(self) -> &'static str {
+        match self {
+            Check::Fullscreen => "o-fullscreen",
+            Check::Tofu => "o-tofu",
+            Check::RequireNla => "o-require-nla",
+            Check::LegacyGraphics => "o-legacy-graphics",
+            Check::Compress => "o-compress",
+            Check::X11 => "o-x11",
+            Check::Agent => "o-agent",
+            Check::X11Trusted => "o-x11-trusted",
+            Check::Engine => "o-engine",
+            Check::Favorite => "o-fav",
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Button {
+    Close,
+    PortsRefresh,
+    PwChange,
+    PwForget,
+    PwSave,
+    PwCancel,
+    EngineHint,
+    PickKey,
+    PickLogFolder,
+    LogPutty,
+    CopyCmd,
+    Cancel,
+    Save,
+    Connect,
+}
+
+/// One Tab stop of the editor (RC2 S14.01: Tab skipped Username and Port and walked the Environment chips one by
+/// one, because text fields weren't Tab stops and every chip was). The order is explicit: [`tab_order`].
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Stop {
+    Field(Field),
+    Group(Group),
+    Check(Check),
+    Button(Button),
+}
+
+impl From<Field> for Stop {
+    fn from(f: Field) -> Stop {
+        Stop::Field(f)
+    }
+}
+impl From<Group> for Stop {
+    fn from(g: Group) -> Stop {
+        Stop::Group(g)
+    }
+}
+impl From<Check> for Stop {
+    fn from(c: Check) -> Stop {
+        Stop::Check(c)
+    }
+}
+impl From<Button> for Stop {
+    fn from(b: Button) -> Stop {
+        Stop::Button(b)
+    }
+}
+
+/// What the visible form holds beyond its type and page: everything [`tab_order`] needs, nothing else.
+#[derive(Clone, Copy, Debug)]
+struct Shape {
+    kind: Kind,
+    page: Page,
+    /// Serial: the last scan found ports (one chip each).
+    ports_listed: bool,
+    /// RDP/VNC: no tunnel host chosen, so the search field shows.
+    via_search: bool,
+    /// The chosen credential is in the index: Change / Forget password show.
+    pw_listed: bool,
+    /// The Change password fields are open.
+    pw_fields: bool,
+    /// Windows: the "stored passwords need the built-in engine" link shows.
+    engine_hint: bool,
+    x11: bool,
+    builtin: bool,
+    proxy: ProxyMode,
+    folders: bool,
+    putty: bool,
+    raw_log: bool,
+    /// The footer shows the command preview with its Copy button.
+    copy_cmd: bool,
+}
+
+/// The editor's Tab order: every control of the visible form in visual order (header, type row, basic settings,
+/// sign-in, name and environment, page tabs, the page, footer). Tab wraps from the last to the first.
+fn tab_order(s: &Shape) -> Vec<Stop> {
+    use Button as B;
+    use Check as C;
+    use Field as F;
+    use Group as G;
+    let mut o: Vec<Stop> = vec![B::Close.into(), G::Kind.into()];
+    match s.kind {
+        Kind::Ssh | Kind::Mosh => o.extend([Stop::from(F::Host), F::User.into(), F::Port.into()]),
+        Kind::Telnet => o.extend([Stop::from(F::Host), F::TelnetPort.into()]),
+        Kind::Rdp | Kind::Vnc => {
+            let rdp = s.kind == Kind::Rdp;
+            o.push(F::Host.into());
+            if rdp {
+                o.push(F::User.into());
+            }
+            o.push(if rdp { F::RdpPort } else { F::VncPort }.into());
+            if s.via_search {
+                o.push(F::ViaQuery.into());
+            }
+            o.push(G::Via.into());
+            if rdp {
+                o.extend([
+                    Stop::from(C::Fullscreen),
+                    C::Tofu.into(),
+                    G::OpenIn.into(),
+                    C::RequireNla.into(),
+                    C::LegacyGraphics.into(),
+                ]);
+            }
+        }
+        Kind::Local => o.extend([Stop::from(F::Workdir), G::Shell.into()]),
+        Kind::Serial => {
+            o.extend([Stop::from(F::SerialPort), B::PortsRefresh.into()]);
+            if s.ports_listed {
+                o.push(G::SerialPorts.into());
+            }
+            o.extend([
+                Stop::from(G::Baud),
+                F::Baud.into(),
+                G::DataBits.into(),
+                G::Parity.into(),
+                G::StopBits.into(),
+                G::Flow.into(),
+            ]);
+        }
+    }
+    if matches!(s.kind, Kind::Ssh | Kind::Rdp | Kind::Telnet | Kind::Serial) {
+        o.push(G::SignIn.into());
+        if s.pw_listed {
+            if !s.pw_fields {
+                o.push(B::PwChange.into());
+            }
+            o.push(B::PwForget.into());
+        }
+        if s.pw_fields {
+            o.extend([
+                Stop::from(F::PwSecret),
+                F::PwAgain.into(),
+                B::PwSave.into(),
+                B::PwCancel.into(),
+            ]);
+        }
+        if s.engine_hint {
+            o.push(B::EngineHint.into());
+        }
+    }
+    o.extend([Stop::from(F::Name), G::Env.into(), G::Pages.into()]);
+    match s.page {
+        Page::Advanced => {
+            o.extend([Stop::from(F::Key), B::PickKey.into()]);
+            if s.kind == Kind::Ssh {
+                o.extend([
+                    Stop::from(F::RemoteCmd),
+                    F::Keepalive.into(),
+                    C::Compress.into(),
+                    C::X11.into(),
+                    C::Agent.into(),
+                ]);
+                if s.x11 {
+                    o.push(C::X11Trusted.into());
+                }
+                o.push(C::Engine.into());
+            }
+        }
+        Page::Network => {
+            o.extend([Stop::from(F::Jump), F::Timeout.into(), G::ProxyMode.into()]);
+            match s.proxy {
+                ProxyMode::None => {}
+                ProxyMode::Command => o.push(F::ProxyCmd.into()),
+                ProxyMode::Socks5 | ProxyMode::Http => {
+                    o.extend([
+                        Stop::from(F::ProxyHost),
+                        F::ProxyPort.into(),
+                        F::ProxyUser.into(),
+                    ]);
+                    if s.builtin {
+                        o.push(G::ProxyCred.into());
+                    }
+                }
+            }
+        }
+        Page::Serial => o.extend([Stop::from(G::Presets), F::BreakMs.into()]),
+        Page::Logging => {
+            o.extend([
+                Stop::from(G::LogMode),
+                F::LogFolder.into(),
+                B::PickLogFolder.into(),
+                F::LogTemplate.into(),
+            ]);
+            if s.putty {
+                o.push(B::LogPutty.into());
+            }
+            o.extend([Stop::from(G::LogExists), G::LogFormat.into()]);
+            if !s.raw_log {
+                o.push(G::LogStamps.into());
+            }
+        }
+        Page::Bookmark => {
+            o.push(F::Folder.into());
+            if s.folders {
+                o.push(G::Folders.into());
+            }
+            o.extend([Stop::from(F::Notes), C::Favorite.into()]);
+        }
+    }
+    if s.copy_cmd {
+        o.push(B::CopyCmd.into());
+    }
+    o.extend([Stop::from(B::Cancel), B::Save.into(), B::Connect.into()]);
+    o
+}
+
+/// The settings pages of a session type, in tab order.
+fn pages_for(kind: Kind) -> Vec<(Page, &'static str)> {
+    let mut v = Vec::new();
+    match kind {
+        Kind::Ssh => v.extend([(Page::Advanced, "Advanced SSH"), (Page::Network, "Network")]),
+        Kind::Mosh => v.push((Page::Advanced, "SSH login")),
+        Kind::Serial => v.push((Page::Serial, "Serial settings")),
+        Kind::Telnet | Kind::Rdp | Kind::Vnc | Kind::Local => {}
+    }
+    if logs(kind) {
+        v.push((Page::Logging, "Logging"));
+    }
+    v.push((Page::Bookmark, "Bookmark"));
+    v
+}
+
+/// Tab (`forward`) or Shift+Tab from position `at` of `len` stops, wrapping within the sheet. From nowhere (the sheet
+/// itself focused), Tab goes to the first stop and Shift+Tab to the last.
+fn step(len: usize, at: Option<usize>, forward: bool) -> Option<usize> {
+    if len == 0 {
+        return None;
+    }
+    Some(match (at, forward) {
+        (Some(i), true) => (i + 1) % len,
+        (Some(i), false) => (i + len - 1) % len,
+        (None, true) => 0,
+        (None, false) => len - 1,
+    })
+}
+
+/// The choice an arrow key picks in a group of `len` choices whose current one is `at` (wrapping, like radio
+/// buttons): ←/↑ previous, →/↓ next, Home first, End last. `None` for any other key.
+fn arrow_target(key: &str, at: Option<usize>, len: usize) -> Option<usize> {
+    if len == 0 {
+        return None;
+    }
+    match key {
+        "left" | "up" => Some(at.map_or(len - 1, |i| (i + len - 1) % len)),
+        "right" | "down" => Some(at.map_or(0, |i| (i + 1) % len)),
+        "home" => Some(0),
+        "end" => Some(len - 1),
+        _ => None,
+    }
+}
+
+/// What a chip does when picked, by click or by arrow key.
+type Pick = Rc<dyn Fn(&mut SessionEditor, &mut Window, &mut Context<SessionEditor>)>;
+
+fn pick(
+    f: impl Fn(&mut SessionEditor, &mut Window, &mut Context<SessionEditor>) + 'static,
+) -> Pick {
+    Rc::new(f)
+}
+
 /// The editor's proxy choice (SSH-010): none, a SOCKS5 / HTTP proxy, or a ProxyCommand argv.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum ProxyMode {
     None,
     Socks5,
@@ -239,6 +622,12 @@ pub struct SessionEditor {
     focus: FocusHandle,
     /// The scrolling body between the header and the footer (Tab keeps the focused field in view).
     body_scroll: gpui::ScrollHandle,
+    /// Focus handles of the stops that aren't text fields (made on first use).
+    handles: RefCell<HashMap<Stop, FocusHandle>>,
+    /// The stops the last render drew, in paint order: Tab never moves to one that isn't on screen.
+    rendered: RefCell<Vec<Stop>>,
+    /// Where the last frame painted each non-field stop (Tab scrolls the body to it).
+    stop_bounds: Rc<RefCell<HashMap<Stop, gpui::Bounds<gpui::Pixels>>>>,
     _subs: Vec<Subscription>,
 }
 
@@ -714,6 +1103,9 @@ impl SessionEditor {
             copied: false,
             focus,
             body_scroll: gpui::ScrollHandle::new(),
+            handles: RefCell::default(),
+            rendered: RefCell::default(),
+            stop_bounds: Rc::default(),
             _subs: subs,
         };
         if editor.kind == Kind::Serial {
@@ -1134,52 +1526,171 @@ impl SessionEditor {
             }
             "escape" => cx.emit(EditorEvent::Cancel),
             "enter" if k.modifiers.secondary(cx) => self.save(k.modifiers.shift, cx),
-            "tab" if k.modifiers.shift => {
-                window.focus_prev(cx);
-                self.reveal_focused(window, cx);
-            }
-            "tab" => {
-                window.focus_next(cx);
-                self.reveal_focused(window, cx);
-            }
+            "tab" => self.move_focus(!k.modifiers.shift, window, cx),
             _ => return,
         }
         cx.stop_propagation();
     }
 
-    /// Scrolls the body so the focused text field is fully visible (Tab into a field below the fold or under the
-    /// footer). Fields keep their bounds from the last frame, which is where they still are.
-    fn reveal_focused(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let fields = [
-            &self.host,
-            &self.user,
-            &self.port,
-            &self.key,
-            &self.remote_cmd,
-            &self.keepalive,
-            &self.jump,
-            &self.timeout,
-            &self.proxy_host,
-            &self.proxy_port,
-            &self.proxy_user,
-            &self.proxy_cmd,
-            &self.name,
-            &self.folder,
-            &self.notes,
-            &self.workdir,
-            &self.serial_port,
-            &self.baud,
-            &self.break_ms,
-            &self.telnet_port,
-            &self.rdp_port,
-            &self.vnc_port,
-            &self.via_query,
-        ];
-        let Some(field) = fields
-            .iter()
-            .find(|f| f.read(cx).focus_handle(cx).is_focused(window))
-            .and_then(|f| f.read(cx).painted_bounds())
-        else {
+    /// What [`tab_order`] needs to know about the form as it is now.
+    fn shape(&self, cx: &App) -> Shape {
+        let pw_listed = self
+            .credential
+            .as_ref()
+            .is_some_and(|id| self.credentials.iter().any(|(i, _)| i == id));
+        // `password_actions`: shown for a listed credential, or with a notice after Forget.
+        let pw_shown = self.credential.is_some() && (pw_listed || self.pw_notice.is_some());
+        let raw_log = match self.log_format {
+            Some(f) => f == LogFormat::Raw,
+            None => self.app_log.format == crate::app_settings::LogFormat::Raw,
+        };
+        Shape {
+            kind: self.kind,
+            page: self.page,
+            ports_listed: matches!(&self.ports, Some(Ok(p)) if !p.is_empty()),
+            via_search: !self
+                .tunnel_via
+                .as_deref()
+                .is_some_and(|id| self.tunnel_hosts.iter().any(|(i, _)| i == id)),
+            pw_listed,
+            pw_fields: pw_shown && self.pw_change.is_some(),
+            engine_hint: cfg!(windows)
+                && self.kind == Kind::Ssh
+                && pw_listed
+                && self.engine == Engine::System,
+            x11: self.x11,
+            builtin: self.engine == Engine::Builtin,
+            proxy: self.proxy_mode,
+            folders: !self.folders.is_empty(),
+            putty: myxterm_sessionlog::has_putty_codes(&self.text(&self.log_template, cx)),
+            raw_log,
+            copy_cmd: self.error.is_none() && self.confirm.is_none() && self.preview(cx).is_some(),
+        }
+    }
+
+    fn entity(&self, f: Field) -> Option<&Entity<TextInput>> {
+        Some(match f {
+            Field::Host => &self.host,
+            Field::User => &self.user,
+            Field::Port => &self.port,
+            Field::TelnetPort => &self.telnet_port,
+            Field::RdpPort => &self.rdp_port,
+            Field::VncPort => &self.vnc_port,
+            Field::Workdir => &self.workdir,
+            Field::SerialPort => &self.serial_port,
+            Field::Baud => &self.baud,
+            Field::ViaQuery => &self.via_query,
+            Field::PwSecret => &self.pw_change.as_ref()?.secret,
+            Field::PwAgain => &self.pw_change.as_ref()?.again,
+            Field::Name => &self.name,
+            Field::Key => &self.key,
+            Field::RemoteCmd => &self.remote_cmd,
+            Field::Keepalive => &self.keepalive,
+            Field::Jump => &self.jump,
+            Field::Timeout => &self.timeout,
+            Field::ProxyCmd => &self.proxy_cmd,
+            Field::ProxyHost => &self.proxy_host,
+            Field::ProxyPort => &self.proxy_port,
+            Field::ProxyUser => &self.proxy_user,
+            Field::BreakMs => &self.break_ms,
+            Field::LogFolder => &self.log_folder,
+            Field::LogTemplate => &self.log_template,
+            Field::Folder => &self.folder,
+            Field::Notes => &self.notes,
+        })
+    }
+
+    /// The focus handle of a stop: a text field's own, or one the editor keeps for the control.
+    fn stop_handle(&self, stop: Stop, cx: &App) -> Option<FocusHandle> {
+        match stop {
+            Stop::Field(f) => self.entity(f).map(|e| e.read(cx).focus_handle(cx)),
+            _ => Some(
+                self.handles
+                    .borrow_mut()
+                    .entry(stop)
+                    .or_insert_with(|| cx.focus_handle().tab_stop(true))
+                    .clone(),
+            ),
+        }
+    }
+
+    /// Makes `e` the control of `stop`: its focus handle, the standard ring (DES-007 §5), and its painted bounds
+    /// recorded so Tab can scroll it into view.
+    fn stop<E>(&self, stop: Stop, e: E, cx: &App) -> E
+    where
+        E: InteractiveElement + Styled + ParentElement,
+    {
+        self.rendered.borrow_mut().push(stop);
+        let bounds = self.stop_bounds.clone();
+        let e = match self.stop_handle(stop, cx) {
+            Some(h) => e.track_focus(&h),
+            None => e,
+        };
+        e.focus_visible(|s| s.shadow(theme::focus_ring()))
+            .relative()
+            .child(
+                gpui::canvas(
+                    move |b, _, _| {
+                        bounds.borrow_mut().insert(stop, b);
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .inset_0(),
+            )
+    }
+
+    /// A text field, recorded as drawn (its stop is reachable with Tab).
+    fn input(&self, f: Field) -> gpui::AnyElement {
+        match self.entity(f) {
+            Some(e) => {
+                self.rendered.borrow_mut().push(Stop::Field(f));
+                e.clone().into_any_element()
+            }
+            None => div().into_any_element(),
+        }
+    }
+
+    /// Tab / Shift+Tab (S14.01): the next stop of [`tab_order`] that the last frame drew, wrapping within the sheet,
+    /// then scrolled into view.
+    fn move_focus(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let order: Vec<Stop> = {
+            let drawn = self.rendered.borrow();
+            tab_order(&self.shape(cx))
+                .into_iter()
+                .filter(|s| drawn.contains(s))
+                .collect()
+        };
+        let at = order.iter().position(|s| {
+            self.stop_handle(*s, cx)
+                .is_some_and(|h| h.is_focused(window))
+        });
+        let Some(next) = step(order.len(), at, forward).map(|i| order[i]) else {
+            return;
+        };
+        if let Some(h) = self.stop_handle(next, cx) {
+            window.focus(&h, cx);
+        }
+        self.reveal(next, cx);
+    }
+
+    /// Scrolls the body so `stop` is fully visible (Tab into a control below the fold or under the footer). Controls
+    /// keep their bounds from the last frame, which is where they still are.
+    fn reveal(&mut self, stop: Stop, cx: &mut Context<Self>) {
+        // The header's Close and the footer sit outside the scrolling body.
+        if matches!(
+            stop,
+            Stop::Button(
+                Button::Close | Button::CopyCmd | Button::Cancel | Button::Save | Button::Connect
+            )
+        ) {
+            return;
+        }
+        let bounds = match stop {
+            Stop::Field(f) => self.entity(f).and_then(|e| e.read(cx).painted_bounds()),
+            _ => self.stop_bounds.borrow().get(&stop).copied(),
+        };
+        let Some(field) = bounds else {
             return;
         };
         let view = self.body_scroll.bounds();
@@ -1221,14 +1732,14 @@ impl SessionEditor {
             })
     }
 
-    fn field(label: &'static str, input: &Entity<TextInput>) -> gpui::Div {
+    fn field(&self, label: &'static str, f: Field) -> gpui::Div {
         div()
             .flex()
             .flex_col()
             .gap(px(4.0))
             .min_w_0()
             .child(Self::label(label))
-            .child(input.clone())
+            .child(self.input(f))
     }
 
     /// A labelled row on a settings page: label column 150 px, control, optional dim hint.
@@ -1272,7 +1783,8 @@ impl SessionEditor {
     }
 
     fn checkbox(
-        id: &'static str,
+        &self,
+        check: Check,
         on: bool,
         text: &'static str,
         warn: Option<&'static str>,
@@ -1280,7 +1792,7 @@ impl SessionEditor {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         // DES-007 §5.7: a Tab stop with the standard ring; on = accent fill + white check, off = inset + 3:1 border.
-        crate::workspace::focusable(div().id(id))
+        self.stop(check.into(), div().id(check.id()), cx)
             .flex()
             .items_center()
             .gap_2()
@@ -1330,7 +1842,12 @@ impl SessionEditor {
 
     /// `compact` (a small window, [`editor_fit`]): only the selected type keeps its name; the others are icons with
     /// the name as a tooltip, so all seven stay on screen.
-    fn type_tile(&self, kind: Kind, compact: bool, cx: &mut Context<Self>) -> gpui::AnyElement {
+    fn type_tile(
+        &self,
+        kind: Kind,
+        compact: bool,
+        _cx: &mut Context<Self>,
+    ) -> (gpui::Stateful<gpui::Div>, bool, Pick) {
         let (id, text, sub) = match kind {
             Kind::Ssh => ("kind-ssh", "SSH", "terminal + files"),
             Kind::Local => ("kind-local", "Local", crate::platform::local_label()),
@@ -1345,7 +1862,8 @@ impl SessionEditor {
         let _ = sub; // shown once, under the control, for the selected type
         let named = on || !compact;
         // DES-007 §5.9: one segmented control (icon + name) instead of seven outlined two-line tiles.
-        crate::workspace::focusable(div().id(id))
+        let tile = div()
+            .id(id)
             .when(named, |d| d.flex_1().min_w_0())
             .when(!named, |d| {
                 d.flex_none().tooltip(crate::files_panel::tip(text, &[]))
@@ -1372,47 +1890,6 @@ impl SessionEditor {
                     .shadow(theme::elevation(1))
             })
             .when(!on, |d| d.hover(|s| s.text_color(c(color::TEXT))))
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.kind = kind;
-                this.error = None;
-                // Switching type while on the Logging page stays there when the new type logs too.
-                let keep = this.page == Page::Logging && logs(kind);
-                match kind {
-                    Kind::Local => {
-                        if !keep {
-                            this.page = Page::Bookmark;
-                        }
-                        window.focus(&this.workdir.focus_handle(cx), cx);
-                        this.scan_shells(cx);
-                    }
-                    Kind::Serial => {
-                        if !keep {
-                            this.page = Page::Serial;
-                        }
-                        window.focus(&this.serial_port.focus_handle(cx), cx);
-                        this.scan_ports(cx);
-                    }
-                    Kind::Telnet | Kind::Rdp | Kind::Vnc => {
-                        if !keep {
-                            this.page = Page::Bookmark;
-                        }
-                        window.focus(&this.host.focus_handle(cx), cx);
-                    }
-                    Kind::Ssh => {
-                        if matches!(this.page, Page::Serial | Page::Bookmark) {
-                            this.page = Page::Advanced;
-                        }
-                        window.focus(&this.host.focus_handle(cx), cx);
-                    }
-                    Kind::Mosh => {
-                        if matches!(this.page, Page::Serial | Page::Network) {
-                            this.page = Page::Advanced;
-                        }
-                        window.focus(&this.host.focus_handle(cx), cx);
-                    }
-                }
-                cx.notify();
-            }))
             .child(icon(
                 icon_name,
                 14.0,
@@ -1431,13 +1908,68 @@ impl SessionEditor {
                         .text_ellipsis()
                         .child(text),
                 )
-            })
-            .into_any_element()
+            });
+        (tile, on, pick(move |this, _, cx| this.set_kind(kind, cx)))
     }
 
-    fn page_tab(&self, page: Page, text: &'static str, cx: &mut Context<Self>) -> gpui::AnyElement {
+    /// Switches the session type and the settings page that goes with it.
+    fn set_kind(&mut self, kind: Kind, cx: &mut Context<Self>) {
+        if self.kind == kind {
+            return;
+        }
+        self.kind = kind;
+        self.error = None;
+        // Switching type while on the Logging page stays there when the new type logs too.
+        let keep = self.page == Page::Logging && logs(kind);
+        match kind {
+            Kind::Local => {
+                if !keep {
+                    self.page = Page::Bookmark;
+                }
+                self.scan_shells(cx);
+            }
+            Kind::Serial => {
+                if !keep {
+                    self.page = Page::Serial;
+                }
+                self.scan_ports(cx);
+            }
+            Kind::Telnet | Kind::Rdp | Kind::Vnc => {
+                if !keep {
+                    self.page = Page::Bookmark;
+                }
+            }
+            Kind::Ssh => {
+                if matches!(self.page, Page::Serial | Page::Bookmark) {
+                    self.page = Page::Advanced;
+                }
+            }
+            Kind::Mosh => {
+                if matches!(self.page, Page::Serial | Page::Network) {
+                    self.page = Page::Advanced;
+                }
+            }
+        }
+    }
+
+    /// A click on a type tile goes on to that type's first field (the arrow keys stay on the type row).
+    fn focus_first_field(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let f = match self.kind {
+            Kind::Local => &self.workdir,
+            Kind::Serial => &self.serial_port,
+            Kind::Ssh | Kind::Telnet | Kind::Rdp | Kind::Vnc | Kind::Mosh => &self.host,
+        };
+        window.focus(&f.focus_handle(cx), cx);
+    }
+
+    fn page_tab(
+        &self,
+        page: Page,
+        text: &'static str,
+        _cx: &mut Context<Self>,
+    ) -> (gpui::Stateful<gpui::Div>, bool, Pick) {
         let on = self.page == page;
-        div()
+        let tab = div()
             .id(text)
             .h(px(32.0))
             .px_3()
@@ -1454,12 +1986,8 @@ impl SessionEditor {
             .border_b_2()
             .border_color(c(if on { color::ACCENT } else { color::SURFACE }))
             .hover(|s| s.text_color(c(color::TEXT)))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.page = page;
-                cx.notify();
-            }))
-            .child(text)
-            .into_any_element()
+            .child(text);
+        (tab, on, pick(move |this, _, _| this.page = page))
     }
 
     fn pick_key(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1499,9 +2027,9 @@ impl SessionEditor {
                     div()
                         .flex()
                         .gap_2()
-                        .child(div().flex_1().min_w_0().child(self.key.clone()))
+                        .child(div().flex_1().min_w_0().child(self.input(Field::Key)))
                         .child(
-                            Workspace::button("pick-key", "key", "Choose…", false)
+                            self.stop(Button::PickKey.into(), Workspace::button("pick-key", "key", "Choose…", false), cx)
                                 .h(px(28.0))
                                 .on_click(cx.listener(|this, _, window, cx| this.pick_key(window, cx))),
                         ),
@@ -1518,18 +2046,18 @@ impl SessionEditor {
                     )
                 })
                 .when(self.kind == Kind::Ssh, |d| d
-                .child(Self::row("Remote command", self.remote_cmd.clone(), None))
-                .child(Self::row("Keepalive (s)", div().w(px(96.0)).child(self.keepalive.clone()), Some("sends a probe when idle")))
+                .child(Self::row("Remote command", self.input(Field::RemoteCmd), None))
+                .child(Self::row("Keepalive (s)", div().w(px(96.0)).child(self.input(Field::Keepalive)), Some("sends a probe when idle")))
                 .child(
                     div()
                         .flex()
                         .flex_wrap()
                         .gap_x_6()
                         .pl(px(162.0))
-                        .child(Self::checkbox("o-compress", self.compression, "Compression", None, |t| t.compression = !t.compression, cx))
-                        .child(Self::checkbox("o-x11", self.x11, "X11 forwarding", None, |t| t.x11 = !t.x11, cx))
-                        .child(Self::checkbox(
-                            "o-agent",
+                        .child(self.checkbox(Check::Compress, self.compression, "Compression", None, |t| t.compression = !t.compression, cx))
+                        .child(self.checkbox(Check::X11, self.x11, "X11 forwarding", None, |t| t.x11 = !t.x11, cx))
+                        .child(self.checkbox(
+                            Check::Agent,
                             self.agent,
                             "Agent forwarding",
                             Some("the remote host can use your keys while connected"),
@@ -1543,8 +2071,8 @@ impl SessionEditor {
                             .pl(px(162.0))
                             .flex()
                             .flex_col()
-                            .child(Self::checkbox(
-                                "o-x11-trusted",
+                            .child(self.checkbox(
+                                Check::X11Trusted,
                                 self.x11_trusted,
                                 "Trusted X11",
                                 Some("remote X programs get full access to your display: other windows, keystrokes, screen"),
@@ -1565,8 +2093,8 @@ impl SessionEditor {
                         .pt_2()
                         .flex()
                         .flex_col()
-                        .child(Self::checkbox(
-                            "o-engine",
+                        .child(self.checkbox(
+                            Check::Engine,
                             self.engine == Engine::Builtin,
                             "Use MyXterm's SSH engine (instead of system ssh)",
                             None,
@@ -1587,12 +2115,12 @@ impl SessionEditor {
                 ))
                 .into_any_element(),
             Page::Network => body
-                .child(Self::row("Jump hosts", self.jump.clone(), Some("ProxyJump, in order")))
-                .child(Self::row("Connect timeout (s)", div().w(px(96.0)).child(self.timeout.clone()), None))
+                .child(Self::row("Jump hosts", self.input(Field::Jump), Some("ProxyJump, in order")))
+                .child(Self::row("Connect timeout (s)", div().w(px(96.0)).child(self.input(Field::Timeout)), None))
                 .child(self.proxy_group(cx))
                 .into_any_element(),
             Page::Serial => {
-                let mut presets = div().flex().flex_wrap().gap_2();
+                let mut presets = Vec::new();
                 for (i, p) in myxterm_serial::PRESETS.iter().enumerate() {
                     let settings = p.settings;
                     let on = crate::backends::line_settings(&SerialOptions {
@@ -1604,14 +2132,15 @@ impl SessionEditor {
                         ..SerialOptions::default()
                     }) == settings
                         && self.text(&self.baud, cx).trim().is_empty();
-                    presets = presets.child(
+                    presets.push((
                         Self::chip(
                             SharedString::from(format!("preset-{i}")),
                             format!("{} · {}", p.name, settings.summary()),
                             on,
                             cx,
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        ),
+                        on,
+                        pick(move |this, _, cx| {
                             let o = crate::backends::from_line_settings(String::new(), &settings);
                             this.base.serial.baud = o.baud;
                             this.data_bits = o.data_bits;
@@ -1620,14 +2149,15 @@ impl SessionEditor {
                             this.flow = o.flow;
                             this.baud.update(cx, |b, cx| b.set_text("", cx));
                             this.error = None;
-                            cx.notify();
-                        })),
-                    );
+                        }),
+                    ));
                 }
+                let presets =
+                    self.choices(Group::Presets, div().flex().flex_wrap().gap_2(), presets, cx);
                 body.child(Self::row("Presets", presets, None))
                     .child(Self::row(
                         "BREAK length (ms)",
-                        div().w(px(96.0)).child(self.break_ms.clone()),
+                        div().w(px(96.0)).child(self.input(Field::BreakMs)),
                         Some("Send BREAK in the tab; 250 ms default"),
                     ))
                     .child(
@@ -1646,10 +2176,11 @@ impl SessionEditor {
             }
             Page::Logging => self.logging_page(cx),
             Page::Bookmark => {
-                let mut chips = div().flex().flex_wrap().gap_1().pt_1();
+                let folder = self.text(&self.folder, cx);
+                let mut chips = Vec::new();
                 for f in self.folders.iter().take(12) {
                     let f2 = f.clone();
-                    chips = chips.child(
+                    chips.push((
                         div()
                             .id(gpui::SharedString::from(format!("fold-{f}")))
                             .h(px(22.0))
@@ -1663,19 +2194,22 @@ impl SessionEditor {
                             .hover(|s| s.bg(c(color::HOVER)))
                             .text_size(px(size::UI_SECONDARY))
                             .text_color(c(color::TEXT_SECONDARY))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                let f = f2.clone();
-                                this.folder.update(cx, |i, cx| i.set_text(&f, cx));
-                            }))
                             .child(icon("folder", 12.0, color::TEXT_TERTIARY))
                             .child(f.clone()),
-                    );
+                        folder.trim() == f,
+                        pick(move |this, _, cx| {
+                            this.folder.update(cx, |i, cx| i.set_text(&f2, cx));
+                        }),
+                    ));
                 }
-                body.child(Self::row("Folder", self.folder.clone(), None))
-                    .when(!self.folders.is_empty(), |d| d.child(div().pl(px(162.0)).child(chips)))
-                    .child(Self::row("Notes", self.notes.clone(), None))
-                    .child(div().pl(px(162.0)).child(Self::checkbox(
-                        "o-fav",
+                let chips = (!chips.is_empty()).then(|| {
+                    self.choices(Group::Folders, div().flex().flex_wrap().gap_1(), chips, cx)
+                });
+                body.child(Self::row("Folder", self.input(Field::Folder), None))
+                    .children(chips.map(|g| div().pl(px(162.0)).pt_1().child(g)))
+                    .child(Self::row("Notes", self.input(Field::Notes), None))
+                    .child(div().pl(px(162.0)).child(self.checkbox(
+                        Check::Favorite,
                         self.favorite,
                         "Favorite (pinned at the top of Hosts)",
                         None,
@@ -1690,7 +2224,7 @@ impl SessionEditor {
     /// Environment chips. They live in Basic settings (DES-005): the environment is part of what the host is.
     /// Environment as a segmented control (DES-007 §5.7): the chosen environment takes its own tint, so picking
     /// PROD visibly turns the control red.
-    fn env_chips(&self, cx: &mut Context<Self>) -> gpui::Div {
+    fn env_chips(&self, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         // Built-ins first, then the custom labels (Settings > Hosts > Environment labels), then a tag this session has
         // that is neither (kept, never dropped by opening the editor).
         let mut choices: Vec<Option<String>> =
@@ -1702,7 +2236,7 @@ impl SessionEditor {
         {
             choices.push(Some(cur.to_string()));
         }
-        let mut envs = div()
+        let envs = div()
             .flex()
             .flex_wrap()
             .p(px(2.0))
@@ -1713,6 +2247,7 @@ impl SessionEditor {
             } else {
                 color::APP
             }));
+        let mut items = Vec::new();
         for (i, env) in choices.into_iter().enumerate() {
             let on = match (self.env.as_deref(), env.as_deref()) {
                 (None, None) => true,
@@ -1731,37 +2266,39 @@ impl SessionEditor {
             let label = env
                 .as_deref()
                 .map_or_else(|| "None".to_string(), crate::workspace::env_label);
-            envs = envs.child(
-                crate::workspace::focusable(div().id(("env-chip", i)))
-                    .h(px(24.0))
-                    .px(px(10.0))
-                    .flex()
-                    .items_center()
-                    .rounded(px(size::R_MD))
-                    .cursor_pointer()
-                    .text_size(px(size::UI_SECONDARY))
-                    .font_weight(FontWeight::MEDIUM)
-                    .map(|d| match (on, col) {
-                        (true, Some(cl)) => d.bg(theme::tint(cl)).text_color(c(text_col)),
-                        (true, None) => d
-                            .bg(c(color::RAISED))
-                            .border_1()
-                            .border_color(c(color::BORDER))
-                            .text_color(c(color::TEXT)),
-                        (false, _) => d
-                            .text_color(c(color::TEXT_SECONDARY))
-                            .hover(|s| s.text_color(c(color::TEXT))),
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.env = env.clone();
-                        // Like a typed edit: a pending "Save again to confirm" was about the old choice.
-                        this.confirm = None;
-                        cx.notify();
-                    }))
-                    .child(label),
-            );
+            let chip = div()
+                .id(("env-chip", i))
+                .h(px(24.0))
+                .px(px(10.0))
+                .flex()
+                .items_center()
+                .rounded(px(size::R_MD))
+                .cursor_pointer()
+                .text_size(px(size::UI_SECONDARY))
+                .font_weight(FontWeight::MEDIUM)
+                .map(|d| match (on, col) {
+                    (true, Some(cl)) => d.bg(theme::tint(cl)).text_color(c(text_col)),
+                    (true, None) => d
+                        .bg(c(color::RAISED))
+                        .border_1()
+                        .border_color(c(color::BORDER))
+                        .text_color(c(color::TEXT)),
+                    (false, _) => d
+                        .text_color(c(color::TEXT_SECONDARY))
+                        .hover(|s| s.text_color(c(color::TEXT))),
+                })
+                .child(label);
+            items.push((
+                chip,
+                on,
+                pick(move |this, _, _| {
+                    this.env = env.clone();
+                    // Like a typed edit: a pending "Save again to confirm" was about the old choice.
+                    this.confirm = None;
+                }),
+            ));
         }
-        envs
+        self.choices(Group::Env, envs, items, cx)
     }
 
     /// The chosen credential's index row (no keychain access): id, label, a password (not a key passphrase), held by a
@@ -1799,7 +2336,16 @@ impl SessionEditor {
             for f in [&p.secret, &p.again] {
                 f.update(cx, |t, cx| drop(t.take_text(cx)));
             }
-            window.focus(&self.focus, cx);
+            // Back to Change password (it shows again), else the sign-in choice: never to the sheet itself, where
+            // the next Tab would start over at the top (S14.01).
+            let back: Stop = if self.shape(cx).pw_listed {
+                Button::PwChange.into()
+            } else {
+                Group::SignIn.into()
+            };
+            if let Some(h) = self.stop_handle(back, cx) {
+                window.focus(&h, cx);
+            }
         }
         cx.notify();
     }
@@ -1977,25 +2523,32 @@ impl SessionEditor {
         if self.credentials.iter().any(|(i, _)| i == id) {
             let mut row = div().flex().flex_wrap().items_center().gap_2();
             if self.pw_change.is_none() {
-                row =
-                    row.child(
-                        Workspace::button("pw-change", "refresh", "Change password\u{2026}", false)
-                            .h(px(26.0))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_password_change(window, cx)
-                            })),
-                    );
+                row = row.child(
+                    self.stop(
+                        Button::PwChange.into(),
+                        Workspace::button("pw-change", "refresh", "Change password\u{2026}", false),
+                        cx,
+                    )
+                    .h(px(26.0))
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.open_password_change(window, cx)),
+                    ),
+                );
             }
             row = row.child(
-                Workspace::button(
-                    "pw-forget",
-                    "close",
-                    if self.pw_forget_armed {
-                        "Forget it everywhere? Click again"
-                    } else {
-                        "Forget password"
-                    },
-                    false,
+                self.stop(
+                    Button::PwForget.into(),
+                    Workspace::button(
+                        "pw-forget",
+                        "close",
+                        if self.pw_forget_armed {
+                            "Forget it everywhere? Click again"
+                        } else {
+                            "Forget password"
+                        },
+                        false,
+                    ),
+                    cx,
                 )
                 .h(px(26.0))
                 .when(self.pw_forget_armed, |d| d.text_color(c(color::ERROR)))
@@ -2014,39 +2567,48 @@ impl SessionEditor {
                 );
             }
         }
-        if let Some(p) = &self.pw_change {
-            col = col.child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .gap_2()
-                    .child(div().w(px(200.0)).child(p.secret.clone()))
-                    .child(div().w(px(200.0)).child(p.again.clone()))
-                    .child(
-                        Workspace::button(
-                            "pw-save",
-                            "lock",
-                            if busy {
-                                "Saving\u{2026}"
-                            } else {
-                                "Save new password"
-                            },
-                            true,
-                        )
-                        .h(px(26.0))
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.save_password(window, cx)),
-                        ),
-                    )
-                    .child(
-                        Workspace::button("pw-cancel", "close", "Cancel", false)
+        if self.pw_change.is_some() {
+            col =
+                col.child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap_2()
+                        .child(div().w(px(200.0)).child(self.input(Field::PwSecret)))
+                        .child(div().w(px(200.0)).child(self.input(Field::PwAgain)))
+                        .child(
+                            self.stop(
+                                Button::PwSave.into(),
+                                Workspace::button(
+                                    "pw-save",
+                                    "lock",
+                                    if busy {
+                                        "Saving\u{2026}"
+                                    } else {
+                                        "Save new password"
+                                    },
+                                    true,
+                                ),
+                                cx,
+                            )
                             .h(px(26.0))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.close_password_change(window, cx)
-                            })),
-                    ),
-            );
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.save_password(window, cx)),
+                            ),
+                        )
+                        .child(
+                            self.stop(
+                                Button::PwCancel.into(),
+                                Workspace::button("pw-cancel", "close", "Cancel", false),
+                                cx,
+                            )
+                            .h(px(26.0))
+                            .on_click(cx.listener(
+                                |this, _, window, cx| this.close_password_change(window, cx),
+                            )),
+                        ),
+                );
         }
         if let Some(b) = &self.pw_busy {
             col = col.child(
@@ -2078,9 +2640,9 @@ impl SessionEditor {
 
     /// "Sign in with": SSH keys/agent (default) or a named credential from the Credentials tab.
     fn credential_picker(&self, cx: &mut Context<Self>) -> gpui::Div {
-        let chip = |id: Option<String>, label: String, on: bool, cx: &mut Context<Self>| {
+        let chip = |id: Option<String>, label: String, on: bool| {
             let key = gpui::SharedString::from(format!("cred-{}", id.as_deref().unwrap_or("-")));
-            div()
+            let chip = div()
                 .id(key)
                 .h(px(26.0))
                 .px_2()
@@ -2093,26 +2655,26 @@ impl SessionEditor {
                 .hover(|s| s.bg(c(color::HOVER)))
                 .text_size(px(size::UI_SECONDARY))
                 .text_color(c(color::TEXT))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    if this.credential != id {
-                        this.close_password_change(window, cx);
-                        this.pw_forget_armed = false;
-                        this.pw_notice = None;
-                    }
-                    this.credential = id.clone();
-                    this.confirm = None;
-                    cx.notify();
-                }))
                 .child(icon(
                     if on { "check" } else { "key" },
                     12.0,
                     color::TEXT_SECONDARY,
                 ))
-                .child(label)
+                .child(label);
+            let pick = pick(move |this, window, cx| {
+                if this.credential != id {
+                    this.close_password_change(window, cx);
+                    this.pw_forget_armed = false;
+                    this.pw_notice = None;
+                }
+                this.credential = id.clone();
+                this.confirm = None;
+            });
+            (chip, on, pick)
         };
         let ssh = self.kind == Kind::Ssh;
         let rdp = self.kind == Kind::Rdp;
-        let mut row = div().flex().flex_wrap().gap_2().child(chip(
+        let mut items = vec![chip(
             None,
             if ssh {
                 "SSH keys / agent".into()
@@ -2122,12 +2684,12 @@ impl SessionEditor {
                 "None (type it)".into()
             },
             self.credential.is_none(),
-            cx,
-        ));
+        )];
         for (id, label) in self.credentials.iter().take(12) {
             let on = self.credential.as_deref() == Some(id.as_str());
-            row = row.child(chip(Some(id.clone()), label.clone(), on, cx));
+            items.push(chip(Some(id.clone()), label.clone(), on));
         }
+        let row = self.choices(Group::SignIn, div().flex().flex_wrap().gap_2(), items, cx);
         let missing = self
             .credential
             .as_ref()
@@ -2161,8 +2723,7 @@ impl SessionEditor {
             .children(self.password_actions(cx))
             .when(cfg!(windows) && ssh && self.credential.is_some() && !missing && self.engine == Engine::System, |d| {
                 d.child(
-                    div()
-                        .id("engine-hint")
+                    self.stop(Button::EngineHint.into(), div().id("engine-hint"), cx)
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::WARN))
                         .cursor_pointer()
@@ -2189,7 +2750,7 @@ impl SessionEditor {
                 .child(text)
         };
         let mode = div().pl(px(162.0)).pt_2().child(self.chip_group(
-            "proxy-mode",
+            Group::ProxyMode,
             "Proxy",
             &[
                 (ProxyMode::None, "None"),
@@ -2206,7 +2767,7 @@ impl SessionEditor {
             ProxyMode::None => {}
             ProxyMode::Command => {
                 g = g
-                    .child(Self::row("Proxy command", self.proxy_cmd.clone(), Some("program and arguments; quote words with spaces; %h %p %r = host, port, user")))
+                    .child(Self::row("Proxy command", self.input(Field::ProxyCmd), Some("program and arguments; quote words with spaces; %h %p %r = host, port, user")))
                     .child(hint(
                         if self.engine == Engine::Builtin {
                             "Run directly, never through a shell: each word reaches the program as written. It is stopped when the session closes."
@@ -2218,17 +2779,17 @@ impl SessionEditor {
             }
             ProxyMode::Socks5 | ProxyMode::Http => {
                 g = g
-                    .child(Self::row("Proxy host", self.proxy_host.clone(), None))
+                    .child(Self::row("Proxy host", self.input(Field::ProxyHost), None))
                     .child(Self::row(
                         "Proxy port",
-                        div().w(px(96.0)).child(self.proxy_port.clone()),
+                        div().w(px(96.0)).child(self.input(Field::ProxyPort)),
                         Some(if self.proxy_mode == ProxyMode::Socks5 {
                             "empty = 1080"
                         } else {
                             "empty = 3128"
                         }),
                     ))
-                    .child(Self::row("Proxy user", self.proxy_user.clone(), None));
+                    .child(Self::row("Proxy user", self.input(Field::ProxyUser), None));
                 if self.engine == Engine::Builtin {
                     g = g.child(
                         div()
@@ -2261,26 +2822,31 @@ impl SessionEditor {
 
     /// The proxy password: none, or a named credential (its secret is read only while connecting).
     fn proxy_credential_picker(&self, cx: &mut Context<Self>) -> gpui::Div {
-        let mut row = div().flex().flex_wrap().gap_2();
         let choices = std::iter::once((None, "No password".to_string())).chain(
             self.credentials
                 .iter()
                 .take(12)
                 .map(|(id, label)| (Some(id.clone()), label.clone())),
         );
+        let mut items = Vec::new();
         for (i, (id, label)) in choices.enumerate() {
             let on = self.proxy_credential == id;
-            row = row.child(
-                Self::chip(SharedString::from(format!("proxy-cred-{i}")), label, on, cx).on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        this.proxy_credential = id.clone();
-                        this.error = None;
-                        this.confirm = None;
-                        cx.notify();
-                    }),
-                ),
-            );
+            items.push((
+                Self::chip(SharedString::from(format!("proxy-cred-{i}")), label, on, cx),
+                on,
+                pick(move |this, _, _| {
+                    this.proxy_credential = id.clone();
+                    this.error = None;
+                    this.confirm = None;
+                }),
+            ));
         }
+        let row = self.choices(
+            Group::ProxyCred,
+            div().flex().flex_wrap().gap_2(),
+            items,
+            cx,
+        );
         let missing = self
             .proxy_credential
             .as_ref()
@@ -2326,31 +2892,89 @@ impl SessionEditor {
             .child(label)
     }
 
-    /// Chips without a label (for a settings-page row), one per value, setting a field when clicked.
+    /// Chips without a label (for a settings-page row), one per value, setting a field when picked. One Tab stop.
     fn chip_row<T: Copy + PartialEq + 'static>(
-        id: &'static str,
+        &self,
+        group: Group,
         values: &[(T, &'static str)],
         current: T,
         set: fn(&mut Self, T),
         cx: &mut Context<Self>,
-    ) -> gpui::Div {
-        let mut row = div().flex().flex_wrap().gap_1();
-        for (i, (v, text)) in values.iter().enumerate() {
-            let v = *v;
-            row = row.child(
-                Self::chip(
-                    SharedString::from(format!("{id}-{i}")),
-                    text.to_string(),
+    ) -> gpui::Stateful<gpui::Div> {
+        let items = self.value_chips(group, values, current, set, cx);
+        self.choices(group, div().flex().flex_wrap().gap_1(), items, cx)
+    }
+
+    /// One chip per value; picking it sets the field.
+    fn value_chips<T: Copy + PartialEq + 'static>(
+        &self,
+        group: Group,
+        values: &[(T, &'static str)],
+        current: T,
+        set: fn(&mut Self, T),
+        cx: &mut Context<Self>,
+    ) -> Vec<(gpui::Stateful<gpui::Div>, bool, Pick)> {
+        values
+            .iter()
+            .enumerate()
+            .map(|(i, &(v, text))| {
+                (
+                    Self::chip(
+                        SharedString::from(format!("{}-{i}", group.id())),
+                        text.to_string(),
+                        v == current,
+                        cx,
+                    ),
                     v == current,
-                    cx,
+                    pick(move |this, _, _| {
+                        set(this, v);
+                        this.error = None;
+                        this.confirm = None;
+                    }),
                 )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    set(this, v);
-                    this.error = None;
-                    this.confirm = None;
-                    cx.notify();
-                })),
-            );
+            })
+            .collect()
+    }
+
+    /// A segmented control or chip group as ONE Tab stop (S14.01, the WAI-ARIA radio-group pattern): Tab enters and
+    /// leaves it, the arrow keys (and Home / End) pick inside it, a click picks the chip under the pointer. The chips
+    /// themselves are not Tab stops, so Tab never walks through a group chip by chip.
+    fn choices(
+        &self,
+        group: Group,
+        row: gpui::Div,
+        items: Vec<(gpui::Stateful<gpui::Div>, bool, Pick)>,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let at = items.iter().position(|(_, on, _)| *on);
+        let picks: Rc<[Pick]> = items.iter().map(|(_, _, p)| p.clone()).collect();
+        let mut row = self
+            .stop(group.into(), row.id(group.id()), cx)
+            .on_key_down(cx.listener(move |this, ev: &KeyDownEvent, window, cx| {
+                let k = &ev.keystroke;
+                let Some(own) = this.stop_handle(group.into(), cx) else {
+                    return;
+                };
+                // Only the group itself: a field inside it (the tunnel search) keeps its own keys.
+                if !own.is_focused(window) || k.modifiers.modified() {
+                    return;
+                }
+                let Some(i) = arrow_target(k.key.as_str(), at, picks.len()) else {
+                    return;
+                };
+                picks[i](this, window, cx);
+                window.focus(&own, cx);
+                cx.notify();
+                cx.stop_propagation();
+            }));
+        for (chip, _, pick) in items {
+            row = row.child(chip.on_click(cx.listener(move |this, _, window, cx| {
+                pick(this, window, cx);
+                if group == Group::Kind {
+                    this.focus_first_field(window, cx);
+                }
+                cx.notify();
+            })));
         }
         row
     }
@@ -2373,8 +2997,8 @@ impl SessionEditor {
             Some(f) => f == LogFormat::Raw,
             None => app_fmt_raw,
         };
-        let mode = Self::chip_row(
-            "log-mode",
+        let mode = self.chip_row(
+            Group::LogMode,
             &[
                 (
                     LogMode::Follow,
@@ -2391,8 +3015,8 @@ impl SessionEditor {
             |t, v| t.log_mode = v,
             cx,
         );
-        let if_exists = Self::chip_row(
-            "log-exists",
+        let if_exists = self.chip_row(
+            Group::LogExists,
             &[
                 (
                     None,
@@ -2408,8 +3032,8 @@ impl SessionEditor {
             |t, v| t.log_if_exists = v,
             cx,
         );
-        let format = Self::chip_row(
-            "log-format",
+        let format = self.chip_row(
+            Group::LogFormat,
             &[
                 (
                     None,
@@ -2426,8 +3050,8 @@ impl SessionEditor {
             |t, v| t.log_format = v,
             cx,
         );
-        let stamps = Self::chip_row(
-            "log-stamps",
+        let stamps = self.chip_row(
+            Group::LogStamps,
             &[
                 (None, "App setting"),
                 (Some(LogStamps::Off), "None"),
@@ -2472,9 +3096,9 @@ impl SessionEditor {
                 div()
                     .flex()
                     .gap_2()
-                    .child(div().flex_1().min_w_0().child(self.log_folder.clone()))
+                    .child(div().flex_1().min_w_0().child(self.input(Field::LogFolder)))
                     .child(
-                        Workspace::button("pick-log-folder", "folder", "Choose…", false)
+                        self.stop(Button::PickLogFolder.into(), Workspace::button("pick-log-folder", "folder", "Choose…", false), cx)
                             .h(px(28.0))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.pick_log_folder(window, cx)),
@@ -2487,10 +3111,10 @@ impl SessionEditor {
                 div()
                     .flex()
                     .gap_2()
-                    .child(div().flex_1().min_w_0().child(self.log_template.clone()))
+                    .child(div().flex_1().min_w_0().child(self.input(Field::LogTemplate)))
                     .when(putty, |d| {
                         d.child(
-                            Workspace::button("log-putty", "refresh", "Convert PuTTY codes", false)
+                            self.stop(Button::LogPutty.into(), Workspace::button("log-putty", "refresh", "Convert PuTTY codes", false), cx)
                                 .h(px(28.0))
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     let t = myxterm_sessionlog::from_putty(
@@ -2536,8 +3160,9 @@ impl SessionEditor {
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::TEXT_TERTIARY))
                         .child("Raw logs have no timestamps: they keep the bytes exactly as received.")
+                        .into_any_element()
                 } else {
-                    stamps
+                    stamps.into_any_element()
                 },
                 None,
             ))
@@ -2547,45 +3172,28 @@ impl SessionEditor {
             .into_any_element()
     }
 
-    /// A labelled group of chips, one per value, that sets a field when clicked.
+    /// A labelled group of chips, one per value, that sets a field when picked. One Tab stop.
     fn chip_group<T: Copy + PartialEq + 'static>(
         &self,
-        id: &'static str,
+        group: Group,
         label: &'static str,
         values: &[(T, &'static str)],
         current: T,
         set: fn(&mut Self, T),
         cx: &mut Context<Self>,
     ) -> gpui::Div {
-        let mut row = div().flex().gap_1();
-        for (i, (v, text)) in values.iter().enumerate() {
-            let v = *v;
-            row = row.child(
-                Self::chip(
-                    SharedString::from(format!("{id}-{i}")),
-                    text.to_string(),
-                    v == current,
-                    cx,
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    set(this, v);
-                    this.error = None;
-                    this.confirm = None;
-                    cx.notify();
-                })),
-            );
-        }
+        let items = self.value_chips(group, values, current, set, cx);
         div()
             .flex()
             .flex_col()
             .gap(px(4.0))
             .child(Self::label(label))
-            .child(row)
+            .child(self.choices(group, div().flex().gap_1(), items, cx))
     }
 
     fn serial_basic(&self, cx: &mut Context<Self>) -> gpui::Div {
         let current = self.text(&self.serial_port, cx);
-        let mut found = div().flex().flex_wrap().gap_1();
+        let mut found = Vec::new();
         let status: Option<(String, u32)> = match &self.ports {
             None => Some(("Looking for serial ports…".into(), color::TEXT_TERTIARY)),
             Some(Err(e)) => Some((format!("Couldn't list ports: {e}"), color::WARN)),
@@ -2597,43 +3205,58 @@ impl SessionEditor {
                 for (i, p) in ports.iter().take(16).enumerate() {
                     let path = p.path.clone();
                     let short = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_string();
-                    found = found.child(
+                    let on = current.trim() == path;
+                    found.push((
                         Self::chip(
                             SharedString::from(format!("port-{i}")),
                             format!("{short} · {}", p.friendly()),
-                            current.trim() == path,
+                            on,
                             cx,
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            let path = path.clone();
+                        ),
+                        on,
+                        pick(move |this, _, cx| {
                             this.serial_port.update(cx, |t, cx| t.set_text(&path, cx));
                             this.error = None;
-                            cx.notify();
-                        })),
-                    );
+                        }),
+                    ));
                 }
                 None
             }
         };
+        let found = (!found.is_empty()).then(|| {
+            self.choices(
+                Group::SerialPorts,
+                div().flex().flex_wrap().gap_1(),
+                found,
+                cx,
+            )
+        });
         let custom = !self.text(&self.baud, cx).trim().is_empty();
-        let mut bauds = div().flex().gap_1().items_center();
+        let mut bauds = Vec::new();
         for b in myxterm_serial::BAUD_PRESETS {
-            bauds = bauds.child(
+            let on = !custom && self.base.serial.baud == b;
+            bauds.push((
                 Self::chip(
                     SharedString::from(format!("baud-{b}")),
                     b.to_string(),
-                    !custom && self.base.serial.baud == b,
+                    on,
                     cx,
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
+                ),
+                on,
+                pick(move |this, _, cx| {
                     this.base.serial.baud = b;
                     this.baud.update(cx, |t, cx| t.set_text("", cx));
                     this.error = None;
-                    cx.notify();
-                })),
-            );
+                }),
+            ));
         }
-        bauds = bauds.child(div().w(px(84.0)).child(self.baud.clone()));
+        // The presets are one stop; the custom speed field after them is the next.
+        let bauds = div()
+            .flex()
+            .gap_1()
+            .items_center()
+            .child(self.choices(Group::Baud, div().flex().gap_1().items_center(), bauds, cx))
+            .child(div().w(px(84.0)).child(self.input(Field::Baud)));
         div()
             .flex()
             .flex_col()
@@ -2647,15 +3270,19 @@ impl SessionEditor {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .child(Self::field("Serial port *", &self.serial_port)),
+                            .child(self.field("Serial port *", Field::SerialPort)),
                     )
                     .child(
-                        Workspace::button("ports-refresh", "refresh", "Refresh", false)
-                            .h(px(28.0))
-                            .on_click(cx.listener(|this, _, _, cx| this.scan_ports(cx))),
+                        self.stop(
+                            Button::PortsRefresh.into(),
+                            Workspace::button("ports-refresh", "refresh", "Refresh", false),
+                            cx,
+                        )
+                        .h(px(28.0))
+                        .on_click(cx.listener(|this, _, _, cx| this.scan_ports(cx))),
                     ),
             )
-            .child(found)
+            .children(found)
             .children(status.map(|(t, col)| {
                 div()
                     .text_size(px(size::UI_SECONDARY))
@@ -2677,7 +3304,7 @@ impl SessionEditor {
                     .gap_x_5()
                     .gap_y_2()
                     .child(self.chip_group(
-                        "db",
+                        Group::DataBits,
                         "Data bits",
                         &[(5u8, "5"), (6, "6"), (7, "7"), (8, "8")],
                         self.data_bits,
@@ -2685,7 +3312,7 @@ impl SessionEditor {
                         cx,
                     ))
                     .child(self.chip_group(
-                        "par",
+                        Group::Parity,
                         "Parity",
                         &[
                             (Parity::None, "None"),
@@ -2697,7 +3324,7 @@ impl SessionEditor {
                         cx,
                     ))
                     .child(self.chip_group(
-                        "sb",
+                        Group::StopBits,
                         "Stop bits",
                         &[(1u8, "1"), (2, "2")],
                         self.stop_bits,
@@ -2705,7 +3332,7 @@ impl SessionEditor {
                         cx,
                     ))
                     .child(self.chip_group(
-                        "flow",
+                        Group::Flow,
                         "Flow control",
                         &[
                             (Flow::None, "None"),
@@ -2726,53 +3353,54 @@ impl SessionEditor {
             div()
                 .flex_1()
                 .min_w_0()
-                .child(Self::field("Remote host *", &self.host)),
+                .child(self.field("Remote host *", Field::Host)),
         );
         if rdp {
             fields = fields.child(
                 div()
                     .w(px(180.0))
                     .flex_none()
-                    .child(Self::field("Username", &self.user)),
+                    .child(self.field("Username", Field::User)),
             );
         }
-        fields = fields.child(div().w(px(76.0)).flex_none().child(Self::field(
-            "Port",
-            if rdp { &self.rdp_port } else { &self.vnc_port },
-        )));
+        fields = fields.child(
+            div()
+                .w(px(76.0))
+                .flex_none()
+                .child(self.field("Port", if rdp { Field::RdpPort } else { Field::VncPort })),
+        );
 
         let chip = |id: Option<String>, label: String, on: bool, cx: &mut Context<Self>| {
-            Self::chip(
-                SharedString::from(format!("via-{}", id.as_deref().unwrap_or("-"))),
-                label,
+            (
+                Self::chip(
+                    SharedString::from(format!("via-{}", id.as_deref().unwrap_or("-"))),
+                    label,
+                    on,
+                    cx,
+                ),
                 on,
-                cx,
+                pick(move |this, _, _| {
+                    this.tunnel_via = id.clone();
+                    this.error = None;
+                    this.confirm = None;
+                }),
             )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.tunnel_via = id.clone();
-                this.error = None;
-                this.confirm = None;
-                cx.notify();
-            }))
         };
-        let mut vias = div().flex().flex_wrap().items_center().gap_1().child(chip(
-            None,
-            "Direct".into(),
-            self.tunnel_via.is_none(),
-            cx,
-        ));
+        let mut items = vec![chip(None, "Direct".into(), self.tunnel_via.is_none(), cx)];
+        let mut search = None;
         match self
             .tunnel_via
             .as_deref()
             .and_then(|id| self.tunnel_hosts.iter().find(|(i, _)| i == id))
         {
             Some((id, name)) => {
-                vias = vias.child(chip(Some(id.clone()), format!("via {name}"), true, cx));
+                items.push(chip(Some(id.clone()), format!("via {name}"), true, cx));
             }
             None => {
-                // Search instead of one chip per host: scales to thousands of sessions, never preselects.
+                // Search instead of one chip per host: scales to thousands of sessions, never preselects. The field
+                // comes first (S14.01): type, then Tab to the matches and pick one with the arrow keys.
                 let q = self.via_query.read(cx).text();
-                vias = vias.child(div().w(px(260.0)).child(self.via_query.clone()));
+                search = Some(div().w(px(260.0)).child(self.input(Field::ViaQuery)));
                 if !q.trim().is_empty() {
                     let mut ranked: Vec<(i32, &(String, String))> = self
                         .tunnel_hosts
@@ -2781,11 +3409,23 @@ impl SessionEditor {
                         .collect();
                     ranked.sort_by_key(|(s, _)| std::cmp::Reverse(*s));
                     for (_, (id, name)) in ranked.into_iter().take(5) {
-                        vias = vias.child(chip(Some(id.clone()), format!("via {name}"), false, cx));
+                        items.push(chip(Some(id.clone()), format!("via {name}"), false, cx));
                     }
                 }
             }
         }
+        let vias = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_1()
+            .children(search)
+            .child(self.choices(
+                Group::Via,
+                div().flex().flex_wrap().items_center().gap_1(),
+                items,
+                cx,
+            ));
         let missing = self
             .tunnel_via
             .as_ref()
@@ -2801,16 +3441,16 @@ impl SessionEditor {
         let mut checks = div().flex().flex_wrap().gap_x_6();
         if rdp {
             checks = checks
-                .child(Self::checkbox(
-                    "o-fullscreen",
+                .child(self.checkbox(
+                    Check::Fullscreen,
                     self.fullscreen,
                     "Full screen",
                     None,
                     |t| t.fullscreen = !t.fullscreen,
                     cx,
                 ))
-                .child(Self::checkbox(
-                    "o-tofu",
+                .child(self.checkbox(
+                    Check::Tofu,
                     self.cert_tofu,
                     "FreeRDP: trust the certificate on first use",
                     Some("only the first certificate is trusted"),
@@ -2823,51 +3463,35 @@ impl SessionEditor {
             let chip = |key: &'static str,
                         label: &'static str,
                         value: Option<bool>,
-                        on: bool,
                         cx: &mut Context<Self>| {
-                Self::chip(SharedString::from(key), label.to_string(), on, cx).on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        this.embed = value;
-                        cx.notify();
-                    }),
+                let on = self.embed == value;
+                (
+                    Self::chip(SharedString::from(key), label.to_string(), on, cx),
+                    on,
+                    pick(move |this, _, _| this.embed = value),
                 )
             };
+            let items = vec![
+                chip("embed-auto", "As in Settings", None, cx),
+                chip("embed-tab", "MyXterm tab (built-in)", Some(true), cx),
+                chip("embed-system", "System app", Some(false), cx),
+            ];
             div()
                 .flex()
                 .flex_col()
                 .gap(px(4.0))
                 .child(Self::label("Open in"))
-                .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap_1()
-                        .child(chip("embed-auto", "As in Settings", None, self.embed.is_none(), cx))
-                        .child(chip(
-                            "embed-tab",
-                            "MyXterm tab (built-in)",
-                            Some(true),
-                            self.embed == Some(true),
-                            cx,
-                        ))
-                        .child(chip(
-                            "embed-system",
-                            "System app",
-                            Some(false),
-                            self.embed == Some(false),
-                            cx,
-                        )),
-                )
-                .child(Self::checkbox(
-                    "o-require-nla",
+                .child(self.choices(Group::OpenIn, div().flex().flex_wrap().gap_1(), items, cx))
+                .child(self.checkbox(
+                    Check::RequireNla,
                     self.require_nla,
                     myxterm_rdp::REQUIRE_NLA_SETTING,
                     Some("servers without NLA (xrdp, for example) are refused; off, MyXterm asks once per host before TLS without NLA"),
                     |t| t.require_nla = !t.require_nla,
                     cx,
                 ))
-                .child(Self::checkbox(
-                    "o-legacy-graphics",
+                .child(self.checkbox(
+                    Check::LegacyGraphics,
                     self.legacy_graphics,
                     myxterm_rdp::LEGACY_GRAPHICS_SETTING,
                     Some("uses less memory and CPU in the RDP engine but more network traffic (on xrdp: 4-6x less memory, a third less CPU, 1.5x the bytes for scrolling text); GNOME Remote Desktop has no other graphics and refuses the connection"),
@@ -2946,25 +3570,26 @@ impl SessionEditor {
                     shell: Option<String>,
                     wsl: Option<String>,
                     cx: &mut Context<Self>| {
-            Self::chip(SharedString::from(key), label, on, cx).on_click(cx.listener(
-                move |this, _, _, cx| {
+            (
+                Self::chip(SharedString::from(key), label, on, cx),
+                on,
+                pick(move |this, _, _| {
                     this.shell = shell.clone();
                     this.wsl_distro = wsl.clone();
                     this.error = None;
-                    cx.notify();
-                },
-            ))
+                }),
+            )
         };
         let default = format!("Default · {}", crate::platform::local_shell().2);
         let none_chosen = self.shell.is_none() && self.wsl_distro.is_none();
-        let mut row = div().flex().flex_wrap().gap_1().child(chip(
+        let mut row = vec![chip(
             "sh-default".into(),
             default,
             none_chosen,
             None,
             None,
             cx,
-        ));
+        )];
         let mut listed = false;
         let status = match &self.shells {
             None => Some("Looking for shells…"),
@@ -2982,7 +3607,7 @@ impl SessionEditor {
                         Some(d) => (None, Some(d.clone())),
                         None => (Some(p.path.clone()), None),
                     };
-                    row = row.child(chip(format!("sh-{i}"), p.name.clone(), on, shell, wsl, cx));
+                    row.push(chip(format!("sh-{i}"), p.name.clone(), on, shell, wsl, cx));
                 }
                 None
             }
@@ -2995,7 +3620,7 @@ impl SessionEditor {
                 (None, Some(s)) => format!("{s} (not found)"),
                 (None, None) => String::new(),
             };
-            row = row.child(chip(
+            row.push(chip(
                 "sh-saved".into(),
                 label,
                 true,
@@ -3004,6 +3629,7 @@ impl SessionEditor {
                 cx,
             ));
         }
+        let row = self.choices(Group::Shell, div().flex().flex_wrap().gap_1(), row, cx);
         div()
             .flex()
             .flex_col()
@@ -3066,6 +3692,7 @@ fn reveal_offset(offset: f32, max: f32, view: (f32, f32), field: (f32, f32)) -> 
 
 impl Render for SessionEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.rendered.get_mut().clear();
         let fit = editor_fit(f32::from(window.viewport_size().width));
         let title = if self.is_new {
             "New session".to_string()
@@ -3082,25 +3709,25 @@ impl Render for SessionEditor {
                     div()
                         .flex_1()
                         .min_w_0()
-                        .child(Self::field("Remote host *", &self.host)),
+                        .child(self.field("Remote host *", Field::Host)),
                 )
                 .child(
                     div()
                         .w(px(180.0))
                         .flex_none()
-                        .child(Self::field("Username", &self.user)),
+                        .child(self.field("Username", Field::User)),
                 )
                 .child(
                     div()
                         .w(px(76.0))
                         .flex_none()
-                        .child(Self::field("Port", &self.port)),
+                        .child(self.field("Port", Field::Port)),
                 ),
             Kind::Local => div()
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(Self::field("Start directory", &self.workdir))
+                .child(self.field("Start directory", Field::Workdir))
                 .child(self.shell_picker(cx)),
             Kind::Serial => self.serial_basic(cx),
             Kind::Telnet => div()
@@ -3115,13 +3742,13 @@ impl Render for SessionEditor {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .child(Self::field("Remote host *", &self.host)),
+                                .child(self.field("Remote host *", Field::Host)),
                         )
                         .child(
                             div()
                                 .w(px(76.0))
                                 .flex_none()
-                                .child(Self::field("Port", &self.telnet_port)),
+                                .child(self.field("Port", Field::TelnetPort)),
                         ),
                 )
                 .child(
@@ -3157,7 +3784,7 @@ impl Render for SessionEditor {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .child(Self::field("Session name", &self.name)),
+                            .child(self.field("Session name", Field::Name)),
                     )
                     .child(
                         div()
@@ -3168,22 +3795,37 @@ impl Render for SessionEditor {
                             .child(self.env_chips(cx)),
                     ),
             );
-        let mut tabs = div().flex().border_b_1().border_color(c(color::SEPARATOR));
-        if self.kind == Kind::Ssh {
-            tabs = tabs
-                .child(self.page_tab(Page::Advanced, "Advanced SSH", cx))
-                .child(self.page_tab(Page::Network, "Network", cx));
-        }
-        if self.kind == Kind::Mosh {
-            tabs = tabs.child(self.page_tab(Page::Advanced, "SSH login", cx));
-        }
-        if self.kind == Kind::Serial {
-            tabs = tabs.child(self.page_tab(Page::Serial, "Serial settings", cx));
-        }
-        if logs(self.kind) {
-            tabs = tabs.child(self.page_tab(Page::Logging, "Logging", cx));
-        }
-        tabs = tabs.child(self.page_tab(Page::Bookmark, "Bookmark", cx));
+        let kind_items = KINDS
+            .iter()
+            .map(|&k| self.type_tile(k, !fit.type_labels, cx))
+            .collect();
+        let kind_row = self.choices(
+            Group::Kind,
+            div()
+                .flex_none()
+                .mx_5()
+                .p(px(2.0))
+                .rounded(px(size::R_LG))
+                .bg(c(if theme::theme() == theme::Theme::Light {
+                    color::HOVER
+                } else {
+                    color::APP
+                }))
+                .flex()
+                .gap(px(2.0)),
+            kind_items,
+            cx,
+        );
+        let tab_items = pages_for(self.kind)
+            .into_iter()
+            .map(|(page, text)| self.page_tab(page, text, cx))
+            .collect();
+        let tabs = self.choices(
+            Group::Pages,
+            div().flex().border_b_1().border_color(c(color::SEPARATOR)),
+            tab_items,
+            cx,
+        );
 
         let footer_left = match (&self.error, preview) {
             (None, _) if self.confirm.is_some() => div()
@@ -3232,8 +3874,7 @@ impl Render for SessionEditor {
                             .child(p),
                     )
                     .child(
-                        div()
-                            .id("copy-cmd")
+                        self.stop(Button::CopyCmd.into(), div().id("copy-cmd"), cx)
                             .flex_none()
                             .flex()
                             .items_center()
@@ -3269,6 +3910,18 @@ impl Render for SessionEditor {
                 div()
                     .track_focus(&self.focus)
                     .on_key_down(cx.listener(Self::on_key))
+                    // Tab / Shift+Tab outside a text field arrive as the workspace's FocusNextControl /
+                    // FocusPrevControl, which would walk the whole window: the sheet takes them and stays inside.
+                    .on_action(
+                        cx.listener(|this, _: &crate::FocusNextControl, window, cx| {
+                            this.move_focus(true, window, cx)
+                        }),
+                    )
+                    .on_action(
+                        cx.listener(|this, _: &crate::FocusPrevControl, window, cx| {
+                            this.move_focus(false, window, cx)
+                        }),
+                    )
                     // DES-007 §5.9 / R2 #4: 680 wide, subtle border; RAISED in dark/HC, SURFACE in light.
                     .w(px(SHEET_W))
                     .max_w(gpui::relative(SHEET_MAX))
@@ -3311,7 +3964,7 @@ impl Render for SessionEditor {
                             )
                             .children(self.env.as_deref().map(|e| env_plate(e, true)))
                             .child(
-                                crate::workspace::focusable(div().id("ed-close"))
+                                self.stop(Button::Close.into(), div().id("ed-close"), cx)
                                     .size(px(28.0))
                                     .flex()
                                     .items_center()
@@ -3342,23 +3995,7 @@ impl Render for SessionEditor {
                             // content-based minimum, so the column shrank it to fit and nothing was left to scroll.
                             // Every block of the body keeps its full height (`flex_none`); the body scrolls instead.
                             // Session type row
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .mx_5()
-                                    .p(px(2.0))
-                                    .rounded(px(size::R_LG))
-                                    .bg(c(if theme::theme() == theme::Theme::Light {
-                                        color::HOVER
-                                    } else {
-                                        color::APP
-                                    }))
-                                    .flex()
-                                    .gap(px(2.0))
-                                    .children(
-                                        KINDS.map(|k| self.type_tile(k, !fit.type_labels, cx)),
-                                    ),
-                            )
+                            .child(kind_row)
                             .child(
                                 div()
                                     .flex_none()
@@ -3458,11 +4095,15 @@ impl Render for SessionEditor {
                                             }),
                                     )
                                     .child(
-                                        Workspace::button_kind(
-                                            "ed-cancel",
-                                            "",
-                                            "Cancel",
-                                            crate::workspace::ButtonKind::Ghost,
+                                        self.stop(
+                                            Button::Cancel.into(),
+                                            Workspace::button_kind(
+                                                "ed-cancel",
+                                                "",
+                                                "Cancel",
+                                                crate::workspace::ButtonKind::Ghost,
+                                            ),
+                                            cx,
                                         )
                                         .flex_none()
                                         .on_click(
@@ -3470,11 +4111,15 @@ impl Render for SessionEditor {
                                         ),
                                     )
                                     .child(
-                                        Workspace::button(
-                                            "ed-save",
-                                            "",
-                                            save_labels(self.confirm.is_some()).0,
-                                            false,
+                                        self.stop(
+                                            Button::Save.into(),
+                                            Workspace::button(
+                                                "ed-save",
+                                                "",
+                                                save_labels(self.confirm.is_some()).0,
+                                                false,
+                                            ),
+                                            cx,
                                         )
                                         .flex_none()
                                         .on_click(
@@ -3482,11 +4127,15 @@ impl Render for SessionEditor {
                                         ),
                                     )
                                     .child(
-                                        Workspace::button(
-                                            "ed-connect",
-                                            "plug",
-                                            save_labels(self.confirm.is_some()).1,
-                                            true,
+                                        self.stop(
+                                            Button::Connect.into(),
+                                            Workspace::button(
+                                                "ed-connect",
+                                                "plug",
+                                                save_labels(self.confirm.is_some()).1,
+                                                true,
+                                            ),
+                                            cx,
                                         )
                                         .flex_none()
                                         .on_click(
@@ -3583,6 +4232,500 @@ mod tests {
         }
     }
 
+    /// A new session of `kind` as the editor opens it: the type's first page, nothing chosen yet.
+    fn new_shape(kind: Kind) -> Shape {
+        Shape {
+            kind,
+            page: match kind {
+                Kind::Ssh | Kind::Mosh => Page::Advanced,
+                Kind::Serial => Page::Serial,
+                Kind::Local | Kind::Telnet | Kind::Rdp | Kind::Vnc => Page::Bookmark,
+            },
+            ports_listed: false,
+            via_search: true,
+            pw_listed: false,
+            pw_fields: false,
+            engine_hint: false,
+            x11: false,
+            builtin: true,
+            proxy: ProxyMode::None,
+            folders: false,
+            putty: false,
+            raw_log: false,
+            copy_cmd: false,
+        }
+    }
+
+    const FOOTER: [Stop; 3] = [
+        Stop::Button(Button::Cancel),
+        Stop::Button(Button::Save),
+        Stop::Button(Button::Connect),
+    ];
+
+    fn stops(v: &[Stop]) -> Vec<Stop> {
+        let mut o = vec![Stop::Button(Button::Close), Stop::Group(Group::Kind)];
+        o.extend_from_slice(v);
+        o.extend(FOOTER);
+        o
+    }
+
+    /// RC2 S14.01: from Remote host, Tab skipped Username and Port and then walked the Environment chips one by one,
+    /// so a session couldn't be made without the mouse. Every type's form, as it first opens, in visual order.
+    #[test]
+    fn tab_visits_every_control_of_each_type_in_visual_order() {
+        use Button as B;
+        use Check as C;
+        use Field as F;
+        use Group as G;
+        let f = Stop::Field;
+        let g = Stop::Group;
+        let c = Stop::Check;
+        let b = Stop::Button;
+        let cases: [(Kind, Vec<Stop>); 7] = [
+            (
+                Kind::Ssh,
+                stops(&[
+                    f(F::Host),
+                    f(F::User),
+                    f(F::Port),
+                    g(G::SignIn),
+                    f(F::Name),
+                    g(G::Env),
+                    g(G::Pages),
+                    f(F::Key),
+                    b(B::PickKey),
+                    f(F::RemoteCmd),
+                    f(F::Keepalive),
+                    c(C::Compress),
+                    c(C::X11),
+                    c(C::Agent),
+                    c(C::Engine),
+                ]),
+            ),
+            (
+                Kind::Mosh,
+                stops(&[
+                    f(F::Host),
+                    f(F::User),
+                    f(F::Port),
+                    f(F::Name),
+                    g(G::Env),
+                    g(G::Pages),
+                    f(F::Key),
+                    b(B::PickKey),
+                ]),
+            ),
+            (
+                Kind::Telnet,
+                stops(&[
+                    f(F::Host),
+                    f(F::TelnetPort),
+                    g(G::SignIn),
+                    f(F::Name),
+                    g(G::Env),
+                    g(G::Pages),
+                    f(F::Folder),
+                    f(F::Notes),
+                    c(C::Favorite),
+                ]),
+            ),
+            (
+                Kind::Serial,
+                stops(&[
+                    f(F::SerialPort),
+                    b(B::PortsRefresh),
+                    g(G::Baud),
+                    f(F::Baud),
+                    g(G::DataBits),
+                    g(G::Parity),
+                    g(G::StopBits),
+                    g(G::Flow),
+                    g(G::SignIn),
+                    f(F::Name),
+                    g(G::Env),
+                    g(G::Pages),
+                    g(G::Presets),
+                    f(F::BreakMs),
+                ]),
+            ),
+            (
+                Kind::Rdp,
+                stops(&[
+                    f(F::Host),
+                    f(F::User),
+                    f(F::RdpPort),
+                    f(F::ViaQuery),
+                    g(G::Via),
+                    c(C::Fullscreen),
+                    c(C::Tofu),
+                    g(G::OpenIn),
+                    c(C::RequireNla),
+                    c(C::LegacyGraphics),
+                    g(G::SignIn),
+                    f(F::Name),
+                    g(G::Env),
+                    g(G::Pages),
+                    f(F::Folder),
+                    f(F::Notes),
+                    c(C::Favorite),
+                ]),
+            ),
+            (
+                Kind::Vnc,
+                stops(&[
+                    f(F::Host),
+                    f(F::VncPort),
+                    f(F::ViaQuery),
+                    g(G::Via),
+                    f(F::Name),
+                    g(G::Env),
+                    g(G::Pages),
+                    f(F::Folder),
+                    f(F::Notes),
+                    c(C::Favorite),
+                ]),
+            ),
+            (
+                Kind::Local,
+                stops(&[
+                    f(F::Workdir),
+                    g(G::Shell),
+                    f(F::Name),
+                    g(G::Env),
+                    g(G::Pages),
+                    f(F::Folder),
+                    f(F::Notes),
+                    c(C::Favorite),
+                ]),
+            ),
+        ];
+        for (kind, want) in cases {
+            assert_eq!(tab_order(&new_shape(kind)), want, "{kind:?}");
+        }
+    }
+
+    /// The pages and the optional controls slot in where they are drawn.
+    #[test]
+    fn pages_and_optional_controls_take_their_drawn_place() {
+        use Button as B;
+        use Check as C;
+        use Field as F;
+        use Group as G;
+        let after = |s: &Shape, from: Stop| -> Vec<Stop> {
+            let o = tab_order(s);
+            let i = o.iter().position(|x| *x == from).expect("from");
+            o[i + 1..o.len() - FOOTER.len()].to_vec()
+        };
+        let pages = Stop::Group(G::Pages);
+
+        let mut s = new_shape(Kind::Ssh);
+        s.x11 = true;
+        assert_eq!(
+            after(&s, Stop::Check(C::Agent)),
+            vec![Stop::Check(C::X11Trusted), Stop::Check(C::Engine)]
+        );
+
+        s.page = Page::Network;
+        s.proxy = ProxyMode::Socks5;
+        assert_eq!(
+            after(&s, pages),
+            vec![
+                Stop::Field(F::Jump),
+                Stop::Field(F::Timeout),
+                Stop::Group(G::ProxyMode),
+                Stop::Field(F::ProxyHost),
+                Stop::Field(F::ProxyPort),
+                Stop::Field(F::ProxyUser),
+                Stop::Group(G::ProxyCred),
+            ]
+        );
+        s.builtin = false;
+        assert!(!tab_order(&s).contains(&Stop::Group(G::ProxyCred)));
+        s.proxy = ProxyMode::Command;
+        assert_eq!(
+            after(&s, Stop::Group(G::ProxyMode)),
+            vec![Stop::Field(F::ProxyCmd)]
+        );
+
+        s.page = Page::Logging;
+        s.putty = true;
+        assert_eq!(
+            after(&s, pages),
+            vec![
+                Stop::Group(G::LogMode),
+                Stop::Field(F::LogFolder),
+                Stop::Button(B::PickLogFolder),
+                Stop::Field(F::LogTemplate),
+                Stop::Button(B::LogPutty),
+                Stop::Group(G::LogExists),
+                Stop::Group(G::LogFormat),
+                Stop::Group(G::LogStamps),
+            ]
+        );
+        s.raw_log = true;
+        assert!(!tab_order(&s).contains(&Stop::Group(G::LogStamps)));
+
+        // Sign-in: a stored credential's buttons, then the Change password fields in place of Change.
+        let mut s = new_shape(Kind::Ssh);
+        s.pw_listed = true;
+        assert_eq!(
+            after(&s, Stop::Group(G::SignIn))[..2],
+            [Stop::Button(B::PwChange), Stop::Button(B::PwForget)]
+        );
+        s.pw_fields = true;
+        assert_eq!(
+            after(&s, Stop::Group(G::SignIn))[..5],
+            [
+                Stop::Button(B::PwForget),
+                Stop::Field(F::PwSecret),
+                Stop::Field(F::PwAgain),
+                Stop::Button(B::PwSave),
+                Stop::Button(B::PwCancel),
+            ]
+        );
+
+        // A chosen tunnel host hides the search; found serial ports are one stop after Refresh.
+        let mut s = new_shape(Kind::Vnc);
+        s.via_search = false;
+        assert_eq!(after(&s, Stop::Field(F::VncPort))[0], Stop::Group(G::Via));
+        let mut s = new_shape(Kind::Serial);
+        s.ports_listed = true;
+        assert_eq!(
+            after(&s, Stop::Button(B::PortsRefresh))[0],
+            Stop::Group(G::SerialPorts)
+        );
+        // Folder suggestions and the copyable command preview.
+        let mut s = new_shape(Kind::Local);
+        s.folders = true;
+        s.copy_cmd = true;
+        let o = tab_order(&s);
+        let at = |x: Stop| o.iter().position(|y| *y == x).unwrap();
+        assert_eq!(at(Stop::Group(G::Folders)), at(Stop::Field(F::Folder)) + 1);
+        assert_eq!(
+            at(Stop::Button(B::CopyCmd)) + 1,
+            at(Stop::Button(B::Cancel))
+        );
+    }
+
+    /// Every combination of type, page and optional control: each stop once, the header first and the footer last,
+    /// one stop per group (Environment included), and every control of the editor reachable somewhere.
+    #[test]
+    fn every_form_has_each_stop_once_and_every_control_is_reachable() {
+        let mut seen = std::collections::HashSet::new();
+        for kind in KINDS {
+            for (page, _) in pages_for(kind) {
+                for proxy in [
+                    ProxyMode::None,
+                    ProxyMode::Socks5,
+                    ProxyMode::Http,
+                    ProxyMode::Command,
+                ] {
+                    for bits in 0u32..(1 << 11) {
+                        let bit = |i: u32| bits & (1 << i) != 0;
+                        let s = Shape {
+                            kind,
+                            page,
+                            ports_listed: bit(0),
+                            via_search: bit(1),
+                            pw_listed: bit(2),
+                            pw_fields: bit(3),
+                            engine_hint: bit(4),
+                            x11: bit(5),
+                            builtin: bit(6),
+                            proxy,
+                            folders: bit(7),
+                            putty: bit(8),
+                            raw_log: bit(9),
+                            copy_cmd: bit(10),
+                        };
+                        let o = tab_order(&s);
+                        let unique: std::collections::HashSet<_> = o.iter().collect();
+                        assert_eq!(unique.len(), o.len(), "{s:?}: {o:?}");
+                        assert_eq!(
+                            o[..2],
+                            [Stop::Button(Button::Close), Stop::Group(Group::Kind)]
+                        );
+                        assert_eq!(o[o.len() - 3..], FOOTER, "{s:?}");
+                        for must in [
+                            Stop::Field(Field::Name),
+                            Stop::Group(Group::Env),
+                            Stop::Group(Group::Pages),
+                        ] {
+                            assert!(o.contains(&must), "{s:?}: {must:?}");
+                        }
+                        seen.extend(o);
+                    }
+                }
+            }
+        }
+        use Button as B;
+        use Check as C;
+        use Field as F;
+        use Group as G;
+        let all: Vec<Stop> = [
+            F::Host,
+            F::User,
+            F::Port,
+            F::TelnetPort,
+            F::RdpPort,
+            F::VncPort,
+            F::Workdir,
+            F::SerialPort,
+            F::Baud,
+            F::ViaQuery,
+            F::PwSecret,
+            F::PwAgain,
+            F::Name,
+            F::Key,
+            F::RemoteCmd,
+            F::Keepalive,
+            F::Jump,
+            F::Timeout,
+            F::ProxyCmd,
+            F::ProxyHost,
+            F::ProxyPort,
+            F::ProxyUser,
+            F::BreakMs,
+            F::LogFolder,
+            F::LogTemplate,
+            F::Folder,
+            F::Notes,
+        ]
+        .map(Stop::Field)
+        .into_iter()
+        .chain(
+            [
+                G::Kind,
+                G::Shell,
+                G::SerialPorts,
+                G::Baud,
+                G::DataBits,
+                G::Parity,
+                G::StopBits,
+                G::Flow,
+                G::Via,
+                G::OpenIn,
+                G::SignIn,
+                G::Env,
+                G::Pages,
+                G::Presets,
+                G::ProxyMode,
+                G::ProxyCred,
+                G::LogMode,
+                G::LogExists,
+                G::LogFormat,
+                G::LogStamps,
+                G::Folders,
+            ]
+            .map(Stop::Group),
+        )
+        .chain(
+            [
+                C::Fullscreen,
+                C::Tofu,
+                C::RequireNla,
+                C::LegacyGraphics,
+                C::Compress,
+                C::X11,
+                C::Agent,
+                C::X11Trusted,
+                C::Engine,
+                C::Favorite,
+            ]
+            .map(Stop::Check),
+        )
+        .chain(
+            [
+                B::Close,
+                B::PortsRefresh,
+                B::PwChange,
+                B::PwForget,
+                B::PwSave,
+                B::PwCancel,
+                B::EngineHint,
+                B::PickKey,
+                B::PickLogFolder,
+                B::LogPutty,
+                B::CopyCmd,
+                B::Cancel,
+                B::Save,
+                B::Connect,
+            ]
+            .map(Stop::Button),
+        )
+        .collect();
+        for s in &all {
+            assert!(seen.contains(s), "{s:?} is never reachable with Tab");
+        }
+        assert_eq!(seen.len(), all.len());
+    }
+
+    /// Tab and Shift+Tab wrap inside the sheet; from the sheet itself they start at either end.
+    #[test]
+    fn tab_wraps_within_the_sheet() {
+        assert_eq!(step(5, Some(0), true), Some(1));
+        assert_eq!(step(5, Some(4), true), Some(0));
+        assert_eq!(step(5, Some(0), false), Some(4));
+        assert_eq!(step(5, Some(3), false), Some(2));
+        assert_eq!(step(5, None, true), Some(0));
+        assert_eq!(step(5, None, false), Some(4));
+        assert_eq!(step(0, None, true), None);
+    }
+
+    /// Inside a group the arrow keys move the choice, wrapping like radio buttons; other keys pass through.
+    #[test]
+    fn arrow_keys_pick_inside_a_group() {
+        assert_eq!(arrow_target("right", Some(0), 4), Some(1));
+        assert_eq!(arrow_target("down", Some(3), 4), Some(0));
+        assert_eq!(arrow_target("left", Some(0), 4), Some(3));
+        assert_eq!(arrow_target("up", Some(2), 4), Some(1));
+        assert_eq!(arrow_target("home", Some(2), 4), Some(0));
+        assert_eq!(arrow_target("end", Some(0), 4), Some(3));
+        // Nothing chosen (a tunnel host that no longer exists): → takes the first, ← the last.
+        assert_eq!(arrow_target("right", None, 4), Some(0));
+        assert_eq!(arrow_target("left", None, 4), Some(3));
+        assert_eq!(arrow_target("tab", Some(0), 4), None);
+        assert_eq!(arrow_target("space", Some(0), 4), None);
+        assert_eq!(arrow_target("right", None, 0), None);
+    }
+
+    /// The wiring behind the order: Tab and the workspace's FocusNextControl / FocusPrevControl both go through
+    /// `move_focus`, nothing in the editor uses GPUI's window-wide `focus_next`, every control has its own stop
+    /// (no implicit `tab_index` chips), and the scroll follows the focus.
+    #[test]
+    fn tab_goes_through_the_explicit_order() {
+        let src = include_str!("session_editor.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        assert!(
+            !code.contains("window.focus_next("),
+            "focus_next walks the whole window"
+        );
+        assert!(
+            !code.contains("window.focus_prev("),
+            "focus_prev walks the whole window"
+        );
+        assert!(
+            !code.contains("workspace::focusable("),
+            "a control without an explicit stop"
+        );
+        assert!(code.contains("\"tab\" => self.move_focus(!k.modifiers.shift, window, cx)"));
+        let flat: String = code.split_whitespace().collect();
+        assert!(
+            flat.contains("_:&crate::FocusNextControl,window,cx|{this.move_focus(true,window,cx)")
+        );
+        assert!(
+            flat.contains("_:&crate::FocusPrevControl,window,cx|{this.move_focus(false,window,cx)")
+        );
+        let mv = &code[code.find("fn move_focus(").unwrap()..];
+        let mv = &mv[..mv.find("\n    }\n").unwrap()];
+        assert!(mv.contains("tab_order(&self.shape(cx))"));
+        assert!(mv.contains("self.reveal(next, cx);"));
+        // Environment is one group, not one stop per chip.
+        let env = &code[code.find("fn env_chips(").unwrap()..];
+        let env = &env[..env.find("\n    }\n").unwrap()];
+        assert!(env.contains("self.choices(Group::Env, envs, items, cx)"));
+    }
+
     #[test]
     fn tab_into_a_field_below_or_above_the_body_scrolls_just_enough() {
         // Viewport 100..500, content can scroll 300 px.
@@ -3615,7 +4758,7 @@ mod tests {
         );
     }
 
-    /// S13.02 (BUG-043): removing PROD from a session is a deliberate two-step Save (UI_SPEC §5), and the editor
+    /// S13.02 (BUG-044): removing PROD from a session is a deliberate two-step Save (UI_SPEC §5), and the editor
     /// says so: the first Save only asks, names the change, and turns the buttons into "Confirm save" /
     /// "Confirm & connect"; the second Save of the same change applies it; any edit in between asks again.
     #[test]
