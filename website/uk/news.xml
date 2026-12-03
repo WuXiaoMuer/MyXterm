@@ -9,6 +9,89 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>Після RC1: власні мітки середовищ, зміна паролів і нові виправлення</title>
+    <id>tag:myxterm.org,2026-12-03:uk/news/since-rc1-labels-and-password-changes</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/uk/news/since-rc1-labels-and-password-changes"/>
+    <published>2026-12-03T00:00:00Z</published>
+    <updated>2026-12-03T00:00:00Z</updated>
+    <summary>Власні мітки середовищ, Change і Forget для збережених паролів, суворіший захист вставлення на PROD і виправлення RDP. Уже в попередніх збірках, далі в RC2.</summary>
+    <content type="html">&lt;p&gt;Усе, що описано нижче, злито в основну гілку 3 грудня 2026 р., уже після того, як було зібрано &lt;a href=&quot;https://myxterm.org/uk/news/release-candidate-1&quot;&gt;RC1&lt;/a&gt;. Це є в найновішій попередній збірці &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/preview-1843de1&quot;&gt;preview-1843de1&lt;/a&gt; і ввійде в RC2. RC2 готується й ще не вийшов. Два пункти попросили в &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;; дякуємо.&lt;/p&gt;
+&lt;h2 id=&quot;додано&quot;&gt;Додано&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Власні мітки середовищ&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/105&quot;&gt;#105&lt;/a&gt;, запит у &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/86&quot;&gt;#86&lt;/a&gt;). &lt;strong&gt;Settings → Hosts → Environment labels&lt;/strong&gt; додає мітки, як-от DEV, QA чи назва замовника, кожну з власним кольором і перемикачем &lt;strong&gt;production-like&lt;/strong&gt;. Мітка «як продакшн» отримує всі запобіжники PROD: захист вставлення, жодного автоматичного перепідключення, смугу PROD. Сама мітка PROD лишається вбудованою. Якщо файл міток не вдається прочитати, кожна власна мітка вважається міткою «як продакшн», доки файл знову не прочитається, і про це повідомляє сповіщення.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Змінити й забути збережений пароль&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/101&quot;&gt;#101&lt;/a&gt;, запит у &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions/87&quot;&gt;#87&lt;/a&gt;). У редакторі сесії, у розділі &lt;strong&gt;Sign in with&lt;/strong&gt;: &lt;strong&gt;Change password…&lt;/strong&gt; відкриває два приховані поля, а &lt;strong&gt;Forget password&lt;/strong&gt; потребує двох натискань і видаляє пароль зі сховища ключів ОС. У вікні Credentials кнопки названо так само.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Option as Meta&lt;/strong&gt; на macOS (ліва, права або обидві клавіші Option) і &lt;strong&gt;Alt as Meta&lt;/strong&gt; у Windows і Linux, типово вимкнено (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/106&quot;&gt;#106&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Move Tab Left&lt;/strong&gt; і &lt;strong&gt;Move Tab Right&lt;/strong&gt; у меню Window на macOS (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/106&quot;&gt;#106&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;виправлено&quot;&gt;Виправлено&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Remember this password після помилки в паролі.&lt;/strong&gt; Якщо ви ставили позначку, вводили неправильний пароль, а потім правильний, нічого не зберігалося. Тепер позначка лишається й під час другої спроби (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/101&quot;&gt;#101&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Захист вставлення на PROD.&lt;/strong&gt; Одна команда, що закінчувалася розривом рядка, потрапляла просто в PROD-сесію й там виконувалася. Тепер PROD питає перед будь-яким вставленням із розривом рядка, хоч би якого виду він був (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/102&quot;&gt;#102&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;RDP після зміни розміру.&lt;/strong&gt; Робочий стіл xrdp міг лишатися чорним після зміни розміру вкладки (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/97&quot;&gt;#97&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Великі файли через буфер обміну RDP.&lt;/strong&gt; Файл на 16 МБ так і не надходив, і жодної помилки не з’являлося. Тепер великі файли надходять, вкладка показує поступ, а в разі збою називає файл і причину (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/103&quot;&gt;#103&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Імена користувачів RDP із пробілами&lt;/strong&gt; або нелатинськими літерами, як-от обліковий запис Windows «John Smith», відхилялися (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/117&quot;&gt;#117&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Shift+F10&lt;/strong&gt; тепер доходить до програми в терміналі; &lt;strong&gt;Cmd-клацання&lt;/strong&gt; по звичайній вебадресі спершу питає, чи відкривати її; якщо фільтр залишив один збережений хост, &lt;strong&gt;Enter&lt;/strong&gt; відкриває його, якщо тільки це не PROD; закриття бездіяльної локальної оболонки більше не потребує підтвердження (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/106&quot;&gt;#106&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Вікно About показує новий значок Trail (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/110&quot;&gt;#110&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;ще-не-перевірено&quot;&gt;Ще не перевірено&lt;/h2&gt;
+&lt;p&gt;Це перевірили автоматичні тести, а не людина вручну в запущеному застосунку:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;сторінку налаштувань міток на екрані в темній, світлій і висококонтрастній темах;&lt;/li&gt;
+&lt;li&gt;Change і Forget, а також послідовність із Remember після помилки на будь-якому з двох SSH-рушіїв;&lt;/li&gt;
+&lt;li&gt;захист вставлення в справжній PROD-сесії, а також у Windows і Linux;&lt;/li&gt;
+&lt;li&gt;копіювання великого файлу на сервер Windows (виправлення перемальовування для xrdp перевірено на справжньому xrdp у CI);&lt;/li&gt;
+&lt;li&gt;Option as Meta на справжній клавіатурі та імена користувачів RDP із пробілами у власному клієнті Windows і в Remmina.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Пробували попередню збірку? Розкажіть у &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;, що працює, а що ні.&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>Вийшов перший реліз-кандидат MyXterm 0.1.0</title>
+    <id>tag:myxterm.org,2026-12-03:uk/news/release-candidate-1</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/uk/news/release-candidate-1"/>
+    <published>2026-12-03T00:00:00Z</published>
+    <updated>2026-12-03T00:00:00Z</updated>
+    <summary>Перший реліз-кандидат v0.1.0-rc.1: підписаний і нотаризований застосунок для Mac, пакети для Windows і Linux та все, що з’явилося з 1 грудня.</summary>
+    <content type="html">&lt;p&gt;&lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.1&quot;&gt;MyXterm v0.1.0-rc.1&lt;/a&gt; опубліковано на GitHub 3 грудня 2026 р. Реліз-кандидат — це збірка, яку ми випустили б як 0.1.0, якщо тестування не знайде нічого серйозного. Це досі попередній випуск (pre-release): стабільної версії ще немає.&lt;/p&gt;
+&lt;h2 id=&quot;завантаження&quot;&gt;Завантаження&lt;/h2&gt;
+&lt;div class=&quot;table-wrap&quot;&gt;&lt;table&gt;
+&lt;thead&gt;&lt;tr&gt;&lt;th scope=&quot;col&quot;&gt;Система&lt;/th&gt;&lt;th scope=&quot;col&quot;&gt;Файли&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;macOS (Apple silicon)&lt;/td&gt;&lt;td&gt;&lt;code&gt;.dmg&lt;/code&gt;, &lt;code&gt;.zip&lt;/code&gt; або &lt;code&gt;brew install --cask adramelech/tap/myxterm@rc&lt;/code&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Windows (x64)&lt;/td&gt;&lt;td&gt;&lt;code&gt;.msi&lt;/code&gt;, портативний &lt;code&gt;.zip&lt;/code&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Linux (x64)&lt;/td&gt;&lt;td&gt;&lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage, &lt;code&gt;.tar.gz&lt;/code&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;&lt;/div&gt;
+&lt;p&gt;Застосунок для Mac підписано нашим Developer ID і нотаризовано Apple (&lt;a href=&quot;https://myxterm.org/uk/news/mac-signed-and-notarized&quot;&gt;новина&lt;/a&gt;). Файли для Windows і Linux ще не мають підпису коду, тому Windows SmartScreen попереджає: натисніть &lt;strong&gt;Докладніше&lt;/strong&gt; (More info), потім &lt;strong&gt;Усе одно запустити&lt;/strong&gt; (Run anyway). Звіряйте кожен файл із &lt;code&gt;SHA256SUMS&lt;/code&gt;. Реліз також містить пакет для Microsoft Store (&lt;code&gt;.msix&lt;/code&gt;) для подання до Store; у Store MyXterm поки немає. Збережені сесії, налаштування й записи у сховищі ключів ОС переходять із попередніх збірок.&lt;/p&gt;
+&lt;h2 id=&quot;що-додано-після-наших-попередніх-публікацій&quot;&gt;Що додано після наших попередніх публікацій&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Робочі простори (Workspaces):&lt;/strong&gt; зберігайте вкладки, розділення й заголовки під назвою та відкривайте їх знову як «холодні» вкладки, що підключаються лише на ваш запит. Необов’язково: відновлювати останній сеанс роботи під час запуску та відкривати цілу папку або виділені сесії одразу (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/70&quot;&gt;#70&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;RDP у вкладці:&lt;/strong&gt; вбудований клієнт за замовчуванням, тож на Mac не потрібен застосунок Microsoft (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/93&quot;&gt;#93&lt;/a&gt;); сервери без NLA, як-от xrdp, і графічний конвеєр GNOME (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/28&quot;&gt;#28&lt;/a&gt;); копіювання й вставлення тексту та файлів (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/74&quot;&gt;#74&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Копіювання під час виділення&lt;/strong&gt; (Copy on select) і вставлення кнопкою миші, обидві функції типово вимкнені (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/95&quot;&gt;#95&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Звіти про збої&lt;/strong&gt;, що залишаються на вашому комп’ютері, і повідомлення під час наступного запуску. Нічого нікуди не надсилається (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/83&quot;&gt;#83&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Підписані сповіщення про оновлення:&lt;/strong&gt; ключі для підписування оновлень вбудовано, а метадані оновлень RC1 підписано, тож RC1 зможе дізнатися про наступний реліз (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/94&quot;&gt;#94&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Значок &lt;strong&gt;Trail&lt;/strong&gt; у Dock, Finder, меню «Пуск» і засобах запуску Linux (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/96&quot;&gt;#96&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/108&quot;&gt;#108&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;За лаштунками:&lt;/strong&gt; модель загроз для всього застосунку (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/92&quot;&gt;#92&lt;/a&gt;) і фазинг парсерів термінала й ZMODEM під час кожного запуску CI, який знайшов одну помилку з іменами файлів (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/85&quot;&gt;#85&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/91&quot;&gt;#91&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;виправлено&quot;&gt;Виправлено&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Керування потоком SSH.&lt;/strong&gt; Вбудований рушій закривав канал, коли швидкий сервер випереджав зайняту вкладку. Тепер сервер у такому разі чекає (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/80&quot;&gt;#80&lt;/a&gt;). Перевірка парольної фрази більше не гальмує інші вкладки (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/75&quot;&gt;#75&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Збережені файли переживають збій посеред збереження&lt;/strong&gt;, а пошкоджений файл налаштувань відкладається вбік, а не губиться (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/73&quot;&gt;#73&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Збереження облікових даних могло завісити вікно на macOS (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/99&quot;&gt;#99&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Діалогами PROD можна повністю користуватися з клавіатури (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/104&quot;&gt;#104&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Портативні пакети для Linux падали під час запуску (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/107&quot;&gt;#107&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Дві RDP-сесії до одного хоста на різних портах тепер відкриваються в окремих вкладках (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/100&quot;&gt;#100&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;відомі-проблеми-rc1&quot;&gt;Відомі проблеми RC1&lt;/h2&gt;
+&lt;p&gt;Власні мітки середовищ, зміна або видалення збереженого пароля, а також виправлення захисту вставлення на PROD, зміни розміру вкладки RDP, великих файлів через буфер обміну RDP та імен користувачів RDP із пробілами з’явилися вже після RC1. Вони є в найновіших попередніх збірках і ввійдуть у RC2. Про них розповідає &lt;a href=&quot;https://myxterm.org/uk/news/since-rc1-labels-and-password-changes&quot;&gt;наступна публікація&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 id=&quot;ще-не-перевірено&quot;&gt;Ще не перевірено&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Файли RC1 у Windows і Linux вручну: поки що їх установлює й запускає CI, а ручне тестування проводили на збірці, що передувала RC1.&lt;/li&gt;
+&lt;li&gt;Команду &lt;code&gt;brew install&lt;/code&gt; на чистому Mac.&lt;/li&gt;
+&lt;li&gt;Сповіщення про оновлення з RC1 до новішого релізу: для цього потрібен RC2.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Знайшли проблему? Розкажіть нам у &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>MyXterm для Mac тепер підписано й нотаризовано Apple; Microsoft Store — разом із RC1</title>
     <id>tag:myxterm.org,2026-12-03:uk/news/mac-signed-and-notarized</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/uk/news/mac-signed-and-notarized"/>

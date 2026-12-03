@@ -13,7 +13,7 @@ Most terminal accidents are not exotic. Someone types the right command into the
 
 ## The identity strip
 
-Every terminal pane has an identity strip that can't be hidden. Since 28 November it starts with a filled environment plate (PROD, STG, LAB or your own label) and its colour band, followed by the host and hops ([c281596](https://github.com/adramelech/MyXterm/commit/c281596)). In a split tab each pane has its own strip. The tab itself shows the most severe environment among its panes, so a tab with one production pane reads as production.
+Every terminal pane has an identity strip that can't be hidden. Since 28 November it starts with a filled environment plate (PROD, STG, LAB or your own label) and its colour band, followed by the host and hops ([c281596](https://github.com/adramelech/MyXterm/commit/c281596)). Since 3 December you can define your own labels with a colour, and a label marked production-like gets every PROD safeguard ([#105](https://github.com/adramelech/MyXterm/pull/105)). In a split tab each pane has its own strip. The tab itself shows the most severe environment among its panes, so a tab with one production pane reads as production.
 
 Telnet sessions keep a warning plate that says they are unencrypted.
 
@@ -21,18 +21,19 @@ Telnet sessions keep a warning plate that says they are unencrypted.
 
 - On the Hosts page a single click selects a card. Double-click or Enter connects ([8b14f13](https://github.com/adramelech/MyXterm/commit/8b14f13)).
 - Selecting a production host puts its identity in the status bar with the hint **↩ Connect to PROD** in red, in words ([8cda239](https://github.com/adramelech/MyXterm/commit/8cda239)).
-- The command palette never preselects a saved host, because the first row could be production. Its footer says "Connect to PROD" when Enter would do that ([326babf](https://github.com/adramelech/MyXterm/commit/326babf), [b5bf93a](https://github.com/adramelech/MyXterm/commit/b5bf93a)).
+- The command palette preselects a saved host only when your filter leaves exactly one, and never a production host. Its footer says "Connect to PROD" when Enter would do that ([326babf](https://github.com/adramelech/MyXterm/commit/326babf), [b5bf93a](https://github.com/adramelech/MyXterm/commit/b5bf93a), [#106](https://github.com/adramelech/MyXterm/pull/106)).
 
 ## Confirmations that Enter can't pass
 
-On production, confirmation cards have no Enter default, so a reflexive Enter does nothing. Most of them also need a second press on the dangerous button. The rule covers:
+On production, confirmation cards have no Enter default, so a reflexive Enter does nothing. Tab reaches every button, and Enter presses only the button that has focus ([#104](https://github.com/adramelech/MyXterm/pull/104)). Most cards also need a second press on the dangerous button. The rule covers:
 
 - closing tabs or panes with live sessions ([258fce5](https://github.com/adramelech/MyXterm/commit/258fce5));
 - overwrite, delete and permission changes in the Files panel ([7ffb76b](https://github.com/adramelech/MyXterm/commit/7ffb76b));
 - copy, move and delete in the two-panel Commander ([f6e63d2](https://github.com/adramelech/MyXterm/commit/f6e63d2));
-- reconnecting a dropped production pane ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5));
+- reconnecting a dropped production pane: Enter does nothing, a press of R does it ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5), [#104](https://github.com/adramelech/MyXterm/pull/104));
 - trusting a new host key on a production session ([fef3cb5](https://github.com/adramelech/MyXterm/commit/fef3cb5));
-- opening an RDP or VNC session marked PROD ([5c7f4b9](https://github.com/adramelech/MyXterm/commit/5c7f4b9)).
+- opening an RDP or VNC session marked PROD ([5c7f4b9](https://github.com/adramelech/MyXterm/commit/5c7f4b9));
+- pasting into a production pane: any paste with a line break asks first, because a line break runs the command ([#102](https://github.com/adramelech/MyXterm/pull/102)).
 
 Some actions leave production out by default. Multi-input (typing into every pane of a tab at once) skips PROD panes until you include them with a deliberate second click ([cd56c0b](https://github.com/adramelech/MyXterm/commit/cd56c0b)). Tunnels never pick a carrier host for you, and never autostart through a PROD host ([737b696](https://github.com/adramelech/MyXterm/commit/737b696), [387de43](https://github.com/adramelech/MyXterm/commit/387de43)). "Open all" on a folder asks first when the folder holds a production session ([4b07f1b](https://github.com/adramelech/MyXterm/commit/4b07f1b)).
 

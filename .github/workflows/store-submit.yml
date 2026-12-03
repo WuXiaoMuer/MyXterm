@@ -106,6 +106,7 @@ jobs:
           version: ${{ env.MSSTORE_VERSION }}   # msstore itself, pinned (github.com/microsoft/msstore-cli releases)
 
       - name: Sign in to Partner Center (no telemetry)
+        timeout-minutes: 5               # msstore never prompts with every value given; a hang must not eat 30 min
         if: steps.creds.outputs.go == 'true'
         shell: pwsh
         env:
@@ -114,9 +115,13 @@ jobs:
           MS_STORE_CLIENT_SECRET: ${{ secrets.MS_STORE_CLIENT_SECRET }}
           MS_STORE_SELLER_ID: ${{ secrets.MS_STORE_SELLER_ID }}
         run: |
+          # Telemetry off before msstore's first run: it reads telemetrySettings.json at start-up and would default to
+          # on. (`msstore settings --enableTelemetry false` can't be first: every command except reconfigure refuses to
+          # run until a seller ID is configured.)
+          $dir = Join-Path $env:LOCALAPPDATA 'Microsoft\MSStore.CLI'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          '{"TelemetryEnabled":false}' | Set-Content -Encoding utf8NoBOM (Join-Path $dir 'telemetrySettings.json')
           msstore --version
-          msstore settings --enableTelemetry false
-          if ($LASTEXITCODE -ne 0) { throw "msstore settings failed ($LASTEXITCODE)" }
           # msstore 0.4.4 reads the client secret only from its command line (environment variables exist only for a
           # client assertion). The value comes from the environment, so it is never in the workflow text; GitHub masks
           # every secret in the log; the runner is a fresh, single-job VM. msstore keeps it in the runner's Windows
@@ -129,6 +134,7 @@ jobs:
           }
 
       - name: Submission state in Partner Center
+        timeout-minutes: 5               # msstore never prompts with every value given; a hang must not eat 30 min
         id: state
         if: steps.creds.outputs.go == 'true'
         shell: pwsh
@@ -145,6 +151,9 @@ jobs:
           $published = [string]$app.LastPublishedApplicationSubmission.Id
           $pending = [string]$app.PendingApplicationSubmission.Id
           $status = ''
+          # Never published: Partner Center returns 1601-01-01 (a zero Windows file time), not null.
+          $first = 'never'
+          if ($app.FirstPublishedDate -and ([datetime]$app.FirstPublishedDate).Year -ge 2000) { $first = ([datetime]$app.FirstPublishedDate).ToString('yyyy-MM-dd') }
           if ($pending) {
             # Read-only: prints the pending submission's status, errors and warnings (no upload URLs).
             $out = (& msstore submission status $env:STORE_PRODUCT_ID 2>&1 | ForEach-Object { "$_" })
@@ -153,7 +162,7 @@ jobs:
             if ($m.Success) { $status = $m.Groups[1].Value }
           }
           Write-Output "product $($app.Id) ($($app.PrimaryName)), package $($app.PackageIdentityName)"
-          Write-Output "first published: $(if ($app.FirstPublishedDate) { $app.FirstPublishedDate } else { 'never' })"
+          Write-Output "first published: $first"
           Write-Output "last published submission: $(if ($published) { $published } else { 'none' })"
           Write-Output "pending submission: $(if ($pending) { "$pending ($(if ($status) { $status } else { 'status unknown' }))" } else { 'none' })"
           Summary ""
@@ -161,7 +170,7 @@ jobs:
           Summary "|---|---|"
           Summary "| Product | $($app.Id) ($($app.PrimaryName)) |"
           Summary "| Package identity | $($app.PackageIdentityName) |"
-          Summary "| First published | $(if ($app.FirstPublishedDate) { $app.FirstPublishedDate } else { 'never' }) |"
+          Summary "| First published | $first |"
           Summary "| Last published submission | $(if ($published) { $published } else { 'none' }) |"
           Summary "| Pending submission | $(if ($pending) { "$pending ($(if ($status) { $status } else { 'status unknown' }))" } else { 'none' }) |"
           Summary ""
