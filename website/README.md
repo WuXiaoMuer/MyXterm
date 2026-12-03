@@ -24,7 +24,7 @@ due (see "Scheduled news"); with no post due it changes nothing.
 | `privacy.html` | What the site and the app send (nothing, plus the GitHub API call on two pages) |
 | `docs/` | Getting started, features and status, roadmap, security model, contributing, changelog |
 | `404.html` | Served by Cloudflare Pages for unknown paths (root-relative links only) |
-| `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` | Plain "M" monogram, not a logo (`scripts/website/icons.py`) |
+| `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` | The app icon (`packaging/icon/build.sh`, `docs/design/APP_ICON.md`) |
 | `assets/site.css` | All styles; colours mirror the app's theme roles in `apps/desktop/src/theme.rs` |
 | `assets/releases.js` | GitHub Releases client for `/download` and `/releases` |
 | `assets/*.png` | Screenshots copied from `docs/screenshots/`; `og-card.png` is the 1200 × 630 share image |
@@ -246,7 +246,7 @@ week.
 
 ## Other helpers
 
-- `python3 scripts/website/icons.py`: rewrites `favicon.svg`, `favicon.ico` (16/32/48) and `apple-touch-icon.png`.
+- `packaging/icon/build.sh`: rewrites `favicon.svg`, `favicon.ico` (16/32/48) and `apple-touch-icon.png` (with every other icon file) from the SVG masters in `packaging/icon/src`.
   A geometric "M" on the app's graphite colour; replace it when the owner picks a brand mark (`docs/design/logo/`).
 - `sh scripts/website/og-card.sh` (macOS, `sips`): crops the top-left 1200 × 630 of `assets/hosts-dark.png` at native
   scale into `assets/og-card.png`. Nothing is drawn on it.
@@ -295,6 +295,7 @@ keywords in visible text. The facts stay as they are: no claim gets stronger to 
 | `/electerm-alternative` | electerm alternative | native alternative to electerm; SSH client not built on Electron |
 | `/docs/guides/` | SSH and connection manager guides | none |
 | `/articles/` | MyXterm engineering blog | none |
+| `/articles/free-ssh-connection-manager` | free SSH connection manager | free SSH client; open-source SSH client; SSH session manager; SSH client with SFTP; no subscription, no account |
 | `/articles/terminals-and-ssh-clients-2026` | terminal emulators and SSH clients 2026 | terminal emulator comparison; GPU terminal vs SSH client; AI terminal |
 | `/articles/what-is-a-connection-manager` | what is a connection manager | SSH connection manager; remote connection manager; connection manager vs terminal emulator |
 | `/docs/guides/manage-many-ssh-sessions` | manage many SSH sessions | organise SSH connections; ssh config Include; ProxyJump jump host; remote host identification has changed |

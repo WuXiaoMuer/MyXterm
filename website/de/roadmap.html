@@ -6,7 +6,7 @@
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
   <title>Roadmap: fertig, im Review und als Nächstes | MyXterm</title>
-  <meta data-i18n="fact" name="description" content="Was in den Vorschau-Builds von MyXterm funktioniert, was im Review ist und was als Nächstes kommt, mit Status je Punkt. Keine Termine, keine Bezahlversion.">
+  <meta data-i18n="fact" name="description" content="Was in den MyXterm-Vorschau-Builds läuft, was im Review ist, was Nutzer wünschen, was als Nächstes kommt. Grobe Termine. Keine Bezahlversion.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -29,7 +29,7 @@
   <meta property="og:locale" content="de_DE">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Roadmap: fertig, im Review und als Nächstes | MyXterm">
-  <meta data-i18n="fact" property="og:description" content="Was in den Vorschau-Builds von MyXterm funktioniert, was im Review ist und was als Nächstes kommt, mit Status je Punkt. Keine Termine, keine Bezahlversion.">
+  <meta data-i18n="fact" property="og:description" content="Was in den MyXterm-Vorschau-Builds läuft, was im Review ist, was Nutzer wünschen, was als Nächstes kommt. Grobe Termine. Keine Bezahlversion.">
   <meta property="og:url" content="https://myxterm.org/de/roadmap">
   <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
@@ -37,7 +37,7 @@
   <meta property="og:image:alt" content="Die Seite Hosts in MyXterm: Host-Karten mit den Markierungen PROD, STG und LAB (fiktive Demodaten).">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Roadmap: fertig, im Review und als Nächstes | MyXterm">
-  <meta data-i18n="fact" name="twitter:description" content="Was in den Vorschau-Builds von MyXterm funktioniert, was im Review ist und was als Nächstes kommt, mit Status je Punkt. Keine Termine, keine Bezahlversion.">
+  <meta data-i18n="fact" name="twitter:description" content="Was in den MyXterm-Vorschau-Builds läuft, was im Review ist, was Nutzer wünschen, was als Nächstes kommt. Grobe Termine. Keine Bezahlversion.">
   <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
@@ -69,10 +69,10 @@
       <p class="i18n-note" role="note">Die Oberfläche der App und der Issue-Tracker auf GitHub sind auf Englisch. Issues lesen wir auf Englisch (auf Russisch geht es auch).</p>
       <h1>Roadmap</h1>
 
-      <p data-i18n="fact" class="lede">MyXterm ist ein kostenloser Open-Source-SSH-Client und Verbindungsmanager für macOS, Linux und Windows. Es ist im Pre-Alpha-Stadium. Diese Seite zeigt, was in den Vorschau-Builds funktioniert, was gerade im Review ist und was als Nächstes kommt. Termine versprechen wir nicht, und jede Funktion ist kostenlos.</p>
-      <p data-i18n="fact">Stand: <time datetime="2026-12-02">02.12.2026</time>. Der Status neben jedem Punkt stammt aus der <a href="/de/docs/features">Funktionsliste</a>; <q>teilweise</q> heißt: Es funktioniert, aber noch nicht alles aus seiner Spezifikation.</p>
+      <p data-i18n="fact" class="lede">MyXterm ist ein kostenloser Open-Source-SSH-Client und Verbindungsmanager für macOS, Linux und Windows. Es ist im Pre-Alpha-Stadium. Diese Seite zeigt, was in den Vorschau-Builds funktioniert, was gerade im Review ist, was sich die ersten Nutzer gewünscht haben und was als Nächstes kommt. Die Termine im Plan sind grob und können sich verschieben, und jede Funktion ist kostenlos.</p>
+      <p data-i18n="fact">Stand: <time datetime="2026-12-03">03.12.2026</time>. Der Status neben jedem Punkt stammt aus der <a href="/de/docs/features">Funktionsliste</a>; <q>teilweise</q> heißt: Es funktioniert, aber noch nicht alles aus seiner Spezifikation.</p>
 
-      <nav class="faq-index" aria-label="Auf dieser Seite"><h2>Auf dieser Seite</h2><ul><li><a href="#done">Fertig (in den Vorschau-Builds)</a></li><li><a href="#review">Gerade im Review</a></li><li><a href="#next">Als Nächstes</a></li><li><a href="#later">Später</a></li><li><a href="#wont">Was wir nicht tun werden</a></li></ul></nav>
+      <nav class="faq-index" aria-label="Auf dieser Seite"><h2>Auf dieser Seite</h2><ul><li><a href="#done">Fertig (in den Vorschau-Builds)</a></li><li><a href="#review">Gerade im Review</a></li><li><a href="#feedback">Aus dem Feedback der Nutzer</a></li><li><a href="#rc">Gefunden beim Test des Release Candidate</a></li><li><a href="#when">Was als Nächstes kommt und wann</a></li><li><a href="#next">Als Nächstes</a></li><li><a href="#later">Später</a></li><li><a href="#wont">Was wir nicht tun werden</a></li></ul></nav>
 
       <section data-i18n="fact" aria-labelledby="done">
         <h2 id="done">Fertig (in den Vorschau-Builds)</h2>
@@ -89,7 +89,8 @@
           <li><strong>Builds:</strong> nach jedem Merge ein frischer unsignierter Vorschau-Build, nur veröffentlicht, wenn alle acht Pakete ihre Prüfungen bestehen; Downloads, die auf einem frischen Windows starten und sich unter macOS ohne die Meldung „beschädigt“ öffnen; ein Paket für den Microsoft Store, noch nicht eingereicht <span class="st st-partial">teilweise</span> <span class="id">APP-102</span></li>
           <li><strong>Gelandet am 30. November:</strong> X11-Weiterleitung in beiden SSH-Engines, standardmäßig nicht vertrauenswürdig <span class="st st-partial">teilweise</span> <span class="id">SSH-018</span>, und das Finden des lokalen X-Servers <span class="st st-partial">teilweise</span> <span class="id">PROTO-005</span>; ein Tab für SSH-Schlüssel mit Schlüsselerzeugung, den Schlüsseln des Agents, bekannten Hosts und dem Verteilen eines öffentlichen Schlüssels auf einen Host <span class="st st-partial">teilweise</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>; SFTP-Übertragungen, die auf langsamen Leitungen nicht mehr in ein Timeout laufen, sich sofort abbrechen lassen und bei hoher Latenz schneller hochladen <span class="st st-partial">teilweise</span> <span class="id">SFTP-001</span></li>
           <li><strong>Gelandet am 1. Dezember:</strong> ein Tab-Menü (duplizieren, umbenennen, trennen und den Tab behalten, andere Tabs schließen) und Tabs, die sich per Ziehen oder per Tastatur umsortieren lassen <span class="st st-partial">teilweise</span> <span class="id">TERM-003</span>; Logging-Einstellungen pro Session und das Speichern der Ausgabe in eine Datei oder als HTML <span class="st st-partial">teilweise</span> <span class="id">TERM-014</span>; Links im Terminal, die ihre echte Adresse zeigen, und Befehlsmarken zum Springen zwischen Prompts <span class="st st-partial">teilweise</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; ZMODEM-Übertragungen im Terminal <span class="st st-partial">teilweise</span> <span class="id">XFER-101</span>; gemerkte Passwörter für SSH, jetzt auch mit dem System-ssh unter macOS und Linux <span class="st st-partial">teilweise</span> <span class="id">VAULT-101</span>; X11 direkt nach der Installation von XQuartz, ohne Abmelden <span class="st st-partial">teilweise</span> <span class="id">PROTO-005</span>; das Speichern eines Host-Keys bricht keine Verbindung mehr ab, die im selben Moment geöffnet wird</li>
-          <li><strong>Gelandet am 2. Dezember:</strong> RDP in einem Tab, experimentell und standardmäßig aus, jetzt mit TLS ohne NLA, der Grafik-Pipeline und GNOME-Servern <span class="st st-partial">teilweise</span> <span class="id">PROTO-003</span>; benannte Arbeitsbereiche, die Tabs und Teilungen speichern und als kalte Tabs wiederherstellen, die sich erst auf Ihren Wunsch verbinden <span class="st st-partial">teilweise</span> <span class="id">WS-001</span></li>
+          <li><strong>Gelandet am 2. Dezember:</strong> RDP in einem Tab, jetzt mit TLS ohne NLA, der Grafik-Pipeline und GNOME-Servern <span class="st st-partial">teilweise</span> <span class="id">PROTO-003</span>; gespeicherte RDP-Sessions öffnen sich standardmäßig in diesem eingebauten Tab, die RDP-App des Systems bleibt eine Option (<a href="https://github.com/adramelech/MyXterm/pull/93">#93</a>); benannte Arbeitsbereiche, die Tabs und Teilungen speichern und als kalte Tabs wiederherstellen, die sich erst auf Ihren Wunsch verbinden <span class="st st-partial">teilweise</span> <span class="id">WS-001</span>; Kopieren und Einfügen von Text und Dateien in RDP-Tabs (<a href="https://github.com/adramelech/MyXterm/pull/74">#74</a>); Absturzberichte, die auf Ihrem Rechner bleiben (<a href="https://github.com/adramelech/MyXterm/pull/83">#83</a>); Einstellungs- und Session-Dateien, die einen Absturz mitten im Speichern überstehen (<a href="https://github.com/adramelech/MyXterm/pull/73">#73</a>); SSH-Flusskontrolle, damit ein schneller Remote-Befehl einen Tab nicht fluten kann (<a href="https://github.com/adramelech/MyXterm/pull/80">#80</a>); die Schlüssel, die Update-Hinweise signieren, damit Builds ab dem ersten Release Candidate sie empfangen können (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>); ein Bedrohungsmodell für die gesamte Anwendung (<a href="https://github.com/adramelech/MyXterm/pull/92">#92</a>) und Fuzzing der Terminal- und ZMODEM-Parser bei jedem CI-Lauf (<a href="https://github.com/adramelech/MyXterm/pull/91">#91</a>); Release-Prüfungen für Drittanbieter-Hinweise, Paketierung und Installation (<a href="https://github.com/adramelech/MyXterm/pull/84">#84</a>)</li>
+          <li><strong>Gelandet am 3. Dezember:</strong> Copy on select und Einfügen per Maustaste, beides standardmäßig aus (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>); das Speichern von Zugangsdaten friert unter macOS das Fenster nicht mehr ein (<a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>); PROD-Dialoge lassen sich vollständig mit der Tastatur bedienen (<a href="https://github.com/adramelech/MyXterm/pull/104">#104</a>); portable Linux-Pakete starten wieder (<a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>); ein neues App-Symbol im Format, das die neuesten macOS-Versionen erwarten, auch in den Linux-Paketen (<a href="https://github.com/adramelech/MyXterm/pull/96">#96</a>, <a href="https://github.com/adramelech/MyXterm/pull/108">#108</a>); die CI-Schritte für signierte und notarisierte Mac-Downloads (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>), noch nicht an einem echten Build geprüft</li>
         </ul>
       </section>
 
@@ -97,9 +98,52 @@
         <h2 id="review">Gerade im Review</h2>
         <p>Geschrieben und im Test; jeder Punkt kommt in die Vorschau-Builds, sobald sein Review abgeschlossen ist.</p>
         <ul>
-          <li>Kopieren und Einfügen von Text und Dateien in RDP-Tabs (beschrieben in den <a href="/de/news">News</a>)</li>
+          <li>Rendering mit Damage-Tracking: Das Terminal zeichnet nur die Zeilen neu, die sich geändert haben (<a href="https://github.com/adramelech/MyXterm/pull/72">#72</a>)</li>
           <li>Teilungen mit veränderbarer Größe (<a href="https://github.com/adramelech/MyXterm/pull/4">#4</a>)</li>
         </ul>
+      </section>
+
+      <section data-i18n="fact" aria-labelledby="feedback">
+        <h2 id="feedback">Aus dem Feedback der Nutzer</h2>
+        <p>Was sich die ersten Tester am 1. und 2.&nbsp;Dezember 2026 in <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> gewünscht haben, mit ihrem Stand vom 3.&nbsp;Dezember. „Behoben“ heißt, der Pull Request ist gemergt; „in Arbeit“ heißt, nichts davon ist schon in einem Build. Details stehen im <a href="/de/news/first-user-feedback-and-plans">News-Beitrag</a>.</p>
+        <ul>
+          <li>Gespeicherte RDP-Sessions öffnen sich im eingebauten RDP-Tab, die App von Microsoft ist auf dem Mac also nicht mehr nötig (<a href="https://github.com/adramelech/MyXterm/discussions/89">#89</a>): behoben in <a href="https://github.com/adramelech/MyXterm/pull/93">#93</a></li>
+          <li>Copy on select wie in PuTTY: Markierter Text wird sofort kopiert; dazu optional Einfügen per Maustaste (<a href="https://github.com/adramelech/MyXterm/discussions/90">#90</a>): behoben in <a href="https://github.com/adramelech/MyXterm/pull/95">#95</a></li>
+          <li>Das App-Symbol im Dock unter den neuesten macOS-Versionen (<a href="https://github.com/adramelech/MyXterm/discussions/88">#88</a>): behoben in <a href="https://github.com/adramelech/MyXterm/pull/96">#96</a></li>
+          <li>Ein gespeichertes Passwort ändern oder vergessen lassen (<a href="https://github.com/adramelech/MyXterm/discussions/87">#87</a>): in Arbeit</li>
+          <li>Eigene Umgebungslabels mit einer Kennzeichnung „wie Produktion“ (<a href="https://github.com/adramelech/MyXterm/discussions/86">#86</a>): in Arbeit</li>
+        </ul>
+        <p>Die Git-Integration (<a href="https://github.com/adramelech/MyXterm/discussions/66">#66</a>) ist zusammen mit dem Plugin-System geplant. Bis dahin funktioniert Git in jedem Terminal-Tab.</p>
+      </section>
+
+      <section data-i18n="fact" aria-labelledby="rc">
+        <h2 id="rc">Gefunden beim Test des Release Candidate</h2>
+        <p>Unabhängige manuelle Tests des ersten Release-Candidate-Builds unter macOS, Windows und Linux haben diese Probleme gefunden. Alle müssen vor RC1 behoben sein; „behoben“ heißt, der Pull Request ist gemergt.</p>
+        <ul>
+          <li>Unter macOS konnte das Speichern von Zugangsdaten die App einfrieren: behoben in <a href="https://github.com/adramelech/MyXterm/pull/99">#99</a></li>
+          <li>Remember password funktionierte nicht immer wie vorgesehen: in Arbeit</li>
+          <li>Ein Weg zum Einfügen in eine PROD-Session umging den Einfügeschutz: in Arbeit</li>
+          <li>Die portablen Linux-Pakete stürzten beim Start ab: behoben in <a href="https://github.com/adramelech/MyXterm/pull/107">#107</a></li>
+          <li>Ein RDP-Tab wurde nach einer Größenänderung nicht immer korrekt neu gezeichnet: in Arbeit</li>
+          <li>PROD-Dialoge ließen sich nicht vollständig mit der Tastatur bedienen: behoben in <a href="https://github.com/adramelech/MyXterm/pull/104">#104</a></li>
+        </ul>
+      </section>
+
+      <section data-i18n="fact" aria-labelledby="when">
+        <h2 id="when">Was als Nächstes kommt und wann</h2>
+        <p>Alles in dieser Tabelle ist geplant. Die Termine sind grob, und Termine können sich verschieben.</p>
+        <div class="table-wrap" role="region" aria-label="Geplante Arbeit nach Termin" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Wann (grob)</th><th scope="col">Was</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Dezember 2026</th><td>RC1 (v0.1.0 Release Candidate&nbsp;1), nach den restlichen Korrekturen oben; die Release-Blocker aus <a href="https://github.com/adramelech/MyXterm/pull/84">#84</a> sind gemergt</td></tr>
+              <tr><th scope="row">Dezember 2026 oder Januar 2027</th><td>RC2, um signierte Update-Hinweise in der App zu testen; die Signaturschlüssel des Projektinhabers für Updates sind jetzt eingebaut (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>), damit RC1 von RC2 erfahren kann</td></tr>
+              <tr><th scope="row">Nächster Build</th><td>Mac-Downloads, mit Developer ID signiert und von Apple notarisiert, damit sie sich ohne die Warnung „beschädigt“ oder „nicht verifizierter Entwickler“ öffnen. Die CI-Schritte sind gemergt (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>); noch wurde kein signierter Build geprüft. Nicht im Mac App Store: Seine Sandbox blockiert Shells, ssh-agent, serielle Schnittstellen und <code>~/.ssh</code></td></tr>
+              <tr><th scope="row">1. Quartal 2027</th><td>Der Eintrag im Microsoft Store; Homebrew für macOS</td></tr>
+              <tr><th scope="row">2027</th><td>Das Plugin-System <span class="st st-planned">geplant</span> <span class="id">PLUG-001</span> und damit die Git-Integration; eine Oberfläche für den verschlüsselten Vault; ein eingebauter VNC-Client <span class="st st-planned">geplant</span> <span class="id">PROTO-004</span></td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section data-i18n="fact" aria-labelledby="next">
@@ -138,7 +182,7 @@
       </section>
 
       <h2 id="matters">Sagen Sie uns, was zählt</h2>
-      <p>Fehlt etwas, das Sie jeden Tag nutzen? <a href="https://github.com/adramelech/MyXterm/issues">Eröffnen Sie ein Issue auf GitHub</a> und schreiben Sie, wofür Sie es brauchen. Die <a href="/de/docs/roadmap">Meilenstein-Roadmap</a> und die <a href="/de/docs/features">Funktionsliste</a> enthalten die Details.</p>
+      <p>Fehlt etwas, das Sie jeden Tag nutzen? Starten Sie einen Thread in <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> oder <a href="https://github.com/adramelech/MyXterm/issues">eröffnen Sie ein Issue</a> und schreiben Sie, wofür Sie es brauchen. Die <a href="/de/docs/roadmap">Meilenstein-Roadmap</a> und die <a href="/de/docs/features">Funktionsliste</a> enthalten die Details.</p>
     </div>
   </main>
   <footer class="site-footer">
