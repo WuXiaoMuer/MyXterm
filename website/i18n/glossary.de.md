@@ -25,7 +25,7 @@ sentence, formal „Sie“, facts exactly as in the English source.
   „Dennoch öffnen“ (Open Anyway), „Systemeinstellungen“ → „Datenschutz & Sicherheit“, „Immer erlauben“,
   „Alle extrahieren“, Windows-Anmeldeinformationsverwaltung, Schlüsselbundverwaltung, Schlüsselbund „Anmeldung“,
   Remotedesktopverbindung, Bildschirmfreigabe, Ordner „Programme“, „Desktopentwicklung mit C++“.
-- Plates on the site: PREVIEW and PRE-ALPHA stay (PREVIEW matches the preview-… release tags).
+- Plates on the site: PREVIEW and RC1 stay (PREVIEW matches the preview-… release tags; RC1 is the release-candidate plate since 2026-12-03, replacing PRE-ALPHA).
 
 ## Established German technical terms
 
@@ -37,7 +37,10 @@ sentence, formal „Sie“, facts exactly as in the English source.
 | SSH manager | SSH-Manager |
 | MobaXterm alternative | MobaXterm-Alternative (title, heading), Alternative zu MobaXterm (running text) |
 | free, open-source | kostenlos, Open Source (compound: kostenloser Open-Source-SSH-Client) |
-| pre-alpha | Pre-Alpha (im Pre-Alpha-Stadium) |
+| release candidate | Release Candidate (RC); „ist ein Release Candidate“, „beim ersten Release Candidate“ |
+| stable release | stabiles Release |
+| code-signed / signed and notarized | codesigniert / signiert und von Apple notarisiert |
+| pre-alpha (only in news posts written before 2026-12-03; never for the current status) | Pre-Alpha |
 | unsigned preview build | unsignierter Vorschau-Build |
 | signed release | signiertes Release |
 | build from source | aus dem Quellcode bauen; Build aus dem Quellcode |
