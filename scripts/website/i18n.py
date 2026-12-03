@@ -107,6 +107,7 @@ TEMPLATES = {
     "articles/windows-build-did-not-start": ("articles/windows-build-did-not-start", "articles/windows-build-did-not-start.html"),
     "articles/what-is-a-connection-manager": ("articles/what-is-a-connection-manager", "articles/what-is-a-connection-manager.html"),
     "articles/terminals-and-ssh-clients-2026": ("articles/terminals-and-ssh-clients-2026", "articles/terminals-and-ssh-clients-2026.html"),
+    "articles/free-ssh-connection-manager": ("articles/free-ssh-connection-manager", "articles/free-ssh-connection-manager.html"),
     "404": (None, "404.html"),
 }
 # Files a language gets next to its pages, written by news.py (posts, feed): i18n.py renders news.html and news.py

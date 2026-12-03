@@ -54,6 +54,7 @@ One primary phrase per page, two or three secondary ones. Used in the title (pri
 | `/pt-br/termius-securecrt-alternative` | alternativa ao Termius e ao SecureCRT | gerenciador de conexões SSH grátis; clientes SSH comparados |
 | `/pt-br/alternatives` | alternativas ao PuTTY, Termius, SecureCRT | comparação de gerenciadores de conexões SSH |
 | `/pt-br/faq` | question forms: o MyXterm é grátis?, existe MobaXterm para Mac ou Linux? | onde ficam as senhas SSH |
+| `/pt-br/articles/free-ssh-connection-manager` | cliente SSH gratuito (as «Cliente SSH gratuito: …», paired with gerenciador de conexões SSH; «grátis» in running text) | gerenciador de conexões SSH; cliente SSH para Windows, Mac e Linux; alternativas ao PuTTY / existe PuTTY para Mac? (FAQ); equivalente ao MobaXterm para Mac (FAQ question); de código aberto; sem assinatura e sem conta |
 
 Context, not for the pages: Portuguese search summaries for these queries mostly list Solar-PuTTY, Bitvise, KiTTY,
 Termius and MobaXterm itself. The comparison pages compare only the products the English pages compare.
