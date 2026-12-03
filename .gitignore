@@ -19,3 +19,7 @@ Thumbs.db
 benchmarks/tmp/
 
 packaging/winget/out/
+
+# Python bytecode
+__pycache__/
+*.pyc

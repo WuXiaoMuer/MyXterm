@@ -327,6 +327,8 @@ struct Session {
     gfx: Option<gfx::Shared>,
     /// The confirmed GFX capabilities were checked against ours.
     gfx_confirm_checked: bool,
+    /// The pipeline (see `gfx::Diag::opens`) that check was made for; a reopened one is checked again.
+    gfx_opens_seen: u32,
     /// The desktop size the app was last told about.
     reported: (u16, u16),
     /// When the last graphics resets happened (bounded, for the rate limit).
@@ -685,14 +687,23 @@ async fn connect(
 }
 
 /// Drdynvc with Display Control and, unless legacy graphics, the graphics pipeline.
+///
+/// Both are registered so that the server may close and reopen them: xrdp does that with the graphics channel on
+/// every desktop resize, and a channel that can be opened only once answers the second open with "no listener",
+/// after which the server draws nothing and the desktop stays black (RC1 S11.04).
 fn dynamic_channels(legacy_graphics: bool) -> (ironrdp_dvc::DrdynvcClient, Option<gfx::Shared>) {
     let mut drdynvc = ironrdp_dvc::DrdynvcClient::new()
-        .with_dynamic_channel(DisplayControlClient::new(|_| Ok(Vec::new())));
+        .with_dynamic_channel_factory(ironrdp_displaycontrol::CHANNEL_NAME, || {
+            DisplayControlClient::new(|_| Ok(Vec::new()))
+        });
     let gfx_diag = if legacy_graphics {
         None
     } else {
-        let (pipeline, diag) = gfx::client();
-        drdynvc = drdynvc.with_dynamic_channel(pipeline);
+        let diag = gfx::Shared::default();
+        let for_pipeline = diag.clone();
+        drdynvc = drdynvc.with_dynamic_channel_factory(ironrdp_egfx::CHANNEL_NAME, move || {
+            gfx::pipeline(&for_pipeline)
+        });
         Some(diag)
     };
     (drdynvc, gfx_diag)
@@ -743,6 +754,7 @@ fn session_from(
         suppress_output_support,
         gfx: gfx_diag,
         gfx_confirm_checked: false,
+        gfx_opens_seen: 0,
         reported: (w, h),
         resets: std::collections::VecDeque::with_capacity(MAX_RESETS + 1),
         resets_seen: 0,
@@ -1892,10 +1904,24 @@ async fn process(
                     width: s.image.width(),
                     height: s.image.height(),
                 });
+                // The image is new and black. It is not sent: the app keeps the last picture at the new size
+                // until the server repaints (RC1 S11.04), and the server is asked to repaint everything now rather
+                // than whenever something on the desktop next changes.
                 *stale = !visible;
-                if visible {
-                    out.full(&s.image).map_err(|e| engine_fail(e.to_string()))?;
-                    drew = true;
+                let (w, h) = s.reported;
+                if visible
+                    && w > 0
+                    && h > 0
+                    && let Ok(frames) = s.stage.request_full_redraw(
+                        w,
+                        h,
+                        s.refresh_rect_support,
+                        s.suppress_output_support,
+                    )
+                {
+                    for f in frames {
+                        write(&mut s.framed, &f).await?;
+                    }
                 }
             }
             ActiveStageOutput::ServerRedirection(pdu) => return Ok(Flow::Redirect(pdu)),
@@ -1976,10 +2002,15 @@ fn too_many_resets(resets: &std::collections::VecDeque<Instant>, now: Instant) -
 fn check_after_process(s: &mut Session, now: Instant) -> Result<(), Fail> {
     let gfx_fail = |m: String| (FailKind::GraphicsPipeline, FailPhase::Gfx, m);
     if let Some(diag) = &s.gfx {
-        let (avc, resets) = {
+        let (avc, resets, opens) = {
             let d = gfx::lock(diag);
-            (d.avc_seen, d.resets)
+            (d.avc_seen, d.resets, d.opens)
         };
+        if opens != s.gfx_opens_seen {
+            // The server opened the graphics channel again: its new capability confirm is checked like the first.
+            s.gfx_opens_seen = opens;
+            s.gfx_confirm_checked = false;
+        }
         if avc {
             return Err(gfx_fail(
                 "the server sent H.264 (AVC) frames although MyXterm told it H.264 is disabled"

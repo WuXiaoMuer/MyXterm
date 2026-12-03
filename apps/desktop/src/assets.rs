@@ -96,10 +96,19 @@ icons!(
     "tree-folder-open",
 );
 
+/// The app icon ("Trail", APP-102) for the About page: the 256 px tile rendered by packaging/icon/build.sh, which is
+/// the one source of the icon (docs/design/APP_ICON.md). Shown at 56 logical px, so 256 stays sharp on 2x and 3x.
+/// Only the bytes are embedded; GPUI decodes the PNG off the UI thread the first time About is drawn.
+pub const APP_ICON: &str = "images/app-icon.png";
+const APP_ICON_PNG: &[u8] = include_bytes!("../../../packaging/icon/png/tile-256.png");
+
 pub struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if path == APP_ICON {
+            return Ok(Some(Cow::Borrowed(APP_ICON_PNG)));
+        }
         Ok(ICONS
             .iter()
             .find(|(p, _)| *p == path)
@@ -141,5 +150,13 @@ mod tests {
         }
         assert!(Assets.load("icons/nope.svg").expect("load").is_none());
         assert_eq!(Assets.list("icons/").expect("list").len(), ICONS.len());
+    }
+
+    #[test]
+    fn app_icon_is_an_embedded_256_px_png() {
+        let bytes = Assets.load(APP_ICON).expect("load").expect("embedded");
+        assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"), "PNG signature");
+        // IHDR: width and height, big-endian, at bytes 16..24.
+        assert_eq!(&bytes[16..24], &[0, 0, 1, 0, 0, 0, 1, 0], "256 x 256");
     }
 }

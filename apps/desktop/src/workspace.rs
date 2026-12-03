@@ -808,6 +808,8 @@ impl Workspace {
             Ok("updates") => ws.open_updates(window, cx),
             // AUTO-002 layout check: the Run on hosts tab (nothing runs until its buttons are pressed).
             Ok("run-on") => ws.open_run_on(window, cx),
+            // The About page (its app icon is checked in dark, light and high contrast).
+            Ok("about") => ws.open_about(window, cx),
             Ok("updates-sheet") => {
                 ws.open_updates(window, cx);
                 ws.upd_sheet = Some(update_view::UpdateSheet {
@@ -1066,10 +1068,23 @@ impl Workspace {
             let mut cmd = target.command();
             #[cfg(unix)]
             let plan = crate::ssh_tab::system_sign_in(&target, entry.as_ref(), prod, &mut cmd);
+            #[cfg(not(unix))]
+            let plan: Result<(), String> =
+                Err("Windows OpenSSH can't hand its password prompt to MyXterm".into());
             let view = TerminalView::open(cmd, Identity::Ssh(target), cx)?;
-            #[cfg(unix)]
-            if let Some(plan) = plan {
-                view.update(cx, |v, cx| v.start_system_sign_in(plan, cx));
+            match plan {
+                #[cfg(unix)]
+                Ok(plan) => view.update(cx, |v, cx| v.start_system_sign_in(plan, cx)),
+                #[cfg(not(unix))]
+                Ok(()) => {}
+                // Said in the pane instead of a Remember box that would do nothing (BUG-020).
+                Err(why) => {
+                    if let Some(text) = crate::ssh_tab::unavailable_note(entry.as_ref(), &why) {
+                        view.update(cx, |v, cx| {
+                            v.add_note(myxterm_sshterm::NoteLevel::Info, text, cx)
+                        });
+                    }
+                }
             }
             return Ok(self.wire_pane(view, session, window, cx));
         }
@@ -2829,6 +2844,17 @@ impl Workspace {
 
     /// "Remember this password" saved `credential` (already in the OS store): the saved session `session` now signs
     /// in with it. One update of the sessions file (an id, never a secret). A failure is a banner, never a retry.
+    /// A credential was added, changed or removed outside the Credentials tab: an open one re-reads the index.
+    fn credentials_changed(&mut self, cx: &mut Context<Self>) {
+        let usage = self.credential_usage();
+        for t in &self.tabs {
+            if let Tab::Credentials(v) = t {
+                v.update(cx, |v, cx| v.reload(usage.clone(), cx));
+            }
+        }
+        cx.notify();
+    }
+
     fn assign_remembered(
         &mut self,
         session: &str,
@@ -5619,6 +5645,7 @@ impl Workspace {
             window,
             |ws, _, ev: &EditorEvent, window, cx| match ev {
                 EditorEvent::Cancel => ws.close_editor(window, cx),
+                EditorEvent::CredentialsChanged => ws.credentials_changed(cx),
                 EditorEvent::Save { entry, connect } => {
                     let entry = (**entry).clone();
                     let Some(store) = ws.store.as_mut() else {
