@@ -140,7 +140,7 @@ cd myxterm-linux-x86_64-&lt;tag&gt;
 
       <h2 id="first-run">First run</h2>
       <div data-i18n="fact" class="callout" role="note">
-        <p><strong>Preview builds only.</strong> Linux has no Gatekeeper or SmartScreen step, but the packages are unsigned (no GPG signature yet), so check the SHA-256 before installing. <strong>Signed builds are coming.</strong> Don't use preview builds against production hosts.</p>
+        <p><strong>Release candidate and preview builds.</strong> Linux has no Gatekeeper or SmartScreen step, but the packages are unsigned (no GPG signature yet), so check the SHA-256 before installing. <strong>Signed builds are coming.</strong> Don't use preview builds against production hosts.</p>
       </div>
       <p data-i18n="fact">Start <strong>MyXterm</strong> from your application menu (after the .deb or .rpm) or run <code>myxterm</code>. It opens on the Hosts page. To look around without touching your own data: <code>MYXTERM_DEMO=1 myxterm</code> (synthetic hosts, nothing is saved). For serial consoles, add yourself to the <code>dialout</code> group (<code>uucp</code> on Arch) and log in again.</p>
 
@@ -172,7 +172,7 @@ cargo run --release -p myxterm-desktop</code></pre>
       <ul data-i18n="fact">
         <li><strong>Shortcuts:</strong> plain <kbd>Ctrl</kbd>+letter belongs to the shell, so app shortcuts use <kbd>Ctrl+Shift</kbd>, as in GNOME Terminal: <kbd>Ctrl+Shift+T</kbd> new tab, <kbd>Ctrl+Shift+W</kbd> close tab, <kbd>Ctrl+Shift+K</kbd> command palette, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> copy and paste (also <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Alt+1</kbd>&hellip;<kbd>Alt+9</kbd> switch tabs.</li>
         <li><strong>SSH:</strong> new SSH sessions use your system OpenSSH by default, so <code>~/.ssh/config</code>, your agent and keys work as they do in a terminal. The built-in SSH engine is available per session.</li>
-        <li><strong>RDP and VNC:</strong> RDP sessions open in Remmina, or in FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) when Remmina isn't installed; VNC sessions open in <code>vncviewer</code> or Remmina. MyXterm never passes a password to them; the client asks. RDP inside a MyXterm tab is experimental and off by default, and only the .tar.gz carries the helper it needs so far.</li>
+        <li><strong>RDP and VNC:</strong> RDP sessions open in a MyXterm tab by default; every package carries the helper it needs. If you choose the system app (Settings, Remote desktop, or the session's <strong>Open in</strong>), they open in Remmina, or in FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) when Remmina isn't installed. VNC sessions open in <code>vncviewer</code> or Remmina. MyXterm never passes a password to a system client; the client asks.</li>
         <li><strong>Secrets:</strong> the Secret Service (see <a href="#data">Data and settings</a>).</li>
         <li><strong>Window identity:</strong> the app id <code>org.myxterm.MyXterm</code> is the Wayland app_id and X11 WM_CLASS, for window rules.</li>
       </ul>

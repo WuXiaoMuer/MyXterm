@@ -137,8 +137,8 @@ cargo run --release -p myxterm-desktop</code></pre>
 
       <h2 id="verify">Bevor Sie einem Build vertrauen</h2>
       <ul data-i18n="fact">
-        <li>Ein Build, den Sie selbst aus einem geprüften Commit kompilieren, ist heute der einzige, dessen Herkunft Sie verifizieren können.</li>
-        <li>Die Update-Metadaten der Releases werden mit einem ed25519-Release-Schlüssel signiert, sobald es Releases gibt (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">Entwurf des Update-Systems</a>). Noch ist kein Signaturschlüssel im Einsatz.</li>
+        <li>Jede Datei, die <code>SHA256SUMS</code> aufführt, hat eine Build-Provenance-Attestierung von GitHub: <code>gh attestation verify &lt;file&gt; --repo adramelech/MyXterm</code> zeigt den Workflow-Lauf, der sie gebaut hat. Vollständig prüfen können Sie nur einen Build, den Sie selbst aus einem geprüften Commit kompilieren.</li>
+        <li>Die Update-Metadaten eines Releases (<code>latest.json</code>) sind mit dem ed25519-Release-Schlüssel des Eigentümers signiert (<code>latest.json.minisig</code>), und die App vertraut nur signierten Metadaten (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">Design des Update-Systems</a>). Die Signatur belegt, wer die Hashes veröffentlicht hat, nicht, dass ein Programm harmlos ist.</li>
         <li>Ein Problem gefunden? Lesen Sie, <a href="/de/docs/security#report">wie Sie eine Schwachstelle melden</a>; bitte eröffnen Sie für Sicherheitsprobleme kein öffentliches Issue.</li>
       </ul>
       <script src="/assets/releases.js" defer></script>

@@ -110,7 +110,7 @@
         <li>Host-key card with the fingerprint; a changed, revoked or unreadable host key is a hard stop with Disconnect only, and nothing is sent.</li>
         <li>Sign-in questions (password, passphrase, keyboard-interactive) appear as cards inside the pane; a card in a background tab waits and never takes focus.</li>
         <li>Secret fields use a fixed, zeroizing buffer with no copy and no input-method access; stored passwords are sent at most once per connection, only to the target host's own prompt.</li>
-        <li>Paste guard for multi-line and hidden characters, always on for PROD.</li>
+        <li>Paste guard: a multi-line paste or one with hidden characters waits for Enter; on PROD, so does any paste with a line break, even one command that ends in one (fixed after RC1, <a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>). A single line without a line break is pasted at once.</li>
         <li>Closing tabs with live sessions asks first; on PROD, Enter never confirms. Remote copy, move, delete, overwrite and chmod confirmations name host and path and need a second press on PROD.</li>
         <li>Selecting a production host shows <q>Connect to PROD</q> in red; a single click only selects a host, and connecting takes a double-click or Enter.</li>
         <li>Multi-input excludes PROD panes by default.</li>

@@ -548,11 +548,11 @@ fact = true
 src = "<strong>Credentials in the OS keychain</strong> (macOS Keychain, Windows Credential Manager, Secret Service), named once and reused by many sessions."
 tgt = "<strong>Credenciais no chaveiro do sistema</strong> (Keychain do macOS, Gerenciador de Credenciais do Windows, Secret Service), nomeadas uma vez e reutilizadas por várias sessões."
 
-[segments.4b5c4be40d94]
+[segments.250e1cb98e2a]
 pages = ["index"]
 fact = true
-src = "<strong>More than SSH:</strong> SFTP, Telnet, serial, mosh, tunnels, and RDP/VNC sessions that open in the system client."
-tgt = "<strong>Mais que SSH:</strong> SFTP, Telnet, serial, mosh, túneis e sessões RDP/VNC que abrem no cliente do sistema."
+src = "<strong>More than SSH:</strong> SFTP, Telnet, serial, mosh, tunnels, RDP sessions in a built-in tab, and VNC sessions that open in the system client."
+tgt = "<strong>Mais que SSH:</strong> SFTP, Telnet, serial, mosh, túneis, sessões RDP em uma aba integrada e sessões VNC que abrem no cliente do sistema."
 
 [segments.4c8b3a91c80e]
 pages = ["index"]
@@ -590,11 +590,11 @@ fact = true
 src = "Tab menu (rename, duplicate, disconnect, close others); drag tabs to reorder"
 tgt = "Menu de aba (renomear, duplicar, desconectar, fechar as outras); arraste as abas para reordenar"
 
-[segments.4b56de6068f4]
+[segments.4e699f93a9bc]
 pages = ["index"]
 fact = true
-src = "Scrollback search, paste guard (always on for PROD), working-directory tracking, per-pane font zoom"
-tgt = "Busca no histórico de rolagem, proteção de colagem (sempre ativa em PROD), acompanhamento do diretório de trabalho, zoom de fonte por painel"
+src = "Scrollback search, paste guard (asks before multi-line pastes; on PROD before any paste with a line break), working-directory tracking, per-pane font zoom"
+tgt = "Busca no histórico de rolagem, proteção de colagem (pergunta antes de colar várias linhas; em PROD, antes de qualquer colagem com quebra de linha), acompanhamento do diretório de trabalho, zoom de fonte por painel"
 
 [segments.47d21ed51665]
 pages = ["index"]
@@ -734,11 +734,11 @@ fact = true
 src = "Run one command on many hosts: preview, canary host first, PROD last"
 tgt = "Executar um comando em muitos hosts: prévia, primeiro um host canário, PROD por último"
 
-[segments.1d1eeca113e2]
+[segments.4be71686323d]
 pages = ["index"]
 fact = true
-src = "RDP and VNC in the system client, no password on the command line; RDP in a tab is experimental and off by default"
-tgt = "RDP e VNC no cliente do sistema, sem senha na linha de comando; RDP em uma aba é experimental e vem desativado"
+src = "RDP in a built-in tab by default, the system RDP app as an option; VNC in the system client; no password on a command line"
+tgt = "RDP em uma aba integrada por padrão, com o app RDP do sistema como opção; VNC no cliente do sistema; nenhuma senha em linha de comando"
 
 [segments.d2d3e7908677]
 pages = ["index"]
@@ -1431,17 +1431,17 @@ pages = ["download"]
 src = "Before you trust a build"
 tgt = "Antes de confiar em um build"
 
-[segments.eae0f3e393f8]
+[segments.92c4fb30ea2b]
 pages = ["download"]
 fact = true
-src = "A build you compile yourself from a commit you checked is the only build whose origin you can verify today."
-tgt = "Um build que você mesmo compila a partir de um commit que você conferiu é o único build cuja origem você consegue verificar hoje."
+src = "Every file that <code>SHA256SUMS</code> lists has a GitHub build-provenance attestation: <code>gh attestation verify &lt;file&gt; --repo adramelech/MyXterm</code> shows the workflow run that built it. A build you compile yourself from a commit you checked is the one you can verify completely."
+tgt = "Todo arquivo listado em <code>SHA256SUMS</code> tem uma atestação de proveniência de build do GitHub: <code>gh attestation verify &lt;file&gt; --repo adramelech/MyXterm</code> mostra a execução do workflow que o gerou. Só um build que você mesmo compila a partir de um commit verificado pode ser verificado por completo."
 
-[segments.19bc6fe094de]
+[segments.daaf9c80cd30]
 pages = ["download"]
 fact = true
-src = '''Release update metadata will be signed with an ed25519 release key once releases exist (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">update system design</a>). No signing key is in use yet.'''
-tgt = '''Os metadados de atualização dos releases serão assinados com uma chave de release ed25519 quando houver releases (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">design do sistema de atualização</a>). Nenhuma chave de assinatura está em uso ainda.'''
+src = '''The update metadata of a release (<code>latest.json</code>) is signed with the owner's ed25519 release key (<code>latest.json.minisig</code>), and the app trusts only signed metadata (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">update system design</a>). The signature proves who published the hashes, not that a program is harmless.'''
+tgt = '''Os metadados de atualização de uma versão (<code>latest.json</code>) são assinados com a chave de release ed25519 do proprietário (<code>latest.json.minisig</code>), e o app só confia em metadados assinados (<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/UPDATE_SYSTEM.md">design do sistema de atualização</a>). A assinatura prova quem publicou os hashes, não que um programa seja inofensivo.'''
 
 [segments.8c93e88bfb4b]
 pages = ["download"]
@@ -1728,11 +1728,11 @@ pages = ["download-windows"]
 src = "First run: the SmartScreen warning"
 tgt = "Primeira execução: o aviso do SmartScreen"
 
-[segments.3a805cc6c7ed]
+[segments.e56c84eb1979]
 pages = ["download-windows"]
 fact = true
-src = "<strong>Preview builds only.</strong> MyXterm builds are not code-signed yet, so Windows SmartScreen shows <q>Windows protected your PC</q> with <q>Unknown publisher</q>. That is expected for an unsigned build. <strong>Signed builds are coming</strong>; once they are, this step goes away."
-tgt = "<strong>Somente para builds de prévia.</strong> Os builds do MyXterm ainda não têm assinatura de código, então o Windows SmartScreen mostra <q>O Windows protegeu o computador</q> com <q>Editor desconhecido</q>. Isso é esperado para um build não assinado. <strong>Builds assinados estão a caminho</strong>; quando chegarem, este passo deixa de existir."
+src = "<strong>Release candidate and preview builds.</strong> The Windows builds of MyXterm are not code-signed yet, so Windows SmartScreen shows <q>Windows protected your PC</q> with <q>Unknown publisher</q>. That is expected for an unsigned build. <strong>Signed builds are coming</strong>; once they are, this step goes away."
+tgt = "<strong>Release candidate e builds de prévia.</strong> Os builds do MyXterm para Windows ainda não têm assinatura de código, então o Windows SmartScreen mostra <q>O Windows protegeu o computador</q> com <q>Editor desconhecido</q>. Isso é esperado para um build não assinado. <strong>Builds assinados estão a caminho</strong>; quando chegarem, este passo deixa de existir."
 
 [segments.58104a57d96f]
 pages = ["download-windows", "download-macos"]
@@ -1881,11 +1881,11 @@ fact = true
 src = "<strong>SSH:</strong> new SSH sessions use the built-in SSH engine by default, because the OpenSSH client that ships with Windows can't share one connection between panes. The system OpenSSH (from <code>System32</code>) can still be chosen per session."
 tgt = "<strong>SSH:</strong> novas sessões SSH usam o motor SSH integrado por padrão, porque o cliente OpenSSH que vem com o Windows não consegue compartilhar uma conexão entre painéis. O OpenSSH do sistema (de <code>System32</code>) ainda pode ser escolhido por sessão."
 
-[segments.73ba31ce3827]
+[segments.1cbbf29ecce8]
 pages = ["download-windows"]
 fact = true
-src = "<strong>RDP and VNC:</strong> RDP sessions open in Remote Desktop Connection (<code>mstsc.exe</code>) and VNC sessions in TigerVNC, RealVNC, TightVNC or UltraVNC if one is installed. MyXterm never passes a password to them; the client asks. RDP inside a MyXterm tab is experimental and off by default (Settings, Remote desktop)."
-tgt = "<strong>RDP e VNC:</strong> as sessões RDP abrem na Conexão de Área de Trabalho Remota (<code>mstsc.exe</code>) e as sessões VNC no TigerVNC, RealVNC, TightVNC ou UltraVNC, se algum estiver instalado. O MyXterm nunca passa uma senha para eles; o cliente pede. RDP dentro de uma aba do MyXterm é experimental e vem desativado (Settings, Remote desktop)."
+src = "<strong>RDP and VNC:</strong> RDP sessions open in a MyXterm tab by default; if you choose the system app (Settings, Remote desktop, or the session's <strong>Open in</strong>), they open in Remote Desktop Connection (<code>mstsc.exe</code>). VNC sessions open in TigerVNC, RealVNC, TightVNC or UltraVNC if one is installed. MyXterm never passes a password to a system client; the client asks."
+tgt = "<strong>RDP e VNC:</strong> as sessões RDP abrem por padrão em uma aba do MyXterm; se você escolher o app do sistema (Settings, Remote desktop, ou <strong>Open in</strong> na sessão), elas abrem na Conexão de Área de Trabalho Remota (<code>mstsc.exe</code>). As sessões VNC abrem no TigerVNC, RealVNC, TightVNC ou UltraVNC, se algum estiver instalado. O MyXterm nunca passa uma senha para um cliente do sistema; o cliente pede."
 
 [segments.0db3e2dac9e0]
 pages = ["download-windows"]
@@ -1957,11 +1957,11 @@ fact = true
 src = "Why does Windows SmartScreen warn about MyXterm?"
 tgt = "Por que o Windows SmartScreen exibe um aviso sobre o MyXterm?"
 
-[segments.8c5dfaeca0a2]
+[segments.e946011defd9]
 pages = ["download-windows"]
 fact = true
-src = "Because the preview builds are not code-signed yet, so Windows shows Unknown publisher. For a preview build you checked against its SHA-256, choose More info, then Run anyway. Signed builds are coming; don't turn SmartScreen off."
-tgt = "Porque os builds de prévia ainda não têm assinatura de código, então o Windows mostra Editor desconhecido. Para um build de prévia que você conferiu pelo SHA-256, escolha Mais informações e depois Executar assim mesmo. Builds assinados estão a caminho; não desative o SmartScreen."
+src = "Because the Windows builds, the release candidate included, are not code-signed yet, so Windows shows Unknown publisher. For a build you checked against its SHA-256, choose More info, then Run anyway. Signed builds are coming; don't turn SmartScreen off."
+tgt = "Porque os builds para Windows, incluindo o release candidate, ainda não têm assinatura de código, então o Windows mostra Editor desconhecido. Para um build que você conferiu pelo SHA-256, escolha Mais informações e depois Executar assim mesmo. Builds assinados estão a caminho; não desative o SmartScreen."
 
 [segments.742a9543a50a]
 pages = ["download-windows"]
@@ -2333,11 +2333,11 @@ fact = true
 src = "<strong>mosh</strong> from Homebrew or MacPorts is found even when the app starts from Finder with a minimal <code>PATH</code>."
 tgt = "O <strong>mosh</strong> do Homebrew ou do MacPorts é encontrado mesmo quando o aplicativo é iniciado pelo Finder com um <code>PATH</code> mínimo."
 
-[segments.c5be0eb7d3d3]
+[segments.6fa366de4e88]
 pages = ["download-macos"]
 fact = true
-src = "<strong>RDP and VNC:</strong> RDP sessions open in Microsoft's Windows App (or the older Microsoft Remote Desktop), or in Homebrew's FreeRDP when neither is installed; VNC sessions open in Screen Sharing or your default VNC app. MyXterm never passes a password to them; the client asks. RDP inside a MyXterm tab is experimental and off by default (Settings, Remote desktop)."
-tgt = "<strong>RDP e VNC:</strong> as sessões RDP abrem no Windows App da Microsoft (ou no antigo Microsoft Remote Desktop), ou no FreeRDP do Homebrew quando nenhum dos dois está instalado; as sessões VNC abrem no Compartilhamento de Tela ou no seu app VNC padrão. O MyXterm nunca passa uma senha para eles; o cliente pede. RDP dentro de uma aba do MyXterm é experimental e vem desativado (Settings, Remote desktop)."
+src = "<strong>RDP and VNC:</strong> RDP sessions open in a MyXterm tab by default, so no other app is needed. If you choose the system app (Settings, Remote desktop, or the session's <strong>Open in</strong>), they open in Microsoft's Windows App (or the older Microsoft Remote Desktop), or in Homebrew's FreeRDP when neither is installed. VNC sessions open in Screen Sharing or your default VNC app. MyXterm never passes a password to a system client; the client asks."
+tgt = "<strong>RDP e VNC:</strong> as sessões RDP abrem por padrão em uma aba do MyXterm, sem precisar de outro app. Se você escolher o app do sistema (Settings, Remote desktop, ou <strong>Open in</strong> na sessão), elas abrem no Windows App da Microsoft (ou no antigo Microsoft Remote Desktop), ou no FreeRDP do Homebrew quando nenhum dos dois está instalado. As sessões VNC abrem no Compartilhamento de Tela ou no seu app VNC padrão. O MyXterm nunca passa uma senha para um cliente do sistema; o cliente pede."
 
 [segments.9dc009fe5518]
 pages = ["download-macos"]
@@ -2712,11 +2712,11 @@ pages = ["download-linux"]
 src = "Missing libraries on Debian or Ubuntu: <code>sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers</code>."
 tgt = "Bibliotecas faltando no Debian ou no Ubuntu: <code>sudo apt install libxkbcommon-x11-0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers</code>."
 
-[segments.889bf43cf835]
+[segments.935530d779b2]
 pages = ["download-linux"]
 fact = true
-src = "<strong>Preview builds only.</strong> Linux has no Gatekeeper or SmartScreen step, but the packages are unsigned (no GPG signature yet), so check the SHA-256 before installing. <strong>Signed builds are coming.</strong> Don't use preview builds against production hosts."
-tgt = "<strong>Somente para builds de prévia.</strong> O Linux não tem a etapa do Gatekeeper ou do SmartScreen, mas os pacotes não são assinados (ainda sem assinatura GPG), então verifique o SHA-256 antes de instalar. <strong>Builds assinados estão a caminho.</strong> Não use builds de prévia com hosts de produção."
+src = "<strong>Release candidate and preview builds.</strong> Linux has no Gatekeeper or SmartScreen step, but the packages are unsigned (no GPG signature yet), so check the SHA-256 before installing. <strong>Signed builds are coming.</strong> Don't use preview builds against production hosts."
+tgt = "<strong>Release candidate e builds de prévia.</strong> O Linux não tem a etapa do Gatekeeper ou do SmartScreen, mas os pacotes não são assinados (ainda sem assinatura GPG), então verifique o SHA-256 antes de instalar. <strong>Builds assinados estão a caminho.</strong> Não use builds de prévia com hosts de produção."
 
 [segments.ba45f43a4df9]
 pages = ["download-linux"]
@@ -2796,11 +2796,11 @@ fact = true
 src = "<strong>SSH:</strong> new SSH sessions use your system OpenSSH by default, so <code>~/.ssh/config</code>, your agent and keys work as they do in a terminal. The built-in SSH engine is available per session."
 tgt = "<strong>SSH:</strong> novas sessões SSH usam o OpenSSH do seu sistema por padrão, então o <code>~/.ssh/config</code>, o seu agente e as chaves funcionam como em um terminal. O motor SSH integrado está disponível por sessão."
 
-[segments.08a2b514928e]
+[segments.a55a7e401f5e]
 pages = ["download-linux"]
 fact = true
-src = "<strong>RDP and VNC:</strong> RDP sessions open in Remmina, or in FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) when Remmina isn't installed; VNC sessions open in <code>vncviewer</code> or Remmina. MyXterm never passes a password to them; the client asks. RDP inside a MyXterm tab is experimental and off by default, and only the .tar.gz carries the helper it needs so far."
-tgt = "<strong>RDP e VNC:</strong> as sessões RDP abrem no Remmina, ou no FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) quando o Remmina não está instalado; as sessões VNC abrem no <code>vncviewer</code> ou no Remmina. O MyXterm nunca passa uma senha para eles; o cliente pede. RDP dentro de uma aba do MyXterm é experimental e vem desativado, e por enquanto só o .tar.gz traz o auxiliar de que ele precisa."
+src = "<strong>RDP and VNC:</strong> RDP sessions open in a MyXterm tab by default; every package carries the helper it needs. If you choose the system app (Settings, Remote desktop, or the session's <strong>Open in</strong>), they open in Remmina, or in FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) when Remmina isn't installed. VNC sessions open in <code>vncviewer</code> or Remmina. MyXterm never passes a password to a system client; the client asks."
+tgt = "<strong>RDP e VNC:</strong> as sessões RDP abrem por padrão em uma aba do MyXterm; todo pacote traz o programa auxiliar necessário. Se você escolher o app do sistema (Settings, Remote desktop, ou <strong>Open in</strong> na sessão), elas abrem no Remmina, ou no FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>) quando o Remmina não está instalado. As sessões VNC abrem no <code>vncviewer</code> ou no Remmina. O MyXterm nunca passa uma senha para um cliente do sistema; o cliente pede."
 
 [segments.788afbb5dc36]
 pages = ["download-linux"]
@@ -3006,11 +3006,11 @@ fact = true
 src = "MyXterm is not there yet if"
 tgt = "O MyXterm ainda não atende se"
 
-[segments.2affe835d89d]
+[segments.24094454a887]
 pages = ["mobaxterm-alternative"]
 fact = true
-src = "you need a built-in X server (MyXterm forwards X11 to the one on your system, such as XQuartz, Xorg or VcXsrv), or embedded VNC, macros, plugins or embedded network servers: in MyXterm those are planned, not built, and embedded RDP is an experimental tab, off by default"
-tgt = "você precisa de um servidor X embutido (o MyXterm encaminha o X11 para o que já existe no seu sistema, como XQuartz, Xorg ou VcXsrv), ou de VNC embutido, macros, plugins ou servidores de rede embutidos: no MyXterm isso está planejado, não implementado, e o RDP embutido é uma aba experimental, desativada por padrão"
+src = "you need a built-in X server (MyXterm forwards X11 to the one on your system, such as XQuartz, Xorg or VcXsrv), or embedded VNC, macros, plugins or embedded network servers: in MyXterm those are planned, not built, and the built-in RDP tab is still partial"
+tgt = "você precisa de um servidor X embutido (o MyXterm encaminha o X11 para o que já existe no seu sistema, como XQuartz, Xorg ou VcXsrv), ou de VNC embutido, macros, plugins ou servidores de rede embutidos: no MyXterm isso está planejado, não implementado, e a aba RDP integrada ainda é parcial"
 
 [segments.1bb3a83a94ba]
 pages = ["mobaxterm-alternative"]
@@ -3161,11 +3161,11 @@ fact = true
 src = '''SSH, Telnet, Rsh, XDMCP, RDP, VNC, FTP, SFTP, Serial, File, Shell, Browser, Mosh, AWS S3, WSL. <a href="https://mobaxterm.mobatek.net/documentation.html#1_2" class="src">documentation §1.2</a>'''
 tgt = '''SSH, Telnet, Rsh, XDMCP, RDP, VNC, FTP, SFTP, Serial, File, Shell, Browser, Mosh, AWS S3, WSL. <a href="https://mobaxterm.mobatek.net/documentation.html#1_2" class="src">documentação §1.2</a>'''
 
-[segments.537a57076a79]
+[segments.a9a4930b1c46]
 pages = ["mobaxterm-alternative"]
 fact = true
-src = '''SSH <span class="id">SSH-013</span>, Telnet <span class="id">PROTO-001</span>, serial <span class="id">SER-001</span>, mosh <span class="id">PROTO-002</span>, local shells <span class="id">TERM-111</span> <span class="st st-partial">partial</span>; RDP and VNC open in the system client <span class="id">SESS-111</span> <span class="st st-partial">partial</span>; FTP/FTPS engine only, not in the app yet <span class="id">PROTO-006</span>; S3 <span class="st st-planned">planned</span> <span class="id">PROTO-007</span>'''
-tgt = '''SSH <span class="id">SSH-013</span>, Telnet <span class="id">PROTO-001</span>, serial <span class="id">SER-001</span>, mosh <span class="id">PROTO-002</span>, shells locais <span class="id">TERM-111</span> <span class="st st-partial">parcial</span>; RDP e VNC abrem no cliente do sistema <span class="id">SESS-111</span> <span class="st st-partial">parcial</span>; FTP/FTPS só no motor, ainda não no aplicativo <span class="id">PROTO-006</span>; S3 <span class="st st-planned">planejado</span> <span class="id">PROTO-007</span>'''
+src = '''SSH <span class="id">SSH-013</span>, Telnet <span class="id">PROTO-001</span>, serial <span class="id">SER-001</span>, mosh <span class="id">PROTO-002</span>, local shells <span class="id">TERM-111</span> <span class="st st-partial">partial</span>; RDP in a built-in tab <span class="id">PROTO-003</span> <span class="st st-partial">partial</span>; VNC in the system client <span class="id">SESS-111</span> <span class="st st-partial">partial</span>; FTP/FTPS engine only, not in the app yet <span class="id">PROTO-006</span>; S3 <span class="st st-planned">planned</span> <span class="id">PROTO-007</span>'''
+tgt = '''SSH <span class="id">SSH-013</span>, Telnet <span class="id">PROTO-001</span>, serial <span class="id">SER-001</span>, mosh <span class="id">PROTO-002</span>, shells locais <span class="id">TERM-111</span> <span class="st st-partial">parcial</span>; RDP em uma aba integrada <span class="id">PROTO-003</span> <span class="st st-partial">parcial</span>; VNC no cliente do sistema <span class="id">SESS-111</span> <span class="st st-partial">parcial</span>; FTP/FTPS só no motor, ainda não no aplicativo <span class="id">PROTO-006</span>; S3 <span class="st st-planned">planejado</span> <span class="id">PROTO-007</span>'''
 
 [segments.5d591808c2ce]
 pages = ["mobaxterm-alternative"]
@@ -3773,11 +3773,11 @@ fact = true
 src = "<strong>Secrets stay in your OS keychain.</strong> macOS Keychain, Windows Credential Manager or the Linux Secret Service; never a file, never a MyXterm cloud. There is no telemetry. Optionally a credential can come from 1Password, Bitwarden or KeePassXC through their command-line tools."
 tgt = "<strong>Os segredos ficam no chaveiro do seu sistema.</strong> Keychain do macOS, Gerenciador de Credenciais do Windows ou o Secret Service do Linux; nunca um arquivo, nunca uma nuvem do MyXterm. Não há telemetria. Opcionalmente, uma credencial pode vir do 1Password, do Bitwarden ou do KeePassXC pelas ferramentas de linha de comando deles."
 
-[segments.f910056a2314]
+[segments.f485f0576cc8]
 pages = ["termius-securecrt-alternative"]
 fact = true
-src = '''<strong>Built for production hosts.</strong> Every remote pane has an identity strip that can't be hidden (host, hops, environment), production is marked PROD in words, a changed host key is a hard stop, and the paste guard is always on for PROD. See the <a href="/docs/security">security model</a>.'''
-tgt = '''<strong>Feito para hosts de produção.</strong> Todo painel remoto tem uma faixa de identidade que não pode ser ocultada (host, saltos, ambiente), produção é marcada como PROD por escrito, uma chave de host alterada bloqueia a conexão e a proteção de colagem fica sempre ativa em PROD. Veja o <a href="/docs/security">modelo de segurança</a>.'''
+src = '''<strong>Built for production hosts.</strong> Every remote pane has an identity strip that can't be hidden (host, hops, environment), production is marked PROD in words, a changed host key is a hard stop, and the paste guard asks on PROD before any paste with a line break. See the <a href="/docs/security">security model</a>.'''
+tgt = '''<strong>Feito para hosts de produção.</strong> Todo painel remoto tem uma faixa de identidade que não pode ser ocultada (host, saltos, ambiente), produção é marcada como PROD por escrito, uma chave de host alterada bloqueia a conexão e, em PROD, a proteção de colagem pergunta antes de qualquer colagem com quebra de linha. Veja o <a href="/docs/security">modelo de segurança</a>.'''
 
 [segments.183b42abe8b2]
 pages = ["termius-securecrt-alternative"]
@@ -3814,11 +3814,11 @@ fact = true
 src = "<strong>No mobile apps and no sync.</strong> Termius, Royal TS and Remote Desktop Manager list iOS and Android apps; MyXterm is desktop-only and has no sync between devices or shared team vault."
 tgt = "<strong>Sem aplicativos móveis e sem sincronização.</strong> Termius, Royal TS e Remote Desktop Manager listam aplicativos para iOS e Android; o MyXterm é só para desktop e não tem sincronização entre dispositivos nem cofre compartilhado de equipe."
 
-[segments.e90ba07802c3]
+[segments.0eeb0b83d663]
 pages = ["termius-securecrt-alternative"]
 fact = true
-src = "<strong>Remote desktop.</strong> RDP and VNC sessions live in the same tree but open in the system client by default (Windows App or Remote Desktop Connection, Remmina, FreeRDP, Screen Sharing). An embedded RDP tab is experimental and off by default; an embedded VNC viewer is planned."
-tgt = "<strong>Área de trabalho remota.</strong> Sessões RDP e VNC ficam na mesma árvore, mas por padrão abrem no cliente do sistema (Windows App ou Conexão de Área de Trabalho Remota, Remmina, FreeRDP, Compartilhamento de Tela). Uma aba RDP embutida é experimental e vem desativada por padrão; um visualizador VNC embutido está planejado."
+src = "<strong>Remote desktop.</strong> RDP and VNC sessions live in the same tree. RDP opens in a built-in tab by default, which is still partial; VNC, and RDP when you choose, open in the system client (Windows App or Remote Desktop Connection, Remmina, FreeRDP, Screen Sharing). An embedded VNC viewer is planned."
+tgt = "<strong>Área de trabalho remota.</strong> Sessões RDP e VNC ficam na mesma árvore. O RDP abre por padrão em uma aba integrada, ainda parcial; o VNC, e o RDP quando você escolhe, abrem no cliente do sistema (Windows App ou Conexão de Área de Trabalho Remota, Remmina, FreeRDP, Compartilhamento de Tela). Um visualizador VNC embutido está planejado."
 
 [segments.ff56b05cae05]
 pages = ["termius-securecrt-alternative"]
@@ -3902,11 +3902,11 @@ fact = true
 src = "Does MyXterm replace Royal TS or Remote Desktop Manager?"
 tgt = "O MyXterm substitui o Royal TS ou o Remote Desktop Manager?"
 
-[segments.816c4f9def9a]
+[segments.4b8850a24590]
 pages = ["termius-securecrt-alternative"]
 fact = true
-src = "Not yet for remote-desktop-heavy work. MyXterm keeps RDP and VNC sessions in the same tree, but opens them in the system client by default; an embedded RDP tab is experimental and an embedded VNC viewer is planned. It has no team sharing. Royal TS import is planned."
-tgt = "Ainda não para quem trabalha muito com área de trabalho remota. O MyXterm mantém sessões RDP e VNC na mesma árvore, mas por padrão as abre no cliente do sistema; uma aba RDP embutida é experimental e um visualizador VNC embutido está planejado. Ele não tem compartilhamento em equipe. A importação do Royal TS está planejada."
+src = "Not yet for remote-desktop-heavy work. MyXterm keeps RDP and VNC sessions in the same tree; RDP opens in a built-in tab that is still partial, VNC in the system client, and an embedded VNC viewer is planned. It has no team sharing. Royal TS import is planned."
+tgt = "Ainda não para trabalho centrado em área de trabalho remota. O MyXterm mantém as sessões RDP e VNC na mesma árvore; o RDP abre em uma aba integrada ainda parcial, o VNC no cliente do sistema, e um visualizador VNC embutido está planejado. Ele não tem compartilhamento em equipe. A importação do Royal TS está planejada."
 
 [segments.caf85b0888d7]
 pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control"]
@@ -4143,11 +4143,11 @@ fact = true
 src = "Serial consoles with vendor presets for network gear, Telnet (marked unencrypted) and mosh."
 tgt = "Consoles seriais com predefinições por fabricante para equipamentos de rede, Telnet (marcado como não criptografado) e mosh."
 
-[segments.fcb0cee09196]
+[segments.d81ee27defdc]
 pages = ["ssh-client-mac-linux"]
 fact = true
-src = "RDP and VNC sessions open in the system client (on Linux: Remmina, FreeRDP or <code>vncviewer</code>); RDP in a MyXterm tab is experimental and off by default."
-tgt = "Sessões RDP e VNC abrem no cliente do sistema (no Linux: Remmina, FreeRDP ou <code>vncviewer</code>); RDP em uma aba do MyXterm é experimental e vem desativado."
+src = "RDP sessions open in a built-in MyXterm tab by default; VNC sessions, and RDP when you choose, open in the system client (on Linux: Remmina, FreeRDP or <code>vncviewer</code>)."
+tgt = "As sessões RDP abrem por padrão em uma aba integrada do MyXterm; as sessões VNC, e o RDP quando você escolhe, abrem no cliente do sistema (no Linux: Remmina, FreeRDP ou <code>vncviewer</code>)."
 
 [segments.7c77ce9a06bd]
 pages = ["ssh-client-mac-linux", "docs/features"]
@@ -4519,11 +4519,11 @@ fact = true
 src = '''These work today, mostly on macOS. Windows and Linux builds pass CI and have had only first hands-on checks. <a href="/download">The release candidate and the preview builds</a> carry them.'''
 tgt = '''Isto funciona hoje, principalmente no macOS. Os builds para Windows e Linux passam na CI e só tiveram os primeiros testes manuais. <a href="/download">O release candidate e os builds de prévia</a> trazem tudo isso.'''
 
-[segments.68b607ed51eb]
+[segments.71d5fa242141]
 pages = ["roadmap"]
 fact = true
-src = '''<strong>Terminal:</strong> local shells, tabs and split panes, scrollback search, a paste guard that is always on for PROD <span class="st st-partial">partial</span> <span class="id">TERM-001</span> <span class="id">TERM-004</span> <span class="id">TERM-009</span>'''
-tgt = '''<strong>Terminal:</strong> shells locais, abas e painéis divididos, busca no histórico de rolagem, uma proteção de colagem sempre ativa em PROD <span class="st st-partial">parcial</span> <span class="id">TERM-001</span> <span class="id">TERM-004</span> <span class="id">TERM-009</span>'''
+src = '''<strong>Terminal:</strong> local shells, tabs and split panes, scrollback search, a paste guard that asks before multi-line pastes, and on PROD before any paste with a line break <span class="st st-partial">partial</span> <span class="id">TERM-001</span> <span class="id">TERM-004</span> <span class="id">TERM-009</span>'''
+tgt = '''<strong>Terminal:</strong> shells locais, abas e painéis divididos, busca no histórico de rolagem, uma proteção de colagem que pergunta antes de colar várias linhas e, em PROD, antes de qualquer colagem com quebra de linha <span class="st st-partial">parcial</span> <span class="id">TERM-001</span> <span class="id">TERM-004</span> <span class="id">TERM-009</span>'''
 
 [segments.567842ab224c]
 pages = ["roadmap"]
@@ -4549,11 +4549,11 @@ fact = true
 src = '''<strong>Secrets:</strong> only in the OS keychain, or fetched from 1Password, Bitwarden or KeePassXC when needed <span class="st st-partial">partial</span> <span class="id">VAULT-001</span> <span class="id">VAULT-102</span>'''
 tgt = '''<strong>Segredos:</strong> só no chaveiro do sistema, ou buscados no 1Password, Bitwarden ou KeePassXC quando necessário <span class="st st-partial">parcial</span> <span class="id">VAULT-001</span> <span class="id">VAULT-102</span>'''
 
-[segments.c9c05d69abd6]
+[segments.54d08e7b7015]
 pages = ["roadmap"]
 fact = true
-src = '''<strong>More connections:</strong> SSH tunnels, serial consoles, Telnet, mosh <span class="st st-partial">partial</span> <span class="id">TUN-001</span> <span class="id">SER-001</span> <span class="id">PROTO-001</span> <span class="id">PROTO-002</span>; RDP and VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>, and RDP in a tab as an experiment, off by default'''
-tgt = '''<strong>Mais conexões:</strong> túneis SSH, consoles seriais, Telnet, mosh <span class="st st-partial">parcial</span> <span class="id">TUN-001</span> <span class="id">SER-001</span> <span class="id">PROTO-001</span> <span class="id">PROTO-002</span>; RDP e VNC no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>, e RDP em uma aba como experimento, desligado por padrão'''
+src = '''<strong>More connections:</strong> SSH tunnels, serial consoles, Telnet, mosh <span class="st st-partial">partial</span> <span class="id">TUN-001</span> <span class="id">SER-001</span> <span class="id">PROTO-001</span> <span class="id">PROTO-002</span>; RDP in a built-in tab by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; VNC, and RDP when you choose, in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>'''
+tgt = '''<strong>Mais conexões:</strong> túneis SSH, consoles seriais, Telnet, mosh <span class="st st-partial">parcial</span> <span class="id">TUN-001</span> <span class="id">SER-001</span> <span class="id">PROTO-001</span> <span class="id">PROTO-002</span>; RDP em uma aba integrada por padrão <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; VNC, e RDP quando você escolhe, no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>'''
 
 [segments.795f34285862]
 pages = ["roadmap"]
@@ -4693,11 +4693,11 @@ fact = true
 src = "Remember password did not always work as it should: in progress"
 tgt = "Remember password nem sempre funcionava como deveria: em andamento"
 
-[segments.240caf646d1f]
+[segments.1d68f86a6c22]
 pages = ["roadmap"]
 fact = true
-src = "One paste path into a PROD session skipped the paste guard: in progress"
-tgt = "Um dos caminhos de colagem em uma sessão PROD pulava a proteção de colagem: em andamento"
+src = '''One paste path into a PROD session skipped the paste guard: fixed in <a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>'''
+tgt = '''Um dos caminhos de colagem em uma sessão PROD pulava a proteção de colagem: corrigido em <a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>'''
 
 [segments.8d991648bef0]
 pages = ["roadmap"]
@@ -5369,11 +5369,11 @@ fact = true
 src = '''Free, MIT licence <a href="#s-electerm" class="src">[19]</a>'''
 tgt = '''Grátis, licença MIT <a href="#s-electerm" class="src">[19]</a>'''
 
-[segments.9fc06dd5a347]
+[segments.453acda2810d]
 pages = ["alternatives"]
 fact = true
-src = "SSH client and connection manager with SFTP, serial, Telnet, mosh and RDP/VNC launchers. Runs on macOS, Windows, Linux (desktop only)"
-tgt = "Cliente SSH e gerenciador de conexões com SFTP, serial, Telnet, mosh e inicializadores de RDP/VNC. Roda no macOS, Windows, Linux (somente desktop)"
+src = "SSH client and connection manager with SFTP, serial, Telnet, mosh, a built-in RDP tab and a VNC launcher. Runs on macOS, Windows, Linux (desktop only)"
+tgt = "Cliente SSH e gerenciador de conexões com SFTP, serial, Telnet, mosh, uma aba RDP integrada e um inicializador de VNC. Roda no macOS, Windows, Linux (somente desktop)"
 
 [segments.205725c66977]
 pages = ["alternatives"]
@@ -5771,11 +5771,11 @@ fact = true
 src = '''SSH, Telnet, Rlogin and SUPDUP <a href="#s-putty-ch1" class="src">[4]</a>; a local serial line <a href="#s-putty-ch3" class="src">[5]</a>'''
 tgt = '''SSH, Telnet, Rlogin e SUPDUP <a href="#s-putty-ch1" class="src">[4]</a>; uma linha serial local <a href="#s-putty-ch3" class="src">[5]</a>'''
 
-[segments.beb6e6a9fb55]
+[segments.eb2baabeaeb8]
 pages = ["putty-alternative"]
 fact = true
-src = '''SSH, Telnet, serial, mosh and local shells <span class="st st-partial">partial</span> <span class="id">SSH-013</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; rlogin <span class="st st-planned">planned</span> <span class="id">PROTO-101</span>'''
-tgt = '''SSH, Telnet, serial, mosh e shells locais <span class="st st-partial">parcial</span> <span class="id">SSH-013</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP e VNC abrem no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; rlogin <span class="st st-planned">planejado</span> <span class="id">PROTO-101</span>'''
+src = '''SSH, Telnet, serial, mosh and local shells <span class="st st-partial">partial</span> <span class="id">SSH-013</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP in a built-in tab <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>, VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; rlogin <span class="st st-planned">planned</span> <span class="id">PROTO-101</span>'''
+tgt = '''SSH, Telnet, serial, mosh e shells locais <span class="st st-partial">parcial</span> <span class="id">SSH-013</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>, VNC no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; rlogin <span class="st st-planned">planejado</span> <span class="id">PROTO-101</span>'''
 
 [segments.871d4619709f]
 pages = ["putty-alternative"]
@@ -6267,11 +6267,11 @@ fact = true
 src = "Not compared here"
 tgt = "Não comparado aqui"
 
-[segments.43309a1b3969]
+[segments.589b61cf34b5]
 pages = ["termius-alternative"]
 fact = true
-src = '''Telnet, serial, mosh, local shells <span class="st st-partial">partial</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span> <span class="id">TERM-111</span>; RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>'''
-tgt = '''Telnet, serial, mosh, shells locais <span class="st st-partial">parcial</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span> <span class="id">TERM-111</span>; RDP e VNC abrem no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>'''
+src = '''Telnet, serial, mosh, local shells <span class="st st-partial">partial</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span> <span class="id">TERM-111</span>; RDP in a built-in tab <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>, VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>'''
+tgt = '''Telnet, serial, mosh, shells locais <span class="st st-partial">parcial</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span> <span class="id">TERM-111</span>; RDP em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>, VNC no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>'''
 
 [segments.bb848a1b9e2d]
 pages = ["termius-alternative"]
@@ -6565,11 +6565,11 @@ fact = true
 src = '''SSH2, SSH1, Telnet, Telnet/TLS, serial, RDP (Windows only) and others <a href="#s-crt" class="src">[1]</a>'''
 tgt = '''SSH2, SSH1, Telnet, Telnet/TLS, serial, RDP (só no Windows) e outros <a href="#s-crt" class="src">[1]</a>'''
 
-[segments.1d457747f406]
+[segments.2f185a4d2a99]
 pages = ["securecrt-alternative"]
 fact = true
-src = '''SSH-2, Telnet, serial, mosh <span class="st st-partial">partial</span> <span class="id">SSH-013</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP and VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>. SSH-1 is refused by design'''
-tgt = '''SSH-2, Telnet, serial, mosh <span class="st st-partial">parcial</span> <span class="id">SSH-013</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP e VNC no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>. SSH-1 é recusado por design'''
+src = '''SSH-2, Telnet, serial, mosh <span class="st st-partial">partial</span> <span class="id">SSH-013</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP in a built-in tab <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>, VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>. SSH-1 is refused by design'''
+tgt = '''SSH-2, Telnet, serial, mosh <span class="st st-partial">parcial</span> <span class="id">SSH-013</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>, VNC no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>. SSH-1 é recusado por design'''
 
 [segments.01846401bd51]
 pages = ["securecrt-alternative", "xshell-alternative"]
@@ -6690,11 +6690,11 @@ fact = true
 src = "<strong>Free for the whole team.</strong> No per-seat licences, no renewal for updates, no evaluation period. Every feature is in the one edition, and the code is Apache-2.0."
 tgt = "<strong>Grátis para toda a equipe.</strong> Sem licenças por usuário, sem renovação para receber atualizações, sem período de avaliação. Todos os recursos estão na única edição, e o código é Apache-2.0."
 
-[segments.520b9d30c161]
+[segments.e875c804c583]
 pages = ["securecrt-alternative"]
 fact = true
-src = "<strong>Production marked in words.</strong> Every remote pane carries an identity strip (host, environment) that can't be hidden; the paste guard is always on for PROD; multi-input leaves PROD panes out unless you confirm."
-tgt = "<strong>Produção marcada por escrito.</strong> Todo painel remoto tem uma faixa de identidade (host, ambiente) que não pode ser ocultada; a proteção de colagem está sempre ligada para PROD; a entrada múltipla deixa os painéis PROD de fora, a menos que você confirme."
+src = "<strong>Production marked in words.</strong> Every remote pane carries an identity strip (host, environment) that can't be hidden; the paste guard asks on PROD before any paste with a line break; multi-input leaves PROD panes out unless you confirm."
+tgt = "<strong>Produção marcada por escrito.</strong> Todo painel remoto tem uma faixa de identidade (host, ambiente) que não pode ser ocultada; em PROD, a proteção de colagem pergunta antes de qualquer colagem com quebra de linha; a entrada múltipla deixa os painéis PROD de fora, a menos que você confirme."
 
 [segments.5ca25b8e881d]
 pages = ["securecrt-alternative"]
@@ -6726,11 +6726,11 @@ fact = true
 src = "<strong>Workspaces:</strong> named workspaces save and restore tabs and splits, but not windows, monitor placement or tunnel groups yet, and split panes don't resize yet."
 tgt = "<strong>Workspaces:</strong> workspaces nomeados salvam e restauram abas e divisões, mas ainda não janelas, posição nos monitores nem grupos de túneis, e os painéis divididos ainda não mudam de tamanho."
 
-[segments.377ebb83bf57]
+[segments.1e18f66249f2]
 pages = ["securecrt-alternative"]
 fact = true
-src = '''<strong>Protocols:</strong> no Telnet/TLS, no SSH-1, and embedded RDP only as an experimental tab behind a setting (RDP opens in the system client by default); ZMODEM transfers are <span class="st st-partial">partial</span> <span class="id">XFER-101</span>, XMODEM isn't there yet.'''
-tgt = '''<strong>Protocolos:</strong> sem Telnet/TLS, sem SSH-1, e RDP embutido só como aba experimental atrás de uma configuração (por padrão o RDP abre no cliente do sistema); transferências ZMODEM: <span class="st st-partial">parcial</span> <span class="id">XFER-101</span>; o XMODEM ainda não está disponível.'''
+src = '''<strong>Protocols:</strong> no Telnet/TLS, no SSH-1, and the built-in RDP tab, the default for RDP, is still partial; ZMODEM transfers are <span class="st st-partial">partial</span> <span class="id">XFER-101</span>, XMODEM isn't there yet.'''
+tgt = '''<strong>Protocolos:</strong> sem Telnet/TLS, sem SSH-1, e a aba RDP integrada, o padrão para RDP, ainda é parcial; transferências ZMODEM: <span class="st st-partial">parcial</span> <span class="id">XFER-101</span>; o XMODEM ainda não está disponível.'''
 
 [segments.82b83d0c104f]
 pages = ["securecrt-alternative"]
@@ -6948,11 +6948,11 @@ fact = true
 src = '''SSH1, SSH2, SFTP, Telnet, Rlogin, serial and RDP <a href="#s-xshell-features" class="src">[2]</a>'''
 tgt = '''SSH1, SSH2, SFTP, Telnet, Rlogin, serial e RDP <a href="#s-xshell-features" class="src">[2]</a>'''
 
-[segments.0a651c12ca68]
+[segments.92773ba9bb10]
 pages = ["xshell-alternative"]
 fact = true
-src = '''SSH-2, SFTP, Telnet, serial, mosh <span class="st st-partial">partial</span> <span class="id">SSH-013</span> <span class="id">SFTP-001</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP and VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; rlogin <span class="st st-planned">planned</span> <span class="id">PROTO-101</span>'''
-tgt = '''SSH-2, SFTP, Telnet, serial, mosh <span class="st st-partial">parcial</span> <span class="id">SSH-013</span> <span class="id">SFTP-001</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP e VNC no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; rlogin <span class="st st-planned">planejado</span> <span class="id">PROTO-101</span>'''
+src = '''SSH-2, SFTP, Telnet, serial, mosh <span class="st st-partial">partial</span> <span class="id">SSH-013</span> <span class="id">SFTP-001</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP in a built-in tab <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>, VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; rlogin <span class="st st-planned">planned</span> <span class="id">PROTO-101</span>'''
+tgt = '''SSH-2, SFTP, Telnet, serial, mosh <span class="st st-partial">parcial</span> <span class="id">SSH-013</span> <span class="id">SFTP-001</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>, VNC no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; rlogin <span class="st st-planned">planejado</span> <span class="id">PROTO-101</span>'''
 
 [segments.8e5ea509893e]
 pages = ["xshell-alternative"]
@@ -7091,11 +7091,11 @@ fact = true
 src = "<strong>Windows polish:</strong> MyXterm is developed on macOS. On Windows a preview build has been started on a clean Windows Server 2022, and most features are not yet checked by hand there."
 tgt = "<strong>Acabamento no Windows:</strong> o MyXterm é desenvolvido no macOS. No Windows, um build de prévia foi iniciado em um Windows Server 2022 limpo, e a maioria dos recursos ainda não foi verificada manualmente lá."
 
-[segments.49b3ad116e7e]
+[segments.7fe46787df43]
 pages = ["xshell-alternative"]
 fact = true
-src = '''<strong>Remote desktop:</strong> RDP opens in the Windows Remote Desktop client by default; an embedded RDP tab is experimental and off by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>.'''
-tgt = '''<strong>Área de trabalho remota:</strong> por padrão, o RDP abre no cliente de Área de Trabalho Remota do Windows; uma aba RDP embutida é experimental e vem desativada por padrão <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>.'''
+src = '''<strong>Remote desktop:</strong> RDP opens in a built-in MyXterm tab by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; the Windows Remote Desktop client stays an option.'''
+tgt = '''<strong>Área de trabalho remota:</strong> o RDP abre por padrão em uma aba integrada do MyXterm <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; o cliente Conexão de Área de Trabalho Remota do Windows continua como opção.'''
 
 [segments.9c1a1b4e0c92]
 pages = ["xshell-alternative"]
@@ -7312,11 +7312,11 @@ fact = true
 src = '''RDP, SSH and Telnet, VNC, web, FTP/SFTP/SCP, TeamViewer, VMware, Hyper-V, Windows events, services and processes, Terminal Services, PowerShell <a href="#s-royal" class="src">[1]</a>; on macOS, Performance View and External Apps are Windows-only for now <a href="#s-royalx" class="src">[2]</a>'''
 tgt = '''RDP, SSH e Telnet, VNC, web, FTP/SFTP/SCP, TeamViewer, VMware, Hyper-V, eventos, serviços e processos do Windows, Terminal Services, PowerShell <a href="#s-royal" class="src">[1]</a>; no macOS, Performance View e External Apps por enquanto são só do Windows <a href="#s-royalx" class="src">[2]</a>'''
 
-[segments.9a5c6f88235b]
+[segments.30a7dd4471af]
 pages = ["royal-ts-alternative"]
 fact = true
-src = '''SSH, SFTP, Telnet, serial, mosh, local shells <span class="st st-partial">partial</span> <span class="id">SSH-013</span> <span class="id">SFTP-003</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; FTP/FTPS engine only, not in the app <span class="st st-partial">partial</span> <span class="id">PROTO-006</span>'''
-tgt = '''SSH, SFTP, Telnet, serial, mosh, shells locais <span class="st st-partial">parcial</span> <span class="id">SSH-013</span> <span class="id">SFTP-003</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP e VNC abrem no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; FTP/FTPS só no motor, ainda não no app <span class="st st-partial">parcial</span> <span class="id">PROTO-006</span>'''
+src = '''SSH, SFTP, Telnet, serial, mosh, local shells <span class="st st-partial">partial</span> <span class="id">SSH-013</span> <span class="id">SFTP-003</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP in a built-in tab <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>, VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; FTP/FTPS engine only, not in the app <span class="st st-partial">partial</span> <span class="id">PROTO-006</span>'''
+tgt = '''SSH, SFTP, Telnet, serial, mosh, shells locais <span class="st st-partial">parcial</span> <span class="id">SSH-013</span> <span class="id">SFTP-003</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>, VNC no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; FTP/FTPS só no motor, ainda não no app <span class="st st-partial">parcial</span> <span class="id">PROTO-006</span>'''
 
 [segments.428643e76c03]
 pages = ["royal-ts-alternative"]
@@ -7377,11 +7377,11 @@ pages = ["royal-ts-alternative"]
 src = "Who should stay with Royal TS"
 tgt = "Quem deve continuar com o Royal TS"
 
-[segments.546dfed7d6f3]
+[segments.aeea57cde46b]
 pages = ["royal-ts-alternative"]
 fact = true
-src = "<strong>Most of your day is RDP or VNC.</strong> Royal TS embeds those sessions; MyXterm hands them to the system client by default, and its own RDP tab is experimental."
-tgt = "<strong>A maior parte do seu dia é RDP ou VNC.</strong> O Royal TS embute essas sessões; o MyXterm, por padrão, as entrega ao cliente do sistema, e a aba RDP dele é experimental."
+src = "<strong>Most of your day is RDP or VNC.</strong> Royal TS embeds those sessions; MyXterm's own RDP tab is the default but still partial, and VNC goes to the system client."
+tgt = "<strong>A maior parte do seu dia é RDP ou VNC.</strong> O Royal TS embute essas sessões; a aba RDP do próprio MyXterm é o padrão, mas ainda é parcial, e o VNC vai para o cliente do sistema."
 
 [segments.414989bb69c5]
 pages = ["royal-ts-alternative"]
@@ -7431,11 +7431,11 @@ fact = true
 src = "<strong>Secrets only in the OS keychain.</strong> No document file holds them."
 tgt = "<strong>Segredos só no chaveiro do sistema.</strong> Nenhum arquivo de documento os guarda."
 
-[segments.1c9774c5d512]
+[segments.f586f4baec82]
 pages = ["royal-ts-alternative"]
 fact = true
-src = '''<strong>Remote desktop:</strong> embedded RDP is an experimental tab, off by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>, and embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>; by default they open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing.'''
-tgt = '''<strong>Área de trabalho remota:</strong> o RDP embutido é uma aba experimental, desativada por padrão <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>, e o VNC embutido está <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span>; por padrão eles abrem no Windows App ou na Conexão de Área de Trabalho Remota, no Remmina, no FreeRDP ou no Compartilhamento de Tela.'''
+src = '''<strong>Remote desktop:</strong> RDP opens in a built-in tab by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>, and embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>; VNC, and RDP when you choose, open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing.'''
+tgt = '''<strong>Área de trabalho remota:</strong> o RDP abre por padrão em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>, e VNC embutido <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span>; o VNC, e o RDP quando você escolhe, abrem no Windows App ou na Conexão de Área de Trabalho Remota, Remmina, FreeRDP ou Compartilhamento de Tela.'''
 
 [segments.6717af4194ea]
 pages = ["royal-ts-alternative"]
@@ -7472,11 +7472,11 @@ fact = true
 src = '''SSH hosts in <code>~/.ssh/config</code> import today <span class="st st-partial">partial</span> <span class="id">SSH-011</span>, and so do MobaXterm, PuTTY and SecureCRT sessions if you keep any there.'''
 tgt = '''Hosts SSH no <code>~/.ssh/config</code> já podem ser importados <span class="st st-partial">parcial</span> <span class="id">SSH-011</span>, assim como sessões do MobaXterm, PuTTY e SecureCRT, se você tiver alguma lá.'''
 
-[segments.9d88de45e941]
+[segments.01213df91dd4]
 pages = ["royal-ts-alternative"]
 fact = true
-src = "RDP and VNC sessions can be created in MyXterm and launched in the system client, optionally through an SSH tunnel via a saved SSH session."
-tgt = "Sessões RDP e VNC podem ser criadas no MyXterm e abertas no cliente do sistema, opcionalmente por um túnel SSH através de uma sessão SSH salva."
+src = "RDP and VNC sessions can be created in MyXterm. RDP opens in a built-in tab; VNC, and RDP through an SSH tunnel via a saved SSH session, open in the system client."
+tgt = "Sessões RDP e VNC podem ser criadas no MyXterm. O RDP abre em uma aba integrada; o VNC, e o RDP por um túnel SSH via uma sessão SSH salva, abrem no cliente do sistema."
 
 [segments.5c2052ba94a2]
 pages = ["royal-ts-alternative"]
@@ -7490,11 +7490,11 @@ fact = true
 src = "Does MyXterm replace Royal TS?"
 tgt = "O MyXterm substitui o Royal TS?"
 
-[segments.88902c8fe8d1]
+[segments.155a09981742]
 pages = ["royal-ts-alternative"]
 fact = true
-src = "Only for terminal and file work. MyXterm keeps RDP and VNC sessions in the same tree but opens them in the system client, and it has no Windows-management connection types or team sharing. For SSH, SFTP, Telnet and serial it is a free option."
-tgt = "Só para trabalho com terminal e arquivos. O MyXterm mantém as sessões RDP e VNC na mesma árvore, mas as abre no cliente do sistema, e não tem tipos de conexão para gerenciar o Windows nem compartilhamento em equipe. Para SSH, SFTP, Telnet e serial, é uma opção grátis."
+src = "Only for terminal and file work. MyXterm keeps RDP and VNC sessions in the same tree, with RDP in a built-in tab that is still partial and VNC in the system client, and it has no Windows-management connection types or team sharing. For SSH, SFTP, Telnet and serial it is a free option."
+tgt = "Só para trabalho com terminal e arquivos. O MyXterm mantém as sessões RDP e VNC na mesma árvore, com o RDP em uma aba integrada ainda parcial e o VNC no cliente do sistema, e não tem tipos de conexão para gerenciar o Windows nem compartilhamento em equipe. Para SSH, SFTP, Telnet e serial, é uma opção grátis."
 
 [segments.968c9f915174]
 pages = ["royal-ts-alternative"]
@@ -7658,11 +7658,11 @@ fact = true
 src = '''150+ protocols; integrations with password managers, identity providers, ticketing and monitoring tools <a href="#s-rdm" class="src">[1]</a>'''
 tgt = '''Mais de 150 protocolos; integrações com gerenciadores de senhas, provedores de identidade, ferramentas de chamados e de monitoramento <a href="#s-rdm" class="src">[1]</a>'''
 
-[segments.9870be39f050]
+[segments.d44ba797edb3]
 pages = ["remote-desktop-manager-alternative"]
 fact = true
-src = '''SSH, SFTP, Telnet, serial, mosh, local shells <span class="st st-partial">partial</span> <span class="id">SSH-013</span> <span class="id">SFTP-003</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP and VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>'''
-tgt = '''SSH, SFTP, Telnet, serial, mosh, shells locais <span class="st st-partial">parcial</span> <span class="id">SSH-013</span> <span class="id">SFTP-003</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP e VNC no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>'''
+src = '''SSH, SFTP, Telnet, serial, mosh, local shells <span class="st st-partial">partial</span> <span class="id">SSH-013</span> <span class="id">SFTP-003</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP in a built-in tab <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>, VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>'''
+tgt = '''SSH, SFTP, Telnet, serial, mosh, shells locais <span class="st st-partial">parcial</span> <span class="id">SSH-013</span> <span class="id">SFTP-003</span> <span class="id">PROTO-001</span> <span class="id">SER-001</span> <span class="id">PROTO-002</span>; RDP em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>, VNC no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>'''
 
 [segments.98d5afedd6b9]
 pages = ["remote-desktop-manager-alternative"]
@@ -7729,11 +7729,11 @@ fact = true
 src = "<strong>You need breadth</strong>: many protocols, ticketing or identity-provider integrations, privileged-access features."
 tgt = "<strong>Você precisa de abrangência</strong>: muitos protocolos, integrações com ferramentas de chamados ou provedores de identidade, recursos de acesso privilegiado."
 
-[segments.8c1e251ba03f]
+[segments.db28a674cf36]
 pages = ["remote-desktop-manager-alternative"]
 fact = true
-src = "<strong>Remote desktop is central.</strong> MyXterm doesn't embed VNC yet, and its RDP tab is experimental and off by default."
-tgt = "<strong>A área de trabalho remota é central.</strong> O MyXterm ainda não embute VNC, e a aba RDP dele é experimental e vem desativada por padrão."
+src = "<strong>Remote desktop is central.</strong> MyXterm doesn't embed VNC yet, and its built-in RDP tab, the default, is still partial."
+tgt = "<strong>A área de trabalho remota é central.</strong> O MyXterm ainda não embute VNC, e a aba RDP integrada dele, que é o padrão, ainda é parcial."
 
 [segments.2324961d27c5]
 pages = ["remote-desktop-manager-alternative"]
@@ -7747,11 +7747,11 @@ fact = true
 src = "<strong>A terminal workstation first.</strong> MyXterm's own terminal, SSH engine and SFTP client, with a Files dock bound to the exact connection and a two-panel Commander."
 tgt = "<strong>Primeiro, uma estação de trabalho de terminal.</strong> Terminal, motor SSH e cliente SFTP próprios do MyXterm, com um painel Files vinculado à conexão exata e um Commander de dois painéis."
 
-[segments.98446a7862f8]
+[segments.d8fc10d1017b]
 pages = ["remote-desktop-manager-alternative"]
 fact = true
-src = "<strong>Built for production hosts.</strong> A non-hideable identity strip on every remote pane, PROD marked in words, the paste guard always on for PROD, and a hard stop on a changed host key."
-tgt = "<strong>Feito para hosts de produção.</strong> Uma faixa de identidade que não pode ser ocultada em todo painel remoto, PROD marcado por escrito, a proteção de colagem sempre ligada para PROD e bloqueio da conexão quando a chave de host muda."
+src = "<strong>Built for production hosts.</strong> A non-hideable identity strip on every remote pane, PROD marked in words, a paste guard that asks on PROD before any paste with a line break, and a hard stop on a changed host key."
+tgt = "<strong>Feito para hosts de produção.</strong> Uma faixa de identidade que não pode ser ocultada em todo painel remoto, PROD marcado por escrito, uma proteção de colagem que, em PROD, pergunta antes de qualquer colagem com quebra de linha e bloqueio da conexão quando a chave de host muda."
 
 [segments.703a753d5e00]
 pages = ["remote-desktop-manager-alternative"]
@@ -7777,11 +7777,11 @@ fact = true
 src = '''<strong>Teams:</strong> no shared repository, no permissions, no audit trail for a team. A local, append-only audit log of app actions is <span class="st st-planned">planned</span> <span class="id">SAFE-102</span>.'''
 tgt = '''<strong>Equipes:</strong> sem repositório compartilhado, sem permissões, sem trilha de auditoria para a equipe. Um log de auditoria local, somente de acréscimo, das ações do app está <span class="st st-planned">planejado</span> <span class="id">SAFE-102</span>.'''
 
-[segments.d9069c5a8bee]
+[segments.348526db4316]
 pages = ["remote-desktop-manager-alternative"]
 fact = true
-src = '''<strong>Remote desktop:</strong> embedded RDP is an experimental tab, off by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>.'''
-tgt = '''<strong>Área de trabalho remota:</strong> o RDP embutido é uma aba experimental, desativada por padrão <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; VNC embutido <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span>.'''
+src = '''<strong>Remote desktop:</strong> RDP opens in a built-in tab by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>.'''
+tgt = '''<strong>Área de trabalho remota:</strong> o RDP abre por padrão em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; VNC embutido <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span>.'''
 
 [segments.fe8ed88eb959]
 pages = ["remote-desktop-manager-alternative"]
@@ -7812,11 +7812,11 @@ fact = true
 src = '''SSH hosts in <code>~/.ssh/config</code> import today <span class="st st-partial">partial</span> <span class="id">SSH-011</span>; so do MobaXterm, PuTTY and SecureCRT sessions.'''
 tgt = '''Hosts SSH no <code>~/.ssh/config</code> já podem ser importados <span class="st st-partial">parcial</span> <span class="id">SSH-011</span>; sessões do MobaXterm, PuTTY e SecureCRT também.'''
 
-[segments.d541d08d1f0c]
+[segments.f6738ef57f1a]
 pages = ["remote-desktop-manager-alternative"]
 fact = true
-src = "RDP and VNC entries can be recreated as MyXterm sessions that launch the system client."
-tgt = "Entradas RDP e VNC podem ser recriadas como sessões do MyXterm que abrem o cliente do sistema."
+src = "RDP and VNC entries can be recreated as MyXterm sessions: RDP opens in a built-in tab, VNC in the system client."
+tgt = "Entradas RDP e VNC podem ser recriadas como sessões do MyXterm: o RDP abre em uma aba integrada, o VNC no cliente do sistema."
 
 [segments.03a8ee9b0811]
 pages = ["remote-desktop-manager-alternative"]
@@ -7830,11 +7830,11 @@ fact = true
 src = "Is MyXterm a free alternative to Remote Desktop Manager?"
 tgt = "O MyXterm é uma alternativa grátis ao Remote Desktop Manager?"
 
-[segments.2b4ecffe72e7]
+[segments.85fd0975b5a9]
 pages = ["remote-desktop-manager-alternative"]
 fact = true
-src = "For SSH, SFTP, Telnet and serial work by one person, it can be: MyXterm is free and open source with no editions. It has no team sharing and far fewer protocols, its embedded RDP is an experimental tab, and it is only a release candidate."
-tgt = "Para trabalho individual com SSH, SFTP, Telnet e serial, pode ser: o MyXterm é grátis e de código aberto, sem edições. Ele não tem compartilhamento em equipe e tem bem menos protocolos, o RDP embutido é uma aba experimental, e ele é só um release candidate."
+src = "For SSH, SFTP, Telnet and serial work by one person, it can be: MyXterm is free and open source with no editions. It has no team sharing and far fewer protocols, its built-in RDP tab is still partial, and it is only a release candidate."
+tgt = "Para trabalho individual com SSH, SFTP, Telnet e serial, pode ser: o MyXterm é grátis e de código aberto, sem edições. Ele não tem compartilhamento em equipe e tem bem menos protocolos, a aba RDP integrada ainda é parcial, e ele é só um release candidate."
 
 [segments.1409b418f7ed]
 pages = ["remote-desktop-manager-alternative"]
@@ -8136,17 +8136,17 @@ fact = true
 src = "<strong>SFTP bound to the connection.</strong> The Files dock reuses the SSH tab's own connection and can't drift to another host; transfers are verified with SHA-256."
 tgt = "<strong>SFTP vinculado à conexão.</strong> O painel Files reutiliza a própria conexão da aba SSH e não tem como ir parar em outro host; as transferências são verificadas com SHA-256."
 
-[segments.da41b90f1ec6]
+[segments.7a3b58cd2299]
 pages = ["tabby-alternative", "windterm-alternative"]
 fact = true
-src = "<strong>Production marking.</strong> A non-hideable identity strip, PROD in words, a paste guard that's always on for PROD, and a hard stop on a changed host key."
-tgt = "<strong>Marcação de produção.</strong> Uma faixa de identidade que não pode ser ocultada, PROD por escrito, uma proteção de colagem sempre ligada para PROD e bloqueio da conexão quando a chave de host muda."
+src = "<strong>Production marking.</strong> A non-hideable identity strip, PROD in words, a paste guard that asks on PROD before any paste with a line break, and a hard stop on a changed host key."
+tgt = "<strong>Marcação de produção.</strong> Uma faixa de identidade que não pode ser ocultada, PROD por escrito, uma proteção de colagem que, em PROD, pergunta antes de qualquer colagem com quebra de linha e bloqueio da conexão quando a chave de host muda."
 
-[segments.8f220c888818]
+[segments.7a7cefede188]
 pages = ["tabby-alternative"]
 fact = true
-src = '''<strong>Remote desktop in the same tree.</strong> RDP and VNC sessions launch the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>.'''
-tgt = '''<strong>Área de trabalho remota na mesma árvore.</strong> As sessões RDP e VNC abrem o cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>.'''
+src = '''<strong>Remote desktop in the same tree.</strong> RDP sessions open in a built-in tab <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; VNC sessions launch the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>.'''
+tgt = '''<strong>Área de trabalho remota na mesma árvore.</strong> As sessões RDP abrem em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; as sessões VNC abrem o cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>.'''
 
 [segments.98a7cc23e218]
 pages = ["tabby-alternative"]
@@ -8277,11 +8277,11 @@ pages = ["mremoteng-alternative"]
 src = "mRemoteNG alternative for Mac, Linux and Windows | MyXterm"
 tgt = "Alternativa ao mRemoteNG para Mac, Linux e Windows | MyXterm"
 
-[segments.40262573a3ec]
+[segments.01eaadee6eb8]
 pages = ["mremoteng-alternative"]
 fact = true
-src = "mRemoteNG is a free, Windows-only remote connections manager. How MyXterm compares: macOS and Linux too, SSH and SFTP first, RDP via the system client."
-tgt = "O mRemoteNG é um gerenciador de conexões remotas grátis, só para Windows. MyXterm: também macOS e Linux, SSH e SFTP primeiro, RDP pelo cliente do sistema."
+src = "mRemoteNG is a free, Windows-only remote connections manager. How MyXterm compares: macOS and Linux too, SSH and SFTP first, RDP in a built-in tab."
+tgt = "O mRemoteNG é um gerenciador de conexões grátis, só para Windows. Comparado ao MyXterm: também macOS e Linux, SSH e SFTP primeiro, RDP em aba integrada."
 
 [segments.e4fcb4fcbb7b]
 pages = ["mremoteng-alternative"]
@@ -8400,11 +8400,11 @@ fact = true
 src = '''RDP and VNC inside the app <a href="#s-mrem" class="src">[1]</a>'''
 tgt = '''RDP e VNC dentro do app <a href="#s-mrem" class="src">[1]</a>'''
 
-[segments.187d010073ee]
+[segments.f971d37fcf5d]
 pages = ["mremoteng-alternative"]
 fact = true
-src = '''RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; embedded RDP <span class="st st-partial">partial</span> <span class="id">PROTO-003</span> (an experimental RDP tab is in preview builds behind a setting, see the <a href="/news/rdp-in-a-tab">28 November news post</a>); embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>'''
-tgt = '''RDP e VNC abrem no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; RDP embutido <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span> (uma aba RDP experimental está nos builds de prévia, atrás de uma configuração; veja a <a href="/news/rdp-in-a-tab">notícia de 28 de novembro</a>); VNC embutido <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span>'''
+src = '''RDP in a built-in tab by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; VNC, and RDP when you choose, in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>'''
+tgt = '''RDP em uma aba integrada por padrão <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; VNC, e RDP quando você escolhe, no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; VNC embutido <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span>'''
 
 [segments.ed322abc98e9]
 pages = ["mremoteng-alternative", "windterm-alternative"]
@@ -8441,11 +8441,11 @@ pages = ["mremoteng-alternative"]
 src = "Who should stay with mRemoteNG"
 tgt = "Quem deve continuar com o mRemoteNG"
 
-[segments.9b24a799d8c5]
+[segments.54a54f9b6beb]
 pages = ["mremoteng-alternative"]
 fact = true
-src = "<strong>Remote desktop is most of your day.</strong> mRemoteNG embeds RDP and VNC; MyXterm hands them to the system client, and its own RDP tab is experimental."
-tgt = "<strong>Área de trabalho remota é a maior parte do seu dia.</strong> O mRemoteNG embute RDP e VNC; o MyXterm os entrega ao cliente do sistema, e a aba RDP própria dele é experimental."
+src = "<strong>Remote desktop is most of your day.</strong> mRemoteNG embeds RDP and VNC; MyXterm's own RDP tab is still partial, and it hands VNC to the system client."
+tgt = "<strong>Área de trabalho remota é a maior parte do seu dia.</strong> O mRemoteNG embute RDP e VNC; a aba RDP do próprio MyXterm ainda é parcial, e ele entrega o VNC ao cliente do sistema."
 
 [segments.8766bc54bf1c]
 pages = ["mremoteng-alternative"]
@@ -8495,17 +8495,17 @@ fact = true
 src = "<strong>Serial consoles.</strong> mRemoteNG's protocol list has no serial; MyXterm has serial sessions with vendor presets and BREAK."
 tgt = "<strong>Consoles seriais.</strong> A lista de protocolos do mRemoteNG não tem serial; o MyXterm tem sessões seriais com presets de fabricantes e BREAK."
 
-[segments.e28de4bcb18e]
+[segments.03db630132bb]
 pages = ["mremoteng-alternative"]
 fact = true
-src = "<strong>Production marking.</strong> A non-hideable identity strip, PROD in words, a paste guard that's always on for PROD, and a second confirmation before risky actions."
-tgt = "<strong>Marcação de produção.</strong> Uma faixa de identidade que não pode ser ocultada, PROD por escrito, uma proteção de colagem sempre ligada para PROD e uma segunda confirmação antes de ações arriscadas."
+src = "<strong>Production marking.</strong> A non-hideable identity strip, PROD in words, a paste guard that asks on PROD before any paste with a line break, and a second confirmation before risky actions."
+tgt = "<strong>Marcação de produção.</strong> Uma faixa de identidade que não pode ser ocultada, PROD por escrito, uma proteção de colagem que, em PROD, pergunta antes de qualquer colagem com quebra de linha e uma segunda confirmação antes de ações arriscadas."
 
-[segments.c105b26dd173]
+[segments.b0ba7d694e2a]
 pages = ["mremoteng-alternative"]
 fact = true
-src = "<strong>Remote desktop:</strong> embedded RDP is an experimental tab, off by default, and embedded VNC is planned; by default they open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing."
-tgt = "<strong>Área de trabalho remota:</strong> o RDP embutido é uma aba experimental, desativada por padrão, e o VNC embutido está planejado; por padrão eles abrem no Windows App ou na Conexão de Área de Trabalho Remota, no Remmina, no FreeRDP ou no Compartilhamento de Tela."
+src = "<strong>Remote desktop:</strong> RDP opens in a built-in tab by default, which is still partial, and embedded VNC is planned; VNC, and RDP when you choose, open in Windows App or Remote Desktop Connection, Remmina, FreeRDP or Screen Sharing."
+tgt = "<strong>Área de trabalho remota:</strong> o RDP abre por padrão em uma aba integrada, ainda parcial, e o VNC embutido está planejado; o VNC, e o RDP quando você escolhe, abrem no Windows App ou na Conexão de Área de Trabalho Remota, Remmina, FreeRDP ou Compartilhamento de Tela."
 
 [segments.9b5800b2b2eb]
 pages = ["mremoteng-alternative"]
@@ -8560,11 +8560,11 @@ fact = true
 src = "Is there an mRemoteNG for Mac or Linux?"
 tgt = "Existe mRemoteNG para Mac ou Linux?"
 
-[segments.fe95ca968265]
+[segments.10c8a0c6deee]
 pages = ["mremoteng-alternative"]
 fact = true
-src = "No. mRemoteNG's README lists only Windows and Windows Server. MyXterm runs on macOS, Linux and Windows with one session tree, but it is only a release candidate, and RDP sessions open in the system client."
-tgt = "Não. O README do mRemoteNG lista só Windows e Windows Server. O MyXterm roda no macOS, Linux e Windows com uma única árvore de sessões, mas é só um release candidate, e as sessões RDP abrem no cliente do sistema."
+src = "No. mRemoteNG's README lists only Windows and Windows Server. MyXterm runs on macOS, Linux and Windows with one session tree, but it is only a release candidate, and its built-in RDP tab is still partial."
+tgt = "Não. O README do mRemoteNG lista só Windows e Windows Server. O MyXterm roda no macOS, Linux e Windows com uma única árvore de sessões, mas é só um release candidate, e a aba RDP integrada dele ainda é parcial."
 
 [segments.87ed4c28c756]
 pages = ["mremoteng-alternative"]
@@ -8584,11 +8584,11 @@ fact = true
 src = "Does MyXterm do RDP like mRemoteNG?"
 tgt = "O MyXterm faz RDP como o mRemoteNG?"
 
-[segments.ab28c5d38173]
+[segments.2837fd243acf]
 pages = ["mremoteng-alternative"]
 fact = true
-src = "Not in the same way. By default MyXterm opens RDP and VNC sessions in the system client. Embedded RDP is planned; an experimental RDP tab is in preview builds behind a setting."
-tgt = "Não da mesma forma. Por padrão, o MyXterm abre sessões RDP e VNC no cliente do sistema. O RDP embutido está planejado; uma aba RDP experimental está nos builds de prévia, atrás de uma configuração."
+src = "Partly. RDP sessions open in a built-in MyXterm tab by default, with the system client as an option, and that tab is still partial. VNC sessions open in the system client; embedded VNC is planned."
+tgt = "Em parte. As sessões RDP abrem por padrão em uma aba integrada do MyXterm, com o cliente do sistema como opção, e essa aba ainda é parcial. As sessões VNC abrem no cliente do sistema; o VNC embutido está planejado."
 
 [segments.2888bb6b6c33]
 pages = ["mremoteng-alternative"]
@@ -8741,11 +8741,11 @@ fact = true
 src = '''RDP, VNC and SPICE inside the app <a href="#s-remmina" class="src">[1]</a>'''
 tgt = '''RDP, VNC e SPICE dentro do app <a href="#s-remmina" class="src">[1]</a>'''
 
-[segments.e5e978543f3e]
+[segments.24f027460ac3]
 pages = ["remmina-alternative"]
 fact = true
-src = '''RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; embedded RDP <span class="st st-partial">partial</span> <span class="id">PROTO-003</span> (an experimental RDP tab is in preview builds behind a setting, see the <a href="/news/rdp-in-a-tab">28 November news post</a>); embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>; on Linux the system client is Remmina or FreeRDP'''
-tgt = '''RDP e VNC abrem no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; RDP embutido <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span> (uma aba RDP experimental está nos builds de prévia, atrás de uma configuração; veja a <a href="/news/rdp-in-a-tab">notícia de 28 de novembro</a>); VNC embutido <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span>; no Linux, o cliente do sistema é o Remmina ou o FreeRDP'''
+src = '''RDP in a built-in tab by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; VNC, and RDP when you choose, in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>; on Linux the system client is Remmina or FreeRDP'''
+tgt = '''RDP em uma aba integrada por padrão <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; VNC, e RDP quando você escolhe, no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; VNC embutido <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span>; no Linux, o cliente do sistema é o Remmina ou o FreeRDP'''
 
 [segments.a92bc0201803]
 pages = ["remmina-alternative"]
@@ -8764,11 +8764,11 @@ pages = ["remmina-alternative"]
 src = "Who should stay with Remmina"
 tgt = "Quem deve continuar com o Remmina"
 
-[segments.745ed4b99b96]
+[segments.091ff5db245c]
 pages = ["remmina-alternative"]
 fact = true
-src = "<strong>Your day is remote desktops.</strong> Remmina embeds RDP, VNC and SPICE and is released and packaged for many distributions; MyXterm's own RDP tab is experimental."
-tgt = "<strong>Seu dia é feito de áreas de trabalho remotas.</strong> O Remmina embute RDP, VNC e SPICE, já tem releases e é empacotado para muitas distribuições; a aba RDP própria do MyXterm é experimental."
+src = "<strong>Your day is remote desktops.</strong> Remmina embeds RDP, VNC and SPICE and is released and packaged for many distributions; MyXterm's own RDP tab is still partial, and it has no VNC or SPICE viewer of its own."
+tgt = "<strong>Seu dia é feito de áreas de trabalho remotas.</strong> O Remmina embute RDP, VNC e SPICE e é lançado e empacotado para muitas distribuições; a aba RDP do próprio MyXterm ainda é parcial, e ele não tem visualizador VNC ou SPICE próprio."
 
 [segments.a8488bdd6bbf]
 pages = ["remmina-alternative"]
@@ -8824,11 +8824,11 @@ fact = true
 src = "<strong>Remmina and MyXterm work together.</strong> On Linux, an RDP session in MyXterm opens in Remmina when it is installed (FreeRDP otherwise), with the password never on the command line."
 tgt = "<strong>Remmina e MyXterm funcionam juntos.</strong> No Linux, uma sessão RDP no MyXterm abre no Remmina quando ele está instalado (se não estiver, no FreeRDP), e a senha nunca vai para a linha de comando."
 
-[segments.80641a995da0]
+[segments.8e3775b70356]
 pages = ["remmina-alternative"]
 fact = true
-src = "<strong>Remote desktop:</strong> embedded VNC is planned and embedded RDP is an experimental tab, off by default; outside it, MyXterm can't show a desktop inside a tab."
-tgt = "<strong>Área de trabalho remota:</strong> o VNC embutido está planejado e o RDP embutido é uma aba experimental, desativada por padrão; fora dela, o MyXterm não mostra uma área de trabalho dentro de uma aba."
+src = "<strong>Remote desktop:</strong> RDP opens in a built-in tab by default, which is still partial; embedded VNC is planned, so a VNC desktop opens in the system client."
+tgt = "<strong>Área de trabalho remota:</strong> o RDP abre por padrão em uma aba integrada, ainda parcial; o VNC embutido está planejado, então uma área de trabalho VNC abre no cliente do sistema."
 
 [segments.830bfa69db2c]
 pages = ["remmina-alternative"]
@@ -9034,11 +9034,11 @@ fact = true
 src = '''SSH v2, Telnet, raw TCP, serial and local shell <a href="#s-windterm" class="src">[1]</a>'''
 tgt = '''SSH v2, Telnet, TCP raw, serial e shell local <a href="#s-windterm" class="src">[1]</a>'''
 
-[segments.15d083c86c73]
+[segments.4575eae56d4f]
 pages = ["windterm-alternative"]
 fact = true
-src = '''SSH <span class="st st-partial">partial</span> <span class="id">SSH-001</span>, serial <span class="st st-partial">partial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">partial</span> <span class="id">PROTO-001</span>, mosh <span class="st st-partial">partial</span> <span class="id">PROTO-002</span>, local shell; RDP and VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>'''
-tgt = '''SSH <span class="st st-partial">parcial</span> <span class="id">SSH-001</span>, serial <span class="st st-partial">parcial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">parcial</span> <span class="id">PROTO-001</span>, mosh <span class="st st-partial">parcial</span> <span class="id">PROTO-002</span>, shell local; RDP e VNC no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>'''
+src = '''SSH <span class="st st-partial">partial</span> <span class="id">SSH-001</span>, serial <span class="st st-partial">partial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">partial</span> <span class="id">PROTO-001</span>, mosh <span class="st st-partial">partial</span> <span class="id">PROTO-002</span>, local shell; RDP in a built-in tab <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>, VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>'''
+tgt = '''SSH <span class="st st-partial">parcial</span> <span class="id">SSH-001</span>, serial <span class="st st-partial">parcial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">parcial</span> <span class="id">PROTO-001</span>, mosh <span class="st st-partial">parcial</span> <span class="id">PROTO-002</span>, shell local; RDP em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>, VNC no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>'''
 
 [segments.3cf7a7531628]
 pages = ["windterm-alternative"]
@@ -9117,11 +9117,11 @@ fact = true
 src = "<strong>Secrets in the OS keychain:</strong> macOS Keychain, Windows Credential Manager or the Linux Secret Service."
 tgt = "<strong>Segredos no chaveiro do sistema:</strong> Keychain do macOS, Gerenciador de Credenciais do Windows ou Secret Service do Linux."
 
-[segments.e944ccc7ebbc]
+[segments.579378bb94d7]
 pages = ["windterm-alternative"]
 fact = true
-src = "<strong>Remote desktop in the same tree.</strong> RDP and VNC sessions launch the system client."
-tgt = "<strong>Área de trabalho remota na mesma árvore.</strong> As sessões RDP e VNC abrem o cliente do sistema."
+src = "<strong>Remote desktop in the same tree.</strong> RDP sessions open in a built-in tab; VNC sessions launch the system client."
+tgt = "<strong>Área de trabalho remota na mesma árvore.</strong> As sessões RDP abrem em uma aba integrada; as sessões VNC abrem o cliente do sistema."
 
 [segments.67001a938f03]
 pages = ["windterm-alternative"]
@@ -9333,11 +9333,11 @@ fact = true
 src = '''SSH, SFTP, FTP, Telnet, serial, RDP, VNC and Spice <a href="#s-electerm" class="src">[1]</a>'''
 tgt = '''SSH, SFTP, FTP, Telnet, serial, RDP, VNC e Spice <a href="#s-electerm" class="src">[1]</a>'''
 
-[segments.85ae7bbc7bfa]
+[segments.bd1e41d15c16]
 pages = ["electerm-alternative"]
 fact = true
-src = '''SSH <span class="st st-partial">partial</span> <span class="id">SSH-001</span>, SFTP <span class="st st-partial">partial</span> <span class="id">SFTP-001</span>, serial <span class="st st-partial">partial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">partial</span> <span class="id">PROTO-001</span>, mosh <span class="st st-partial">partial</span> <span class="id">PROTO-002</span>; FTP/FTPS client <span class="st st-partial">partial</span> <span class="id">PROTO-006</span>, not yet in the Files panel; RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; embedded RDP <span class="st st-partial">partial</span> <span class="id">PROTO-003</span> (an experimental RDP tab is in preview builds behind a setting, see the <a href="/news/rdp-in-a-tab">28 November news post</a>); embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>'''
-tgt = '''SSH <span class="st st-partial">parcial</span> <span class="id">SSH-001</span>, SFTP <span class="st st-partial">parcial</span> <span class="id">SFTP-001</span>, serial <span class="st st-partial">parcial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">parcial</span> <span class="id">PROTO-001</span>, mosh <span class="st st-partial">parcial</span> <span class="id">PROTO-002</span>; cliente FTP/FTPS <span class="st st-partial">parcial</span> <span class="id">PROTO-006</span>, ainda fora do painel Files; RDP e VNC abrem no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; RDP embutido <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span> (uma aba RDP experimental está nos builds de prévia, atrás de uma configuração; veja a <a href="/news/rdp-in-a-tab">notícia de 28 de novembro</a>); VNC embutido <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span>'''
+src = '''SSH <span class="st st-partial">partial</span> <span class="id">SSH-001</span>, SFTP <span class="st st-partial">partial</span> <span class="id">SFTP-001</span>, serial <span class="st st-partial">partial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">partial</span> <span class="id">PROTO-001</span>, mosh <span class="st st-partial">partial</span> <span class="id">PROTO-002</span>; FTP/FTPS client <span class="st st-partial">partial</span> <span class="id">PROTO-006</span>, not yet in the Files panel; RDP in a built-in tab by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; VNC, and RDP when you choose, in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>'''
+tgt = '''SSH <span class="st st-partial">parcial</span> <span class="id">SSH-001</span>, SFTP <span class="st st-partial">parcial</span> <span class="id">SFTP-001</span>, serial <span class="st st-partial">parcial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">parcial</span> <span class="id">PROTO-001</span>, mosh <span class="st st-partial">parcial</span> <span class="id">PROTO-002</span>; cliente FTP/FTPS <span class="st st-partial">parcial</span> <span class="id">PROTO-006</span>, ainda fora do painel Files; RDP em uma aba integrada por padrão <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; VNC, e RDP quando você escolhe, no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; VNC embutido <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span>'''
 
 [segments.8d261a372fde]
 pages = ["electerm-alternative", "articles/free-ssh-connection-manager"]
@@ -9398,11 +9398,11 @@ pages = ["electerm-alternative"]
 src = "Who should stay with electerm"
 tgt = "Quem deve continuar com o electerm"
 
-[segments.a94fd0d776c7]
+[segments.5d3f6cbfdd2a]
 pages = ["electerm-alternative"]
 fact = true
-src = "<strong>You want SSH, SFTP, FTP, RDP and VNC in one released app today.</strong> electerm lists all of them; MyXterm hands RDP and VNC to the system client by default (its own RDP tab is experimental and off by default), and its FTP client isn't in the Files panel yet."
-tgt = "<strong>Você quer SSH, SFTP, FTP, RDP e VNC em um único app já lançado, hoje.</strong> O electerm lista todos eles; o MyXterm, por padrão, entrega RDP e VNC ao cliente do sistema (a aba RDP dele é experimental e vem desativada por padrão), e o cliente FTP dele ainda não está no painel Files."
+src = "<strong>You want SSH, SFTP, FTP, RDP and VNC in one released app today.</strong> electerm lists all of them; MyXterm's own RDP tab is still partial, it hands VNC to the system client, and its FTP client isn't in the Files panel yet."
+tgt = "<strong>Você quer SSH, SFTP, FTP, RDP e VNC em um único app já lançado, hoje.</strong> O electerm lista todos eles; a aba RDP do próprio MyXterm ainda é parcial, ele entrega o VNC ao cliente do sistema, e o cliente FTP dele ainda não está no painel Files."
 
 [segments.665c0978b1a2]
 pages = ["electerm-alternative"]
@@ -9440,17 +9440,17 @@ fact = true
 src = "<strong>Host keys checked before anything is sent.</strong> A first-use card shows the fingerprint; a changed host key is a hard stop with both fingerprints, before any password or key is offered."
 tgt = "<strong>Chaves de host verificadas antes de qualquer envio.</strong> Um cartão de primeiro uso mostra a impressão digital; uma chave de host alterada bloqueia a conexão e mostra as duas impressões digitais, antes que qualquer senha ou chave seja oferecida."
 
-[segments.9f2cbd405847]
+[segments.bcc8834c1a29]
 pages = ["electerm-alternative"]
 fact = true
-src = "<strong>Production marking.</strong> A non-hideable identity strip, PROD in words, and a paste guard that's always on for PROD."
-tgt = "<strong>Marcação de produção.</strong> Uma faixa de identidade que não pode ser ocultada, PROD por escrito e uma proteção de colagem sempre ligada para PROD."
+src = "<strong>Production marking.</strong> A non-hideable identity strip, PROD in words, and a paste guard that asks on PROD before any paste with a line break."
+tgt = "<strong>Marcação de produção.</strong> Uma faixa de identidade que não pode ser ocultada, PROD por escrito e uma proteção de colagem que, em PROD, pergunta antes de qualquer colagem com quebra de linha."
 
-[segments.153cb7362415]
+[segments.72d1432d8573]
 pages = ["electerm-alternative"]
 fact = true
-src = "<strong>Remote desktop:</strong> embedded RDP is an experimental tab, off by default; embedded VNC is planned, and SPICE is planned through an external client."
-tgt = "<strong>Área de trabalho remota:</strong> o RDP embutido é uma aba experimental, desativada por padrão; o VNC embutido está planejado, e o SPICE está planejado por meio de um cliente externo."
+src = "<strong>Remote desktop:</strong> RDP opens in a built-in tab by default, which is still partial; embedded VNC is planned, and SPICE is planned through an external client."
+tgt = "<strong>Área de trabalho remota:</strong> o RDP abre por padrão em uma aba integrada, ainda parcial; o VNC embutido está planejado, e o SPICE está planejado por meio de um cliente externo."
 
 [segments.cc64689409f3]
 pages = ["electerm-alternative"]
@@ -10140,17 +10140,17 @@ fact = true
 src = "Remote desktop: rdp:// and vnc://, RDP in a tab"
 tgt = "Área de trabalho remota: rdp:// e vnc://, RDP em uma aba"
 
-[segments.60dc87fc9f68]
+[segments.810633ef98b1]
 pages = ["docs/getting-started"]
 fact = true
-src = "In the Connect box (⌘K or Ctrl+Shift+K), <code>rdp://user@host</code> or <code>vnc://host</code> opens an unsaved RDP or VNC session in the system client."
-tgt = "Na caixa Connect (⌘K ou Ctrl+Shift+K), <code>rdp://user@host</code> ou <code>vnc://host</code> abre uma sessão RDP ou VNC não salva no cliente do sistema."
+src = "In the Connect box (⌘K or Ctrl+Shift+K), <code>rdp://user@host</code> or <code>vnc://host</code> opens an unsaved RDP or VNC session: RDP the way a saved session opens, VNC in the system client."
+tgt = "Na caixa Connect (⌘K ou Ctrl+Shift+K), <code>rdp://user@host</code> ou <code>vnc://host</code> abre uma sessão RDP ou VNC não salva: o RDP do mesmo jeito que uma sessão salva, o VNC no cliente do sistema."
 
-[segments.3bf9744f47f9]
+[segments.d64654cacf38]
 pages = ["docs/getting-started"]
 fact = true
-src = "RDP inside a MyXterm tab is experimental and off by default: Settings &gt; Remote desktop &gt; <strong>Open RDP sessions in a tab (experimental)</strong>, or per session in the editor under <strong>Open in</strong>. The tab signs in inside the pane, needs Network Level Authentication unless the session allows TLS only, and runs in its own helper process, so a crash ends only that tab. Not on the main branch yet: clipboard (copy and paste is in review), drives, sound, several monitors, RD Gateway. Dictation and other synthetic typing reach Windows consoles (checked on a Windows Server 2022 lab machine on 30 November). In the Linux packages only the .tar.gz carries the RDP helper so far."
-tgt = "RDP dentro de uma aba do MyXterm é experimental e vem desativado: Settings &gt; Remote desktop &gt; <strong>Open RDP sessions in a tab (experimental)</strong>, ou por sessão no editor, em <strong>Open in</strong>. A aba faz o login dentro do painel, exige Network Level Authentication, a menos que a sessão permita só TLS, e roda em um processo auxiliar próprio, então uma falha encerra apenas essa aba. Ainda não estão no branch main: área de transferência (copiar e colar está em revisão), unidades, som, vários monitores, RD Gateway. Ditado e outras digitações sintéticas chegam aos consoles do Windows (verificado em uma máquina de lab com Windows Server 2022 em 30 de novembro). Nos pacotes para Linux, por enquanto só o .tar.gz traz o auxiliar de RDP."
+src = "RDP sessions open in a MyXterm tab by default. Settings &gt; Remote desktop &gt; <strong>RDP client</strong> chooses Built-in or System app, and each session can choose for itself in the editor under <strong>Open in</strong>. If the system app is chosen but none is installed, the tab opens; a session through an SSH tunnel opens in the system app. The tab signs in inside the pane, uses Network Level Authentication whenever the server offers it (and asks first before signing in without it), and runs in its own helper process, so a crash ends only that tab. Text and files can be copied and pasted both ways. Not there yet: drives, sound, several monitors, RD Gateway. Dictation and other synthetic typing reach Windows consoles (checked on a Windows Server 2022 lab machine on 30 November). Every Linux package carries the RDP helper."
+tgt = "As sessões RDP abrem por padrão em uma aba do MyXterm. Settings &gt; Remote desktop &gt; <strong>RDP client</strong> escolhe entre Built-in e System app, e cada sessão pode escolher por conta própria no editor, em <strong>Open in</strong>. Se o app do sistema for escolhido mas nenhum estiver instalado, a aba abre; uma sessão por um túnel SSH abre no app do sistema. A aba faz o login dentro do painel, usa Network Level Authentication sempre que o servidor oferece (e pergunta antes de entrar sem ela) e roda em um processo auxiliar próprio, então uma falha fecha só aquela aba. Texto e arquivos podem ser copiados e colados nos dois sentidos. Ainda não: unidades, som, vários monitores, RD Gateway. Ditado e outras digitações sintéticas chegam aos consoles do Windows (verificado em uma máquina de laboratório com Windows Server 2022 em 30 de novembro). Todo pacote Linux traz o programa auxiliar de RDP."
 
 [segments.a090f2a4bfd3]
 pages = ["docs/getting-started"]
@@ -10463,11 +10463,11 @@ fact = true
 src = "A tab menu (rename, duplicate, disconnect but keep the tab, close other tabs, copy the SSH command); tabs reorder by drag or by keys."
 tgt = "Um menu de aba (renomear, duplicar, desconectar mantendo a aba, fechar as outras abas, copiar o comando SSH); as abas se reordenam arrastando ou pelo teclado."
 
-[segments.7ed3b07cc944]
+[segments.ee5929f0c922]
 pages = ["docs/features"]
 fact = true
-src = "Scrollback search, a paste guard (always on for PROD), working-directory tracking, per-pane font zoom."
-tgt = "Busca no histórico de rolagem, proteção de colagem (sempre ativa para PROD), acompanhamento do diretório de trabalho, zoom de fonte por painel."
+src = "Scrollback search, a paste guard (asks before multi-line pastes; on PROD before any paste with a line break), working-directory tracking, per-pane font zoom."
+tgt = "Busca no histórico de rolagem, uma proteção de colagem (pergunta antes de colar várias linhas; em PROD, antes de qualquer colagem com quebra de linha), acompanhamento do diretório de trabalho, zoom de fonte por painel."
 
 [segments.60fef63c1a6f]
 pages = ["docs/features"]
@@ -10613,11 +10613,11 @@ fact = true
 src = "Serial consoles, Telnet (marked unencrypted), mosh."
 tgt = "Consoles seriais, Telnet (marcado como não criptografado), mosh."
 
-[segments.894e53d035b0]
+[segments.ef7631fa2cf1]
 pages = ["docs/features"]
 fact = true
-src = "RDP and VNC open in the system client, with no password on the command line; <code>rdp://</code> and <code>vnc://</code> addresses work in the Connect box. RDP in a MyXterm tab is experimental and off by default."
-tgt = "RDP e VNC abrem no cliente do sistema, sem senha na linha de comando; endereços <code>rdp://</code> e <code>vnc://</code> funcionam na caixa Connect. RDP em uma aba do MyXterm é experimental e vem desativado."
+src = "RDP sessions open in a built-in MyXterm tab by default, and the system's RDP app stays an option; VNC opens in the system client. A system client never gets a password on its command line. <code>rdp://</code> and <code>vnc://</code> addresses work in the Connect box."
+tgt = "As sessões RDP abrem por padrão em uma aba integrada do MyXterm, e o app RDP do sistema continua como opção; o VNC abre no cliente do sistema. Um cliente do sistema nunca recebe uma senha na linha de comando. Endereços <code>rdp://</code> e <code>vnc://</code> funcionam na caixa Connect."
 
 [segments.00becec9acef]
 pages = ["docs/features"]
@@ -14049,11 +14049,11 @@ fact = true
 src = "Secret fields use a fixed, zeroizing buffer with no copy and no input-method access; stored passwords are sent at most once per connection, only to the target host's own prompt."
 tgt = "Os campos secretos usam um buffer fixo que é zerado, sem cópia e sem acesso do método de entrada; senhas armazenadas são enviadas no máximo uma vez por conexão, somente ao prompt do próprio host de destino."
 
-[segments.8b60075919b3]
+[segments.ce9ae088d986]
 pages = ["docs/security"]
 fact = true
-src = "Paste guard for multi-line and hidden characters, always on for PROD."
-tgt = "Proteção de colagem para várias linhas e caracteres ocultos, sempre ativa para PROD."
+src = '''Paste guard: a multi-line paste or one with hidden characters waits for Enter; on PROD, so does any paste with a line break, even one command that ends in one (fixed after RC1, <a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>). A single line without a line break is pasted at once.'''
+tgt = '''Proteção de colagem: uma colagem de várias linhas ou com caracteres ocultos espera o Enter; em PROD, também qualquer colagem com quebra de linha, mesmo um único comando que termina com uma (corrigido depois do RC1, <a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>). Uma única linha sem quebra de linha é colada na hora.'''
 
 [segments.86cb82fd74a6]
 pages = ["docs/security"]
@@ -16189,11 +16189,11 @@ fact = true
 src = '''Named credentials shared by many sessions <span class="st st-partial">partial</span> <span class="id">VAULT-101</span>, stored in the OS keychain <span class="st st-partial">partial</span> <span class="id">VAULT-001</span>.'''
 tgt = '''Credenciais nomeadas compartilhadas por muitas sessões <span class="st st-partial">parcial</span> <span class="id">VAULT-101</span>, guardadas no chaveiro do sistema <span class="st st-partial">parcial</span> <span class="id">VAULT-001</span>.'''
 
-[segments.e1183f0ba659]
+[segments.12975a63d463]
 pages = ["docs/guides/manage-many-ssh-sessions"]
 fact = true
-src = '''An identity strip on every pane and a paste guard that is always on for PROD <span class="st st-partial">partial</span> <span class="id">TERM-017</span> <span class="id">TERM-009</span>.'''
-tgt = '''Uma faixa de identidade em cada painel e uma proteção de colagem sempre ativa para PROD <span class="st st-partial">parcial</span> <span class="id">TERM-017</span> <span class="id">TERM-009</span>.'''
+src = '''An identity strip on every pane and a paste guard that asks on PROD before any paste with a line break <span class="st st-partial">partial</span> <span class="id">TERM-017</span> <span class="id">TERM-009</span>.'''
+tgt = '''Uma faixa de identidade em cada painel e uma proteção de colagem que, em PROD, pergunta antes de qualquer colagem com quebra de linha <span class="st st-partial">parcial</span> <span class="id">TERM-017</span> <span class="id">TERM-009</span>.'''
 
 [segments.6b3eaaf15728]
 pages = ["docs/guides/manage-many-ssh-sessions"]
@@ -18747,11 +18747,11 @@ fact = true
 src = "macOS, Windows and Linux (desktop only)"
 tgt = "macOS, Windows e Linux (só desktop)"
 
-[segments.f0bb63db7263]
+[segments.e5572b26832d]
 pages = ["articles/what-is-a-connection-manager"]
 fact = true
-src = '''SSH, SFTP, Telnet, serial and mosh; RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>'''
-tgt = '''SSH, SFTP, Telnet, serial e mosh; RDP e VNC abrem no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>'''
+src = '''SSH, SFTP, Telnet, serial and mosh; RDP in a built-in tab <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>, VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>'''
+tgt = '''SSH, SFTP, Telnet, serial e mosh; RDP em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>, VNC no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>'''
 
 [segments.e603cdeda546]
 pages = ["articles/what-is-a-connection-manager"]
@@ -18974,11 +18974,11 @@ fact = true
 src = '''Imports from <code>~/.ssh/config</code>, MobaXterm, PuTTY and SecureCRT <span class="st st-partial">partial</span> <span class="id">SSH-011</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SESS-008</span>; export and backup <span class="st st-planned">planned</span> <span class="id">SESS-007</span>.'''
 tgt = '''Importa de <code>~/.ssh/config</code>, MobaXterm, PuTTY e SecureCRT <span class="st st-partial">parcial</span> <span class="id">SSH-011</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SESS-008</span>; exportação e backup <span class="st st-planned">planejado</span> <span class="id">SESS-007</span>.'''
 
-[segments.85b0706bd353]
+[segments.5bbb88b27fc8]
 pages = ["articles/what-is-a-connection-manager"]
 fact = true
-src = '''RDP and VNC sessions open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; an embedded RDP tab, experimental and off by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>.'''
-tgt = '''Sessões RDP e VNC abrem no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; uma aba RDP embutida, experimental e desativada por padrão <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; VNC embutido <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span>.'''
+src = '''RDP sessions open in a built-in tab by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; VNC sessions, and RDP when you choose, open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; embedded VNC <span class="st st-planned">planned</span> <span class="id">PROTO-004</span>.'''
+tgt = '''As sessões RDP abrem por padrão em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; as sessões VNC, e o RDP quando você escolhe, abrem no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; VNC embutido <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span>.'''
 
 [segments.26eb1c15cdff]
 pages = ["articles/what-is-a-connection-manager"]
@@ -19964,11 +19964,11 @@ fact = true
 src = '''SFTP beside the terminal <span class="st st-partial">partial</span> <span class="id">SFTP-001</span>; serial <span class="st st-partial">partial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">partial</span> <span class="id">PROTO-001</span> and mosh <span class="st st-partial">partial</span> <span class="id">PROTO-002</span>; typing into many sessions at once <span class="st st-partial">partial</span> <span class="id">AUTO-003</span>.'''
 tgt = '''SFTP ao lado do terminal <span class="st st-partial">parcial</span> <span class="id">SFTP-001</span>; serial <span class="st st-partial">parcial</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">parcial</span> <span class="id">PROTO-001</span> e mosh <span class="st st-partial">parcial</span> <span class="id">PROTO-002</span>; digitação em várias sessões ao mesmo tempo <span class="st st-partial">parcial</span> <span class="id">AUTO-003</span>.'''
 
-[segments.8c5d4055e7f2]
+[segments.ce6eb59244f7]
 pages = ["articles/terminals-and-ssh-clients-2026"]
 fact = true
-src = '''RDP and VNC open in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>; an embedded RDP tab is experimental <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>.'''
-tgt = '''RDP e VNC abrem no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>; uma aba RDP embutida é experimental <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>.'''
+src = '''RDP opens in a built-in tab by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>.'''
+tgt = '''O RDP abre por padrão em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; o VNC, no cliente do sistema <span class="st st-partial">parcial</span> <span class="id">SESS-111</span>.'''
 
 [segments.301ee14db0fa]
 pages = ["articles/terminals-and-ssh-clients-2026"]

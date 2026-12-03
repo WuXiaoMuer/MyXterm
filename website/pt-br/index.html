@@ -102,7 +102,7 @@
           <li><strong>Tags de ambiente</strong> (PROD, staging, lab) exibidas por escrito nos cartões de host e na faixa de identidade, para que produção nunca seja só uma cor.</li>
           <li><strong>Importação</strong> do MobaXterm, PuTTY, SecureCRT e <code>~/.ssh/config</code>, com pastas; senhas salvas nunca são lidas.</li>
           <li><strong>Credenciais no chaveiro do sistema</strong> (Keychain do macOS, Gerenciador de Credenciais do Windows, Secret Service), nomeadas uma vez e reutilizadas por várias sessões.</li>
-          <li><strong>Mais que SSH:</strong> SFTP, Telnet, serial, mosh, túneis e sessões RDP/VNC que abrem no cliente do sistema.</li>
+          <li><strong>Mais que SSH:</strong> SFTP, Telnet, serial, mosh, túneis, sessões RDP em uma aba integrada e sessões VNC que abrem no cliente do sistema.</li>
         </ul>
         <p>Vem de outra ferramenta? <a href="/pt-br/mobaxterm-alternative">Alternativa ao MobaXterm: a comparação</a> · <a href="/pt-br/termius-securecrt-alternative">Termius, SecureCRT e Royal TS comparados</a></p>
       </section>
@@ -117,7 +117,7 @@
             <ul>
               <li>Terminal renderizado pela GPU, shells locais (zsh, bash, fish, PowerShell, detecção do WSL), abas e painéis divididos</li>
               <li>Menu de aba (renomear, duplicar, desconectar, fechar as outras); arraste as abas para reordenar</li>
-              <li>Busca no histórico de rolagem, proteção de colagem (sempre ativa em PROD), acompanhamento do diretório de trabalho, zoom de fonte por painel</li>
+              <li>Busca no histórico de rolagem, proteção de colagem (pergunta antes de colar várias linhas; em PROD, antes de qualquer colagem com quebra de linha), acompanhamento do diretório de trabalho, zoom de fonte por painel</li>
               <li>Links no terminal que mostram o endereço real; marcas de comandos para saltar entre prompts</li>
               <li>Log de sessão com configurações por sessão, salvar a saída em arquivo, destaque da saída</li>
             </ul>
@@ -157,7 +157,7 @@
               <li>Túneis SSH (local, remoto, SOCKS), em loopback por padrão</li>
               <li>Consoles seriais, Telnet (marcado como não criptografado), mosh</li>
               <li>Executar um comando em muitos hosts: prévia, primeiro um host canário, PROD por último</li>
-              <li>RDP e VNC no cliente do sistema, sem senha na linha de comando; RDP em uma aba é experimental e vem desativado</li>
+              <li>RDP em uma aba integrada por padrão, com o app RDP do sistema como opção; VNC no cliente do sistema; nenhuma senha em linha de comando</li>
               <li>Caixa de ferramentas de rede: ping, traceroute, DNS, verificação de porta TCP, Wake-on-LAN</li>
             </ul>
           </div>

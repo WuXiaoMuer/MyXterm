@@ -109,8 +109,8 @@
         <li><strong>Les secrets dans le trousseau du système</strong> plutôt que dans un conteneur géré par l’application&nbsp;: Trousseau macOS, Gestionnaire d’identification Windows ou Secret Service de Linux.</li>
         <li><strong>Un gestionnaire de connexions pour les grands inventaires.</strong> Une arborescence de sessions avec dossiers, étiquettes d’environnement et favoris, conçue pour plus de 10&nbsp;000 sessions enregistrées, avec import depuis MobaXterm, PuTTY, SecureCRT et <code>~/.ssh/config</code>.</li>
         <li><strong>Un SFTP lié à la connexion.</strong> Le dock Files réutilise la connexion de l’onglet SSH et ne peut pas dériver vers un autre hôte&nbsp;; les transferts sont vérifiés en SHA-256.</li>
-        <li><strong>Signalement de la production.</strong> Un bandeau d’identité impossible à masquer, PROD écrit en toutes lettres, une protection du collage toujours active pour PROD, et un blocage net en cas de clé d’hôte modifiée.</li>
-        <li><strong>Le bureau à distance dans la même arborescence.</strong> Les sessions RDP et VNC lancent le client du système <span class="st st-partial">partiel</span> <span class="id">SESS-111</span>.</li>
+        <li><strong>Signalement de la production.</strong> Un bandeau d’identité impossible à masquer, PROD écrit en toutes lettres, une protection du collage qui, sur PROD, demande avant tout collage contenant un saut de ligne, et un blocage net en cas de clé d’hôte modifiée.</li>
+        <li><strong>Le bureau à distance dans la même arborescence.</strong> Les sessions RDP s’ouvrent dans un onglet intégré <span class="st st-partial">partiel</span> <span class="id">PROTO-003</span>&nbsp;; les sessions VNC lancent le client du système <span class="st st-partial">partiel</span> <span class="id">SESS-111</span>.</li>
       </ul>
 
       <h2 id="behind">Là où MyXterm est en retard aujourd’hui</h2>

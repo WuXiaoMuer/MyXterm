@@ -102,7 +102,7 @@
           <li><strong>Étiquettes d’environnement</strong> (PROD, staging, lab) écrites en toutes lettres sur les fiches d’hôtes et dans le bandeau d’identité&nbsp;: la production n’est jamais signalée par une seule couleur.</li>
           <li><strong>Import</strong> depuis MobaXterm, PuTTY, SecureCRT et <code>~/.ssh/config</code>, avec les dossiers&nbsp;; les mots de passe enregistrés ne sont jamais lus.</li>
           <li><strong>Identifiants dans le trousseau du système</strong> (Trousseau macOS, Gestionnaire d’identification Windows, Secret Service), nommés une fois et réutilisés par de nombreuses sessions.</li>
-          <li><strong>Plus que SSH&nbsp;:</strong> SFTP, Telnet, série, mosh, tunnels, et sessions RDP/VNC qui s’ouvrent dans le client du système.</li>
+          <li><strong>Plus que SSH&nbsp;:</strong> SFTP, Telnet, série, mosh, tunnels, sessions RDP dans un onglet intégré, et sessions VNC qui s’ouvrent dans le client du système.</li>
         </ul>
         <p>Vous venez d’un autre outil&nbsp;? <a href="/fr/mobaxterm-alternative">Alternative à MobaXterm&nbsp;: la comparaison</a> · <a href="/fr/termius-securecrt-alternative">Termius, SecureCRT et Royal TS comparés</a></p>
       </section>
@@ -117,7 +117,7 @@
             <ul>
               <li>Terminal rendu par le GPU, shells locaux (zsh, bash, fish, PowerShell, détection de WSL), onglets et volets divisés</li>
               <li>Menu d’onglet (renommer, dupliquer, déconnecter, fermer les autres)&nbsp;; onglets réordonnables par glisser</li>
-              <li>Recherche dans l’historique de défilement, protection du collage (toujours active pour PROD), suivi du répertoire de travail, zoom de police par volet</li>
+              <li>Recherche dans l’historique de défilement, protection du collage (demande avant un collage de plusieurs lignes&nbsp;; sur PROD, avant tout collage contenant un saut de ligne), suivi du répertoire de travail, zoom de police par volet</li>
               <li>Liens du terminal qui montrent leur vraie adresse&nbsp;; marques de commande pour sauter d’une invite à l’autre</li>
               <li>Journalisation des sessions avec réglages par session, Save output to file, mise en évidence de la sortie</li>
             </ul>
@@ -157,7 +157,7 @@
               <li>Tunnels SSH (local, distant, SOCKS), sur la boucle locale par défaut</li>
               <li>Consoles série, Telnet (signalé comme non chiffré), mosh</li>
               <li>Exécuter une commande sur de nombreux hôtes&nbsp;: aperçu, hôte canari d’abord, PROD en dernier</li>
-              <li>RDP et VNC dans le client du système, sans mot de passe sur la ligne de commande&nbsp;; RDP dans un onglet est expérimental et désactivé par défaut</li>
+              <li>RDP dans un onglet intégré par défaut, l’application RDP du système en option&nbsp;; VNC dans le client du système&nbsp;; aucun mot de passe sur une ligne de commande</li>
               <li>Boîte à outils réseau&nbsp;: ping, traceroute, DNS, test de port TCP, Wake-on-LAN</li>
             </ul>
           </div>

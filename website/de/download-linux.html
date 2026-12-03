@@ -144,7 +144,7 @@ cd myxterm-linux-x86_64-&lt;tag&gt;
 
       <h2 id="first-run">Erster Start</h2>
       <div data-i18n="fact" class="callout" role="note">
-        <p><strong>Nur bei Vorschau-Builds.</strong> Linux hat keinen Schritt wie Gatekeeper oder SmartScreen, aber die Pakete sind unsigniert (noch keine GPG-Signatur), prüfen Sie also vor der Installation die SHA-256. <strong>Signierte Builds kommen.</strong> Verwenden Sie Vorschau-Builds nicht mit Produktiv-Hosts.</p>
+        <p><strong>Release Candidate und Vorschau-Builds.</strong> Linux hat keinen Schritt wie Gatekeeper oder SmartScreen, aber die Pakete sind unsigniert (noch keine GPG-Signatur), prüfen Sie also vor der Installation die SHA-256. <strong>Signierte Builds kommen.</strong> Verwenden Sie Vorschau-Builds nicht mit Produktiv-Hosts.</p>
       </div>
       <p data-i18n="fact">Starten Sie <strong>MyXterm</strong> aus Ihrem Anwendungsmenü (nach .deb oder .rpm) oder führen Sie <code>myxterm</code> aus. Es öffnet sich auf der Seite Hosts. Um sich umzusehen, ohne Ihre eigenen Daten anzufassen: <code>MYXTERM_DEMO=1 myxterm</code> (fiktive Hosts, nichts wird gespeichert). Für serielle Konsolen fügen Sie sich der Gruppe <code>dialout</code> hinzu (<code>uucp</code> unter Arch) und melden sich neu an.</p>
 
@@ -176,7 +176,7 @@ cargo run --release -p myxterm-desktop</code></pre>
       <ul data-i18n="fact">
         <li><strong>Tastenkürzel:</strong> Ein einfaches <kbd>Ctrl</kbd>+Buchstabe gehört der Shell, daher nutzen App-Kürzel <kbd>Ctrl+Shift</kbd>, wie im GNOME Terminal: <kbd>Ctrl+Shift+T</kbd> neuer Tab, <kbd>Ctrl+Shift+W</kbd> Tab schließen, <kbd>Ctrl+Shift+K</kbd> Befehlspalette, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> Kopieren und Einfügen (auch <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd> Tabs wechseln.</li>
         <li><strong>SSH:</strong> Neue SSH-Sessions nutzen standardmäßig das OpenSSH Ihres Systems, sodass <code>~/.ssh/config</code>, Ihr Agent und Ihre Schlüssel so funktionieren wie in einem Terminal. Die eingebaute SSH-Engine ist pro Session wählbar.</li>
-        <li><strong>RDP und VNC:</strong> RDP-Sessions öffnen sich in Remmina oder, wenn Remmina nicht installiert ist, in FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>); VNC-Sessions öffnen sich in <code>vncviewer</code> oder Remmina. MyXterm übergibt ihnen nie ein Passwort; der Client fragt selbst danach. RDP in einem MyXterm-Tab ist experimentell und standardmäßig aus, und bisher enthält nur das .tar.gz das dafür nötige Hilfsprogramm.</li>
+        <li><strong>RDP und VNC:</strong> RDP-Sessions öffnen sich standardmäßig in einem MyXterm-Tab; jedes Paket enthält das Hilfsprogramm, das dafür nötig ist. Wenn Sie die App des Systems wählen (Settings, Remote desktop oder <strong>Open in</strong> in der Session), öffnen sie sich in Remmina oder, wenn Remmina nicht installiert ist, in FreeRDP (<code>sdl-freerdp3</code>, <code>xfreerdp3</code>, <code>xfreerdp</code>). VNC-Sessions öffnen sich in <code>vncviewer</code> oder Remmina. MyXterm übergibt einem Client des Systems nie ein Passwort; der Client fragt selbst danach.</li>
         <li><strong>Geheimnisse:</strong> der Secret Service (siehe <a href="#data">Daten und Einstellungen</a>).</li>
         <li><strong>Fensteridentität:</strong> Die App-ID <code>org.myxterm.MyXterm</code> ist die Wayland-app_id und die X11-WM_CLASS, für Fensterregeln.</li>
       </ul>

@@ -102,7 +102,7 @@
           <li><strong>Umgebungsmarkierungen</strong> (PROD, Staging, Lab) stehen in Worten auf den Host-Karten und im Identitätsstreifen, damit Produktion nie nur eine Farbe ist.</li>
           <li><strong>Import</strong> aus MobaXterm, PuTTY, SecureCRT und <code>~/.ssh/config</code>, mit Ordnern; gespeicherte Passwörter werden nie ausgelesen.</li>
           <li><strong>Zugangsdaten im Schlüsselbund des Betriebssystems</strong> (macOS-Schlüsselbund, Windows-Anmeldeinformationsverwaltung, Secret Service), einmal benannt und von vielen Sessions genutzt.</li>
-          <li><strong>Mehr als SSH:</strong> SFTP, Telnet, seriell, mosh, Tunnel sowie RDP-/VNC-Sessions, die im Client des Systems geöffnet werden.</li>
+          <li><strong>Mehr als SSH:</strong> SFTP, Telnet, seriell, mosh, Tunnel, RDP-Sessions in einem integrierten Tab und VNC-Sessions, die im Client des Systems geöffnet werden.</li>
         </ul>
         <p>Sie wechseln von einem anderen Tool? <a href="/de/mobaxterm-alternative">MobaXterm-Alternative: der Vergleich</a> · <a href="/de/termius-securecrt-alternative">Termius, SecureCRT und Royal TS im Vergleich</a></p>
       </section>
@@ -117,7 +117,7 @@
             <ul>
               <li>GPU-gerendertes Terminal, lokale Shells (zsh, bash, fish, PowerShell, WSL-Erkennung), Tabs und geteilte Bereiche</li>
               <li>Tab-Menü (umbenennen, duplizieren, trennen, andere schließen); Tabs per Ziehen umsortieren</li>
-              <li>Suche im Scrollback, Einfügeschutz (bei PROD immer aktiv), Verfolgung des Arbeitsverzeichnisses, Schriftzoom pro Bereich</li>
+              <li>Suche im Scrollback, Einfügeschutz (fragt vor mehrzeiligem Einfügen; bei PROD vor jedem Einfügen mit Zeilenumbruch), Verfolgung des Arbeitsverzeichnisses, Schriftzoom pro Bereich</li>
               <li>Links im Terminal, die ihre echte Adresse zeigen; Befehlsmarken zum Springen zwischen Prompts</li>
               <li>Session-Logging mit Einstellungen pro Session, Save output to file, Hervorhebung der Ausgabe</li>
             </ul>
@@ -157,7 +157,7 @@
               <li>SSH-Tunnel (lokal, remote, SOCKS), standardmäßig an Loopback gebunden</li>
               <li>Serielle Konsolen, Telnet (als unverschlüsselt markiert), mosh</li>
               <li>Einen Befehl auf vielen Hosts ausführen: Vorschau, zuerst ein Canary-Host, PROD zuletzt</li>
-              <li>RDP und VNC im Client des Systems, kein Passwort auf der Kommandozeile; RDP in einem Tab ist experimentell und standardmäßig aus</li>
+              <li>RDP standardmäßig in einem integrierten Tab, die RDP-App des Systems als Option; VNC im Client des Systems; kein Passwort in einer Befehlszeile</li>
               <li>Netzwerk-Werkzeugkasten: Ping, Traceroute, DNS, TCP-Port-Prüfung, Wake-on-LAN</li>
             </ul>
           </div>
