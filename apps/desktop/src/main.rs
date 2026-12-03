@@ -582,6 +582,52 @@ mod tests {
         }
     }
 
+    /// RC1 S5.02: in a text field ⌘⇧← / ⌘⇧→ (Ctrl+Shift+←/→ off macOS) select to the line's ends and move no tab;
+    /// outside a field the macOS chord still moves the tab. Fails while fields have no binding for the chord.
+    #[test]
+    fn in_a_text_field_cmd_shift_arrows_select_and_move_no_tab() {
+        use gpui::{KeyContext, Keymap, Keystroke};
+        let mut keymap = Keymap::new(super::key_bindings());
+        keymap.add_bindings(super::text_input::key_bindings());
+        let stack = |names: &[&str]| -> Vec<KeyContext> {
+            names
+                .iter()
+                .map(|n| KeyContext::parse(n).unwrap())
+                .collect()
+        };
+        let winner = |typed: &'static str, at: &[KeyContext]| -> Option<String> {
+            let ks = Keystroke::parse(typed).unwrap();
+            keymap
+                .bindings_for_input(&[ks], at)
+                .0
+                .first()
+                .map(|b| b.action().name().to_string())
+        };
+        let (left, right) = if super::platform::IS_MAC {
+            ("cmd-shift-left", "cmd-shift-right")
+        } else {
+            ("ctrl-shift-left", "ctrl-shift-right")
+        };
+        let field = stack(&["Workspace", "TextInput"]);
+        for (typed, want) in [
+            (left, "SelectToStart"),
+            (right, "SelectToEnd"),
+            ("shift-home", "SelectToStart"),
+            ("shift-end", "SelectToEnd"),
+        ] {
+            let got = winner(typed, &field);
+            assert!(
+                got.as_deref().is_some_and(|n| n.ends_with(want)),
+                "{typed} in a field: {got:?}"
+            );
+        }
+        if super::platform::IS_MAC {
+            let on_tab = stack(&["Workspace"]);
+            assert!(winner(left, &on_tab).is_some_and(|n| n.ends_with("MoveTabLeft")));
+            assert!(winner(right, &on_tab).is_some_and(|n| n.ends_with("MoveTabRight")));
+        }
+    }
+
     /// S5.02: the menu bar offers Move tab left/right (fails while the Window menu holds only Minimize).
     #[test]
     fn the_window_menu_moves_tabs() {

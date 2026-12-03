@@ -19,6 +19,10 @@ pub struct Palette {
     pub search_current_text: u32,
     /// ANSI 0–15.
     pub ansi: [u32; 16],
+    /// ANSI black (0, and dim black) when it is the *text* colour. `ansi[0]` stays the colour of black backgrounds
+    /// (status lines, `\e[40m`), where white text must stay readable on it. Equal to `ansi[0]` in Night and Day;
+    /// High contrast needs black text readable on its black background (RC1 S13.01).
+    pub black_text: u32,
 }
 
 impl Default for Palette {
@@ -59,6 +63,7 @@ impl Palette {
                 0x86DEE0, // bright cyan
                 0xF3F6FA, // bright white
             ],
+            black_text: 0x232A35,
         }
     }
 
@@ -92,10 +97,13 @@ impl Palette {
                 0x0F7078, // bright cyan
                 0x3A414C, // bright white
             ],
+            black_text: 0x1E242D,
         }
     }
 
-    /// "MyXterm Night HC": black background; every colour except black, bright black included, is ≥ 7:1.
+    /// "MyXterm Night HC": black background; every colour used as text, black and bright black included, is ≥ 7:1.
+    /// Black as a background stays a dark grey (white text on it ≥ 7:1); black as text is a mid grey (S13.01: it was
+    /// #3A3A3A, 1.8:1, nearly invisible).
     pub fn high_contrast() -> Palette {
         Palette {
             foreground: 0xFFFFFF,
@@ -124,6 +132,7 @@ impl Palette {
                 0xA8FFFF, // bright cyan
                 0xFFFFFF, // bright white
             ],
+            black_text: 0x969696,
         }
     }
 }
@@ -175,11 +184,13 @@ pub fn dim(c: u32) -> u32 {
 }
 
 impl Palette {
-    fn index(&self, i: u8, overrides: &Colors) -> u32 {
+    fn index(&self, i: u8, overrides: &Colors, is_fg: bool) -> u32 {
         if let Some(c) = overrides[usize::from(i)] {
             return rgb(c);
         }
-        if i < 16 {
+        if i == 0 && is_fg {
+            self.black_text
+        } else if i < 16 {
             self.ansi[usize::from(i)]
         } else {
             indexed_256(i)
@@ -192,7 +203,7 @@ impl Palette {
             Color::Spec(c) => rgb(c),
             Color::Indexed(i) => {
                 let i = if bold && i < 8 { i + 8 } else { i };
-                self.index(i, overrides)
+                self.index(i, overrides, is_fg)
             }
             Color::Named(n) => self.named(n, overrides, is_fg, bold),
         }
@@ -217,13 +228,20 @@ impl Palette {
             NamedColor::Cursor => self.cursor,
             NamedColor::DimForeground => dim(self.foreground),
             _ if idx < 8 && bold && is_fg => self.ansi[idx + 8],
+            NamedColor::Black if is_fg => self.black_text,
             _ if idx < 16 => self.ansi[idx],
             _ => {
                 // Dim variants of the 8 base colours.
                 let base = idx
                     .checked_sub(NamedColor::DimBlack as usize)
                     .filter(|b| *b < 8);
-                base.map_or(self.foreground, |b| dim(self.ansi[b]))
+                base.map_or(self.foreground, |b| {
+                    dim(if b == 0 && is_fg {
+                        self.black_text
+                    } else {
+                        self.ansi[b]
+                    })
+                })
             }
         }
     }
@@ -338,6 +356,70 @@ mod tests {
     #[test]
     fn high_contrast_contrast() {
         check(&Palette::high_contrast(), "high contrast", 7.0, 7.0, 7.0);
+    }
+
+    /// RC1 S13.01: in High contrast every ANSI colour *as text* (SGR 30–37, 90–97 and 38;5;0–15, plain and bold) is
+    /// ≥ 7:1 on the background, black included, while black as a *background* stays dark so white text on it reads.
+    /// Fails while black text is #3A3A3A (1.8:1).
+    #[test]
+    fn high_contrast_every_ansi_text_colour_is_readable() {
+        use alacritty_terminal::vte::ansi::NamedColor as N;
+        let p = Palette::high_contrast();
+        let none = Colors::default();
+        let named = [
+            N::Black,
+            N::Red,
+            N::Green,
+            N::Yellow,
+            N::Blue,
+            N::Magenta,
+            N::Cyan,
+            N::White,
+            N::BrightBlack,
+            N::BrightRed,
+            N::BrightGreen,
+            N::BrightYellow,
+            N::BrightBlue,
+            N::BrightMagenta,
+            N::BrightCyan,
+            N::BrightWhite,
+        ];
+        let mut failures = Vec::new();
+        for bold in [false, true] {
+            for i in 0..16u8 {
+                for (how, c) in [
+                    ("indexed", Color::Indexed(i)),
+                    ("named", Color::Named(named[usize::from(i)])),
+                ] {
+                    let fg = p.resolve(c, &none, true, bold);
+                    let r = contrast_ratio(fg, p.background);
+                    if r < 7.0 {
+                        failures.push(format!(
+                            "{} ({how}, bold {bold}): #{fg:06X} = {r:.2}",
+                            NAMES[usize::from(i)]
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{failures:#?}");
+        // Black as a background is unchanged: a dark surface white and bright white text stay readable on.
+        let bg = p
+            .resolve_bg(Color::Indexed(0), &none)
+            .expect("black background");
+        assert_eq!(bg, p.ansi[0]);
+        assert!(contrast_ratio(p.ansi[7], bg) >= 7.0);
+        assert!(contrast_ratio(p.ansi[15], bg) >= 7.0);
+        // Black text stays distinct from the other colours.
+        assert!(!p.ansi[1..].contains(&p.black_text));
+    }
+
+    /// Night and Day keep black text as black (a surface colour there, like other terminals).
+    #[test]
+    fn black_text_is_black_outside_high_contrast() {
+        for p in [Palette::dark(), Palette::light()] {
+            assert_eq!(p.black_text, p.ansi[0]);
+        }
     }
 
     #[test]

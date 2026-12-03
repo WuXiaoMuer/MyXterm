@@ -874,7 +874,12 @@ pub fn tab_inventory(query: &str, tabs: &[TabRow]) -> (Vec<Item>, usize) {
 /// preselected. A saved host is preselected only when the typed filter narrowed the list to that one host and it is
 /// not PROD (S5.07: type a name, Enter opens it); otherwise nothing is selected and the footer says only "↓ Choose"
 /// (UI_SPEC §5: Enter right after opening must never connect anywhere, and Enter never opens a PROD host by itself).
+/// An empty box selects nothing at all (RC1 S5.07: Enter right after ⌘K switched to the first listed tab): Enter does
+/// nothing until the user types or presses an arrow.
 pub fn preselect(items: &[Item], query: &str, prod: &dyn Fn(&str) -> bool) -> Option<usize> {
+    if query.trim().is_empty() {
+        return None;
+    }
     match items.first()? {
         Item::Host(id) => {
             let only_host = items
@@ -974,7 +979,7 @@ mod tests {
         let (found, _) = items("core", &src);
         assert_eq!(ids(&found, &[]), ["host:h1", "ws:w1", "tpl:t1"]);
         let (only_ws, _) = items_for_workspace_only("rack", &src);
-        assert_eq!(preselect(&only_ws, "", &|_| false), None);
+        assert_eq!(preselect(&only_ws, "rack", &|_| false), None);
         let (empty, _) = items("", &src);
         assert!(
             !empty
@@ -1115,11 +1120,17 @@ mod tests {
             ]
         );
         assert!(!ids(&got, &cmds).iter().any(|i| i.starts_with("a-imp")));
+        // RC1 S5.07: an empty box selects nothing, not even the tab listed first, so Enter right after ⌘K does
+        // nothing (fails while the first tab is preselected); typing a filter that puts a tab first selects it.
         assert_eq!(
             preselect(&got, "", &|_| false),
-            Some(0),
-            "a tab first is preselected"
+            None,
+            "an empty box selects nothing"
         );
+        assert_eq!(preselect(&got, "   ", &|_| false), None, "blanks only");
+        let (typed, _) = items("t7", &src);
+        assert_eq!(typed.first(), Some(&Item::Tab(7)));
+        assert_eq!(preselect(&typed, "t7", &|_| false), Some(0));
     }
 
     #[test]

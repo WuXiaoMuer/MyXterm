@@ -24,6 +24,8 @@ actions!(
         Right,
         SelectLeft,
         SelectRight,
+        SelectToStart,
+        SelectToEnd,
         SelectAll,
         Home,
         End,
@@ -59,6 +61,20 @@ pub fn key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("end", End, k),
         KeyBinding::new(crate::platform::key("cmd-left", "ctrl-left"), Home, k),
         KeyBinding::new(crate::platform::key("cmd-right", "ctrl-right"), End, k),
+        // RC1 S5.02: in a field ⌘⇧← / ⌘⇧→ select to the line's ends (the app's Move tab shortcut is off in fields),
+        // so typed text then replaces the selection. Shift+Home/End everywhere.
+        KeyBinding::new("shift-home", SelectToStart, k),
+        KeyBinding::new("shift-end", SelectToEnd, k),
+        KeyBinding::new(
+            crate::platform::key("cmd-shift-left", "ctrl-shift-left"),
+            SelectToStart,
+            k,
+        ),
+        KeyBinding::new(
+            crate::platform::key("cmd-shift-right", "ctrl-shift-right"),
+            SelectToEnd,
+            k,
+        ),
         KeyBinding::new("ctrl-cmd-space", ShowCharacterPalette, k),
     ]
 }
@@ -120,6 +136,14 @@ impl TextInput {
 
     fn select_right(&mut self, _: &SelectRight, window: &mut Window, cx: &mut Context<Self>) {
         self.select_to(self.next_boundary(self.cursor_offset()), window, cx);
+    }
+
+    fn select_to_start(&mut self, _: &SelectToStart, window: &mut Window, cx: &mut Context<Self>) {
+        self.select_to(0, window, cx);
+    }
+
+    fn select_to_end(&mut self, _: &SelectToEnd, window: &mut Window, cx: &mut Context<Self>) {
+        self.select_to(self.content.len(), window, cx);
     }
 
     fn select_all(&mut self, _: &SelectAll, window: &mut Window, cx: &mut Context<Self>) {
@@ -853,6 +877,8 @@ impl Render for TextInput {
             .on_action(cx.listener(Self::right))
             .on_action(cx.listener(Self::select_left))
             .on_action(cx.listener(Self::select_right))
+            .on_action(cx.listener(Self::select_to_start))
+            .on_action(cx.listener(Self::select_to_end))
             .on_action(cx.listener(Self::select_all))
             .on_action(cx.listener(Self::home))
             .on_action(cx.listener(Self::end))
