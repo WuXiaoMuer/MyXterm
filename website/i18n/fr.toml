@@ -4566,11 +4566,17 @@ fact = true
 src = '''<strong>Landed on 1 December:</strong> a tab menu (duplicate, rename, disconnect but keep the tab, close other tabs) and tabs that reorder by drag or by keys <span class="st st-partial">partial</span> <span class="id">TERM-003</span>; per-session logging settings and saving output to a file or as HTML <span class="st st-partial">partial</span> <span class="id">TERM-014</span>; terminal links that show their real address, and command marks for jumping between prompts <span class="st st-partial">partial</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>; ZMODEM transfers in the terminal <span class="st st-partial">partial</span> <span class="id">XFER-101</span>; remembered passwords for SSH, now also with the system ssh on macOS and Linux <span class="st st-partial">partial</span> <span class="id">VAULT-101</span>; X11 right after installing XQuartz, without logging out <span class="st st-partial">partial</span> <span class="id">PROTO-005</span>; saving a host key no longer breaks a connection that opens at the same moment'''
 tgt = '''<strong>Arrivé le 1er&nbsp;décembre&nbsp;:</strong> un menu d’onglet (dupliquer, renommer, déconnecter en gardant l’onglet, fermer les autres onglets) et des onglets qui se réordonnent par glisser ou au clavier <span class="st st-partial">partiel</span> <span class="id">TERM-003</span>&nbsp;; des réglages de journalisation par session et l’enregistrement de la sortie dans un fichier ou en HTML <span class="st st-partial">partiel</span> <span class="id">TERM-014</span>&nbsp;; des liens dans le terminal qui montrent leur vraie adresse, et des marques de commande pour sauter d’une invite à l’autre <span class="st st-partial">partiel</span> <span class="id">TERM-008</span> <span class="id">TERM-010</span>&nbsp;; des transferts ZMODEM dans le terminal <span class="st st-partial">partiel</span> <span class="id">XFER-101</span>&nbsp;; des mots de passe mémorisés pour SSH, désormais aussi avec le ssh système sous macOS et Linux <span class="st st-partial">partiel</span> <span class="id">VAULT-101</span>&nbsp;; X11 juste après l’installation de XQuartz, sans fermer la session <span class="st st-partial">partiel</span> <span class="id">PROTO-005</span>&nbsp;; l’enregistrement d’une clé d’hôte ne fait plus échouer une connexion qui s’ouvre au même moment'''
 
-[segments.504ea5080162]
+[segments.ab8340801609]
 pages = ["roadmap"]
 fact = true
-src = '''<strong>Landed on 2 December:</strong> RDP in a tab, now with TLS without NLA, the graphics pipeline and GNOME servers <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; saved RDP sessions open in this built-in tab by default, and the system's RDP app stays an option (<a href="https://github.com/adramelech/MyXterm/pull/93">#93</a>); named workspaces that save tabs and splits and restore them as cold tabs, which connect only when you ask <span class="st st-partial">partial</span> <span class="id">WS-001</span>; copy and paste of text and files in RDP tabs (<a href="https://github.com/adramelech/MyXterm/pull/74">#74</a>); crash reports that stay on your computer (<a href="https://github.com/adramelech/MyXterm/pull/83">#83</a>); settings and session files that survive a crash in the middle of a save (<a href="https://github.com/adramelech/MyXterm/pull/73">#73</a>); SSH flow control, so a fast remote command can't flood a tab (<a href="https://github.com/adramelech/MyXterm/pull/80">#80</a>); the keys that sign update notices, so builds from the first release candidate on can receive them (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>); an application-wide threat model (<a href="https://github.com/adramelech/MyXterm/pull/92">#92</a>) and fuzzing of the terminal and ZMODEM parsers on every CI run (<a href="https://github.com/adramelech/MyXterm/pull/91">#91</a>)'''
-tgt = '''<strong>Arrivé le 2 décembre :</strong> le RDP dans un onglet, désormais avec TLS sans NLA, le pipeline graphique et les serveurs GNOME <span class="st st-partial">partiel</span> <span class="id">PROTO-003</span> ; les sessions RDP enregistrées s’ouvrent par défaut dans cet onglet intégré, et l’application RDP du système reste une option (<a href="https://github.com/adramelech/MyXterm/pull/93">#93</a>) ; des espaces de travail nommés qui enregistrent onglets et volets divisés et les restaurent en onglets inactifs, qui ne se connectent que lorsque vous le demandez <span class="st st-partial">partiel</span> <span class="id">WS-001</span> ; le copier-coller de texte et de fichiers dans les onglets RDP (<a href="https://github.com/adramelech/MyXterm/pull/74">#74</a>) ; des rapports de plantage qui restent sur votre ordinateur (<a href="https://github.com/adramelech/MyXterm/pull/83">#83</a>) ; des fichiers de réglages et de sessions qui survivent à un plantage en pleine sauvegarde (<a href="https://github.com/adramelech/MyXterm/pull/73">#73</a>) ; le contrôle de flux SSH, pour qu’une commande distante rapide ne puisse pas saturer un onglet (<a href="https://github.com/adramelech/MyXterm/pull/80">#80</a>) ; les clés qui signent les avis de mise à jour, pour que les builds puissent les recevoir à partir de la première version candidate (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>) ; un modèle de menaces pour toute l’application (<a href="https://github.com/adramelech/MyXterm/pull/92">#92</a>) et le fuzzing des analyseurs du terminal et de ZMODEM à chaque exécution de la CI (<a href="https://github.com/adramelech/MyXterm/pull/91">#91</a>)'''
+src = '''<strong>Landed on 2 December:</strong> RDP in a tab, now with TLS without NLA, the graphics pipeline and GNOME servers <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; saved RDP sessions open in this built-in tab by default, and the system's RDP app stays an option (<a href="https://github.com/adramelech/MyXterm/pull/93">#93</a>); named workspaces that save tabs and splits and restore them as cold tabs, which connect only when you ask <span class="st st-partial">partial</span> <span class="id">WS-001</span>; copy and paste of text and files in RDP tabs (<a href="https://github.com/adramelech/MyXterm/pull/74">#74</a>); crash reports that stay on your computer (<a href="https://github.com/adramelech/MyXterm/pull/83">#83</a>); settings and session files that survive a crash in the middle of a save (<a href="https://github.com/adramelech/MyXterm/pull/73">#73</a>); SSH flow control, so a fast remote command can't flood a tab (<a href="https://github.com/adramelech/MyXterm/pull/80">#80</a>); the keys that sign update notices, so builds from the first release candidate on can receive them (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>); an application-wide threat model (<a href="https://github.com/adramelech/MyXterm/pull/92">#92</a>) and fuzzing of the terminal and ZMODEM parsers on every CI run (<a href="https://github.com/adramelech/MyXterm/pull/91">#91</a>); release checks for third-party notices, packaging and installs (<a href="https://github.com/adramelech/MyXterm/pull/84">#84</a>)'''
+tgt = '''<strong>Arrivé le 2 décembre :</strong> le RDP dans un onglet, désormais avec TLS sans NLA, le pipeline graphique et les serveurs GNOME <span class="st st-partial">partiel</span> <span class="id">PROTO-003</span> ; les sessions RDP enregistrées s’ouvrent par défaut dans cet onglet intégré, et l’application RDP du système reste une option (<a href="https://github.com/adramelech/MyXterm/pull/93">#93</a>) ; des espaces de travail nommés qui enregistrent onglets et volets divisés et les restaurent en onglets inactifs, qui ne se connectent que lorsque vous le demandez <span class="st st-partial">partiel</span> <span class="id">WS-001</span> ; le copier-coller de texte et de fichiers dans les onglets RDP (<a href="https://github.com/adramelech/MyXterm/pull/74">#74</a>) ; des rapports de plantage qui restent sur votre ordinateur (<a href="https://github.com/adramelech/MyXterm/pull/83">#83</a>) ; des fichiers de réglages et de sessions qui survivent à un plantage en pleine sauvegarde (<a href="https://github.com/adramelech/MyXterm/pull/73">#73</a>) ; le contrôle de flux SSH, pour qu’une commande distante rapide ne puisse pas saturer un onglet (<a href="https://github.com/adramelech/MyXterm/pull/80">#80</a>) ; les clés qui signent les avis de mise à jour, pour que les builds puissent les recevoir à partir de la première version candidate (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>) ; un modèle de menaces pour toute l’application (<a href="https://github.com/adramelech/MyXterm/pull/92">#92</a>) et le fuzzing des analyseurs du terminal et de ZMODEM à chaque exécution de la CI (<a href="https://github.com/adramelech/MyXterm/pull/91">#91</a>) ; des vérifications de version pour les mentions de tiers, l’empaquetage et l’installation (<a href="https://github.com/adramelech/MyXterm/pull/84">#84</a>)'''
+
+[segments.0a4be3c0e413]
+pages = ["roadmap"]
+fact = true
+src = '''<strong>Landed on 3 December:</strong> copy on select and paste with a mouse button, both off by default (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>); saving a credential no longer freezes the window on macOS (<a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>); PROD dialogs fully usable with the keyboard (<a href="https://github.com/adramelech/MyXterm/pull/104">#104</a>); portable Linux packages that start again (<a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>); the CI steps for signed and notarized Mac downloads (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>), not yet checked on a real build'''
+tgt = '''<strong>Arrivé le 3 décembre :</strong> Copy on select et collage par un bouton de la souris, tous deux désactivés par défaut (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>) ; enregistrer un identifiant ne fige plus la fenêtre sous macOS (<a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>) ; des dialogues PROD entièrement utilisables au clavier (<a href="https://github.com/adramelech/MyXterm/pull/104">#104</a>) ; des paquets Linux portables qui démarrent de nouveau (<a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>) ; les étapes de CI pour des téléchargements Mac signés et notarisés (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>), pas encore vérifiées sur un vrai build'''
 
 [segments.8b9d41912c4e]
 pages = ["roadmap"]
@@ -4590,18 +4596,6 @@ fact = true
 src = '''Damage-tracked rendering: the terminal redraws only the rows that changed (<a href="https://github.com/adramelech/MyXterm/pull/72">#72</a>)'''
 tgt = '''Rendu limité aux zones modifiées : le terminal ne redessine que les lignes qui ont changé (<a href="https://github.com/adramelech/MyXterm/pull/72">#72</a>)'''
 
-[segments.baa272e448bb]
-pages = ["roadmap"]
-fact = true
-src = '''Release blockers for the first release candidate: third-party notices, an install test matrix, signing steps (<a href="https://github.com/adramelech/MyXterm/pull/84">#84</a>)'''
-tgt = '''Points bloquants pour la première version candidate : mentions des composants tiers, une matrice de tests d’installation, les étapes de signature (<a href="https://github.com/adramelech/MyXterm/pull/84">#84</a>)'''
-
-[segments.f59d04758720]
-pages = ["roadmap"]
-fact = true
-src = '''Copy on select and paste with a mouse button, both off by default (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>)'''
-tgt = '''Copy on select et collage par un bouton de la souris, tous deux désactivés par défaut (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>)'''
-
 [segments.d0aa8928d1c0]
 pages = ["roadmap"]
 fact = true
@@ -4620,11 +4614,11 @@ fact = true
 src = "From user feedback"
 tgt = "Retours des utilisateurs"
 
-[segments.9bd6a71b5344]
+[segments.48bf9ae79c34]
 pages = ["roadmap"]
 fact = true
-src = '''What the first testers asked for in <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> on 1 and 2 December 2026. "Fixed" means the pull request is merged; "in progress" means nothing of it is in a build yet. The <a href="/news/first-user-feedback-and-plans">news post</a> has the details.'''
-tgt = '''Ce que les premiers testeurs ont demandé dans <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> les 1er et 2 décembre 2026. « Corrigé » signifie que la pull request est fusionnée ; « en cours », que rien n’en figure encore dans un build. L’<a href="/news/first-user-feedback-and-plans">actualité</a> donne les détails.'''
+src = '''What the first testers asked for in <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> on 1 and 2 December 2026, with their state on 3 December. "Fixed" means the pull request is merged; "in progress" means nothing of it is in a build yet. The <a href="/news/first-user-feedback-and-plans">news post</a> has the details.'''
+tgt = '''Ce que les premiers testeurs ont demandé dans <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a> les 1er et 2 décembre 2026, avec leur état au 3 décembre. « Corrigé » signifie que la pull request est fusionnée ; « en cours », que rien n’en figure encore dans un build. L’<a href="/news/first-user-feedback-and-plans">actualité</a> donne les détails.'''
 
 [segments.b244e89da7ce]
 pages = ["roadmap"]
@@ -4632,11 +4626,11 @@ fact = true
 src = '''Saved RDP sessions open in the built-in RDP tab, so Microsoft's app is no longer needed on a Mac (<a href="https://github.com/adramelech/MyXterm/discussions/89">#89</a>): fixed in <a href="https://github.com/adramelech/MyXterm/pull/93">#93</a>'''
 tgt = '''Les sessions RDP enregistrées s’ouvrent dans l’onglet RDP intégré : l’application de Microsoft n’est plus nécessaire sur Mac (<a href="https://github.com/adramelech/MyXterm/discussions/89">#89</a>) ; corrigé dans <a href="https://github.com/adramelech/MyXterm/pull/93">#93</a>'''
 
-[segments.e6e88aa4de2d]
+[segments.f5f93dc7e4c5]
 pages = ["roadmap"]
 fact = true
-src = '''Copy on select, as in PuTTY, and an optional paste on a mouse button (<a href="https://github.com/adramelech/MyXterm/discussions/90">#90</a>): in progress, in review (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>)'''
-tgt = '''Copy on select (copie dès la sélection), comme dans PuTTY, et en option le collage par un bouton de la souris (<a href="https://github.com/adramelech/MyXterm/discussions/90">#90</a>) ; en cours, en revue (<a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>)'''
+src = '''Copy on select, as in PuTTY, and an optional paste on a mouse button (<a href="https://github.com/adramelech/MyXterm/discussions/90">#90</a>): fixed in <a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>'''
+tgt = '''Copy on select (copie dès la sélection), comme dans PuTTY, et en option le collage par un bouton de la souris (<a href="https://github.com/adramelech/MyXterm/discussions/90">#90</a>) ; corrigé dans <a href="https://github.com/adramelech/MyXterm/pull/95">#95</a>'''
 
 [segments.7c7b3f11e442]
 pages = ["roadmap"]
@@ -4668,41 +4662,47 @@ fact = true
 src = "Found in release-candidate testing"
 tgt = "Trouvé lors des tests de la version candidate"
 
-[segments.9bb2d64cafdf]
+[segments.b68ffa74b7e8]
 pages = ["roadmap"]
 fact = true
-src = "Independent manual testing of the first release-candidate build on macOS, Windows and Linux found these problems. They are being fixed before RC1 ships; none is fixed yet."
-tgt = "Des tests manuels indépendants du premier build de version candidate sous macOS, Windows et Linux ont révélé ces problèmes. Ils seront corrigés avant la sortie de RC1 ; aucun ne l’est encore."
+src = '''Independent manual testing of the first release-candidate build on macOS, Windows and Linux found these problems. All of them must be fixed before RC1 ships; "fixed" means the pull request is merged.'''
+tgt = "Des tests manuels indépendants du premier build de version candidate sous macOS, Windows et Linux ont révélé ces problèmes. Tous doivent être corrigés avant la sortie de RC1 ; « corrigé » signifie que la pull request est fusionnée."
 
-[segments.d29abe642796]
+[segments.26e6ef72a60e]
 pages = ["roadmap"]
 fact = true
-src = "On macOS, saving a credential could freeze the app"
-tgt = "Sous macOS, enregistrer un identifiant pouvait figer l’application"
+src = '''On macOS, saving a credential could freeze the app: fixed in <a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>'''
+tgt = '''Sous macOS, enregistrer un identifiant pouvait figer l’application ; corrigé dans <a href="https://github.com/adramelech/MyXterm/pull/99">#99</a>'''
 
-[segments.cf5c4b7ffcca]
+[segments.6ca3793d48f4]
 pages = ["roadmap"]
 fact = true
-src = "Remember password did not always work as it should"
-tgt = "Remember password ne fonctionnait pas toujours comme prévu"
+src = "Remember password did not always work as it should: in progress"
+tgt = "Remember password ne fonctionnait pas toujours comme prévu ; en cours"
 
-[segments.d28291ec08d3]
+[segments.240caf646d1f]
 pages = ["roadmap"]
 fact = true
-src = "One paste path into a PROD session skipped the paste guard"
-tgt = "Un des chemins de collage vers une session PROD contournait la protection du collage"
+src = "One paste path into a PROD session skipped the paste guard: in progress"
+tgt = "Un des chemins de collage vers une session PROD contournait la protection du collage ; en cours"
 
-[segments.79d489510e36]
+[segments.8d991648bef0]
 pages = ["roadmap"]
 fact = true
-src = "The portable Linux packages crashed on start"
-tgt = "Les paquets Linux portables plantaient au démarrage"
+src = '''The portable Linux packages crashed on start: fixed in <a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>'''
+tgt = '''Les paquets Linux portables plantaient au démarrage ; corrigé dans <a href="https://github.com/adramelech/MyXterm/pull/107">#107</a>'''
 
-[segments.2bc54111fc1d]
+[segments.daefd7b86439]
 pages = ["roadmap"]
 fact = true
-src = "An RDP tab did not always redraw correctly after a resize"
-tgt = "Un onglet RDP ne se redessinait pas toujours correctement après un redimensionnement"
+src = "An RDP tab did not always redraw correctly after a resize: in progress"
+tgt = "Un onglet RDP ne se redessinait pas toujours correctement après un redimensionnement ; en cours"
+
+[segments.03cfdda29f09]
+pages = ["roadmap"]
+fact = true
+src = '''PROD dialogs could not be fully used with the keyboard: fixed in <a href="https://github.com/adramelech/MyXterm/pull/104">#104</a>'''
+tgt = '''Les dialogues PROD n’étaient pas entièrement utilisables au clavier ; corrigé dans <a href="https://github.com/adramelech/MyXterm/pull/104">#104</a>'''
 
 [segments.993f6b4b3b96]
 pages = ["roadmap"]
@@ -4734,11 +4734,11 @@ fact = true
 src = "December 2026"
 tgt = "Décembre 2026"
 
-[segments.e1db94f9dc09]
+[segments.33332d046cd1]
 pages = ["roadmap"]
 fact = true
-src = '''RC1 (v0.1.0 release candidate 1), after the fixes above, the new Mac icon and the release blockers in <a href="https://github.com/adramelech/MyXterm/pull/84">#84</a> are merged'''
-tgt = '''RC1 (version candidate 1 de la v0.1.0), une fois fusionnés les correctifs ci-dessus, la nouvelle icône Mac et les points bloquants de <a href="https://github.com/adramelech/MyXterm/pull/84">#84</a>'''
+src = '''RC1 (v0.1.0 release candidate 1), after the remaining fixes above and the new Mac icon; the release blockers in <a href="https://github.com/adramelech/MyXterm/pull/84">#84</a> are merged'''
+tgt = '''RC1 (version candidate 1 de la v0.1.0), après les derniers correctifs ci-dessus et la nouvelle icône Mac ; les points bloquants de <a href="https://github.com/adramelech/MyXterm/pull/84">#84</a> sont fusionnés'''
 
 [segments.637df1bc52bb]
 pages = ["roadmap"]
@@ -4752,17 +4752,17 @@ fact = true
 src = '''RC2, to test signed update notifications inside the app; the owner's update signing keys are now built in (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>), so RC1 can be told about RC2'''
 tgt = '''RC2, pour tester les avis de mise à jour signés dans l’application ; les clés de signature des mises à jour du propriétaire du projet sont désormais intégrées (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>), si bien que RC1 pourra être informée de RC2'''
 
-[segments.272918567128]
+[segments.713633181e39]
 pages = ["roadmap"]
 fact = true
-src = '''Next build after <a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>'''
-tgt = '''Prochain build après <a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>'''
+src = "Next build"
+tgt = "Prochain build"
 
-[segments.fe0533ae751d]
+[segments.ba82d670632f]
 pages = ["roadmap"]
 fact = true
-src = '''Mac downloads signed with Developer ID and notarized by Apple, so they open without the "damaged" or "unidentified developer" warning (in review). Not in the Mac App Store: its sandbox blocks shells, ssh-agent, serial ports and <code>~/.ssh</code>'''
-tgt = "Des téléchargements Mac signés avec Developer ID et notarisés par Apple, pour qu’ils s’ouvrent sans l’avertissement « endommagé » ou « développeur non identifié » (en revue). Pas dans le Mac App Store : son bac à sable bloque les shells, ssh-agent, les ports série et <code>~/.ssh</code>"
+src = '''Mac downloads signed with Developer ID and notarized by Apple, so they open without the "damaged" or "unidentified developer" warning. The CI steps are merged (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>); no signed build has been checked yet. Not in the Mac App Store: its sandbox blocks shells, ssh-agent, serial ports and <code>~/.ssh</code>'''
+tgt = '''Des téléchargements Mac signés avec Developer ID et notarisés par Apple, pour qu’ils s’ouvrent sans l’avertissement « endommagé » ou « développeur non identifié ». Les étapes de CI sont fusionnées (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>) ; aucun build signé n’a encore été vérifié. Pas dans le Mac App Store : son bac à sable bloque les shells, ssh-agent, les ports série et <code>~/.ssh</code>'''
 
 [segments.a457decd682a]
 pages = ["roadmap"]
