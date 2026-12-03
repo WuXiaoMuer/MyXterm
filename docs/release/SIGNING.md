@@ -187,7 +187,8 @@ All of it is in `.github/workflows/release-build.yml`; the scripts are `scripts/
   is signed. Every file must verify as `Valid` with a timestamp (`Get-AuthenticodeSignature`) or the build fails.
 - **Store**: done (ADR-0012): the release workflow's `msix` job packs the release `myxterm.exe` into an unsigned
   MSIX for Store upload and tests a test-signed copy on the runner; the publisher comes from
-  `packaging/msix/store-identity.json` (step 2.3). Submission stays manual: `MICROSOFT_STORE.md`.
+  `packaging/msix/store-identity.json` (step 2.3). The first submission is manual; later `v*` tags submit
+  automatically (`MICROSOFT_STORE.md`, Automatic submission).
 - **winget**: a manifest pointing at the GitHub release asset and its SHA-256, submitted as a PR to
   `microsoft/winget-pkgs` after each real release.
 
