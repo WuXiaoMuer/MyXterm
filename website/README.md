@@ -295,6 +295,7 @@ keywords in visible text. The facts stay as they are: no claim gets stronger to 
 | `/electerm-alternative` | electerm alternative | native alternative to electerm; SSH client not built on Electron |
 | `/docs/guides/` | SSH and connection manager guides | none |
 | `/articles/` | MyXterm engineering blog | none |
+| `/articles/is-myxterm-safe-to-install` | is MyXterm safe | signed and notarized Mac app; check notarization with spctl; Windows protected your PC (SmartScreen); Microsoft Store; Homebrew cask; SHA256SUMS |
 | `/articles/free-ssh-connection-manager` | free SSH connection manager | free SSH client; open-source SSH client; SSH session manager; SSH client with SFTP; no subscription, no account |
 | `/articles/terminals-and-ssh-clients-2026` | terminal emulators and SSH clients 2026 | terminal emulator comparison; GPU terminal vs SSH client; AI terminal |
 | `/articles/what-is-a-connection-manager` | what is a connection manager | SSH connection manager; remote connection manager; connection manager vs terminal emulator |

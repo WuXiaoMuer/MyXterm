@@ -5,8 +5,16 @@
   <id>tag:myxterm.org,2026:articles</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/articles.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/articles/"/>
-  <updated>2026-12-02T00:00:00Z</updated>
+  <updated>2026-12-03T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
+  <entry>
+    <title>Is MyXterm safe to install? Signed and notarized on macOS, Microsoft Store on Windows</title>
+    <id>tag:myxterm.org,2026-12-03:articles/is-myxterm-safe-to-install</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/articles/is-myxterm-safe-to-install"/>
+    <published>2026-12-03T00:00:00Z</published>
+    <updated>2026-12-03T00:00:00Z</updated>
+    <summary>How MyXterm is signed and notarized on macOS, why SmartScreen warns on Windows, the Store and Homebrew with RC1, and how to check a download yourself.</summary>
+  </entry>
   <entry>
     <title>Terminals and SSH clients in late 2026: who is good at what</title>
     <id>tag:myxterm.org,2026-12-02:articles/terminals-and-ssh-clients-2026</id>

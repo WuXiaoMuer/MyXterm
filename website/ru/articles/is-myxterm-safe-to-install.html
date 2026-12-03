@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Безопасен ли MyXterm? Подпись, нотаризация | MyXterm</title>
+  <meta name="description" content="Как MyXterm подписан и нотаризован в macOS, почему SmartScreen предупреждает в Windows, Store и Homebrew с RC1 и как проверить загрузку.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/ru/articles/is-myxterm-safe-to-install">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/is-myxterm-safe-to-install">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/is-myxterm-safe-to-install">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/is-myxterm-safe-to-install">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/is-myxterm-safe-to-install">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/is-myxterm-safe-to-install">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/is-myxterm-safe-to-install">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/is-myxterm-safe-to-install">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/is-myxterm-safe-to-install">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Безопасен ли MyXterm? Подпись, нотаризация | MyXterm">
+  <meta property="og:description" content="Как MyXterm подписан и нотаризован в macOS, почему SmartScreen предупреждает в Windows, Store и Homebrew с RC1 и как проверить загрузку.">
+  <meta property="og:url" content="https://myxterm.org/ru/articles/is-myxterm-safe-to-install">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Страница Hosts в MyXterm: карточки хостов с метками PROD, STG и LAB (демонстрационные данные).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Безопасен ли MyXterm? Подпись, нотаризация | MyXterm">
+  <meta name="twitter:description" content="Как MyXterm подписан и нотаризован в macOS, почему SmartScreen предупреждает в Windows, Store и Homebrew с RC1 и как проверить загрузку.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Статьи MyXterm" href="/articles.xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Статьи", "item": "https://myxterm.org/ru/articles/"}, {"@type": "ListItem", "position": 3, "name": "Безопасно ли устанавливать MyXterm?", "item": "https://myxterm.org/ru/articles/is-myxterm-safe-to-install"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Безопасно ли устанавливать MyXterm? Подпись и нотаризация в macOS, Microsoft Store в Windows", "description": "Как MyXterm подписан и нотаризован в macOS, почему SmartScreen предупреждает в Windows, Store и Homebrew с RC1 и как проверить загрузку.", "datePublished": "2026-12-03", "dateModified": "2026-12-03", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ru/"}, "mainEntityOfPage": "https://myxterm.org/ru/articles/is-myxterm-safe-to-install", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Безопасно ли устанавливать MyXterm?", "acceptedAnswer": {"@type": "Answer", "text": "Сборки для Mac подписаны сертификатом Apple Developer ID разработчика и нотаризованы Apple, это можно проверить с помощью spctl. Исходный код открыт, у каждой загрузки есть контрольная сумма SHA-256, телеметрии в приложении нет. Загрузки для Windows на GitHub пока не подписаны. MyXterm в стадии пре-альфа, поэтому сначала попробуйте его на тестовых хостах."}}, {"@type": "Question", "name": "Как проверить, что приложение для Mac нотаризовано?", "acceptedAnswer": {"@type": "Answer", "text": "Выполните в Терминале spctl -a -vv для приложения. Нотаризованное приложение показывает accepted и source=Notarized Developer ID, а затем имя разработчика и Team ID. Для MyXterm это Developer ID Application: Pavel Stegnii (GSP98WGP7L)."}}, {"@type": "Question", "name": "Почему Windows SmartScreen предупреждает о MyXterm?", "acceptedAnswer": {"@type": "Answer", "text": "Файлы .msi и .zip на GitHub пока не подписаны, а SmartScreen предупреждает о неподписанных файлах от новых издателей. Сверив файл с SHA256SUMS, можно нажать «Подробнее» и «Выполнить в любом случае». Версия из Microsoft Store, подписанная Microsoft, этого предупреждения не покажет."}}, {"@type": "Question", "name": "Есть ли MyXterm в Microsoft Store?", "acceptedAnswer": {"@type": "Answer", "text": "Пока нет. Аккаунт разработчика и название в Store зарегистрированы, а первая версия будет отправлена с первым релиз-кандидатом, RC1. Проверка у Microsoft обычно занимает от одного до трёх рабочих дней."}}, {"@type": "Question", "name": "Можно ли установить MyXterm через Homebrew?", "acceptedAnswer": {"@type": "Answer", "text": "Начиная с RC1. После публикации v0.1.0-rc.1 команда brew install --cask adramelech/tap/myxterm@rc будет устанавливать релиз-кандидаты. До RC1 в tap нет cask, поэтому команда пока не работает."}}, {"@type": "Question", "name": "Собирает ли MyXterm какие-либо данные?", "acceptedAnswer": {"@type": "Answer", "text": "В приложении нет телеметрии и аккаунта. Единственный сетевой запрос, который оно делает само, — проверка новых версий; она сначала спрашивает вашего согласия и не отправляет идентификаторов. Сайт считает посещения с помощью аналитики, от которой можно отказаться."}}, {"@type": "Question", "name": "Почему MyXterm нет в Mac App Store?", "acceptedAnswer": {"@type": "Answer", "text": "Mac App Store требует песочницу приложения, а она блокирует локальные оболочки, ssh-agent, последовательные порты и доступ к ~/.ssh. Терминалу и SSH-клиенту нужно всё это, поэтому MyXterm распространяется как подписанная и нотаризованная загрузка, а с RC1 — ещё и через Homebrew."}}]}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержимому</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/ru/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="/ru/docs/">Документация</a></li>
+          <li><a href="/ru/articles/" aria-current="true">Статьи</a></li>
+          <li><a href="/ru/alternatives">Сравнение</a></li>
+          <li><a href="/ru/faq">Вопросы</a></li>
+          <li><a href="/ru/roadmap">Дорожная карта</a></li>
+          <li><a href="/ru/news">Новости</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский RU"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/articles/is-myxterm-safe-to-install" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/is-myxterm-safe-to-install" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/is-myxterm-safe-to-install" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/is-myxterm-safe-to-install" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/is-myxterm-safe-to-install" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/articles/is-myxterm-safe-to-install" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/ru/download">Скачать</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub&nbsp;— на английском. Задачи мы читаем на английском; можно писать и по-русски.</p>
+      <p class="breadcrumbs"><a href="/ru/">Главная</a> / <a href="/ru/articles/">Статьи</a> / Безопасно ли устанавливать MyXterm?</p>
+      <article class="doc guide">
+      <h1>Безопасно ли устанавливать MyXterm? Подпись и нотаризация в macOS, Microsoft Store в Windows</h1>
+      <p class="guide-meta">Автор: Pavel Stegnii · Опубликовано <time datetime="2026-12-03">03.12.2026</time> · <a href="/ru/articles/">Все статьи</a></p>
+      <div class="tldr">
+        <p data-i18n="fact"><strong>Коротко.</strong> В macOS сборки MyXterm теперь подписаны сертификатом Apple Developer ID разработчика и нотаризованы Apple, и оба факта можно за десять секунд проверить в Терминале. В Windows файлы .msi и .zip пока не подписаны, поэтому SmartScreen может предупреждать; версия из Microsoft Store, подписанная Microsoft, появится с первым релиз-кандидатом (RC1). У каждой загрузки есть контрольная сумма SHA-256, исходный код открыт под Apache-2.0, а в приложении нет телеметрии и аккаунта.</p>
+      </div>
+
+      <p>«Безопасно ли?»&nbsp;— правильный вопрос к любой программе, которой вы доверите SSH-ключи и пароли. Подпись не доказывает, что программа хорошая. Она доказывает две более узкие вещи, которые вы можете проверить сами: кто собрал файл и что после этого его никто не изменил. В этой статье&nbsp;— что означает каждая проверка, как её выполнить и чего пока не хватает.</p>
+
+      <nav class="on-this-page" aria-label="На этой странице"><strong>На этой странице</strong><ul><li><a href="#words">Подпись и нотаризация простыми словами</a></li><li><a href="#mac">macOS: что вы увидите</a></li><li><a href="#check">Проверьте сами на Mac</a></li><li><a href="#windows">Windows: SmartScreen и Store</a></li><li><a href="#sums">Контрольные суммы: SHA256SUMS</a></li><li><a href="#brew">Homebrew</a></li><li><a href="#data">Что отправляет приложение</a></li><li><a href="#faq">Вопросы</a></li><li><a href="#sources">Источники</a></li></ul></nav>
+
+      <h2 id="words">Подпись и нотаризация простыми словами</h2>
+      <p><strong>Подпись кода</strong>&nbsp;— это печать на приложении. Разработчик подписывает каждый файл в нём закрытым ключом, а операционная система сверяет печать с сертификатом, который известный удостоверяющий центр выдал этому разработчику. Если после подписи изменится хоть один байт, печать сломается, и система это заметит.</p>
+      <p data-i18n="fact"><strong>Нотаризация</strong>&nbsp;— дополнительный шаг Apple. Перед выпуском подписанное приложение загружается в Apple, где автоматическая служба проверяет его на известное вредоносное содержимое и проблемы с подписью <a class="src" href="#s-notary">[1]</a>. Если проверка пройдена, Apple выдаёт билет. <strong>Сшивание</strong> (stapling) прикрепляет этот билет к приложению и к .dmg, так что Mac может подтвердить его даже без сети.</p>
+      <p data-i18n="fact">У MyXterm в печати указано удостоверение <code>Developer ID Application: Pavel Stegnii (GSP98WGP7L)</code>. Последняя часть&nbsp;— Team ID в Apple. Сборки из основной ветки несут его начиная со сборки 0bbbf8d, и журнал этой сборки показывает, что и приложение, и .dmg нотаризованы и сшиты (<a href="https://github.com/adramelech/MyXterm/pull/98">#98</a>).</p>
+
+      <h2 id="mac">macOS: что вы увидите</h2>
+      <p data-i18n="fact">macOS помечает каждый загруженный файл флагом карантина, а Gatekeeper проверяет помеченные приложения при первом открытии <a class="src" href="#s-apple-open">[2]</a>.</p>
+      <ul data-i18n="fact">
+        <li><strong>Неподписанная сборка (MyXterm до 0bbbf8d):</strong> macOS сообщает, что программа от неустановленного разработчика или даже что приложение повреждено. Приходилось открывать <strong>Системные настройки → Конфиденциальность и безопасность</strong> (System Settings → Privacy &amp; Security) и нажимать <strong>Всё равно открыть</strong> (Open Anyway). Почему так, объясняет наша статья <a href="/ru/articles/macos-app-is-damaged">«MyXterm.app is damaged»</a>.</li>
+        <li><strong>Подписанная и нотаризованная сборка (сейчас):</strong> macOS один раз спрашивает, хотите ли вы открыть приложение, загруженное из интернета, как для любого приложения не из App Store, и затем открывает его. Ни настроек, ни команд в Терминале.</li>
+      </ul>
+      <p data-i18n="fact">Пока сборки для Mac есть только для Apple silicon. Мы не публикуем MyXterm в Mac App Store, потому что его песочница блокирует то, что нужно терминалу: локальные оболочки, <code>ssh-agent</code>, последовательные порты и вашу папку <code>~/.ssh</code>.</p>
+
+      <h2 id="check">Проверьте сами на Mac</h2>
+      <p>Перетащите MyXterm в «Программы», откройте Терминал и выполните:</p>
+      <pre data-i18n="skip"><code>spctl -a -vv /Applications/MyXterm.app</code></pre>
+      <p>Подписанная и нотаризованная сборка отвечает тремя такими строками:</p>
+      <pre data-i18n="skip"><code>/Applications/MyXterm.app: accepted
+source=Notarized Developer ID
+origin=Developer ID Application: Pavel Stegnii (GSP98WGP7L)</code></pre>
+      <p>Если вы видите <code>rejected</code> или в <code>source=</code> указано что-то другое, не открывайте приложение и напишите нам в Discussions. Подробности подписи:</p>
+      <pre data-i18n="skip"><code>codesign -dv --verbose=4 /Applications/MyXterm.app</code></pre>
+      <p>Ищите <code>Authority=Developer ID Application: Pavel Stegnii (GSP98WGP7L)</code> и <code>TeamIdentifier=GSP98WGP7L</code>. Чтобы проверить, что билет прикреплён к образу диска, ещё до открытия, выполните <code>xcrun stapler validate</code> для .dmg; для этого нужны инструменты командной строки Apple.</p>
+
+      <h2 id="windows">Windows: SmartScreen и Store</h2>
+      <p data-i18n="fact">В Windows своя проверка&nbsp;— Microsoft Defender SmartScreen. Она смотрит на подпись файла и на его репутацию: сколько людей его скачали и запустили <a class="src" href="#s-smartscreen">[3]</a>. Файлы .msi и .zip MyXterm на GitHub пока не подписаны, поэтому SmartScreen может показать окно <q>Система Windows защитила ваш компьютер</q> (Windows protected your PC). Пройти дальше можно через <strong>Подробнее</strong> (More info) → <strong>Выполнить в любом случае</strong> (Run anyway), если это не запрещено политикой компании; в Windows&nbsp;11 с включённым Smart App Control неподписанный файл может быть заблокирован сразу <a class="src" href="#s-smartscreen">[3]</a>. По документации самой Microsoft, даже платный сертификат не убирает предупреждение для нового приложения, пока оно не наберёт историю загрузок, а на это уходят недели <a class="src" href="#s-msix">[4]</a>.</p>
+      <p data-i18n="fact">Microsoft Store эту проблему снимает. Пакеты, отправленные в Store, подписывает сам Store, бесплатно для разработчика <a class="src" href="#s-msix">[4]</a>, и, по словам Microsoft, при установке из Store предупреждение SmartScreen не появляется никогда <a class="src" href="#s-smartscreen">[3]</a>. Аккаунт разработчика MyXterm и название в Store уже зарегистрированы, а первая версия будет отправлена вместе с RC1. Проверка у Microsoft обычно занимает от одного до трёх рабочих дней. После одобрения страница будет по адресу apps.microsoft.com/detail/9P17PJMVCL8P. Пока она не опубликована: <strong>сегодня MyXterm в Store нет</strong>. До тех пор используйте <a href="/ru/download-windows">загрузку для Windows</a> и контрольную сумму, о которой ниже.</p>
+
+      <h2 id="sums">Контрольные суммы: SHA256SUMS</h2>
+      <p>В каждом релизе на GitHub есть файл <code>SHA256SUMS</code> с хешем SHA-256 каждой загрузки. После загрузки сверьте с ним свой файл. В macOS или Linux, в папке загрузки:</p>
+      <pre data-i18n="skip"><code>shasum -a 256 -c SHA256SUMS --ignore-missing</code></pre>
+      <p>Для каждого вашего файла должно быть выведено <code>OK</code>. В Windows, в PowerShell:</p>
+      <pre data-i18n="skip"><code>Get-FileHash .\myxterm-windows-x86_64-*.msi -Algorithm SHA256</code></pre>
+      <p>и сравните хеш со строкой в <code>SHA256SUMS</code>. Важно понимать, что это доказывает: файл пришёл таким, каким его хранит GitHub, без повреждений в пути. Контрольная сумма берётся из того же места, что и файл, поэтому не доказывает, кто его сделал. Для этого и нужна подпись, и поэтому неподписанные файлы для Windows остаются слабым местом.</p>
+
+      <h2 id="brew">Homebrew</h2>
+      <p data-i18n="fact">Многие пользователи Mac предпочитают ставить программы через Homebrew. Tap проекта готов, и после публикации v0.1.0-rc.1 эта команда будет устанавливать релиз-кандидаты:</p>
+      <pre data-i18n="skip"><code>brew install --cask adramelech/tap/myxterm@rc</code></pre>
+      <p data-i18n="fact">Пока она не работает: первый cask появится в tap вместе с RC1. Homebrew затем сверяет загрузку с SHA-256, записанным в cask, а macOS по-прежнему проверяет подпись и нотаризацию приложения, как описано выше.</p>
+
+      <h2 id="data">Что отправляет приложение</h2>
+      <p data-i18n="fact">Безопасность&nbsp;— это ещё и то, что программа делает после запуска. MyXterm бесплатен под Apache-2.0, в одной редакции. В нём нет аккаунта, телеметрии и облачного сервиса. Пароли попадают только в системную связку ключей или в зашифрованный файл хранилища, если вы его включите. Проверка новых версий сначала спрашивает вашего согласия, а затем читает только два небольших подписанных файла. Исходный код каждой сборки лежит на <a href="https://github.com/adramelech/MyXterm">GitHub</a>, так что ничего из этого не нужно принимать на веру. Подробности: <a href="/ru/privacy">конфиденциальность</a> и <a href="/ru/docs/security">модель безопасности</a>.</p>
+      <p>И ещё одно честное замечание: MyXterm в стадии пре-альфа. Подпись говорит, кто его собрал. Она не делает молодую программу свободной от ошибок, поэтому сначала попробуйте её на тестовых хостах, а потом на рабочих.</p>
+
+      <h2 id="faq">Вопросы и ответы</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-sf-1">
+        <h3 id="faq-sf-1">Безопасно ли устанавливать MyXterm?</h3>
+        <p>Сборки для Mac подписаны сертификатом Apple Developer ID разработчика и нотаризованы Apple, это можно проверить с помощью spctl. Исходный код открыт, у каждой загрузки есть контрольная сумма SHA-256, телеметрии в приложении нет. Загрузки для Windows на GitHub пока не подписаны. MyXterm в стадии пре-альфа, поэтому сначала попробуйте его на тестовых хостах.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-sf-2">
+        <h3 id="faq-sf-2">Как проверить, что приложение для Mac нотаризовано?</h3>
+        <p>Выполните в Терминале spctl -a -vv для приложения. Нотаризованное приложение показывает accepted и source=Notarized Developer ID, а затем имя разработчика и Team ID. Для MyXterm это Developer ID Application: Pavel Stegnii (GSP98WGP7L).</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-sf-3">
+        <h3 id="faq-sf-3">Почему Windows SmartScreen предупреждает о MyXterm?</h3>
+        <p>Файлы .msi и .zip на GitHub пока не подписаны, а SmartScreen предупреждает о неподписанных файлах от новых издателей. Сверив файл с SHA256SUMS, можно нажать «Подробнее» и «Выполнить в любом случае». Версия из Microsoft Store, подписанная Microsoft, этого предупреждения не покажет.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-sf-4">
+        <h3 id="faq-sf-4">Есть ли MyXterm в Microsoft Store?</h3>
+        <p>Пока нет. Аккаунт разработчика и название в Store зарегистрированы, а первая версия будет отправлена с первым релиз-кандидатом, RC1. Проверка у Microsoft обычно занимает от одного до трёх рабочих дней.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-sf-5">
+        <h3 id="faq-sf-5">Можно ли установить MyXterm через Homebrew?</h3>
+        <p>Начиная с RC1. После публикации v0.1.0-rc.1 команда brew install --cask adramelech/tap/myxterm@rc будет устанавливать релиз-кандидаты. До RC1 в tap нет cask, поэтому команда пока не работает.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-sf-6">
+        <h3 id="faq-sf-6">Собирает ли MyXterm какие-либо данные?</h3>
+        <p>В приложении нет телеметрии и аккаунта. Единственный сетевой запрос, который оно делает само,&nbsp;— проверка новых версий; она сначала спрашивает вашего согласия и не отправляет идентификаторов. Сайт считает посещения с помощью аналитики, от которой можно отказаться.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-sf-7">
+        <h3 id="faq-sf-7">Почему MyXterm нет в Mac App Store?</h3>
+        <p>Mac App Store требует песочницу приложения, а она блокирует локальные оболочки, ssh-agent, последовательные порты и доступ к ~/.ssh. Терминалу и SSH-клиенту нужно всё это, поэтому MyXterm распространяется как подписанная и нотаризованная загрузка, а с RC1&nbsp;— ещё и через Homebrew.</p>
+      </section>
+
+      <p>Готовы попробовать? <a href="/ru/download">Скачайте MyXterm</a> для <a href="/ru/download-macos">Mac</a>, <a href="/ru/download-windows">Windows</a> или <a href="/ru/download-linux">Linux</a> и напишите нам в <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a>, если какая-то из проверок выше даст другой результат.</p>
+
+      <h2 id="sources">Источники</h2>
+      <p data-i18n="fact" class="small muted">Прочитано 3&nbsp;декабря 2026&nbsp;г. Данные о подписи MyXterm взяты из журнала сборки 0bbbf8d.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-notary">Apple, Notarizing macOS software before distribution (нотаризация ПО для macOS перед распространением): <a href="https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution">developer.apple.com</a></li>
+        <li id="s-apple-open">Поддержка Apple, Safely open apps on your Mac (безопасное открытие приложений на Mac): <a href="https://support.apple.com/en-us/102445">support.apple.com/en-us/102445</a></li>
+        <li id="s-smartscreen">Microsoft, SmartScreen reputation for Windows app developers (репутация SmartScreen для разработчиков приложений Windows): <a href="https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation">learn.microsoft.com</a></li>
+        <li id="s-msix">Microsoft, Sign an MSIX package (варианты подписи и подпись в Store): <a href="https://learn.microsoft.com/en-us/windows/msix/package/signing-package-overview">learn.microsoft.com</a></li>
+      </ol>
+      <p class="updated">Обновлено <time datetime="2026-12-03">03.12.2026</time></p>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Бесплатно и с открытым кодом навсегда. Без аккаунтов. Без телеметрии.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/ru/download">Скачать</a></li>
+            <li><a href="/ru/docs/">Документация</a></li>
+            <li><a href="/ru/alternatives">Сравнение</a></li>
+            <li><a href="/ru/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/ru/docs/guides/">Руководства</a></li>
+            <li><a href="/ru/articles/">Статьи</a></li>
+            <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
+            <li><a href="/ru/faq">Вопросы</a></li>
+            <li><a href="/ru/news">Новости</a></li>
+            <li><a href="/ru/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/docs/security">Безопасность</a></li>
+            <li><a href="/ru/privacy">Конфиденциальность</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторий</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релизы</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Язык">
+          <h2 class="footer-h">Язык</h2>
+          <ul><li><a href="/articles/is-myxterm-safe-to-install" hreflang="en" lang="en">English</a></li><li><a href="/de/articles/is-myxterm-safe-to-install" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/articles/is-myxterm-safe-to-install" hreflang="es" lang="es">Español</a></li><li><a href="/fr/articles/is-myxterm-safe-to-install" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/articles/is-myxterm-safe-to-install" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/articles/is-myxterm-safe-to-install" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="/uk/articles/is-myxterm-safe-to-install" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Этот перевод ещё не проверен носителем языка&nbsp;— помогите улучшить его на GitHub: <a href="/ru/docs/contributing#translations">как помочь с переводом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
+      <p>PuTTY, KiTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden и KeePassXC&nbsp;— товарные знаки их владельцев; MyXterm не связан с ними, не одобрен и не спонсируется ни одним из них. Они упоминаются только для описания совместимости и различий.</p>
+      <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-12-03">03.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>
