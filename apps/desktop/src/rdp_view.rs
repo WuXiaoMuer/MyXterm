@@ -597,6 +597,8 @@ struct Tile {
 
 pub struct RdpView {
     entry: Entry,
+    /// The endpoint this tab was opened for (the session as it was then).
+    endpoint: Endpoint,
     host: String,
     port: u16,
     prod: bool,
@@ -722,6 +724,63 @@ impl Focusable for RdpView {
     }
 }
 
+/// What an RDP tab connects to: host (case and IPv6 brackets ignored), port and user name (case ignored). Two
+/// saved sessions on one host differ here, so a tab is found again only for its own endpoint, never by host alone
+/// (RC1: two sessions on one host with different ports).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Endpoint {
+    pub host: String,
+    pub port: u16,
+    pub user: String,
+}
+
+impl Endpoint {
+    pub fn of(entry: &Entry) -> Endpoint {
+        Endpoint {
+            host: entry
+                .host
+                .trim()
+                .trim_start_matches('[')
+                .trim_end_matches(']')
+                .to_ascii_lowercase(),
+            port: entry.port.unwrap_or(RDP_PORT),
+            user: entry.user.as_deref().unwrap_or("").trim().to_lowercase(),
+        }
+    }
+}
+
+/// The open RDP tab that already shows saved session `id` at `want`, given each tab's (session id, endpoint): the
+/// session id and the whole endpoint must match. A tab of another session on the same host, or of this session
+/// opened before its host, port or user was edited, is never it.
+pub fn find_tab<'a>(
+    tabs: impl IntoIterator<Item = (Option<&'a str>, &'a Endpoint)>,
+    id: &str,
+    want: &Endpoint,
+) -> Option<usize> {
+    if id.is_empty() {
+        return None;
+    }
+    tabs.into_iter()
+        .position(|(session, at)| session == Some(id) && at == want)
+}
+
+/// An RDP tab's title: the session name, with `:port` added while another open RDP tab is on the same host at a
+/// different port, so the two can be told apart in the tab strip.
+pub fn tab_title<'a>(
+    name: &str,
+    me: &Endpoint,
+    others: impl IntoIterator<Item = &'a Endpoint>,
+) -> String {
+    if others
+        .into_iter()
+        .any(|o| o.host == me.host && o.port != me.port)
+    {
+        format!("{name} :{}", me.port)
+    } else {
+        name.to_string()
+    }
+}
+
 impl RdpView {
     pub fn new(entry: &Entry, saved: bool, window: &mut Window, cx: &mut Context<Self>) -> RdpView {
         let host = entry.host.trim().to_string();
@@ -783,6 +842,7 @@ impl RdpView {
             this.focus_card_field(window, cx)
         });
         RdpView {
+            endpoint: Endpoint::of(entry),
             entry: entry.clone(),
             host,
             port,
@@ -860,6 +920,10 @@ impl RdpView {
 
     pub fn title(&self) -> String {
         self.entry.name.clone()
+    }
+
+    pub fn endpoint(&self) -> &Endpoint {
+        &self.endpoint
     }
 
     /// The host this tab connects to (tab menu "Copy host address").
@@ -3639,6 +3703,64 @@ mod tests {
             shift,
             platform,
         }
+    }
+
+    fn rdp(id: &str, host: &str, port: Option<u16>, user: Option<&str>) -> myxterm_sessions::Entry {
+        myxterm_sessions::Entry {
+            id: id.into(),
+            name: id.into(),
+            kind: myxterm_sessions::Kind::Rdp,
+            host: host.into(),
+            port,
+            user: user.map(Into::into),
+            ..Default::default()
+        }
+    }
+
+    /// RC1: two saved sessions on one host with different ports (xrdp on 3390, Windows on 3389). Opening either finds
+    /// only its own tab; a tab is never found by host alone, and an edit of the port or user means a new tab.
+    #[test]
+    fn a_tab_is_found_by_session_and_whole_endpoint_never_by_host() {
+        use super::{Endpoint, find_tab};
+        let xrdp = rdp("s-xrdp", "lab.example", Some(3390), Some("me"));
+        let win = rdp("s-win", "lab.example", None, Some("me"));
+        let (ex, ew) = (Endpoint::of(&xrdp), Endpoint::of(&win));
+        assert_ne!(ex, ew);
+        assert_eq!(ew.port, 3389);
+        let tabs = [(Some("s-xrdp"), &ex), (None, &ew)];
+        assert_eq!(find_tab(tabs, "s-xrdp", &ex), Some(0));
+        // Only the xrdp tab is open: the Windows session opens its own tab, it isn't sent to the xrdp one.
+        assert_eq!(find_tab([(Some("s-xrdp"), &ex)], "s-win", &ew), None);
+        // The tab without a saved session at the same endpoint isn't the saved one either.
+        assert_eq!(find_tab(tabs, "s-win", &ew), None);
+        let both = [(Some("s-xrdp"), &ex), (Some("s-win"), &ew)];
+        assert_eq!(find_tab(both, "s-win", &ew), Some(1));
+        assert_eq!(find_tab(both, "s-xrdp", &ex), Some(0));
+        // The same session edited to another port or user: its old tab isn't reused.
+        let moved = Endpoint::of(&rdp("s-xrdp", "lab.example", Some(3391), Some("me")));
+        assert_eq!(find_tab(both, "s-xrdp", &moved), None);
+        let other_user = Endpoint::of(&rdp("s-xrdp", "lab.example", Some(3390), Some("admin")));
+        assert_eq!(find_tab(both, "s-xrdp", &other_user), None);
+        // Host case, IPv6 brackets, spaces and user case don't make a different endpoint.
+        assert_eq!(
+            Endpoint::of(&rdp("a", " LAB.example ", Some(3390), Some("ME"))),
+            ex
+        );
+        assert_eq!(
+            Endpoint::of(&rdp("a", "[fd00::1]", None, None)),
+            Endpoint::of(&rdp("a", "fd00::1", Some(3389), Some(" ")))
+        );
+        // Tab titles name the port only while another tab is on the same host at another port.
+        assert_eq!(super::tab_title("Lab xrdp", &ex, [&ew]), "Lab xrdp :3390");
+        assert_eq!(
+            super::tab_title("Lab Windows", &ew, [&ex]),
+            "Lab Windows :3389"
+        );
+        assert_eq!(super::tab_title("Lab xrdp", &ex, []), "Lab xrdp");
+        let elsewhere = Endpoint::of(&rdp("b", "other.example", Some(3391), None));
+        assert_eq!(super::tab_title("Lab xrdp", &ex, [&elsewhere]), "Lab xrdp");
+        // An unsaved session (no id) never matches a tab.
+        assert_eq!(find_tab([(Some(""), &ex)], "", &ex), None);
     }
 
     #[test]
