@@ -395,6 +395,8 @@ fn main() {
         std::process::exit(myxterm_ssh::proxy::exec_main(&args));
     }
     STARTED.get_or_init(std::time::Instant::now);
+    // Before any session or thread: lift the inherited open-file limit (macOS apps from Finder get 256, BUG-045).
+    platform::raise_open_file_limit();
     // The askpass helper is this executable: remember which file it is, so a replaced binary is never forced on ssh.
     #[cfg(unix)]
     ssh_tab::note_startup_exe();

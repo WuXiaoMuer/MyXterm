@@ -1,11 +1,12 @@
 //! A PTY wrapper that lets an [`Observer`] see every chunk of the child's output on its way to alacritty's VT parser.
 //!
 //! `alacritty_terminal` 0.26 ignores OSC 7 and exposes no hook for it, and its `EventLoop` is generic only over the
-//! PTY. So the loop gets [`TapPty`] instead of the bare PTY: its reader reads from a duplicate of the PTY descriptor
-//! (same open file description, so the same non-blocking flag and readiness) and hands each chunk to the observer
-//! before returning it, or lets it take them (see [`Observer`]): it may parse them itself, or take protocol bytes out
-//! (in-band file transfers). Polling, writing, resizing and child events go to the real PTY unchanged. Unix only: on
-//! Windows the ConPTY reader can't be duplicated.
+//! PTY. So the loop gets [`TapPty`] instead of the bare PTY: its reader owns the PTY and reads from the PTY's own
+//! descriptor, handing each chunk to the observer before returning it, or letting it take them (see [`Observer`]): it
+//! may parse them itself, or take protocol bytes out (in-band file transfers). Polling, writing, resizing and child
+//! events go to the same PTY unchanged. No descriptor is duplicated: a tab costs no more descriptors than a bare
+//! alacritty PTY (BUG-045; it used to read from a `dup` of the master, one more descriptor per tab). Unix only: on
+//! Windows the ConPTY reader can't be wrapped.
 //!
 //! This crate exists so that the one `unsafe` item it needs, forwarding alacritty's `unsafe fn register`, lives in
 //! ~100 reviewed lines and `myxterm-terminal` stays `#![forbid(unsafe_code)]` (design review PTY_TAP_AND_FILES_R1,
@@ -55,23 +56,43 @@ mod unix {
     /// Bytes a consuming observer takes per read call (alacritty's own `MAX_LOCKED_READ` is 64 KiB too).
     pub const CONSUME_BUDGET: usize = 64 * 1024;
 
-    pub struct TapReader<O> {
-        file: File,
-        observer: O,
+    /// Where a [`TapReader`] reads from: the PTY's own master descriptor (or, in tests, any file).
+    pub trait Source: Send + 'static {
+        fn file(&mut self) -> &mut File;
     }
 
-    impl<O: Observer> TapReader<O> {
-        #[cfg(test)]
-        pub(crate) fn new_for_test(file: File, observer: O) -> Self {
-            TapReader { file, observer }
+    impl Source for Pty {
+        fn file(&mut self) -> &mut File {
+            self.reader()
         }
     }
 
-    impl<O: Observer> Read for TapReader<O> {
+    impl Source for File {
+        fn file(&mut self) -> &mut File {
+            self
+        }
+    }
+
+    pub struct TapReader<O, S = Pty> {
+        source: S,
+        observer: O,
+    }
+
+    impl<O: Observer> TapReader<O, File> {
+        #[cfg(test)]
+        pub(crate) fn new_for_test(file: File, observer: O) -> Self {
+            TapReader {
+                source: file,
+                observer,
+            }
+        }
+    }
+
+    impl<O: Observer, S: Source> Read for TapReader<O, S> {
         fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
             let mut consumed = 0usize;
             loop {
-                match self.file.read(buf) {
+                match self.source.file().read(buf) {
                     // EOF / EAGAIN / Linux EIO after consuming: report "nothing more now"; the next call sees the
                     // condition again (it persists) and passes it through untouched.
                     Ok(0) | Err(_) if consumed > 0 => {
@@ -111,19 +132,25 @@ mod unix {
         }
     }
 
+    /// The PTY lives inside the reader (`reader.source`), so the reader can read from the master descriptor itself
+    /// while [`EventedReadWrite::reader`] hands out only the reader; every other call goes to the same PTY.
     pub struct TapPty<O> {
-        pty: Pty,
-        reader: TapReader<O>,
+        reader: TapReader<O, Pty>,
     }
 
     impl<O: Observer> TapPty<O> {
-        /// Wraps `pty`. The duplicate descriptor is close-on-exec and is never registered with the poller.
-        pub fn new(mut pty: Pty, observer: O) -> io::Result<TapPty<O>> {
-            let file = pty.reader().try_clone()?;
+        /// Wraps `pty`. Opens no descriptor (BUG-045).
+        pub fn new(pty: Pty, observer: O) -> io::Result<TapPty<O>> {
             Ok(TapPty {
-                pty,
-                reader: TapReader { file, observer },
+                reader: TapReader {
+                    source: pty,
+                    observer,
+                },
             })
+        }
+
+        fn pty(&mut self) -> &mut Pty {
+            &mut self.reader.source
         }
     }
 
@@ -134,7 +161,8 @@ mod unix {
         /// # Safety
         ///
         /// Same contract as the wrapped PTY's `register`: the registered sources (the PTY's own descriptors, owned
-        /// by `self.pty`) must outlive their registration. They live exactly as long as `self`, as for a bare `Pty`.
+        /// by `self.reader.source`) must outlive their registration. They live exactly as long as `self`, as for a
+        /// bare `Pty`.
         #[expect(
             unsafe_code,
             reason = "forwards alacritty's unsafe trait method; contract unchanged"
@@ -145,8 +173,9 @@ mod unix {
             interest: Event,
             mode: PollMode,
         ) -> io::Result<()> {
-            // SAFETY: forwarded verbatim; the caller upholds the trait's contract for `self`, which owns `self.pty`.
-            unsafe { self.pty.register(poll, interest, mode) }
+            // SAFETY: forwarded verbatim; the caller upholds the trait's contract for `self`, which owns the PTY
+            // (`self.reader.source`).
+            unsafe { self.pty().register(poll, interest, mode) }
         }
 
         fn reregister(
@@ -155,11 +184,11 @@ mod unix {
             interest: Event,
             mode: PollMode,
         ) -> io::Result<()> {
-            self.pty.reregister(poll, interest, mode)
+            self.pty().reregister(poll, interest, mode)
         }
 
         fn deregister(&mut self, poll: &Arc<Poller>) -> io::Result<()> {
-            self.pty.deregister(poll)
+            self.pty().deregister(poll)
         }
 
         fn reader(&mut self) -> &mut TapReader<O> {
@@ -167,25 +196,25 @@ mod unix {
         }
 
         fn writer(&mut self) -> &mut File {
-            self.pty.writer()
+            self.pty().writer()
         }
     }
 
     impl<O: Observer> EventedPty for TapPty<O> {
         fn next_child_event(&mut self) -> Option<ChildEvent> {
-            self.pty.next_child_event()
+            self.pty().next_child_event()
         }
     }
 
     impl<O: Observer> OnResize for TapPty<O> {
         fn on_resize(&mut self, window_size: WindowSize) {
-            self.pty.on_resize(window_size)
+            self.pty().on_resize(window_size)
         }
     }
 }
 
 #[cfg(unix)]
-pub use unix::{CONSUME_BUDGET, Observer, TapPty, TapReader, Verdict};
+pub use unix::{CONSUME_BUDGET, Observer, Source, TapPty, TapReader, Verdict};
 
 #[cfg(all(test, unix))]
 mod tests {
