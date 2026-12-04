@@ -640,6 +640,10 @@ table.stack thead th:first-child { width: 20%; }
 table.stack thead th:nth-child(2), table.stack thead th:nth-child(3) { width: 40%; }
 table.stack td .st, table.stack td .id { display: inline-block; margin-top: 5px; }
 table.stack td .st:first-of-type { margin-left: 0; }
+/* The 20/40/40 split is for three columns. With more, every column after the third got no width at all, so wider
+   tables share the space evenly after a slightly wider first column. */
+table.stack:has(thead th:nth-child(4)) thead th { width: auto; white-space: normal; }
+table.stack:has(thead th:nth-child(4)) thead th:first-child { width: 14%; }
 /* Sticky column headers under the sticky site header. A sticky element sticks to its nearest scroll container, and
    .table-wrap (overflow-x: auto, so overflow-y computes to auto) is one: with top: 60px the thead sat 60px down
    inside the box, over the first row. Comparison tables fit by design (table-layout: fixed, width 100%), so on wide

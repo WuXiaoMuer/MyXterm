@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Безкоштовні аналоги SecureCRT для інженерів мереж | MyXterm</title>
+  <meta name="description" content="Безкоштовні аналоги SecureCRT для serial-консолей, Telnet, журналів і команд на багато пристроїв: PuTTY, Tabby, WindTerm, MobaXterm Home і MyXterm.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/uk/articles/securecrt-alternatives-network-engineers">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/securecrt-alternatives-network-engineers">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/securecrt-alternatives-network-engineers">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/securecrt-alternatives-network-engineers">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/securecrt-alternatives-network-engineers">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/securecrt-alternatives-network-engineers">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/securecrt-alternatives-network-engineers">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/securecrt-alternatives-network-engineers">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/securecrt-alternatives-network-engineers">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Безкоштовні аналоги SecureCRT для інженерів мереж | MyXterm">
+  <meta property="og:description" content="Безкоштовні аналоги SecureCRT для serial-консолей, Telnet, журналів і команд на багато пристроїв: PuTTY, Tabby, WindTerm, MobaXterm Home і MyXterm.">
+  <meta property="og:url" content="https://myxterm.org/uk/articles/securecrt-alternatives-network-engineers">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Сторінка Hosts у MyXterm: картки хостів із мітками PROD, STG і LAB (вигадані демонстраційні дані).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Безкоштовні аналоги SecureCRT для інженерів мереж | MyXterm">
+  <meta name="twitter:description" content="Безкоштовні аналоги SecureCRT для serial-консолей, Telnet, журналів і команд на багато пристроїв: PuTTY, Tabby, WindTerm, MobaXterm Home і MyXterm.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Статті MyXterm" href="/articles.xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Статті", "item": "https://myxterm.org/uk/articles/"}, {"@type": "ListItem", "position": 3, "name": "Безкоштовні аналоги SecureCRT", "item": "https://myxterm.org/uk/articles/securecrt-alternatives-network-engineers"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Безкоштовні аналоги SecureCRT для мережевих інженерів", "description": "Безкоштовні аналоги SecureCRT для serial-консолей, Telnet, журналів і команд на багато пристроїв: PuTTY, Tabby, WindTerm, MobaXterm Home і MyXterm.", "datePublished": "2026-12-04", "dateModified": "2026-12-04", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/uk/"}, "mainEntityOfPage": "https://myxterm.org/uk/articles/securecrt-alternatives-network-engineers", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Чи є безкоштовна альтернатива SecureCRT?", "acceptedAnswer": {"@type": "Answer", "text": "Так, для інтерактивної роботи. PuTTY, Tabby, WindTerm і electerm безкоштовні й підтримують SSH, Telnet і serial; MobaXterm має безкоштовну редакцію Home для Windows з обмеженням у 12 сесій. MyXterm безкоштовний і має відкритий код, підтримує serial, Telnet і безпеку роботи з продакшном, але це реліз-кандидат. Жоден із них не дорівнює SecureCRT у скриптах на Python."}}, {"@type": "Question", "name": "Скільки коштує SecureCRT?", "acceptedAnswer": {"@type": "Answer", "text": "VanDyke вказує ціну однієї ліцензії SecureCRT $119, а SecureCRT разом із SecureFX — $129; від двох ліцензій ціна за одиницю нижча. Ліцензія безстрокова й включає рік оновлень і підтримки; продовження після цього необов’язкове. Підписки немає, а 30-денний пробний період безкоштовний."}}, {"@type": "Question", "name": "Який безкоштовний термінал може надіслати одну команду на багато комутаторів?", "acceptedAnswer": {"@type": "Answer", "text": "WindTerm має Sync Input, MobaXterm — Multi-execution, а Tabby вміє це з плагіном спільноти; усі вони транслюють введення в уже відкриті сесії. MyXterm має ще й Run command on hosts, який починає з контрольного (canary) пристрою й групує результати по пристроях."}}, {"@type": "Question", "name": "Чи може MyXterm імпортувати мої сесії SecureCRT?", "acceptedAnswer": {"@type": "Answer", "text": "Він імпортує сесії SSH2 разом з їхніми папками, хостом, портом і користувачем з XML-експорту або з теки Config SecureCRT. Сесії Telnet, serial та інших типів пропускаються й підраховуються, а збережені паролі ніколи не зчитуються."}}]}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти до вмісту</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/uk/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основна навігація">
+        <ul>
+          <li><a href="/uk/docs/">Документація</a></li>
+          <li><a href="/uk/articles/" aria-current="true">Статті</a></li>
+          <li><a href="/uk/alternatives">Порівняння</a></li>
+          <li><a href="/uk/faq">FAQ</a></li>
+          <li><a href="/uk/roadmap">Дорожня карта</a></li>
+          <li><a href="/uk/news">Новини</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/articles/securecrt-alternatives-network-engineers" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/securecrt-alternatives-network-engineers" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/securecrt-alternatives-network-engineers" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/securecrt-alternatives-network-engineers" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/securecrt-alternatives-network-engineers" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/securecrt-alternatives-network-engineers" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/uk/download">Завантажити</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Інтерфейс застосунку та трекер завдань (issues) на GitHub&nbsp;— англійською. Завдання ми читаємо англійською (також приймаємо російською).</p>
+      <p class="breadcrumbs"><a href="/uk/">Головна</a> / <a href="/uk/articles/">Статті</a> / Безкоштовні аналоги SecureCRT</p>
+      <article class="doc guide">
+      <h1>Безкоштовні аналоги SecureCRT для мережевих інженерів</h1>
+      <p class="guide-meta">Автор: Pavel Stegnii · Опубліковано <time datetime="2026-12-04">04.12.2026</time> · <a href="/uk/articles/">Усі статті</a></p>
+      <div class="tldr">
+        <p data-i18n="fact"><strong>Коротко.</strong> Для serial-консолей, Telnet, вкладок і журналів сесій безкоштовні інструменти, як-от PuTTY, Tabby, WindTerm і MobaXterm Home, покривають більшу частину того, для чого мережеві інженери використовують SecureCRT. Чого жоден із них не замінює, то це вбудованих скриптів на Python і Command Manager у SecureCRT. MyXterm, наш безкоштовний варіант із відкритим кодом (Apache-2.0), додає до цього безпеку роботи з продакшном: мітки PROD на кожній панелі, захист багаторядкового вставлення і запуск однієї команди на багатьох пристроях, починаючи з контрольного (canary). Скриптів у ньому поки немає, і це реліз-кандидат.</p>
+      </div>
+
+      <p>Ми розробляємо MyXterm, тож ми не нейтральні. Факти про SecureCRT взято з власних сторінок VanDyke, а факти про безкоштовні інструменти&nbsp;— з їхніх сайтів або репозиторіїв; усе прочитано 4&nbsp;грудня 2026&nbsp;р. Твердження про MyXterm мають статус із нашого <a href="/uk/docs/features">списку функцій</a>, а все, чого ще не зроблено, позначено як <q>заплановано</q>.</p>
+
+      <nav class="on-this-page" aria-label="На цій сторінці"><strong>На цій сторінці</strong><ul><li><a href="#crt">Що дає SecureCRT</a></li><li><a href="#needs">Що перевірити в альтернативі</a></li><li><a href="#table">Порівняння безкоштовних інструментів</a></li><li><a href="#myxterm">MyXterm для роботи з мережею</a></li><li><a href="#not-yet">Чого MyXterm поки не вміє</a></li><li><a href="#faq">Питання й відповіді</a></li><li><a href="#sources">Джерела</a></li></ul></nav>
+
+      <h2 id="crt">Що дає SecureCRT і скільки він коштує</h2>
+      <p data-i18n="fact">SecureCRT&nbsp;— термінал від VanDyke Software для Windows, macOS і Linux. На сторінці його функцій перелічено те, за що його цінують у мережевих командах <a class="src" href="#s-crt-features">[2]</a>: serial-підключення через COM-порти; Telnet, Telnet/TLS у Windows, SSH1 і SSH2; сесії у вкладених папках, причому папку можна відкрити у вкладках одним кліком; вікно Command, яке надсилає рядок в активну сесію, в усі сесії або в групу вкладок; панель кнопок і Command Manager для повторюваних команд; журнали сесій, які можуть вмикатися під час підключення; підсвічування ключових слів; скрипти на Python, VBScript, JScript або PerlScript.</p>
+      <p data-i18n="fact">VanDyke продає звичайну ліцензію, а не підписку. Одна ліцензія SecureCRT коштує $119, від двох ліцензій ціна за одиницю нижча, а SecureCRT разом із SecureFX коштує $129. Ліцензія безстрокова й включає рік оновлень і підтримки; після цього продовження необов’язкове, а оновлення, встановлені після спливу року без продовження, переходять у пробний режим. Кожен реліз можна безкоштовно випробувати протягом 30 днів <a class="src" href="#s-crt-pricing">[1]</a> <a class="src" href="#s-crt">[3]</a>.</p>
+      <p>Для зрілого інструмента це чесна ціна. Проте команди все одно шукають безкоштовну альтернативу, коли ліцензію на кожного інженера важко обґрунтувати, коли підрядникам потрібне таке саме середовище або коли хочеться чогось із відкритим кодом.</p>
+
+      <h2 id="needs">Що перевірити в безкоштовній альтернативі</h2>
+      <ul>
+        <li><strong>Serial-консоль.</strong> COM-порти або <code>/dev/ttyUSB0</code>, налаштування лінії і справжній BREAK для відновлення пароля на маршрутизаторах.</li>
+        <li><strong>Telnet.</strong> Для консольних серверів, лабораторних емуляторів і старих пристроїв, з чіткою позначкою, що з’єднання не шифрується.</li>
+        <li><strong>Сесії у великій кількості.</strong> Сотні пристроїв у папках, фільтр, що знаходить ім’я хоста під час введення, і змога відкрити цілу папку одразу.</li>
+        <li><strong>Одна команда на багато пристроїв.</strong> Трансляції введення вистачає для трьох однакових пристроїв. Для змін потрібен список, спершу контрольний (canary) пристрій і результати окремо для кожного пристрою.</li>
+        <li><strong>Журнали.</strong> Журнали сесій, що вмикаються під час підключення, з іменем, яке можна знайти за заявкою на зміну, і позначкою часу в кожному рядку.</li>
+        <li><strong>Скрипти.</strong> Якщо ваша команда залежить від скриптів SecureCRT, перевірте це насамперед: саме тут безкоштовні інструменти відрізняються найбільше.</li>
+        <li><strong>Безпека роботи з продакшном.</strong> Коли сорок вкладок схожі одна на одну, інструмент має виділяти продакшн-вкладки і зупиняти вставлений блок конфігурації, перш ніж той потрапить на core-комутатор.</li>
+      </ul>
+      <p>У <a href="/uk/docs/guides/network-engineer-ssh-serial-telnet">посібнику для мережевих інженерів</a> кожен із цих пунктів розібрано докладніше: налаштування консолі, старі алгоритми SSH, пейджери й контрольні (canary) запуски.</p>
+
+      <h2 id="table">Порівняння безкоштовних інструментів</h2>
+      <p data-i18n="fact">Прочитано на сайті або в репозиторії кожного проєкту 4&nbsp;грудня 2026&nbsp;р.; номери ведуть до розділу <a href="#sources">Джерела</a>. «Не згадано» означає, що на прочитаних нами сторінках про це не сказано, а не що функції немає. Назви інструментів ведуть на докладніше порівняння з MyXterm.</p>
+      <div data-i18n="fact" class="table-wrap" role="region" aria-label="Безкоштовні аналоги SecureCRT: ліцензія, платформи, serial, Telnet, команди на багато сесій і журнали сесій" tabindex="0">
+        <table class="stack">
+          <thead><tr><th scope="col">Інструмент</th><th scope="col">Ліцензія</th><th scope="col">Платформи</th><th scope="col">Serial і Telnet</th><th scope="col">Команди в багато сесій</th><th scope="col">Журнали сесій</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><a href="/uk/putty-alternative">PuTTY</a></th><td data-label="Ліцензія">Безкоштовно, MIT <a class="src" href="#s-putty">[4]</a></td><td data-label="Платформи">Windows і Unix <a class="src" href="#s-putty">[4]</a></td><td data-label="Serial і Telnet">Обидва <a class="src" href="#s-putty">[4]</a></td><td data-label="Команди в багато сесій">Не згадано</td><td data-label="Журнали сесій">Так, з параметрами імені файлу <a class="src" href="#s-putty">[4]</a></td></tr>
+            <tr><th scope="row"><a href="/uk/tabby-alternative">Tabby</a></th><td data-label="Ліцензія">Безкоштовно, MIT <a class="src" href="#s-tabby">[5]</a></td><td data-label="Платформи">Windows, macOS, Linux <a class="src" href="#s-tabby">[5]</a></td><td data-label="Serial і Telnet">Обидва <a class="src" href="#s-tabby">[5]</a></td><td data-label="Команди в багато сесій">Через плагін спільноти, в одну або в усі вкладки <a class="src" href="#s-tabby">[5]</a></td><td data-label="Журнали сесій">Через плагін <a class="src" href="#s-tabby">[5]</a></td></tr>
+            <tr><th scope="row"><a href="/uk/windterm-alternative">WindTerm</a></th><td data-label="Ліцензія">Безкоштовно, зокрема для комерційного використання; код відкрито частково <a class="src" href="#s-windterm">[6]</a></td><td data-label="Платформи">Windows, macOS, Linux <a class="src" href="#s-windterm">[6]</a></td><td data-label="Serial і Telnet">Обидва <a class="src" href="#s-windterm">[6]</a></td><td data-label="Команди в багато сесій">Sync Input <a class="src" href="#s-windterm">[6]</a></td><td data-label="Журнали сесій">Ручні й автоматичні <a class="src" href="#s-windterm">[6]</a></td></tr>
+            <tr><th scope="row"><a href="/uk/mobaxterm-alternative">MobaXterm</a> Home</th><td data-label="Ліцензія">Безкоштовна редакція, не більше 12 сесій; Professional&nbsp;— $69 / 49€ за користувача <a class="src" href="#s-moba-dl">[7]</a></td><td data-label="Платформи">Windows <a class="src" href="#s-moba">[8]</a></td><td data-label="Serial і Telnet">Обидва <a class="src" href="#s-moba">[8]</a></td><td data-label="Команди в багато сесій">Multi-execution <a class="src" href="#s-moba">[8]</a></td><td data-label="Журнали сесій">Не згадано</td></tr>
+            <tr><th scope="row"><a href="/uk/electerm-alternative">electerm</a></th><td data-label="Ліцензія">Безкоштовно, MIT <a class="src" href="#s-electerm">[9]</a></td><td data-label="Платформи">Windows, macOS, Linux і мобільні пристрої <a class="src" href="#s-electerm">[9]</a></td><td data-label="Serial і Telnet">Обидва <a class="src" href="#s-electerm">[9]</a></td><td data-label="Команди в багато сесій">Не згадано</td><td data-label="Журнали сесій">Не згадано</td></tr>
+            <tr><th scope="row">MyXterm (реліз-кандидат)</th><td data-label="Ліцензія">Безкоштовно, Apache-2.0, одна редакція</td><td data-label="Платформи">macOS, Windows, Linux</td><td data-label="Serial і Telnet">Обидва <span class="st st-partial">частково</span> <span class="id">SER-001</span> <span class="id">PROTO-001</span></td><td data-label="Команди в багато сесій">Run on N hosts з контрольним (canary) хостом <span class="st st-partial">частково</span> <span class="id">AUTO-002</span>; введення в усі панелі вкладки <span class="st st-partial">частково</span> <span class="id">AUTO-003</span></td><td data-label="Журнали сесій">Шаблони, позначки часу, ротація, гучна відмова <span class="st st-partial">частково</span> <span class="id">TERM-014</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p data-i18n="fact">Жоден із наведених безкоштовних інструментів не заявляє вбудованих скриптів на Python, порівнянних із SecureCRT. Tabby має скрипти входу для SSH <a class="src" href="#s-tabby">[5]</a>, а MobaXterm записує макроси, у редакції Home&nbsp;— чотири <a class="src" href="#s-moba">[8]</a> <a class="src" href="#s-moba-dl">[7]</a>. Якщо ваша щоденна робота тримається на скриптах, залиште для них SecureCRT або перенесіть цю роботу в окремий інструмент автоматизації.</p>
+
+      <h2 id="myxterm">MyXterm для роботи з мережею</h2>
+      <p data-i18n="fact">MyXterm&nbsp;— безкоштовний термінал і менеджер підключень з відкритим кодом (Apache-2.0) для macOS, Windows і Linux, без редакцій і без ліцензійних ключів. Ось що вже є для мережевих інженерів:</p>
+      <ul data-i18n="fact">
+        <li><strong>Serial-консолі</strong> з налаштуваннями лінії, BREAK і профілями для Cisco, Juniper, Arista і FortiGate <span class="st st-partial">частково</span> <span class="id">SER-001</span>. Перевірено на парі віртуальних портів, але ще не на реальних USB-адаптерах.</li>
+        <li><strong>Telnet</strong> у вкладках зі смугою <q>TELNET · unencrypted</q> <span class="st st-partial">частково</span> <span class="id">PROTO-001</span>.</li>
+        <li><strong>Сесії у великій кількості:</strong> дерево сесій з папками й мітками PROD, STG і LAB, розраховане на 10&nbsp;000+ сесій <span class="st st-partial">частково</span> <span class="id">SESS-001</span> <span class="id">SESS-002</span>; відкриття цілої папки одразу, із запитанням, якщо вкладок понад 10, а продакшн-хости відкриваються без підключення <span class="st st-partial">частково</span> <span class="id">SESS-102</span>; сесії SSH2, імпортовані з SecureCRT разом з їхніми папками <span class="st st-partial">частково</span> <span class="id">SESS-008</span>.</li>
+        <li><strong>Одна команда, багато пристроїв:</strong> Run command on hosts показує попередній перегляд, починає з контрольного (canary) хоста й групує результати за однаковим виводом <span class="st st-partial">частково</span> <span class="id">AUTO-002</span>. Для інтерактивної роботи введення йде в кожну панель вкладки, а вкладка з панеллю PROD потребує другого підтвердження <span class="st st-partial">частково</span> <span class="id">AUTO-003</span>.</li>
+        <li><strong>Журнали сесій</strong> із шаблонами імен, позначками часу й ротацією; коли диск заповнюється, журналювання гучно повідомляє про збій і введення зупиняється, замість того щоб тихо втрачати рядки <span class="st st-partial">частково</span> <span class="id">TERM-014</span>. Для підсвічування ключових слів є вбудований набір для мережевих пристроїв <span class="st st-partial">частково</span> <span class="id">TERM-015</span>.</li>
+        <li><strong>Файли:</strong> SFTP на власному підключенні вкладки, SCP для пристроїв без SFTP і ZMODEM через SSH, Telnet і serial <span class="st st-partial">частково</span> <span class="id">SFTP-003</span> <span class="id">SFTP-002</span> <span class="id">XFER-101</span>.</li>
+      </ul>
+      <h3 id="prod">Безпека роботи з продакшном</h3>
+      <p data-i18n="fact">Це те, що для нас найважливіше. Кожна віддалена панель має смугу ідентифікації з хостом і його середовищем, яку не можна сховати <span class="st st-partial">частково</span> <span class="id">TERM-017</span>. Вставлення з розривом рядка потребує підтвердження, а на хостах PROD цей захист увімкнено завжди <span class="st st-partial">частково</span> <span class="id">TERM-009</span>. Палітра команд прямо пише <q>Connect to PROD</q>, перш ніж ви відкриєте такий хост, а введення в кілька панелей пропускає панелі PROD, доки ви не підтвердите.</p>
+      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/terminal-highlight-dark.png" aria-label="Відкрити повне вікно: журнал термінала з підсвіченими рядками link-down, помилок і тайм-аутів."><img src="/assets/crops/highlight-detail.png" width="760" height="250" loading="lazy" decoding="async" alt="Вивід термінала з підсвіченими рядками: перехід інтерфейсу в стан down червоним, установлена сесія із сусідом зеленим, попередження про закінчення hold timer жовтим і помилки timed out."></a><figcaption>Підсвічування за ключовими словами в MyXterm: помилки, зміни стану й попередження виділяються в журналі, що прокручується. Вигадані демонстраційні дані. <span class="view-hint">Відкрити повне вікно</span></figcaption></figure>
+
+      <h2 id="not-yet">Чого MyXterm поки не вміє</h2>
+      <p>Якщо щось із цього входить у вашу щоденну роботу, MyXterm поки не готовий замінити вам SecureCRT.</p>
+      <ul data-i18n="fact">
+        <li><strong>Немає скриптів.</strong> Немає інтерфейсу для Python чи інших скриптів. Запуск із командного рядка <span class="st st-planned">заплановано</span> <span class="id">API-101</span>, сніпети й макроси <span class="st st-planned">заплановано</span> <span class="id">AUTO-001</span> і скрипти входу, які чекають на запрошення й надсилають команду для пейджера <span class="st st-planned">заплановано</span> <span class="id">AUTO-107</span>, є в дорожній карті, але не зроблені.</li>
+        <li><strong>Немає панелі кнопок і Command Manager.</strong> Run command on hosts підходить для разових команд, але збереженого списку команд, які можна запускати кліком, поки немає.</li>
+        <li><strong>Старі пристрої:</strong> немає Telnet/TLS і SSH-1. Порядок алгоритмів SSH можна задати для кожної сесії <span class="st st-partial">частково</span> <span class="id">SSH-106</span>; ввімкнення застарілих алгоритмів для окремого хоста <span class="st st-planned">заплановано</span> <span class="id">SSH-015</span>.</li>
+        <li><strong>Telnet через jump-хост</strong> <span class="st st-planned">заплановано</span> <span class="id">TUN-101</span>, так само як і затримку вставлення для повільних консолей <span class="st st-planned">заплановано</span> <span class="id">TERM-104</span>. XMODEM і YMODEM немає, лише ZMODEM.</li>
+        <li><strong>Зрілість:</strong> MyXterm&nbsp;— реліз-кандидат. Serial і Telnet ще не перевіряли на реальних мережевих пристроях, збірки для Windows і Linux не мають підпису коду, а договору на підтримку від виробника немає, лише завдання (issues) на GitHub.</li>
+      </ul>
+      <p class="actions"><a class="btn btn-primary" href="/uk/download">Завантажити MyXterm</a> <a class="btn" href="/uk/securecrt-alternative">Порівняння SecureCRT і MyXterm</a></p>
+      <p>У <a href="/uk/securecrt-alternative">порівнянні з SecureCRT</a> також пояснено, як працює імпорт сесій. Напишіть у <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a>, чого вам бракує, щоб перейти.</p>
+
+      <h2 id="faq">Поширені запитання</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-ne-1">
+        <h3 id="faq-ne-1">Чи є безкоштовна альтернатива SecureCRT?</h3>
+        <p>Так, для інтерактивної роботи. PuTTY, Tabby, WindTerm і electerm безкоштовні й підтримують SSH, Telnet і serial; MobaXterm має безкоштовну редакцію Home для Windows з обмеженням у 12 сесій. MyXterm безкоштовний і має відкритий код, підтримує serial, Telnet і безпеку роботи з продакшном, але це реліз-кандидат. Жоден із них не дорівнює SecureCRT у скриптах на Python.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-ne-2">
+        <h3 id="faq-ne-2">Скільки коштує SecureCRT?</h3>
+        <p>VanDyke вказує ціну однієї ліцензії SecureCRT $119, а SecureCRT разом із SecureFX&nbsp;— $129; від двох ліцензій ціна за одиницю нижча. Ліцензія безстрокова й включає рік оновлень і підтримки; продовження після цього необов’язкове. Підписки немає, а 30-денний пробний період безкоштовний.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-ne-3">
+        <h3 id="faq-ne-3">Який безкоштовний термінал може надіслати одну команду на багато комутаторів?</h3>
+        <p>WindTerm має Sync Input, MobaXterm&nbsp;— Multi-execution, а Tabby вміє це з плагіном спільноти; усі вони транслюють введення в уже відкриті сесії. MyXterm має ще й Run command on hosts, який починає з контрольного (canary) пристрою й групує результати по пристроях.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-ne-4">
+        <h3 id="faq-ne-4">Чи може MyXterm імпортувати мої сесії SecureCRT?</h3>
+        <p>Він імпортує сесії SSH2 разом з їхніми папками, хостом, портом і користувачем з XML-експорту або з теки Config SecureCRT. Сесії Telnet, serial та інших типів пропускаються й підраховуються, а збережені паролі ніколи не зчитуються.</p>
+      </section>
+
+      <h2 id="sources">Джерела</h2>
+      <p data-i18n="fact" class="small muted">Усе прочитано 4&nbsp;грудня 2026&nbsp;р. Виробники змінюють свої сторінки, ціни й ліцензії; перевірте джерело, перш ніж ухвалювати рішення. Статуси MyXterm взято з <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> того самого дня; <q>частково</q> означає, що функція працює в застосунку, але ще не відповідає всім критеріям приймання.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-crt-pricing">Ціни VanDyke: <a href="https://www.vandyke.com/pricing/">vandyke.com/pricing</a></li>
+        <li id="s-crt-features">Функції SecureCRT: <a href="https://www.vandyke.com/products/securecrt/features.html">vandyke.com/products/securecrt/features.html</a></li>
+        <li id="s-crt">Сторінка продукту SecureCRT: <a href="https://www.vandyke.com/products/securecrt/">vandyke.com/products/securecrt</a></li>
+        <li id="s-putty">Домашня сторінка PuTTY, ліцензія і розділи 3 і 4 посібника: <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/">chiark.greenend.org.uk/~sgtatham/putty</a>, <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/licence.html">licence.html</a>, <a href="https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter3.html">Chapter3.html</a>, <a href="https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter4.html">Chapter4.html</a></li>
+        <li id="s-tabby">Репозиторій Tabby і README (функції та список плагінів): <a href="https://github.com/Eugeny/tabby">github.com/Eugeny/tabby</a></li>
+        <li id="s-windterm">WindTerm, репозиторій, README і релізи: <a href="https://github.com/kingToolbox/WindTerm">github.com/kingToolbox/WindTerm</a></li>
+        <li id="s-moba-dl">MobaXterm, редакції й ціни: <a href="https://mobaxterm.mobatek.net/download.html">mobaxterm.mobatek.net/download.html</a></li>
+        <li id="s-moba">MobaXterm, головна сторінка і сторінка функцій: <a href="https://mobaxterm.mobatek.net/">mobaxterm.mobatek.net</a>, <a href="https://mobaxterm.mobatek.net/features.html">mobaxterm.mobatek.net/features.html</a></li>
+        <li id="s-electerm">Репозиторій і README electerm: <a href="https://github.com/electerm/electerm">github.com/electerm/electerm</a></li>
+      </ol>
+      <p class="updated">Оновлено <time datetime="2026-12-04">04.12.2026</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Безкоштовно й з відкритим кодом назавжди. Без облікових записів. Без телеметрії.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/uk/download">Завантажити</a></li>
+            <li><a href="/uk/docs/">Документація</a></li>
+            <li><a href="/uk/alternatives">Порівняння</a></li>
+            <li><a href="/uk/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/uk/docs/guides/">Посібники</a></li>
+            <li><a href="/uk/articles/">Статті</a></li>
+            <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
+            <li><a href="/uk/faq">FAQ</a></li>
+            <li><a href="/uk/news">Новини</a></li>
+            <li><a href="/uk/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/docs/security">Безпека</a></li>
+            <li><a href="/uk/privacy">Конфіденційність</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторій</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Завдання (issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обговорення</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релізи</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Політика безпеки</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Мова">
+          <h2 class="footer-h">Мова</h2>
+          <ul><li><a href="/articles/securecrt-alternatives-network-engineers" hreflang="en" lang="en">English</a></li><li><a href="/de/articles/securecrt-alternatives-network-engineers" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/articles/securecrt-alternatives-network-engineers" hreflang="es" lang="es">Español</a></li><li><a href="/fr/articles/securecrt-alternatives-network-engineers" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/articles/securecrt-alternatives-network-engineers" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/articles/securecrt-alternatives-network-engineers" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/articles/securecrt-alternatives-network-engineers" hreflang="uk" lang="uk" aria-current="true">Українська</a></li></ul>
+          <p class="small lang-credits">Цей переклад ще не перевірив носій мови&nbsp;— допоможіть покращити його на GitHub: <a href="/uk/docs/contributing#translations">як допомогти з перекладом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
+      <p>PuTTY, KiTTY, Termius, SecureCRT, SecureFX, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden і KeePassXC&nbsp;— торговельні марки їхніх власників; MyXterm не пов’язаний із жодним із них, і жоден із них не схвалює й не спонсорує MyXterm. Їх згадано лише для опису сумісності та відмінностей.</p>
+      <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-12-04">04.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

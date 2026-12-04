@@ -66,6 +66,9 @@ INDEX = [
     ]),
     ("Articles (engineering blog)", [
         ("articles/index.html", "Articles: engineering notes from building MyXterm"),
+        ("articles/securecrt-alternatives-network-engineers.html", "Free SecureCRT alternatives for network engineers"),
+        ("articles/is-mobaxterm-free-for-work.html", "Is MobaXterm free for work? Home vs Professional explained"),
+        ("articles/free-ssh-client-windows.html", "Free SSH client for Windows with tabs and SFTP (2026)"),
         ("articles/ssh-flow-control.html", "Why our SSH engine cut off servers that did nothing wrong"),
         ("articles/is-myxterm-safe-to-install.html", "Is MyXterm safe to install? Signed and notarized on macOS, Microsoft Store on Windows"),
         ("articles/free-ssh-connection-manager.html", "Free SSH connection manager: what to look for, and 12 tools compared"),
@@ -94,7 +97,7 @@ FULL_PAGES = ["index.html", "faq.html", "docs/features.html", "docs/security.htm
               "remote-desktop-manager-alternative.html", "tabby-alternative.html", "mremoteng-alternative.html",
               "remmina-alternative.html", "windterm-alternative.html", "electerm-alternative.html", "download.html", "download-windows.html", "download-macos.html", "download-linux.html",
               "docs/getting-started.html", "docs/guides/manage-many-ssh-sessions.html",
-              "docs/guides/network-engineer-ssh-serial-telnet.html", "articles/macos-app-is-damaged.html", "articles/windows-build-did-not-start.html", "articles/what-is-a-connection-manager.html", "articles/terminals-and-ssh-clients-2026.html", "articles/free-ssh-connection-manager.html", "articles/is-myxterm-safe-to-install.html", "articles/ssh-flow-control.html"]
+              "docs/guides/network-engineer-ssh-serial-telnet.html", "articles/macos-app-is-damaged.html", "articles/windows-build-did-not-start.html", "articles/what-is-a-connection-manager.html", "articles/terminals-and-ssh-clients-2026.html", "articles/free-ssh-connection-manager.html", "articles/is-myxterm-safe-to-install.html", "articles/ssh-flow-control.html", "articles/free-ssh-client-windows.html", "articles/is-mobaxterm-free-for-work.html", "articles/securecrt-alternatives-network-engineers.html"]
 SKIP_TAGS = {"script", "noscript", "figure", "img", "picture", "nav", "style", "template"}
 SKIP_CLASSES = {"breadcrumbs", "area", "platforms", "docs-nav", "actions"}
 SKIP_IDS = {"release-status", "platforms", "release-list"}
