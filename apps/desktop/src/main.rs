@@ -775,6 +775,37 @@ mod tests {
         assert!(got.is_some_and(|n| n.ends_with("PrevPrompt")));
     }
 
+    /// BUG-067 (`platform::CTRL_ALT_IS_ALTGR`): Windows reports AltGr as Ctrl+Alt, so an off-mac `ctrl-alt-<key>`
+    /// binding is the same keystroke as AltGr+key. On digits and punctuation that is @ { [ ] } \ | ~ on German, French,
+    /// Nordic, Swiss … layouts: such bindings are not allowed. A Ctrl+Alt letter binding is listed here on purpose:
+    /// GPUI skips it wherever the focused element takes text and the layout types a character for it (a terminal,
+    /// a field), so it only acts where nothing is typed. Adding one fails this test until it is reviewed.
+    #[test]
+    fn off_mac_ctrl_alt_bindings_leave_altgr_keys_alone() {
+        const REVIEWED_LETTERS: &[&str] = &["k"]; // Clear scrollback.
+        let mut b = super::key_bindings_for(false);
+        b.extend(super::text_input::key_bindings());
+        for kb in &b {
+            for ks in kb.keystrokes() {
+                let ks = ks.inner();
+                let m = ks.modifiers;
+                if !(m.control && m.alt) || m.shift || m.platform {
+                    continue;
+                }
+                let mut chars = ks.key.chars();
+                let (Some(c), None) = (chars.next(), chars.next()) else {
+                    continue; // A named key (pageup, f5 …): no AltGr character.
+                };
+                assert!(
+                    c.is_ascii_alphabetic() && REVIEWED_LETTERS.contains(&ks.key.as_str()),
+                    "ctrl-alt-{} ({}) is an AltGr key on common layouts",
+                    ks.key,
+                    kb.action().name()
+                );
+            }
+        }
+    }
+
     /// macOS reports ⌘, with the unshifted key: its keymap is unchanged and gets no off-mac alias.
     #[test]
     fn mac_keymap_has_no_shifted_punctuation_aliases() {

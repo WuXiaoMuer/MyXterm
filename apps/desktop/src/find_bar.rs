@@ -166,8 +166,21 @@ impl FindBar {
     fn key_down(&mut self, ev: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
         let m = k.modifiers;
-        if m.platform || self.marked.is_some() {
-            return; // App shortcuts, and keys that belong to an IME composition.
+        let mods = crate::keys::Mods {
+            ctrl: m.control,
+            alt: m.alt,
+            shift: m.shift,
+        };
+        let altgr = crate::keys::is_altgr_text(
+            &k.key,
+            k.key_char.as_deref(),
+            mods,
+            crate::platform::CTRL_ALT_IS_ALTGR,
+        );
+        if m.platform || self.marked.is_some() || altgr {
+            // App shortcuts, keys that belong to an IME composition, and AltGr text (BUG-067: Polish AltGr+U is €,
+            // not Ctrl+U).
+            return;
         }
         match k.key.as_str() {
             "escape" => cx.emit(FindBarEvent::Close),
