@@ -256,7 +256,7 @@ acceptance = '''
 5. Post-update audit finds no elevation prompt, service, scheduled task, launch agent, systemd unit or auto-start entry created; DEB/RPM and per-machine MSI builds are notify-only and show the exact upgrade command. [all]
 Regression requirements: REG-024, REG-052
 '''
-notes = "ARCH-001 (2026-11-27): demoted to P1"
+notes = "ARCH-001 (2026-11-27): demoted to P1. 2026-12-04 (feat/scoop-install): a copy installed with Scoop (bucket adramelech/scoop-bucket, manifest myxterm-rc; the executable under <scoop root>\\apps\\<app>\\<version or current>\\) is notify-only: the Updates page shows 'scoop update <app>' and never downloads, stages or swaps, so Scoop's recorded version stays right. Tested: path detection as unit tests on every OS (per-user, global, custom root, current junction, look-alike folders). Not verified: on a real Windows Scoop install (the path GetModuleFileName reports through Scoop's shim and shortcut, the Updates page there)."
 
 # ---------- Terminal ----------
 [[feature]]

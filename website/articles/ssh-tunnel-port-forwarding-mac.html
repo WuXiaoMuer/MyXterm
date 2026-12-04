@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>SSH port forwarding on a Mac: tunnels with a GUI | MyXterm</title>
+  <meta name="description" content="SSH port forwarding on a Mac: -L, -R and -D with plain examples, ~/.ssh/config, bind address pitfalls, and a free GUI for SSH tunnels in MyXterm.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:title" content="SSH port forwarding on a Mac: tunnels with a GUI | MyXterm">
+  <meta property="og:description" content="SSH port forwarding on a Mac: -L, -R and -D with plain examples, ~/.ssh/config, bind address pitfalls, and a free GUI for SSH tunnels in MyXterm.">
+  <meta property="og:url" content="https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SSH port forwarding on a Mac: tunnels with a GUI | MyXterm">
+  <meta name="twitter:description" content="SSH port forwarding on a Mac: -L, -R and -D with plain examples, ~/.ssh/config, bind address pitfalls, and a free GUI for SSH tunnels in MyXterm.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="MyXterm articles" href="/articles.xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://myxterm.org/articles/"}, {"@type": "ListItem", "position": 3, "name": "SSH tunnels on a Mac", "item": "https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SSH tunnels and port forwarding on a Mac without the command line", "description": "SSH port forwarding on a Mac: -L, -R and -D with plain examples, ~/.ssh/config, bind address pitfalls, and a free GUI for SSH tunnels in MyXterm.", "datePublished": "2026-12-04", "dateModified": "2026-12-04", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is there a GUI for SSH tunnels on a Mac?", "acceptedAnswer": {"@type": "Answer", "text": "macOS itself has none: the built-in way is the ssh command or ~/.ssh/config. MyXterm, which is free and open source, has a Tunnels tab that saves local, remote and SOCKS forwards and starts and stops them with a button. It is a release candidate, and its tunnels sign in with keys or an agent only."}}, {"@type": "Question", "name": "What is the difference between ssh -L, -R and -D?", "acceptedAnswer": {"@type": "Answer", "text": "-L listens on your computer and sends connections to a target that the SSH server can reach. -R listens on the SSH server and sends connections back to a target that your computer can reach. -D listens on your computer as a SOCKS proxy, so each program picks its own target."}}, {"@type": "Question", "name": "Why can't other computers reach my forwarded port?", "acceptedAnswer": {"@type": "Answer", "text": "A forwarded port listens on the loopback address by default, so only programs on the same machine can use it. That is the safe default. Listening on a network address needs an explicit bind address or the GatewayPorts option, and it exposes whatever is behind the tunnel to that network."}}, {"@type": "Question", "name": "How do I keep an SSH tunnel from dropping?", "acceptedAnswer": {"@type": "Answer", "text": "Set ServerAliveInterval so that ssh notices a dead connection, and ExitOnForwardFailure so that it exits instead of running without the forward. ssh does not reconnect by itself: a tunnel manager or a small script has to start it again."}}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/">MyXterm</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="/docs/">Docs</a></li>
+          <li><a href="/articles/" aria-current="true">Articles</a></li>
+          <li><a href="/alternatives">Compare</a></li>
+          <li><a href="/faq">FAQ</a></li>
+          <li><a href="/roadmap">Roadmap</a></li>
+          <li><a href="/news">News</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English EN"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/articles/ssh-tunnel-port-forwarding-mac" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/ssh-tunnel-port-forwarding-mac" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/ssh-tunnel-port-forwarding-mac" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/ssh-tunnel-port-forwarding-mac" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/ssh-tunnel-port-forwarding-mac" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/articles/ssh-tunnel-port-forwarding-mac" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/download">Download</a>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="breadcrumbs"><a href="/">Home</a> / <a href="/articles/">Articles</a> / SSH tunnels on a Mac</p>
+      <article class="doc guide">
+      <h1>SSH tunnels and port forwarding on a Mac without the command line</h1>
+      <p class="guide-meta">By Pavel Stegnii · Published <time datetime="2026-12-04">2026-12-04</time> · <a href="/articles/">All articles</a></p>
+      <div class="tldr">
+        <p><strong>Short answer.</strong> SSH port forwarding comes in three kinds: <code>-L</code> brings a remote port to your Mac, <code>-R</code> offers a port of your Mac to the server's side, and <code>-D</code> turns the connection into a SOCKS proxy. You can save any of them in <code>~/.ssh/config</code>, or use an app that keeps a list of tunnels with Start and Stop buttons. All three listen on the loopback address unless you say otherwise. Keep it that way.</p>
+      </div>
+
+      <p>An SSH tunnel on a Mac is one line in Terminal, until you need five of them, need to remember which is running, and need to find the stray <code>ssh</code> process that still holds port 8080. This article explains the three kinds of forwarding with plain examples, how to save them, the mistakes that expose more than you meant to, and how MyXterm's Tunnels tab handles them without a command line.</p>
+
+      <nav class="on-this-page" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#local">Local: -L</a></li><li><a href="#remote">Remote: -R</a></li><li><a href="#dynamic">SOCKS: -D</a></li><li><a href="#config">Save it in ~/.ssh/config</a></li><li><a href="#pitfalls">Pitfalls</a></li><li><a href="#myxterm">Tunnels in MyXterm</a></li><li><a href="#limits">Limits</a></li><li><a href="#faq">FAQ</a></li><li><a href="#sources">Sources</a></li></ul></nav>
+
+      <h2 id="local">Local forwarding (-L): a remote port on your Mac</h2>
+      <p>You can reach a bastion over SSH, and behind it sits a web console you can't reach directly. A local forward makes that console appear on your own machine <a class="src" href="#s-ssh">[1]</a>:</p>
+      <pre data-i18n="skip"><code>ssh -N -L 8080:192.0.2.20:80 admin@bastion.example.com</code></pre>
+      <p>Now <code>http://127.0.0.1:8080</code> in your browser shows the page from <code>192.0.2.20</code>. <code>-N</code> tells <code>ssh</code> not to run a remote command, which is what you want when the connection only carries forwards.</p>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dgt-title dgt-desc" viewBox="0 0 720 190" xmlns="http://www.w3.org/2000/svg">
+          <title id="dgt-title">A local SSH port forward</title>
+          <desc id="dgt-desc">A browser on your Mac connects to port 8080 on the loopback address. SSH carries the connection, encrypted, to the SSH server, which opens a plain connection to the target on its own network.</desc>
+          <defs><marker id="dgt-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <rect class="dg-accent" x="20" y="40" width="190" height="72" rx="8"/>
+          <text class="dg-head" x="36" y="68">Your Mac</text>
+          <text class="dg-mono" x="36" y="92" data-i18n="skip">127.0.0.1:8080</text>
+          <line class="dg-line" x1="210" y1="76" x2="273" y2="76" marker-end="url(#dgt-ah)"/>
+          <rect class="dg-box" x="275" y="40" width="190" height="72" rx="8"/>
+          <text class="dg-head" x="291" y="68">SSH server</text>
+          <text class="dg-mono" x="291" y="92" data-i18n="skip">bastion.example.com</text>
+          <line class="dg-dash" x1="465" y1="76" x2="528" y2="76" marker-end="url(#dgt-ah)"/>
+          <rect class="dg-box" x="530" y="40" width="170" height="72" rx="8"/>
+          <text class="dg-head" x="546" y="68">Target</text>
+          <text class="dg-mono" x="546" y="92" data-i18n="skip">192.0.2.20:80</text>
+          <text class="dg-small" x="20" y="146">Encrypted, inside SSH</text>
+          <text class="dg-small" x="440" y="146">Not encrypted by SSH</text>
+          <text class="dg-small" x="20" y="170">The target address is looked up by the SSH server, not by your Mac.</text>
+        </svg>
+        <figcaption>A local forward: your Mac listens, the SSH server connects on to the target.</figcaption>
+      </figure>
+      <p>The address after the first port is resolved on the far side. <code>-L 5432:localhost:5432</code> means <q>the SSH server's own port 5432</q>, not your Mac's.</p>
+
+      <h2 id="remote">Remote forwarding (-R): a port of your Mac on the server</h2>
+      <p>The other direction: something on the server's side needs to reach a service on your Mac, for example a development web server on port 3000 <a class="src" href="#s-ssh">[1]</a>:</p>
+      <pre data-i18n="skip"><code>ssh -N -R 9000:127.0.0.1:3000 admin@bastion.example.com</code></pre>
+      <p>Port 9000 on the bastion now leads to port 3000 on your Mac. By default the server binds that port to its loopback interface only, so only programs on the bastion itself can use it.</p>
+
+      <h2 id="dynamic">Dynamic forwarding (-D): a SOCKS proxy</h2>
+      <p>When you need many targets behind the same server, don't add a forward for each. A dynamic forward makes <code>ssh</code> act as a SOCKS server, and it supports SOCKS4 and SOCKS5 <a class="src" href="#s-ssh">[1]</a>:</p>
+      <pre data-i18n="skip"><code>ssh -N -D 1080 admin@bastion.example.com</code></pre>
+      <p>Point a browser's SOCKS proxy setting at <code>127.0.0.1</code>, port 1080, and every page it loads goes out through the bastion. Use a separate browser profile for this, so the rest of your browsing doesn't go the same way.</p>
+
+      <h2 id="config">Save it in ~/.ssh/config</h2>
+      <p>Each option has a keyword in <code>~/.ssh/config</code> <a class="src" href="#s-ssh-config">[2]</a>, so a tunnel can have a name:</p>
+      <pre data-i18n="skip"><code>Host intranet-web
+    HostName bastion.example.com
+    User admin
+    LocalForward 8080 192.0.2.20:80
+    ExitOnForwardFailure yes
+    ServerAliveInterval 30
+
+# RemoteForward 9000 127.0.0.1:3000
+# DynamicForward 1080</code></pre>
+      <p><code>ssh -N intranet-web</code> starts it and Ctrl-C stops it. With <code>-f</code> it goes to the background, and from then on you manage it as a process: find it, check that it is still alive, kill it. That bookkeeping is the gap a tunnel manager fills.</p>
+
+      <h2 id="pitfalls">Common pitfalls</h2>
+      <ul>
+        <li><strong>The bind address.</strong> A forward may start with an address to listen on: <code>-L 0.0.0.0:8080:192.0.2.20:80</code>, or the <code>-g</code> option, lets other machines connect to the port <a class="src" href="#s-ssh">[1]</a>. On an office or café network that hands your intranet page to everyone nearby. Leave the address out, or write <code>127.0.0.1</code>.</li>
+        <li><strong>GatewayPorts.</strong> For remote forwards the decision is the server's. A bind address in <code>-R</code> only works if the server's <code>GatewayPorts</code> option allows it, and the default is no <a class="src" href="#s-sshd-config">[3]</a>. Think twice before asking for it to be switched on for everyone.</li>
+        <li><strong>Address already in use.</strong> Something else holds the local port, often an older <code>ssh</code>. Without <code>ExitOnForwardFailure yes</code>, <code>ssh</code> stays connected with no forward and you stare at a browser error.</li>
+        <li><strong>Ports below 1024.</strong> Only the superuser can forward privileged ports <a class="src" href="#s-ssh">[1]</a>. Listen on 8443 instead of 443.</li>
+        <li><strong>The server says no.</strong> <code>AllowTcpForwarding</code> and <code>PermitOpen</code> in the server's configuration can forbid forwarding or limit its targets <a class="src" href="#s-sshd-config">[3]</a>.</li>
+        <li><strong>The last hop is not encrypted.</strong> SSH protects the path to the server. From the server to the target the traffic is whatever the application sends.</li>
+        <li><strong>Sleep.</strong> A laptop that sleeps kills the connection. <code>ServerAliveInterval</code> makes <code>ssh</code> notice, but it doesn't reconnect by itself.</li>
+      </ul>
+
+      <h2 id="myxterm">Tunnels without the command line: MyXterm</h2>
+      <p data-i18n="fact">MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. <strong>Release candidate <data class="rel" value="v0.1.0-rc.5">v0.1.0-rc.5</data>, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></p>
+      <p data-i18n="fact">Its Tunnels tab (the Tunnels button in the command bar, or the command palette) is a list of saved forwards <span class="st st-partial">partial</span> <span class="id">TUN-001</span> <a class="src" href="#s-mx-tun">[4]</a>:</p>
+      <ul data-i18n="fact">
+        <li><strong>One form for all three kinds.</strong> Name, type (<q>Local → remote</q>, <q>Remote → local</q> or <q>SOCKS proxy</q>), listen port and target.</li>
+        <li><strong>The SSH server is chosen, never assumed.</strong> You search your saved SSH sessions, with their environment shown, or type <code>user@host</code>. Nothing is preselected, so a tunnel never rides a production host by accident.</li>
+        <li><strong>Start and Stop, with a state.</strong> Each row shows Stopped, Starting, Up, or Failed with the reason. A dropped tunnel reconnects with a growing delay of at most 60 seconds. Tunnels keep running when you close the tab and stop when MyXterm quits.</li>
+        <li><strong>Loopback by default.</strong> The form has no bind address: a tunnel made in the app listens on <code>127.0.0.1</code>. The engine refuses any other address unless the tunnel's entry explicitly allows it.</li>
+        <li><strong>Conflicts found early.</strong> Two tunnels on the same port get a warning in the list, and a busy port is detected before the start with a message that names it, such as <q>port 8080 on 127.0.0.1 is already in use</q>.</li>
+        <li><strong>Open.</strong> A running local forward to a common web port gets an Open button for your browser.</li>
+        <li><strong>Start with the app.</strong> A tunnel can start when MyXterm opens; that is never done for a tunnel through a PROD session.</li>
+      </ul>
+      <p data-i18n="fact">Under the form MyXterm runs the system's OpenSSH client with <code>-N</code>, <code>ExitOnForwardFailure</code> and a 30-second keepalive, passing each value as a separate argument and never through a shell. When you stop a tunnel it stops that <code>ssh</code> and everything it started, and after a crash MyXterm closes what was left behind the next time it runs.</p>
+
+      <h2 id="limits">What MyXterm's tunnels don't do yet</h2>
+      <ul data-i18n="fact">
+        <li><strong>Keys or an agent only.</strong> A tunnel can't ask for a password, a key passphrase or a one-time code, and the server's host key must already be trusted. Connect to the server once in a terminal tab first.</li>
+        <li><strong>What was tested.</strong> Automated tests use a stand-in for <code>ssh</code> and the real <code>ssh</code> against a closed loopback port. By hand, a local forward was checked against a lab VM: the service answered through the tunnel, and no <code>ssh</code> process was left after Stop.</li>
+        <li><strong>Not verified:</strong> Windows (the code compiles there but hasn't been verified), IPv6, tunnels through jump hosts, behaviour after sleep and wake, and long runs of repeated starts and stops.</li>
+        <li><strong>Not in the form yet:</strong> tunnel groups and listening on a network address. A topology view is <span class="st st-planned">planned</span> <span class="id">TUN-002</span>.</li>
+        <li><strong>PuTTY forwards aren't imported.</strong> The PuTTY importer reports a session's port forwardings but doesn't create tunnels from them; see <a href="/articles/move-putty-sessions-to-mac-linux">moving PuTTY sessions</a>.</li>
+      </ul>
+      <p class="actions"><a class="btn btn-primary" href="/download-macos">Download MyXterm for Mac</a> <a class="btn" href="/docs/features">Features and status</a></p>
+
+      <h2 id="faq">FAQ</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-st-1">
+        <h3 id="faq-st-1">Is there a GUI for SSH tunnels on a Mac?</h3>
+        <p>macOS itself has none: the built-in way is the ssh command or ~/.ssh/config. MyXterm, which is free and open source, has a Tunnels tab that saves local, remote and SOCKS forwards and starts and stops them with a button. It is a release candidate, and its tunnels sign in with keys or an agent only.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-st-2">
+        <h3 id="faq-st-2">What is the difference between ssh -L, -R and -D?</h3>
+        <p>-L listens on your computer and sends connections to a target that the SSH server can reach. -R listens on the SSH server and sends connections back to a target that your computer can reach. -D listens on your computer as a SOCKS proxy, so each program picks its own target.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-st-3">
+        <h3 id="faq-st-3">Why can't other computers reach my forwarded port?</h3>
+        <p>A forwarded port listens on the loopback address by default, so only programs on the same machine can use it. That is the safe default. Listening on a network address needs an explicit bind address or the GatewayPorts option, and it exposes whatever is behind the tunnel to that network.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-st-4">
+        <h3 id="faq-st-4">How do I keep an SSH tunnel from dropping?</h3>
+        <p>Set ServerAliveInterval so that ssh notices a dead connection, and ExitOnForwardFailure so that it exits instead of running without the forward. ssh does not reconnect by itself: a tunnel manager or a small script has to start it again.</p>
+      </section>
+
+      <h2 id="sources">Sources</h2>
+      <p data-i18n="fact" class="small muted">All read on 4 December 2026. Addresses in the examples are documentation addresses (RFC 5737) and <code>example.com</code>. MyXterm statuses are from <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> on the same day; <q>partial</q> means it works in the app but does not meet its full acceptance criteria yet.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-ssh">OpenSSH, <code>ssh</code> manual page (<code>-L</code>, <code>-R</code>, <code>-D</code>, <code>-N</code>, <code>-g</code>): <a href="https://man.openbsd.org/ssh">man.openbsd.org/ssh</a></li>
+        <li id="s-ssh-config">OpenSSH, <code>ssh_config</code> manual page (<code>LocalForward</code>, <code>RemoteForward</code>, <code>DynamicForward</code>, <code>ExitOnForwardFailure</code>): <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
+        <li id="s-sshd-config">OpenSSH, <code>sshd_config</code> manual page (<code>GatewayPorts</code>, <code>AllowTcpForwarding</code>, <code>PermitOpen</code>): <a href="https://man.openbsd.org/sshd_config">man.openbsd.org/sshd_config</a></li>
+        <li id="s-mx-tun">MyXterm tunnels: <a href="https://github.com/adramelech/MyXterm/blob/main/crates/tunnels/src/lib.rs">crates/tunnels/src/lib.rs</a>, <a href="https://github.com/adramelech/MyXterm/blob/main/apps/desktop/src/tunnels_view.rs">apps/desktop/src/tunnels_view.rs</a>, the Tunnels entries in <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, and TUN-001 in <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a></li>
+      </ol>
+      <p class="updated">Last updated <time datetime="2026-12-04">2026-12-04</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Free and open source forever. No accounts. No telemetry.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Site">
+          <h2 class="footer-h">Site</h2>
+          <ul>
+            <li><a href="/download">Download</a></li>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/alternatives">Compare</a></li>
+            <li><a href="/mobaxterm-alternative">MobaXterm alternative</a></li>
+            <li><a href="/docs/guides/">Guides</a></li>
+            <li><a href="/articles/">Articles</a></li>
+            <li><a href="/termius-securecrt-alternative">Termius, SecureCRT alternative</a></li>
+            <li><a href="/faq">FAQ</a></li>
+            <li><a href="/news">News</a></li>
+            <li><a href="/roadmap">Roadmap</a></li>
+            <li><a href="/docs/security">Security</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Language">
+          <h2 class="footer-h">Language</h2>
+          <ul><li><a href="/articles/ssh-tunnel-port-forwarding-mac" hreflang="en" lang="en" aria-current="true">English</a></li><li><a href="/de/articles/ssh-tunnel-port-forwarding-mac" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/articles/ssh-tunnel-port-forwarding-mac" hreflang="es" lang="es">Español</a></li><li><a href="/fr/articles/ssh-tunnel-port-forwarding-mac" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/articles/ssh-tunnel-port-forwarding-mac" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/articles/ssh-tunnel-port-forwarding-mac" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/articles/ssh-tunnel-port-forwarding-mac" hreflang="uk" lang="uk">Українська</a></li></ul>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
+      <p>Rust and Cargo are trademarks of the Rust Foundation. Docker is a trademark of Docker, Inc.</p>
+      <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-12-04">2026-12-04</time></p>
+    </div>
+  </footer>
+</body>
+</html>
