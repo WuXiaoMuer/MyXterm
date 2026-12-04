@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Переадресація портів SSH на Mac: тунелі з GUI | MyXterm</title>
+  <meta name="description" content="Переадресація портів SSH на Mac: -L, -R і -D на простих прикладах, ~/.ssh/config, пастки з адресою прив’язки і безкоштовний GUI для SSH-тунелів у MyXterm.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/uk/articles/ssh-tunnel-port-forwarding-mac">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Переадресація портів SSH на Mac: тунелі з GUI | MyXterm">
+  <meta property="og:description" content="Переадресація портів SSH на Mac: -L, -R і -D на простих прикладах, ~/.ssh/config, пастки з адресою прив’язки і безкоштовний GUI для SSH-тунелів у MyXterm.">
+  <meta property="og:url" content="https://myxterm.org/uk/articles/ssh-tunnel-port-forwarding-mac">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Сторінка Hosts у MyXterm: картки хостів із мітками PROD, STG і LAB (вигадані демонстраційні дані).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Переадресація портів SSH на Mac: тунелі з GUI | MyXterm">
+  <meta name="twitter:description" content="Переадресація портів SSH на Mac: -L, -R і -D на простих прикладах, ~/.ssh/config, пастки з адресою прив’язки і безкоштовний GUI для SSH-тунелів у MyXterm.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Статті MyXterm" href="/articles.xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Статті", "item": "https://myxterm.org/uk/articles/"}, {"@type": "ListItem", "position": 3, "name": "SSH-тунелі на Mac", "item": "https://myxterm.org/uk/articles/ssh-tunnel-port-forwarding-mac"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SSH-тунелі й переадресація портів на Mac без командного рядка", "description": "Переадресація портів SSH на Mac: -L, -R і -D на простих прикладах, ~/.ssh/config, пастки з адресою прив’язки і безкоштовний GUI для SSH-тунелів у MyXterm.", "datePublished": "2026-12-04", "dateModified": "2026-12-04", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/uk/"}, "mainEntityOfPage": "https://myxterm.org/uk/articles/ssh-tunnel-port-forwarding-mac", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Чи є GUI для SSH-тунелів на Mac?", "acceptedAnswer": {"@type": "Answer", "text": "У самій macOS його немає: вбудований спосіб — команда ssh або ~/.ssh/config. MyXterm, безкоштовний і з відкритим кодом, має вкладку Tunnels, яка зберігає локальні, віддалені й SOCKS-переадресації та запускає й зупиняє їх кнопкою. Це реліз-кандидат, і його тунелі виконують вхід лише за ключами або через агент."}}, {"@type": "Question", "name": "Яка різниця між ssh -L, -R і -D?", "acceptedAnswer": {"@type": "Answer", "text": "-L слухає на вашому комп’ютері й надсилає підключення до цілі, яку може досягти SSH-сервер. -R слухає на SSH-сервері й надсилає підключення назад до цілі, яку може досягти ваш комп’ютер. -D слухає на вашому комп’ютері як SOCKS-проксі, тож кожна програма сама вибирає ціль."}}, {"@type": "Question", "name": "Чому інші комп’ютери не можуть підключитися до мого переадресованого порту?", "acceptedAnswer": {"@type": "Answer", "text": "Переадресований порт за замовчуванням слухає на loopback-адресі, тож користуватися ним можуть лише програми на тій самій машині. Це безпечне типове налаштування. Щоб слухати на мережевій адресі, потрібна явна адреса прив’язки або параметр GatewayPorts, і тоді все, що стоїть за тунелем, стає доступним у цій мережі."}}, {"@type": "Question", "name": "Як зробити так, щоб SSH-тунель не обривався?", "acceptedAnswer": {"@type": "Answer", "text": "Задайте ServerAliveInterval, щоб ssh помічав мертве підключення, і ExitOnForwardFailure, щоб він завершувався, а не працював без переадресації. Сам ssh не перепідключається: його має знову запустити менеджер тунелів або невеликий скрипт."}}]}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти до вмісту</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/uk/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основна навігація">
+        <ul>
+          <li><a href="/uk/docs/">Документація</a></li>
+          <li><a href="/uk/articles/" aria-current="true">Статті</a></li>
+          <li><a href="/uk/alternatives">Порівняння</a></li>
+          <li><a href="/uk/faq">FAQ</a></li>
+          <li><a href="/uk/roadmap">Дорожня карта</a></li>
+          <li><a href="/uk/news">Новини</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/articles/ssh-tunnel-port-forwarding-mac" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/ssh-tunnel-port-forwarding-mac" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/ssh-tunnel-port-forwarding-mac" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/ssh-tunnel-port-forwarding-mac" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/ssh-tunnel-port-forwarding-mac" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/ssh-tunnel-port-forwarding-mac" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/uk/download">Завантажити</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Інтерфейс застосунку та трекер завдань (issues) на GitHub&nbsp;— англійською. Завдання ми читаємо англійською (також приймаємо російською).</p>
+      <p class="breadcrumbs"><a href="/uk/">Головна</a> / <a href="/uk/articles/">Статті</a> / SSH-тунелі на Mac</p>
+      <article class="doc guide">
+      <h1>SSH-тунелі й переадресація портів на Mac без командного рядка</h1>
+      <p class="guide-meta">Автор: Pavel Stegnii · Опубліковано <time datetime="2026-12-04">04.12.2026</time> · <a href="/uk/articles/">Усі статті</a></p>
+      <div class="tldr">
+        <p><strong>Коротко.</strong> Переадресація портів SSH буває трьох видів: <code>-L</code> переносить віддалений порт на ваш Mac, <code>-R</code> відкриває порт вашого Mac на боці сервера, а <code>-D</code> перетворює підключення на SOCKS-проксі. Будь-яку з них можна зберегти в <code>~/.ssh/config</code> або скористатися застосунком, що зберігає список тунелів із кнопками Start і Stop. Усі три слухають на loopback-адресі, якщо ви не вкажете інше. Так і залишайте.</p>
+      </div>
+
+      <p>SSH-тунель на Mac&nbsp;— це один рядок у «Терміналі», доки вам не знадобиться п’ять таких, доки не доведеться пам’ятати, який із них запущено, і шукати забутий процес <code>ssh</code>, що досі тримає порт 8080. У цій статті на простих прикладах пояснено три види переадресації, як їх зберігати, помилки, через які назовні відкривається більше, ніж ви хотіли, і як вкладка Tunnels у MyXterm працює з ними без командного рядка.</p>
+
+      <nav class="on-this-page" aria-label="На цій сторінці"><strong>На цій сторінці</strong><ul><li><a href="#local">Локальна: -L</a></li><li><a href="#remote">Віддалена: -R</a></li><li><a href="#dynamic">SOCKS: -D</a></li><li><a href="#config">Збереження в ~/.ssh/config</a></li><li><a href="#pitfalls">Пастки</a></li><li><a href="#myxterm">Тунелі в MyXterm</a></li><li><a href="#limits">Обмеження</a></li><li><a href="#faq">Питання й відповіді</a></li><li><a href="#sources">Джерела</a></li></ul></nav>
+
+      <h2 id="local">Локальна переадресація (-L): віддалений порт на вашому Mac</h2>
+      <p>Ви можете дістатися до бастіона через SSH, а за ним стоїть вебконсоль, до якої напряму не дістатися. Локальна переадресація робить так, що ця консоль з’являється на вашій власній машині <a class="src" href="#s-ssh">[1]</a>:</p>
+      <pre data-i18n="skip"><code>ssh -N -L 8080:192.0.2.20:80 admin@bastion.example.com</code></pre>
+      <p>Тепер <code>http://127.0.0.1:8080</code> у браузері показує сторінку з <code>192.0.2.20</code>. <code>-N</code> каже <code>ssh</code> не виконувати віддалену команду&nbsp;— саме те, що потрібно, коли підключення лише переносить переадресації.</p>
+      <figure class="diagram">
+        <svg data-i18n="diagram" role="img" aria-labelledby="dgt-title dgt-desc" viewBox="0 0 720 190" xmlns="http://www.w3.org/2000/svg">
+          <title id="dgt-title">Локальна переадресація порту SSH</title>
+          <desc id="dgt-desc">Браузер на вашому Mac підключається до порту 8080 на loopback-адресі. SSH передає це підключення в зашифрованому вигляді до SSH-сервера, а той відкриває звичайне підключення до цілі у своїй мережі.</desc>
+          <defs><marker id="dgt-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <rect class="dg-accent" x="20" y="40" width="190" height="72" rx="8"/>
+          <text class="dg-head" x="36" y="68">Ваш Mac</text>
+          <text class="dg-mono" x="36" y="92" data-i18n="skip">127.0.0.1:8080</text>
+          <line class="dg-line" x1="210" y1="76" x2="273" y2="76" marker-end="url(#dgt-ah)"/>
+          <rect class="dg-box" x="275" y="40" width="190" height="72" rx="8"/>
+          <text class="dg-head" x="291" y="68">SSH-сервер</text>
+          <text class="dg-mono" x="291" y="92" data-i18n="skip">bastion.example.com</text>
+          <line class="dg-dash" x1="465" y1="76" x2="528" y2="76" marker-end="url(#dgt-ah)"/>
+          <rect class="dg-box" x="530" y="40" width="170" height="72" rx="8"/>
+          <text class="dg-head" x="546" y="68">Цільовий хост</text>
+          <text class="dg-mono" x="546" y="92" data-i18n="skip">192.0.2.20:80</text>
+          <text class="dg-small" x="20" y="146">Зашифровано, всередині SSH</text>
+          <text class="dg-small" x="440" y="146">SSH не шифрує</text>
+          <text class="dg-small" x="20" y="170">Адресу цілі визначає SSH-сервер, а не ваш Mac.</text>
+        </svg>
+        <figcaption>Локальна переадресація: ваш Mac слухає, SSH-сервер підключається далі до цілі.</figcaption>
+      </figure>
+      <p>Адреса після першого порту визначається на дальньому боці. <code>-L 5432:localhost:5432</code> означає <q>власний порт 5432 SSH-сервера</q>, а не вашого Mac.</p>
+
+      <h2 id="remote">Віддалена переадресація (-R): порт вашого Mac на сервері</h2>
+      <p>Зворотний напрямок: щось на боці сервера має дістатися до сервісу на вашому Mac, наприклад до вебсервера для розробки на порту 3000 <a class="src" href="#s-ssh">[1]</a>:</p>
+      <pre data-i18n="skip"><code>ssh -N -R 9000:127.0.0.1:3000 admin@bastion.example.com</code></pre>
+      <p>Порт 9000 на бастіоні тепер веде до порту 3000 на вашому Mac. За замовчуванням сервер прив’язує цей порт лише до свого loopback-інтерфейсу, тож користуватися ним можуть тільки програми на самому бастіоні.</p>
+
+      <h2 id="dynamic">Динамічна переадресація (-D): SOCKS-проксі</h2>
+      <p>Коли вам потрібно багато цілей за одним сервером, не додавайте переадресацію для кожної. Динамічна переадресація змушує <code>ssh</code> працювати як SOCKS-сервер із підтримкою SOCKS4 і SOCKS5 <a class="src" href="#s-ssh">[1]</a>:</p>
+      <pre data-i18n="skip"><code>ssh -N -D 1080 admin@bastion.example.com</code></pre>
+      <p>Вкажіть у налаштуванні SOCKS-проксі браузера <code>127.0.0.1</code>, порт 1080, і кожна сторінка, яку він завантажує, піде через бастіон. Використовуйте для цього окремий профіль браузера, щоб решта вашого перегляду не йшла тим самим шляхом.</p>
+
+      <h2 id="config">Збереження в ~/.ssh/config</h2>
+      <p>Кожен параметр має ключове слово в <code>~/.ssh/config</code> <a class="src" href="#s-ssh-config">[2]</a>, тож тунель може мати назву:</p>
+      <pre data-i18n="skip"><code>Host intranet-web
+    HostName bastion.example.com
+    User admin
+    LocalForward 8080 192.0.2.20:80
+    ExitOnForwardFailure yes
+    ServerAliveInterval 30
+
+# RemoteForward 9000 127.0.0.1:3000
+# DynamicForward 1080</code></pre>
+      <p><code>ssh -N intranet-web</code> запускає його, а Ctrl-C зупиняє. З <code>-f</code> він переходить у фон, і відтоді ви керуєте ним як процесом: знаходите його, перевіряєте, що він ще живий, завершуєте. Саме цю рутину й бере на себе менеджер тунелів.</p>
+
+      <h2 id="pitfalls">Поширені пастки</h2>
+      <ul>
+        <li><strong>Адреса прив’язки.</strong> Переадресація може починатися з адреси, на якій слухати: <code>-L 0.0.0.0:8080:192.0.2.20:80</code> або параметр <code>-g</code> дозволяють іншим машинам підключатися до порту <a class="src" href="#s-ssh">[1]</a>. В офісній мережі чи мережі кав’ярні це відкриває вашу сторінку з інтранету всім поруч. Не вказуйте адресу або пишіть <code>127.0.0.1</code>.</li>
+        <li><strong>GatewayPorts.</strong> Для віддаленої переадресації рішення ухвалює сервер. Адреса прив’язки в <code>-R</code> працює лише тоді, коли це дозволяє параметр <code>GatewayPorts</code> сервера, а за замовчуванням він має значення no <a class="src" href="#s-sshd-config">[3]</a>. Добре подумайте, перш ніж просити ввімкнути його для всіх.</li>
+        <li><strong>Address already in use (адреса вже використовується).</strong> Локальний порт тримає щось інше, часто старий <code>ssh</code>. Без <code>ExitOnForwardFailure yes</code> <code>ssh</code> залишається підключеним без переадресації, а ви дивитеся на помилку в браузері.</li>
+        <li><strong>Порти нижче 1024.</strong> Переадресовувати привілейовані порти може лише суперкористувач <a class="src" href="#s-ssh">[1]</a>. Слухайте на 8443 замість 443.</li>
+        <li><strong>Сервер каже «ні».</strong> <code>AllowTcpForwarding</code> і <code>PermitOpen</code> у конфігурації сервера можуть заборонити переадресацію або обмежити її цілі <a class="src" href="#s-sshd-config">[3]</a>.</li>
+        <li><strong>Останній відрізок не зашифровано.</strong> SSH захищає шлях до сервера. Від сервера до цілі трафік такий, яким його надсилає застосунок.</li>
+        <li><strong>Сон.</strong> Ноутбук, що переходить у сон, обриває підключення. <code>ServerAliveInterval</code> допомагає <code>ssh</code> це помітити, але сам він не перепідключається.</li>
+      </ul>
+
+      <h2 id="myxterm">Тунелі без командного рядка: MyXterm</h2>
+      <p data-i18n="fact">MyXterm&nbsp;— безкоштовний менеджер підключень і термінал з відкритим вихідним кодом (Apache-2.0) для macOS, Linux і Windows. <strong>Реліз-кандидат <data class="rel" value="v0.1.0-rc.5">v0.1.0-rc.5</data>, стабільного релізу ще немає. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></p>
+      <p data-i18n="fact">Його вкладка Tunnels (кнопка Tunnels на панелі команд або палітра команд)&nbsp;— це список збережених переадресацій <span class="st st-partial">частково</span> <span class="id">TUN-001</span> <a class="src" href="#s-mx-tun">[4]</a>:</p>
+      <ul data-i18n="fact">
+        <li><strong>Одна форма для всіх трьох видів.</strong> Назва, тип (<q>Local → remote</q>, <q>Remote → local</q> або <q>SOCKS proxy</q>), порт для прослуховування і ціль.</li>
+        <li><strong>SSH-сервер вибирають, а не вгадують.</strong> Ви шукаєте серед збережених SSH-сесій, де показано їхнє середовище, або вводите <code>user@host</code>. Нічого не вибрано заздалегідь, тож тунель ніколи не піде через продакшн-хост випадково.</li>
+        <li><strong>Start і Stop зі станом.</strong> Кожен рядок показує Stopped, Starting, Up або Failed із причиною. Тунель, що обірвався, перепідключається зі зростаючою затримкою, не довшою за 60 секунд. Тунелі працюють далі, коли ви закриваєте вкладку, і зупиняються, коли MyXterm завершує роботу.</li>
+        <li><strong>Типово loopback.</strong> У формі немає адреси прив’язки: тунель, створений у застосунку, слухає на <code>127.0.0.1</code>. Рушій відхиляє будь-яку іншу адресу, якщо запис тунелю явно її не дозволяє.</li>
+        <li><strong>Конфлікти виявляються заздалегідь.</strong> Два тунелі на одному порту отримують попередження в списку, а зайнятий порт виявляється ще до запуску, і повідомлення його називає, наприклад <q>port 8080 on 127.0.0.1 is already in use</q>.</li>
+        <li><strong>Open.</strong> Запущена локальна переадресація на поширений вебпорт отримує кнопку Open, що відкриває її у вашому браузері.</li>
+        <li><strong>Запуск разом із застосунком.</strong> Тунель може запускатися під час відкриття MyXterm; для тунелю через сесію PROD це ніколи не робиться.</li>
+      </ul>
+      <p data-i18n="fact">Під формою MyXterm запускає системний клієнт OpenSSH з <code>-N</code>, <code>ExitOnForwardFailure</code> і keepalive з інтервалом 30 секунд, передаючи кожне значення окремим аргументом і ніколи через оболонку. Коли ви зупиняєте тунель, MyXterm зупиняє цей <code>ssh</code> і все, що той запустив, а після збою під час наступного запуску закриває те, що залишилося.</p>
+
+      <h2 id="limits">Чого тунелі MyXterm поки не вміють</h2>
+      <ul data-i18n="fact">
+        <li><strong>Лише ключі або агент.</strong> Тунель не може запитати пароль, парольну фразу ключа чи одноразовий код, а ключ хоста сервера вже має бути довіреним. Спершу один раз підключіться до сервера у вкладці термінала.</li>
+        <li><strong>Що протестовано.</strong> Автоматичні тести використовують замінник <code>ssh</code> і справжній <code>ssh</code> проти закритого loopback-порту. Вручну локальну переадресацію перевірили з лабораторною віртуальною машиною: сервіс відповідав через тунель, і після Stop не залишилося жодного процесу <code>ssh</code>.</li>
+        <li><strong>Не перевірено:</strong> Windows (код там компілюється, але не перевірявся), IPv6, тунелі через jump-хости, поведінка після сну й пробудження, а також тривалі серії повторних запусків і зупинок.</li>
+        <li><strong>Поки немає у формі:</strong> групи тунелів і прослуховування на мережевій адресі. Перегляд топології <span class="st st-planned">заплановано</span> <span class="id">TUN-002</span>.</li>
+        <li><strong>Переадресації PuTTY не імпортуються.</strong> Імпортер PuTTY повідомляє про переадресації портів сесії, але не створює з них тунелів; див. <a href="/uk/articles/move-putty-sessions-to-mac-linux">перенесення сесій PuTTY</a>.</li>
+      </ul>
+      <p class="actions"><a class="btn btn-primary" href="/uk/download-macos">Завантажити MyXterm для Mac</a> <a class="btn" href="/uk/docs/features">Функції та стан</a></p>
+
+      <h2 id="faq">Поширені запитання</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-st-1">
+        <h3 id="faq-st-1">Чи є GUI для SSH-тунелів на Mac?</h3>
+        <p>У самій macOS його немає: вбудований спосіб — команда ssh або ~/.ssh/config. MyXterm, безкоштовний і з відкритим кодом, має вкладку Tunnels, яка зберігає локальні, віддалені й SOCKS-переадресації та запускає й зупиняє їх кнопкою. Це реліз-кандидат, і його тунелі виконують вхід лише за ключами або через агент.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-st-2">
+        <h3 id="faq-st-2">Яка різниця між ssh -L, -R і -D?</h3>
+        <p>-L слухає на вашому комп’ютері й надсилає підключення до цілі, яку може досягти SSH-сервер. -R слухає на SSH-сервері й надсилає підключення назад до цілі, яку може досягти ваш комп’ютер. -D слухає на вашому комп’ютері як SOCKS-проксі, тож кожна програма сама вибирає ціль.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-st-3">
+        <h3 id="faq-st-3">Чому інші комп’ютери не можуть підключитися до мого переадресованого порту?</h3>
+        <p>Переадресований порт за замовчуванням слухає на loopback-адресі, тож користуватися ним можуть лише програми на тій самій машині. Це безпечне типове налаштування. Щоб слухати на мережевій адресі, потрібна явна адреса прив’язки або параметр GatewayPorts, і тоді все, що стоїть за тунелем, стає доступним у цій мережі.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-st-4">
+        <h3 id="faq-st-4">Як зробити так, щоб SSH-тунель не обривався?</h3>
+        <p>Задайте ServerAliveInterval, щоб ssh помічав мертве підключення, і ExitOnForwardFailure, щоб він завершувався, а не працював без переадресації. Сам ssh не перепідключається: його має знову запустити менеджер тунелів або невеликий скрипт.</p>
+      </section>
+
+      <h2 id="sources">Джерела</h2>
+      <p data-i18n="fact" class="small muted">Усе прочитано 4&nbsp;грудня 2026&nbsp;р. Адреси в прикладах&nbsp;— це адреси для документації (RFC 5737) і <code>example.com</code>. Статуси MyXterm взято з <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> того самого дня; <q>частково</q> означає, що функція працює в застосунку, але ще не відповідає всім критеріям приймання.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-ssh">OpenSSH, сторінка посібника <code>ssh</code> (<code>-L</code>, <code>-R</code>, <code>-D</code>, <code>-N</code>, <code>-g</code>): <a href="https://man.openbsd.org/ssh">man.openbsd.org/ssh</a></li>
+        <li id="s-ssh-config">OpenSSH, сторінка посібника <code>ssh_config</code> (<code>LocalForward</code>, <code>RemoteForward</code>, <code>DynamicForward</code>, <code>ExitOnForwardFailure</code>): <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
+        <li id="s-sshd-config">OpenSSH, сторінка посібника <code>sshd_config</code> (<code>GatewayPorts</code>, <code>AllowTcpForwarding</code>, <code>PermitOpen</code>): <a href="https://man.openbsd.org/sshd_config">man.openbsd.org/sshd_config</a></li>
+        <li id="s-mx-tun">Тунелі MyXterm: <a href="https://github.com/adramelech/MyXterm/blob/main/crates/tunnels/src/lib.rs">crates/tunnels/src/lib.rs</a>, <a href="https://github.com/adramelech/MyXterm/blob/main/apps/desktop/src/tunnels_view.rs">apps/desktop/src/tunnels_view.rs</a>, записи Tunnels у <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a> і TUN-001 у <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a></li>
+      </ol>
+      <p class="updated">Оновлено <time datetime="2026-12-04">04.12.2026</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Безкоштовно й з відкритим кодом назавжди. Без облікових записів. Без телеметрії.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/uk/download">Завантажити</a></li>
+            <li><a href="/uk/docs/">Документація</a></li>
+            <li><a href="/uk/alternatives">Порівняння</a></li>
+            <li><a href="/uk/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/uk/docs/guides/">Посібники</a></li>
+            <li><a href="/uk/articles/">Статті</a></li>
+            <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
+            <li><a href="/uk/faq">FAQ</a></li>
+            <li><a href="/uk/news">Новини</a></li>
+            <li><a href="/uk/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/docs/security">Безпека</a></li>
+            <li><a href="/uk/privacy">Конфіденційність</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторій</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Завдання (issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обговорення</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релізи</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Політика безпеки</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Мова">
+          <h2 class="footer-h">Мова</h2>
+          <ul><li><a href="/articles/ssh-tunnel-port-forwarding-mac" hreflang="en" lang="en">English</a></li><li><a href="/de/articles/ssh-tunnel-port-forwarding-mac" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/articles/ssh-tunnel-port-forwarding-mac" hreflang="es" lang="es">Español</a></li><li><a href="/fr/articles/ssh-tunnel-port-forwarding-mac" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/articles/ssh-tunnel-port-forwarding-mac" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/articles/ssh-tunnel-port-forwarding-mac" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/articles/ssh-tunnel-port-forwarding-mac" hreflang="uk" lang="uk" aria-current="true">Українська</a></li></ul>
+          <p class="small lang-credits">Цей переклад ще не перевірив носій мови&nbsp;— допоможіть покращити його на GitHub: <a href="/uk/docs/contributing#translations">як допомогти з перекладом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
+      <p>Rust і Cargo&nbsp;— торговельні марки Rust Foundation. Docker&nbsp;— торговельна марка Docker, Inc.</p>
+      <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-12-04">04.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>
