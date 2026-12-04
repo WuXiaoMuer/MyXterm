@@ -745,7 +745,13 @@ impl Entry {
         if q.is_empty() {
             return true;
         }
-        let hay = format!(
+        search_text_matches(&self.search_text(), &q)
+    }
+
+    /// The lower-cased text [`Entry::matches`] searches. A list that filters many entries per keystroke keeps
+    /// this per entry and calls [`search_text_matches`], instead of building it again for every entry.
+    pub fn search_text(&self) -> String {
+        format!(
             "{} {} {} {} {} {}",
             self.name,
             self.host,
@@ -754,9 +760,14 @@ impl Entry {
             self.folder.join("/"),
             self.environment.as_deref().unwrap_or("")
         )
-        .to_lowercase();
-        q.split_whitespace().all(|w| hay.contains(w))
+        .to_lowercase()
     }
+}
+
+/// Whether every word of `query` occurs in `search_text` (from [`Entry::search_text`]). `query` is already
+/// trimmed and lower-cased; an empty one matches everything.
+pub fn search_text_matches(search_text: &str, query: &str) -> bool {
+    query.split_whitespace().all(|w| search_text.contains(w))
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]

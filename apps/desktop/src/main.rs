@@ -19,6 +19,9 @@ mod file_conn;
 mod file_list;
 mod files_auto;
 mod files_panel;
+mod host_index;
+#[cfg(test)]
+mod host_index_reference;
 mod keys;
 mod keys_view;
 mod nettools_view;

@@ -1,6 +1,7 @@
 //! The command list shared by the command bar, the menus (in-window and macOS) and the command palette, and the
 //! palette's fuzzy matcher. One list, so they can never disagree about what exists or which shortcut it has.
 
+use crate::host_index::HostHits;
 use crate::platform::key;
 use crate::*;
 
@@ -559,27 +560,13 @@ pub fn commands() -> Vec<Cmd> {
 /// Fuzzy score of `query` against `text` (higher is better), or `None` when some query word does not match.
 /// Each space-separated word must appear as an ordered subsequence; contiguous runs and word starts score higher.
 pub fn fuzzy_score(query: &str, text: &str) -> Option<i32> {
-    let hay: Vec<char> = text.to_lowercase().chars().collect();
-    let mut total = 0;
-    for word in query.to_lowercase().split_whitespace() {
-        let mut score = 0;
-        let mut pos = 0usize;
-        let mut prev: Option<usize> = None;
-        for qc in word.chars() {
-            let i = (pos..hay.len()).find(|&i| hay[i] == qc)?;
-            score += 1;
-            if prev == Some(i.wrapping_sub(1)) {
-                score += 3; // contiguous
-            }
-            if i == 0 || !hay[i - 1].is_alphanumeric() {
-                score += 5; // start of a word
-            }
-            prev = Some(i);
-            pos = i + 1;
-        }
-        total += score;
-    }
-    Some(total - (hay.len() as i32 / 8))
+    fuzzy_lowered(&query.to_lowercase(), text)
+}
+
+/// [`fuzzy_score`] for a query that is already lower-cased (one query scored against many texts).
+fn fuzzy_lowered(query: &str, text: &str) -> Option<i32> {
+    let hay = text.to_lowercase();
+    crate::host_index::score_lowered(query.split_whitespace(), &hay, hay.chars().count())
 }
 
 /// One palette row (UI_SPEC §3.2: one box, fixed groups).
@@ -730,7 +717,22 @@ pub fn looks_like_connect(query: &str) -> bool {
 /// history) → the six curated commands. Never the whole inventory in store order, and imports only when typed.
 /// Typed: tabs (title, host, environment), commands and hosts fuzzy-scored together, ties in that order; a parsable
 /// `user@host` or `ssh` command is offered first.
+///
+/// Scores the hosts on every call: the tests' way in. The app keeps the scored hosts and calls [`items_with`].
+#[cfg(test)]
 pub fn items(query: &str, src: &Sources) -> (Vec<Item>, usize) {
+    if query.trim().is_empty() {
+        return items_with(query, src, &HostHits::default());
+    }
+    let mut index = crate::host_index::PaletteHosts::default();
+    index.refresh((0, 0), src.hosts.iter().copied());
+    items_with(query, src, index.hits(query, MAX_ROWS))
+}
+
+/// [`items`] with the hosts already scored (`host_index::PaletteHosts::hits` for this `query` and [`MAX_ROWS`];
+/// host numbers index `src.hosts`). The workspace keeps those hits, so the hosts are scored once per query and
+/// not again for every frame and arrow key. `hosts` is not read for an empty query.
+pub fn items_with(query: &str, src: &Sources, hosts: &HostHits) -> (Vec<Item>, usize) {
     let listed = |c: &Cmd| !SELF_COMMANDS.contains(&c.id) && !(src.hidden)(c.id);
     if query.trim().is_empty() {
         let mut out = Vec::new();
@@ -762,7 +764,8 @@ pub fn items(query: &str, src: &Sources) -> (Vec<Item>, usize) {
         let n = out.len();
         return (out, n);
     }
-    let fz = fuzzy_score;
+    let lowered = query.to_lowercase();
+    let fz = |_: &str, text: &str| fuzzy_lowered(&lowered, text);
     let best = |xs: [Option<i32>; 3]| xs.into_iter().flatten().max();
     let mut scored: Vec<(i32, Item)> = Vec::new();
     for t in src.tabs {
@@ -786,17 +789,9 @@ pub fn items(query: &str, src: &Sources) -> (Vec<Item>, usize) {
             scored.push((sc, Item::Command(i)));
         }
     }
-    for e in src.hosts {
-        let rest = format!(
-            "{} {}",
-            e.folder.join(" "),
-            e.environment.as_deref().unwrap_or("")
-        );
-        if let Some(sc) = best([
-            fz(query, &e.name).map(|s| s + 2),
-            fz(query, &e.label()),
-            fz(query, &rest).map(|s| s - 3),
-        ]) {
+    // Only the best hosts can reach the list (it is cut to `MAX_ROWS` below); the rest count in the total.
+    for &(sc, i) in &hosts.top {
+        if let Some(e) = src.hosts.get(i as usize) {
             scored.push((sc, Item::Host(e.id.clone())));
         }
     }
@@ -829,7 +824,7 @@ pub fn items(query: &str, src: &Sources) -> (Vec<Item>, usize) {
         .collect();
     ws.sort_by_key(|a| std::cmp::Reverse(a.0));
     scored.extend(ws);
-    let mut total = scored.len();
+    let mut total = (scored.len() + hosts.matched).saturating_sub(hosts.top.len());
     let mut out: Vec<Item> = scored.into_iter().take(MAX_ROWS).map(|(_, i)| i).collect();
     if desktop_entry(query).is_some()
         || (looks_like_connect(query) && crate::connect::parse(query).is_ok())
