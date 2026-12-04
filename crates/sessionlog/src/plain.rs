@@ -4,28 +4,63 @@
 //! - drops every escape sequence: CSI (colours, cursor keys, modes), OSC (titles, hyperlinks, cwd reports, ended by
 //!   BEL or ST), DCS / SOS / PM / APC strings (ended by ST), two- and three-byte ESC sequences; CAN and SUB abort a
 //!   sequence the way the VT parser does;
-//! - keeps a one-line model with a cursor, so CR overwrites (`10%\r20%\r100%` logs `100%`), BS moves left, TAB goes
-//!   to the next multiple of 8 (kept as a tab character, like the screen copy), and the line-editing CSIs shells
-//!   use are applied: EL (`K`), ECH (`X`), DCH (`P`), ICH (`@`), CUF (`C`), CUB (`D`), CHA (`G`, `` ` ``);
-//! - LF, VT, FF and NEL end the line; trailing blanks are trimmed, as in a screen copy; UTF-8 is decoded across
-//!   chunk boundaries, invalid bytes become U+FFFD; other C0 controls (BEL …) and DEL are dropped.
+//! - keeps a model of the line being written, as rows of the pane's width ([`PlainText::set_columns`]) with a
+//!   cursor, the terminal's pending wrap at the right margin and a soft-wrap flag per row, so it treats every byte the
+//!   way the screen does: a line longer than the row continues on the next row and is still **one** line in the log
+//!   (joined, like a copy of the screen); CR goes to the start of the cursor's row (`10%\r20%\r100%` logs `100%`, and
+//!   readline's " \r" after a wrapped character no longer sends the rest of a command over the prompt); BS, TAB (to
+//!   the next multiple of 8, kept as a tab character like the screen copy) and the cursor and line-editing CSIs shells
+//!   use act on the cursor's row: EL (`K`), ECH (`X`), DCH (`P`), ICH (`@`), CUF (`C`), CUB (`D`), CHA (`G`,
+//!   `` ` ``), CUU / CUD (`A` / `B`, within the line), ED below (`J`). Double-width characters take two cells and
+//!   combining marks stay on their character (the VT engine's `unicode-width` tables);
+//! - LF, VT, FF and NEL leave the line, unless the cursor is on a row the line wrapped into further up (readline
+//!   moves down that way); then every row is written, wrapped rows joined; trailing blanks are trimmed, as in a screen
+//!   copy; UTF-8 is decoded across chunk boundaries, invalid bytes become U+FFFD; other C0 controls (BEL …) and DEL
+//!   are dropped.
+//!
+//! The recorded bash and zsh line-editing streams in the tests, and random line-editing streams, give exactly the
+//! text of the real VT engine's screen and scrollback.
 //!
 //! Limits (documented, by design): it is not a terminal emulator. Full-screen programs (vim, top, menus that move
-//! the cursor with CUP or scroll regions) produce their text fragments in the order they were sent, not a picture of
-//! the screen; use the "raw" format and replay it for those. Cursor columns count characters, not cells, so a CR
-//! overwrite across double-width characters may differ from the screen. A line longer than [`MAX_LINE`] characters
-//! is split into several lines (the line model stays bounded).
+//! the cursor with CUP or scroll regions) and progress displays that move up into lines already written produce
+//! their text fragments in the order they were sent, not a picture of the screen; use the "raw" format and replay it
+//! for those. Without a width (0) lines never wrap and CR goes to the start of the line. A resize while a line is
+//! written re-cuts that line at the new width (like the screen's reflow), unless the model holds more than one line
+//! then; that line keeps the old width. A line longer than [`MAX_LINE`] cells is split into several lines, and at most
+//! [`MAX_LINE`] combining marks are kept per line (the line model stays bounded).
 
 use std::time::SystemTime;
+use unicode_width::UnicodeWidthChar;
 
-/// Longest line kept in the line model (characters); a longer line is written in pieces of this size.
+/// Most cells kept in the line model; a longer line is written in pieces of at most this size.
 pub const MAX_LINE: usize = 16 * 1024;
 
-/// Cells a tab spans up to (default tab stops every 8 columns).
+/// Default tab stops every 8 columns.
 const TAB: usize = 8;
 
-/// Filler after a tab in the line model (the tab's cells); never written out.
-const TAB_FILL: char = '\0';
+/// The second cell of a double-width character; never written out.
+const WIDE_TAIL: char = '\u{1}';
+
+/// The blank a double-width character leaves at the end of a row it doesn't fit in; never written out.
+const WIDE_LEAD: char = '\u{2}';
+
+/// [`WIDE_TAIL`] and [`WIDE_LEAD`] after a tab landed on them: still not written out, but blanks after them up to
+/// the next tab stop belong to that tab, exactly as in the VT engine's screen copy.
+const TAIL_TAB: char = '\u{3}';
+const LEAD_TAB: char = '\u{4}';
+
+fn is_tail(c: char) -> bool {
+    matches!(c, WIDE_TAIL | TAIL_TAB)
+}
+
+fn is_lead(c: char) -> bool {
+    matches!(c, WIDE_LEAD | LEAD_TAB)
+}
+
+/// A cell the screen copy leaves out.
+fn is_filler(c: char) -> bool {
+    matches!(c, WIDE_TAIL | WIDE_LEAD | TAIL_TAB | LEAD_TAB)
+}
 
 /// CSI parameters kept (more are ignored, as a VT parser does).
 const MAX_PARAMS: usize = 8;
@@ -48,8 +83,24 @@ enum State {
 /// Streaming VT → text converter. Feed it chunks in order; it calls `emit` once per finished line.
 pub struct PlainText {
     state: State,
-    line: Vec<char>,
-    col: usize,
+    /// The line being written, as rows of `width` cells, flat: cell `row * width + col`. Cells past the end are
+    /// blank. Only rows from the first row of the current line down are kept; what scrolled above was written out.
+    cells: Vec<char>,
+    /// One entry per row held: the row continues on the next one (it soft-wrapped). Never empty.
+    wrapped: Vec<bool>,
+    /// Zero-width characters (combining marks, variation selectors): (cell, arrival order, character).
+    marks: Vec<(u32, u32, char)>,
+    marks_seq: u32,
+    /// The line has no tab, double-width or zero-width character: its text is its cells (the fast way out).
+    simple: bool,
+    /// The cursor: a cell index into `cells`' rows.
+    pos: usize,
+    /// A character was written in the last column: the next one goes to the next row first (DECAWM).
+    pending: bool,
+    /// Cells per row: the pane's columns, or [`MAX_LINE`] when unknown.
+    width: usize,
+    /// A width that waits for the end of the line (see [`PlainText::set_columns`]).
+    next_width: Option<usize>,
     /// When the current line got its first byte.
     line_at: Option<SystemTime>,
     utf8: [u8; 4],
@@ -70,12 +121,27 @@ impl Default for PlainText {
     }
 }
 
+/// Cells per row for a pane `cols` wide (0: unknown, one row of [`MAX_LINE`] cells).
+fn row_width(cols: u16) -> usize {
+    match usize::from(cols) {
+        0 => MAX_LINE,
+        n => n.min(MAX_LINE),
+    }
+}
+
 impl PlainText {
     pub fn new() -> PlainText {
         PlainText {
             state: State::Ground,
-            line: Vec::with_capacity(256),
-            col: 0,
+            cells: Vec::with_capacity(256),
+            wrapped: vec![false],
+            marks: Vec::new(),
+            marks_seq: 0,
+            simple: true,
+            pos: 0,
+            pending: false,
+            width: MAX_LINE,
+            next_width: None,
             line_at: None,
             utf8: [0; 4],
             utf8_len: 0,
@@ -87,6 +153,34 @@ impl PlainText {
             intermediate: false,
             out: String::with_capacity(256),
         }
+    }
+
+    /// The pane's width in columns (0: unknown, lines never wrap). Bytes fed afterwards wrap at this width. The line
+    /// being written is re-cut at the new width, as the screen reflows it; when the model holds more than one line
+    /// (rare: a row was un-wrapped by an erase), or the line would not fit the bounded model at the new width, the
+    /// new width applies from the next line on.
+    pub fn set_columns(&mut self, cols: u16) {
+        let w = row_width(cols);
+        if w == self.width {
+            self.next_width = None;
+            return;
+        }
+        let one_line = self.wrapped[..self.wrapped.len() - 1].iter().all(|&r| r);
+        let cap = (MAX_LINE / w) * w;
+        if !one_line || self.cells.len() > cap || self.pos >= cap {
+            self.next_width = Some(w);
+            return;
+        }
+        self.next_width = None;
+        self.width = w;
+        if self.pending && !(self.pos + 1).is_multiple_of(w) {
+            self.pending = false;
+            self.pos += 1;
+        }
+        let rows = self.cells.len().div_ceil(w).max(self.pos / w + 1);
+        self.wrapped.clear();
+        self.wrapped.resize(rows, true);
+        self.wrapped[rows - 1] = false;
     }
 
     /// Converts `bytes` (received at `at`). `emit(line, started_at)` gets each finished line without its newline.
@@ -103,7 +197,7 @@ impl PlainText {
             self.utf8_len = 0;
             self.put('\u{FFFD}', at, emit);
         }
-        if self.line.iter().any(|c| *c != ' ' && *c != TAB_FILL) {
+        if !self.marks.is_empty() || self.cells.iter().any(|&c| c != ' ') {
             self.newline(at, emit);
         }
         self.reset_line();
@@ -118,9 +212,18 @@ impl PlainText {
     }
 
     fn reset_line(&mut self) {
-        self.line.clear();
-        self.col = 0;
+        self.cells.clear();
+        self.wrapped.clear();
+        self.wrapped.push(false);
+        self.marks.clear();
+        self.marks_seq = 0;
+        self.simple = true;
+        self.pos = 0;
+        self.pending = false;
         self.line_at = None;
+        if let Some(w) = self.next_width.take() {
+            self.width = w;
+        }
     }
 
     fn byte(&mut self, b: u8, at: SystemTime, emit: &mut impl FnMut(&str, SystemTime)) {
@@ -196,7 +299,17 @@ impl PlainText {
             0x1B => self.state = State::Esc,
             0x00..=0x1F => self.control(b, at, emit),
             0x7F => {}
-            0x20..=0x7E => self.put(char::from(b), at, emit),
+            0x20..=0x7E => {
+                // Most output: a narrow character appended inside a row.
+                let p = self.pos;
+                if !self.pending && p == self.cells.len() && !(p + 1).is_multiple_of(self.width) {
+                    self.cells.push(char::from(b));
+                    self.pos = p + 1;
+                    self.line_at.get_or_insert(at);
+                } else {
+                    self.put(char::from(b), at, emit);
+                }
+            }
             0xC2..=0xDF => self.utf8_start(b, 2),
             0xE0..=0xEF => self.utf8_start(b, 3),
             0xF0..=0xF4 => self.utf8_start(b, 4),
@@ -212,16 +325,15 @@ impl PlainText {
 
     fn control(&mut self, b: u8, at: SystemTime, emit: &mut impl FnMut(&str, SystemTime)) {
         match b {
-            b'\r' => self.col = 0,
-            b'\n' | 0x0B | 0x0C => self.newline(at, emit),
+            b'\r' => self.carriage_return(),
+            b'\n' | 0x0B | 0x0C => self.linefeed(at, emit),
             0x08 => {
-                self.col = self.col.saturating_sub(1);
-                // Backing over a tab's cells lands on its cells, not inside the filler.
-                while self.col > 0 && self.line.get(self.col) == Some(&TAB_FILL) {
-                    self.col -= 1;
+                self.pending = false;
+                if self.col() > 0 {
+                    self.pos -= 1;
                 }
             }
-            b'\t' => self.tab(at),
+            b'\t' => self.tab(at, emit),
             _ => {} // BEL, SO/SI, NUL …: nothing to show
         }
     }
@@ -241,7 +353,11 @@ impl PlainText {
             b'P' | b'X' | b'^' | b'_' => self.state = State::Str,
             0x1B => self.state = State::Esc,
             0x20..=0x2F => self.state = State::EscIntermediate,
-            b'E' => self.newline(at, emit), // NEL
+            b'E' => {
+                // NEL
+                self.carriage_return();
+                self.linefeed(at, emit);
+            }
             0x00..=0x1F => {
                 // A control inside an escape is executed; the escape continues.
                 self.state = State::Esc;
@@ -290,92 +406,375 @@ impl PlainText {
         }
     }
 
+    // ---- the line model ------------------------------------------------------------------------------------------
+
+    fn row(&self) -> usize {
+        self.pos / self.width
+    }
+
+    fn col(&self) -> usize {
+        self.pos % self.width
+    }
+
+    fn row_start(&self) -> usize {
+        self.row() * self.width
+    }
+
+    /// Moves the cursor to `col` of its row (clamped to the last column); a pending wrap is dropped.
+    fn set_col(&mut self, col: usize) {
+        self.pos = self.row_start() + col.min(self.width - 1);
+        self.pending = false;
+    }
+
     fn csi_final(&mut self, f: u8, at: SystemTime) {
-        let len = self.line.len();
+        let w = self.width;
+        let (rs, col) = (self.row_start(), self.col());
         match f {
             b'K' => match self.param(0, 0) {
-                0 => self.line.truncate(self.col),
-                1 => {
-                    for c in self.line.iter_mut().take(self.col.saturating_add(1)) {
-                        *c = ' ';
-                    }
-                }
-                2 => self.line.clear(),
+                // With a wrap pending the cursor is "past" the last column: nothing to its right (as the engine).
+                0 if !self.pending => self.erase(self.pos, rs + w),
+                1 => self.erase(rs, self.pos + 1),
+                2 => self.erase(rs, rs + w),
                 _ => {}
             },
-            b'X' => {
-                let end = self.col.saturating_add(self.param(0, 1)).min(len);
-                for c in self.line.iter_mut().take(end).skip(self.col) {
-                    *c = ' ';
-                }
+            b'X' => self.erase(self.pos, self.pos + self.param(0, 1).min(w - col)),
+            b'P' => self.delete_chars(self.param(0, 1)),
+            b'@' => self.insert_blanks(self.param(0, 1)),
+            b'C' => self.set_col(col.saturating_add(self.param(0, 1))),
+            b'D' => self.set_col(col.saturating_sub(self.param(0, 1))),
+            b'G' | b'`' => self.set_col(self.param(0, 1) - 1),
+            b'A' => {
+                // Up, but never above the line's first row: what is above was written out already.
+                let row = self.row().saturating_sub(self.param(0, 1));
+                self.pos = row * w + col;
+                self.pending = false;
             }
-            b'P' => {
-                if self.col < len {
-                    let end = self.col.saturating_add(self.param(0, 1)).min(len);
-                    self.line.drain(self.col..end);
-                }
+            b'B' => {
+                let row = (self.row() + self.param(0, 1)).min(self.wrapped.len() - 1);
+                self.pos = row * w + col;
+                self.pending = false;
             }
-            b'@' => {
-                if self.col < len {
-                    let n = self.param(0, 1).min(MAX_LINE - len.min(MAX_LINE));
-                    self.line
-                        .splice(self.col..self.col, std::iter::repeat_n(' ', n));
-                }
+            b'J' if self.param(0, 0) == 0 => {
+                // Erase below: the rest of this row and every row under it.
+                self.truncate(self.pos);
+                let row = self.row();
+                self.wrapped.truncate(row + 1);
+                self.wrapped[row] = false;
             }
-            b'C' => self.col = self.col.saturating_add(self.param(0, 1)).min(MAX_LINE - 1),
-            b'D' => self.col = self.col.saturating_sub(self.param(0, 1)),
-            b'G' | b'`' => self.col = (self.param(0, 1) - 1).min(MAX_LINE - 1),
             _ => {} // SGR, cursor position, scroll regions, modes …
         }
-        if self.line_at.is_none() && !self.line.is_empty() {
+        if self.line_at.is_none() && !self.cells.is_empty() {
             self.line_at = Some(at);
         }
     }
 
-    fn tab(&mut self, at: SystemTime) {
-        let stop = ((self.col / TAB) + 1) * TAB;
-        let stop = stop.min(MAX_LINE - 1);
-        if self.col >= self.line.len() {
-            // Like the screen: a tab over empty cells is kept as one tab character (copy shows a tab).
-            self.pad_to(self.col);
-            self.line.push('\t');
-            while self.line.len() < stop {
-                self.line.push(TAB_FILL);
-            }
-            self.line_at.get_or_insert(at);
-        }
-        self.col = stop;
+    fn carriage_return(&mut self) {
+        self.pos = self.row_start();
+        self.pending = false;
     }
 
-    fn pad_to(&mut self, col: usize) {
-        while self.line.len() < col {
-            self.line.push(' ');
+    /// LF: down a row while the line has rows below the cursor (it wrapped into them), else the line is done.
+    fn linefeed(&mut self, at: SystemTime, emit: &mut impl FnMut(&str, SystemTime)) {
+        if self.row() + 1 < self.wrapped.len() {
+            self.pos += self.width;
+        } else {
+            self.newline(at, emit);
+        }
+    }
+
+    /// Soft wrap to the start of the next row (a new row of this line, or one it already has).
+    fn wrap(&mut self, at: SystemTime, emit: &mut impl FnMut(&str, SystemTime)) {
+        self.pending = false;
+        let row = self.row();
+        if (row + 2) * self.width > MAX_LINE {
+            // The bounded model is full: write the line so far and go on with a new one.
+            self.newline(at, emit);
+            return;
+        }
+        self.wrapped[row] = true;
+        if row + 1 == self.wrapped.len() {
+            self.wrapped.push(false);
+        }
+        self.pos = (row + 1) * self.width;
+    }
+
+    fn tab(&mut self, at: SystemTime, emit: &mut impl FnMut(&str, SystemTime)) {
+        if self.pending {
+            // A tab after the last column only wraps (as the engine does).
+            self.wrap(at, emit);
+            return;
+        }
+        let p = self.pos;
+        self.simple = false;
+        if p >= self.cells.len() {
+            self.pad_to(p);
+            self.cells.push('\t');
+        } else {
+            // Only a blank cell takes the tab (the engine marks the blank half of a wide character too).
+            self.cells[p] = match self.cells[p] {
+                ' ' => '\t',
+                WIDE_TAIL => TAIL_TAB,
+                WIDE_LEAD => LEAD_TAB,
+                c => c,
+            };
+        }
+        self.line_at.get_or_insert(at);
+        let col = self.col();
+        self.set_col(((col / TAB) + 1) * TAB);
+    }
+
+    fn pad_to(&mut self, len: usize) {
+        if self.cells.len() < len {
+            self.cells.resize(len, ' ');
         }
     }
 
     fn put(&mut self, ch: char, at: SystemTime, emit: &mut impl FnMut(&str, SystemTime)) {
-        if self.col >= MAX_LINE {
-            self.newline(at, emit);
+        let w = self.width;
+        let cw = match ch.width() {
+            _ if ch.is_ascii() => 1,
+            Some(0) => return self.zero_width(ch, at),
+            Some(2) if w >= 2 => {
+                self.simple = false;
+                2
+            }
+            _ => 1,
+        };
+        if self.pending {
+            self.wrap(at, emit);
+        }
+        if cw == 2 && self.col() + 1 >= w {
+            // A double-width character that doesn't fit leaves a blank at the margin and goes to the next row.
+            self.write(WIDE_LEAD);
+            self.wrap(at, emit);
         }
         self.line_at.get_or_insert(at);
-        if self.col < self.line.len() {
-            self.line[self.col] = ch;
-        } else {
-            self.pad_to(self.col);
-            self.line.push(ch);
+        self.write(ch);
+        if cw == 2 {
+            self.pos += 1;
+            self.write(WIDE_TAIL);
         }
-        self.col += 1;
+        if self.col() + 1 < w {
+            self.pos += 1;
+        } else {
+            self.pending = true;
+        }
     }
 
-    fn newline(&mut self, at: SystemTime, emit: &mut impl FnMut(&str, SystemTime)) {
-        self.out.clear();
-        for &c in &self.line {
-            if c != TAB_FILL {
-                self.out.push(c);
+    /// Writes one cell at the cursor (the cursor doesn't move).
+    fn write(&mut self, ch: char) {
+        let (p, w) = (self.pos, self.width);
+        if p >= self.cells.len() {
+            self.pad_to(p);
+            self.cells.push(ch);
+        } else {
+            // Overwriting half of a double-width character blanks the other half, and the blank it left at the end
+            // of the row above becomes an ordinary one (as on the screen).
+            // (Exactly the engine's rule, which keys on the cell overwritten: a tail can outlive its character, erased
+            // by EL or ECH, and still blanks the cell before it.)
+            let old = self.cells[p];
+            let (wide, tail) = (old.width() == Some(2), is_tail(old));
+            if wide || tail {
+                if wide && p % w < w - 1 {
+                    if self.cells.get(p + 1).is_some_and(|&c| is_tail(c)) {
+                        self.cells[p + 1] = ' ';
+                    }
+                } else if p % w > 0 {
+                    self.cells[p - 1] = ' ';
+                    self.drop_marks(p - 1, p);
+                }
+                if p % w <= 1 && p >= w {
+                    let lead = p - p % w - 1;
+                    if is_lead(self.cells[lead]) {
+                        self.cells[lead] = ' ';
+                    }
+                }
+            }
+            self.cells[p] = ch;
+            self.drop_marks(p, p + 1);
+        }
+        if p % w == w - 1 {
+            // Writing the last column clears the row's wrap flag; the wrap that follows sets it again.
+            let row = p / w;
+            self.wrapped[row] = false;
+        }
+    }
+
+    /// A combining mark or other zero-width character: it belongs to the character before the cursor.
+    fn zero_width(&mut self, ch: char, at: SystemTime) {
+        let mut c = if self.pending || self.col() == 0 {
+            self.pos
+        } else {
+            self.pos - 1
+        };
+        if c % self.width > 0 && self.cells.get(c).is_some_and(|&x| is_tail(x)) {
+            c -= 1;
+        }
+        if self.marks.len() >= MAX_LINE {
+            return;
+        }
+        self.pad_to(c + 1);
+        self.simple = false;
+        self.marks.push((c as u32, self.marks_seq, ch));
+        self.marks_seq = self.marks_seq.wrapping_add(1);
+        self.line_at.get_or_insert(at);
+    }
+
+    /// Removes the zero-width characters of cells `from..to`.
+    fn drop_marks(&mut self, from: usize, to: usize) {
+        if !self.marks.is_empty() {
+            self.marks
+                .retain(|m| (m.0 as usize) < from || (m.0 as usize) >= to);
+        }
+    }
+
+    /// Cells `from..to` (within one row) become blank.
+    fn erase(&mut self, from: usize, to: usize) {
+        let w = self.width;
+        let row_end = from - from % w + w;
+        let to = to.min(row_end);
+        if to == row_end {
+            self.wrapped[from / w] = false;
+        }
+        if to >= self.cells.len() {
+            self.truncate(from);
+        } else {
+            for c in &mut self.cells[from..to] {
+                *c = ' ';
+            }
+            self.drop_marks(from, to);
+        }
+    }
+
+    fn truncate(&mut self, len: usize) {
+        if len < self.cells.len() {
+            self.cells.truncate(len);
+        }
+        self.drop_marks(len, usize::MAX);
+    }
+
+    /// DCH: the rest of the row moves left, blanks come in at the margin. As the VT engine does it, a count that
+    /// reaches the margin blanks that many cells back from the margin, even left of the cursor: the log shows what
+    /// the screen showed. The work is bounded by the row's stored cells.
+    fn delete_chars(&mut self, n: usize) {
+        let w = self.width;
+        let (rs, col) = (self.row_start(), self.col());
+        let count = n.min(w);
+        if col + count >= w {
+            self.erase(rs + w - count, rs + w);
+            return;
+        }
+        let stored = self.cells.len().min(rs + w);
+        if rs + col < stored {
+            let seg = &mut self.cells[rs + col..stored];
+            let k = count.min(seg.len());
+            seg.rotate_left(k);
+            let len = seg.len();
+            for c in &mut seg[len - k..] {
+                *c = ' ';
+            }
+            if !self.marks.is_empty() {
+                let (from, gone) = (rs + col, rs + col + count);
+                self.marks
+                    .retain(|m| !(from..gone).contains(&(m.0 as usize)));
+                for m in &mut self.marks {
+                    if (gone..rs + w).contains(&(m.0 as usize)) {
+                        m.0 -= count as u32;
+                    }
+                }
             }
         }
-        let trimmed = self.out.trim_end_matches(' ');
-        emit(trimmed, self.line_at.unwrap_or(at));
+        // The margin cell was blanked: the row no longer wraps.
+        self.wrapped[rs / w] = false;
+    }
+
+    /// ICH: blanks at the cursor push the rest of the row right; what passes the margin is lost. The row no longer
+    /// wraps (the engine moves its last cell away). The work is bounded by the row's stored cells.
+    fn insert_blanks(&mut self, n: usize) {
+        let w = self.width;
+        let (rs, col) = (self.row_start(), self.col());
+        let count = n.min(w - col);
+        let stored = self.cells.len().min(rs + w);
+        if rs + col < stored {
+            let end = (stored + count).min(rs + w);
+            self.pad_to(end);
+            let seg = &mut self.cells[rs + col..end];
+            let k = count.min(seg.len());
+            seg.rotate_right(k);
+            for c in &mut seg[..k] {
+                *c = ' ';
+            }
+            if !self.marks.is_empty() {
+                let lost = rs + w - count;
+                self.marks
+                    .retain(|m| !(lost..rs + w).contains(&(m.0 as usize)));
+                for m in &mut self.marks {
+                    if (rs + col..lost).contains(&(m.0 as usize)) {
+                        m.0 += count as u32;
+                    }
+                }
+            }
+        }
+        self.wrapped[rs / w] = false;
+    }
+
+    /// Writes every row held (wrapped rows joined into one line, each un-wrapped row ending one) and starts a new
+    /// line.
+    fn newline(&mut self, at: SystemTime, emit: &mut impl FnMut(&str, SystemTime)) {
+        let w = self.width;
+        let stamp = self.line_at.unwrap_or(at);
+        if !self.marks.is_empty() {
+            self.marks.sort_unstable_by_key(|m| (m.0, m.1));
+        }
+        let mut mi = 0;
+        let rows = self.wrapped.len();
+        self.out.clear();
+        for r in 0..rows {
+            let from = r * w;
+            let to = (from + w).min(self.cells.len());
+            if self.simple {
+                if from < to {
+                    self.out.extend(&self.cells[from..to]);
+                }
+                if r + 1 == rows || !self.wrapped[r] {
+                    emit(self.out.trim_end_matches(' '), stamp);
+                    self.out.clear();
+                }
+                continue;
+            }
+            // As the screen copy: after a tab, blanks up to the next tab stop belong to the tab.
+            let mut in_tab = false;
+            for i in from..to.max(from) {
+                let c = self.cells[i];
+                let mut shown = !is_filler(c);
+                if in_tab {
+                    if (i - from).is_multiple_of(TAB) || !matches!(c, ' ' | WIDE_TAIL | WIDE_LEAD) {
+                        in_tab = false;
+                    } else {
+                        shown = false;
+                    }
+                }
+                if matches!(c, '\t' | TAIL_TAB | LEAD_TAB) {
+                    in_tab = true;
+                }
+                if shown {
+                    self.out.push(c);
+                }
+                while let Some(&(cell, _, z)) = self.marks.get(mi) {
+                    if cell as usize > i {
+                        break;
+                    }
+                    if shown && cell as usize == i {
+                        self.out.push(z);
+                    }
+                    mi += 1;
+                }
+            }
+            if r + 1 == rows || !self.wrapped[r] {
+                emit(self.out.trim_end_matches([' ', '\t']), stamp);
+                self.out.clear();
+            }
+        }
         self.reset_line();
     }
 }
@@ -462,5 +861,79 @@ mod tests {
     #[test]
     fn blank_lines_are_kept_and_counted() {
         assert_eq!(plain(b"a\r\n\r\n\nb\n"), ["a", "", "", "b"]);
+    }
+}
+
+/// Throughput probe for the writer thread's converter (not run by default):
+/// `cargo test --profile fast -p myxterm-sessionlog --lib plain_throughput -- --ignored --nocapture`.
+#[cfg(test)]
+mod throughput {
+    use super::*;
+    use std::time::Instant;
+
+    fn corpus() -> Vec<(&'static str, Vec<u8>)> {
+        let mut text = Vec::new();
+        let mut colour = Vec::new();
+        let mut wrapped = Vec::new();
+        let mut i = 0u64;
+        while text.len() < 32 << 20 {
+            i += 1;
+            for w in 0..(6 + i % 20) {
+                text.extend_from_slice(b"lorem ipsum ");
+                if w % 3 == 0 {
+                    text.extend_from_slice(format!("{i} ").as_bytes());
+                }
+            }
+            text.extend_from_slice(b"\r\n");
+        }
+        while colour.len() < 32 << 20 {
+            i += 1;
+            colour.extend_from_slice(
+                format!(
+                    "\x1b[0m\x1b[01;34mdir{i}\x1b[0m  \x1b[01;32mrun{i}.sh\x1b[0m  notes.txt\r\n"
+                )
+                .as_bytes(),
+            );
+        }
+        while wrapped.len() < 32 << 20 {
+            // A 300-character line (wraps twice at 120 columns), then a prompt that readline wraps at the margin.
+            wrapped.extend_from_slice(&[b'w'; 300]);
+            wrapped.extend_from_slice(b"\r\n");
+            wrapped.extend_from_slice(&[b'p'; 119]);
+            wrapped.extend_from_slice(b"e \rcho one; echo two\r\n");
+        }
+        vec![
+            ("plain text", text),
+            ("colour ls", colour),
+            ("wrapped", wrapped),
+        ]
+    }
+
+    #[test]
+    #[ignore = "throughput probe, run by hand"]
+    fn plain_throughput() {
+        for (name, data) in corpus() {
+            let mut runs = Vec::new();
+            for _ in 0..3 {
+                let mut p = PlainText::new();
+                p.set_columns(120);
+                let mut n = 0usize;
+                let t = SystemTime::UNIX_EPOCH;
+                let start = Instant::now();
+                for chunk in data.chunks(64 * 1024) {
+                    p.feed(chunk, t, &mut |l, _| n += l.len());
+                }
+                let secs = start.elapsed().as_secs_f64();
+                assert!(n > 0);
+                runs.push(data.len() as f64 / secs / f64::from(1u32 << 20));
+            }
+            runs.sort_by(f64::total_cmp);
+            println!(
+                "{name}: {} MiB, median {:.0} MiB/s (runs {:.0?})",
+                data.len() >> 20,
+                runs[1],
+                runs
+            );
+        }
     }
 }

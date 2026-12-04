@@ -12,6 +12,9 @@ license.workspace = true
 memchr = "2"
 # Per-line ISO 8601 timestamps and {date}/{time} in file names, in the system time zone. Same features as the app.
 jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
+# Cell widths of characters (double-width, combining), so plain logs wrap rows where the screen does. The same crate
+# and version the VT engine uses (already in the lockfile through alacritty_terminal and the app).
+unicode-width = "0.2"
 
 [target.'cfg(unix)'.dependencies]
 # O_NOFOLLOW / O_NONBLOCK and the effective uid for appending to an existing log safely. Already in the graph.

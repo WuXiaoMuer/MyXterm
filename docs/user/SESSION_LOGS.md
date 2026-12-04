@@ -11,12 +11,16 @@ Serial, Mosh and local shells. Local shells on Windows can't be logged yet.
 | Log sessions | Every new terminal pane starts a log. Off by default. |
 | Log folder | A full path, or `~/…`. Empty: the `logs` folder in MyXterm's data folder. |
 | Log file name | A template, see below. `/` makes sub-folders. Default `{folder}/{session}_{date}_{time}.log`. |
-| Log format | **Plain**: the printable text as shown, without colours or control codes. **Raw**: every byte as received (replay it with `cat`). |
+| Log format | **Plain**: the text as the screen shows it, without colours or control codes: a line longer than the pane, which wraps onto the next row, is one line in the log, and a shell redrawing your command line leaves the command as you typed it. **Raw**: every byte as received (replay it with `cat`). |
 | Timestamp each line | ISO 8601 with milliseconds, local time or UTC. Plain logs only. |
 | If the log file exists | **New file**: a number is added (`name-1.log`). **Append**: continue the existing file. |
-| Header and footer lines | Plain logs only. Adds a line with the session, host and start time, and one with the end time. Always on when appending. |
+| Header and footer lines | Plain logs only. On by default. Adds a line with the session, host and start time, and one with the end time, whether the log is a new file or appended. Always on when appending. |
 | New file after | Starts a new file after 10 MB, 100 MB or 1 GB, never in the middle of a line. Appended logs are never split. |
 | Lock input if logging fails | While a log can't be written, nothing you type reaches the session until you retry or stop logging. |
+
+Plain logs follow line-by-line output: shells, `show` commands, listings, progress lines. Full-screen programs (vim,
+top, menus) and progress displays that redraw lines above the current one don't come out as a picture of their
+screen. Use **Raw** for those and replay the file.
 
 Pane › **Start or stop logging** starts or stops the log of the pane you are in at any time. While a pane logs, its
 identity strip shows **LOG**. If writing fails, it shows **LOG FAILED** with Retry and Stop, and a warning stays on

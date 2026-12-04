@@ -180,7 +180,10 @@ pub struct LogSettings {
     pub lock_input: bool,
     /// When the expanded file name exists: a new numbered file (default) or append (TERM-014, PuTTY parity).
     pub if_exists: myxterm_sessions::LogIfExists,
-    /// Plain logs: header and footer lines (session, host, start and end time). Always on for appended logs.
+    /// Plain logs: header and footer lines (session, host, start and end time). On by default, so a new-file log is
+    /// framed like an appended one (BUG-050); always on for appended logs. Stored as `header_footer`: the old key
+    /// `header` holds the old default (`false`, saved in every settings file) that nobody chose, so it is ignored.
+    #[serde(rename = "header_footer")]
     pub header: bool,
     /// A saved session's own folder inside the log folder (`[session.log] folder`, relative). Never saved here.
     #[serde(skip)]
@@ -201,7 +204,7 @@ impl Default for LogSettings {
             rotate_mb: 0,
             lock_input: false,
             if_exists: myxterm_sessions::LogIfExists::New,
-            header: false,
+            header: true,
             sub_folder: None,
             resume: None,
         }
@@ -832,6 +835,49 @@ mod tests {
                 .expect_err("bad template")
                 .contains("template")
         );
+    }
+
+    /// Plain logs are framed by a header and a footer line in every "if the file exists" mode, not only when
+    /// appending (QA S9.01: a "New file with a number" log had neither). Files saved by earlier versions stored the
+    /// old default (`header = false`, never shown as a choice anyone made) under the old key; that value is not
+    /// carried over. A choice saved under the new key is kept.
+    #[test]
+    fn plain_logs_have_header_and_footer_lines_in_every_mode() {
+        let abs = std::env::temp_dir().join("myxterm-logs");
+        for if_exists in [
+            myxterm_sessions::LogIfExists::New,
+            myxterm_sessions::LogIfExists::Append,
+        ] {
+            let l = LogSettings {
+                folder: abs.to_string_lossy().into_owned(),
+                if_exists,
+                ..LogSettings::default()
+            };
+            assert!(
+                l.config(None).expect("config").writes_header(),
+                "{if_exists:?}"
+            );
+        }
+        let old: Settings =
+            toml::from_str("[logging]\nenabled = true\nheader = false").expect("old file");
+        assert!(old.logging.header, "the old default is not carried over");
+        let off = Settings {
+            logging: LogSettings {
+                header: false,
+                ..LogSettings::default()
+            },
+            ..Settings::default()
+        };
+        let text = toml::to_string(&off).expect("ser");
+        let back: Settings = toml::from_str(&text).expect("de");
+        assert!(!back.logging.header, "a choice made now is kept: {text}");
+        // Raw logs stay byte-identical: no header there.
+        let raw = LogSettings {
+            folder: abs.to_string_lossy().into_owned(),
+            format: LogFormat::Raw,
+            ..LogSettings::default()
+        };
+        assert!(!raw.config(None).expect("config").writes_header());
     }
 
     /// A saved session's relative folder lands inside the log folder and can't climb out; the home folder itself is

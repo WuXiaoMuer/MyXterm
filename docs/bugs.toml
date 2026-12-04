@@ -2948,3 +2948,60 @@ status = "open"
 # keys moved the tab (checked 2026-12-04). The tab menu, the Pane menu and the palette work. Follow-up: give each
 # Alt+Shift command a second chord without Alt+Shift (needs a UI_SPEC §6 decision). Windows switches the input
 # language only when Alt+Shift is released alone, so it is not expected there (not verified).
+
+# ---------- Found in the RC4 QA run (v0.1.0-rc.4, 92d5acf, Linux X11), S9.01 / S9.02 ----------
+
+[[regression]]
+id = "REG-109"
+title = "Plain session logs keep a wrapped command line whole, as the screen shows it"
+expected = "A command line longer than the pane (bash or zsh echoing it past the right margin, editing it with backspace, arrows, Ctrl+A or recalling it from history) is one line in a plain log, prompt and command in order, exactly the text a copy of the screen gives; output lines longer than the pane are one line too. Double-width and combining characters wrap where the screen wraps them. A resize while a line is written re-cuts that line at the new width. Same in New-file and Append mode."
+status = "passing"
+test = "myxterm-sessionlog: tests::a_wrapped_command_line_is_logged_as_typed, tests::readline_editing_across_the_wrap_is_logged_as_the_screen_shows_it, tests::the_qa_wrap_at_67_columns_keeps_the_prompt_and_the_command, tests::recorded_shell_streams_equal_the_screen_text, tests::long_output_lines_wide_and_combining_characters_wrap_like_the_screen, tests::random_line_editing_equals_the_screen_text, tests::a_resize_reflows_the_line_being_written, tests::a_logger_told_the_pane_width_writes_wrapped_lines_whole, tests::a_wrapped_line_is_bounded_at_any_width"
+
+[[bug]]
+id = "BUG-049"
+title = "Plain session log stored every wrapped command line garbled (`cho one; echo two…@host:~$ e`)"
+source = "RC4 QA S9.01, S9.02 (Ubuntu X11, built-in SSH to a loopback sshd, 67-column pane, v0.1.0-rc.4 92d5acf)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.4 (92d5acf)"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-109"
+# Root cause: the plain converter (crates/sessionlog/src/plain.rs) kept the line as one unbounded row; it never knew
+# the pane's width, so it had no soft wrap and no pending wrap at the margin. Once a typed line reaches the margin,
+# readline echoes the last-column character and then " \r": the space wraps to the next row and the CR returns to
+# that row's start, where typing continues (recorded from bash and zsh on a 30-column PTY). The converter applied the
+# CR to the start of the whole line, so the rest of the command overwrote the prompt; every wrapped line (6/6 in the
+# report), in both file modes. Present since TERM-014 (PR #58); its screen-equality test used a 120-column screen and
+# never wrapped. Fix: the logger is told the pane's width (Logger::set_columns, at start and on every resize; each
+# queued chunk carries the width it arrived with); the converter keeps the line as rows of that width with the VT
+# engine's autowrap, a soft-wrap flag per row, double-width and combining characters (the engine's unicode-width),
+# and applies CR, BS, TAB, EL, ECH, DCH, ICH, CUF, CUB, CHA, CUU/CUD (within the line) and ED below to the cursor's
+# row; LF moves down while the line has rows below (readline does that), and wrapped rows are written as one line,
+# like a copy of the screen. Recorded bash and zsh streams and 600 random line-editing streams give exactly the
+# engine's screen text. Converter throughput went up (fast path for appended ASCII): 215 → 235 MiB/s plain text.
+
+[[regression]]
+id = "REG-110"
+title = "Plain session logs have a header and a footer line in every file mode"
+expected = "With Format Plain and the defaults, a log written in \"New file with a number\" mode starts with `=== MyXterm log · session … started … ===` and ends with `=== MyXterm log · ended … ===`, as an appended log does. Turning Settings › Logging › Header and footer lines off removes them from new-file logs (appended logs keep them). Raw logs never get them."
+status = "passing"
+test = "myxterm-desktop (bin myxterm): app_settings::tests::plain_logs_have_header_and_footer_lines_in_every_mode; myxterm-sessionlog: tests::header_and_footer_lines_frame_a_plain_log_only_when_asked"
+
+[[bug]]
+id = "BUG-050"
+title = "A plain log in \"New file with a number\" mode had no header and no footer line (only Append mode wrote them)"
+source = "RC4 QA S9.01 (Ubuntu X11, v0.1.0-rc.4 92d5acf); the case expects a header, timestamped output and a footer"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.4 (92d5acf)"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-110"
+# Root cause: header and footer lines were written when Settings › Logging › "Header and footer lines" was on or the
+# mode was Append (which forces them), and that switch defaulted to off, so the default New-file log had neither:
+# a log without its session, host and start/end time, unlike the appended one. Fix: the switch is on by default, so
+# plain logs are framed the same way in both modes. The setting is stored under a new key (`header_footer`): every
+# settings file written so far holds the old default `header = false` (all fields are saved), which nobody chose,
+# so it is not carried over. Raw logs stay byte-identical.
