@@ -325,7 +325,7 @@ pub fn scoop_roots() -> Vec<std::path::PathBuf> {
     };
     [
         var("SCOOP"),
-        var("USERPROFILE").map(|p| p.join("scoop")),
+        myxterm_paths::home_dir().map(|p| p.join("scoop")),
         var("SCOOP_GLOBAL"),
         var("ProgramData").map(|p| p.join("scoop")),
     ]
