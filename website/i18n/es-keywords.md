@@ -62,6 +62,10 @@ times as natural sentences. No phrase makes a claim stronger than the English pa
 | /es/faq | question forms: «¿Es gratis MyXterm?», «¿Existe MobaXterm para Mac o Linux?» | dónde se guardan las contraseñas SSH |
 | /es/articles/free-ssh-connection-manager | cliente SSH gratis (as «Cliente SSH gratis: …», paired with gestor de conexiones SSH; «gratuito» in running text) | gestor de conexiones SSH; cliente SSH para Windows, Mac y Linux; alternativas a PuTTY / «¿Existe PuTTY para Mac?»; equivalente a MobaXterm para Mac (FAQ question); de código abierto; sin suscripción y sin cuenta |
 | /es/articles/is-myxterm-safe-to-install | ¿Es seguro instalar MyXterm? (question form in title, H1, description, first sentence and FAQ) | «Windows protegió su PC» (SmartScreen title as Windows shows it in Spanish); «no se puede verificar el desarrollador» / «desarrollador no identificado» and «está dañada» (macOS); «Privacidad y seguridad» → «Abrir igualmente»; firmado y notarizado; comprobar la firma con spctl; MyXterm en la Microsoft Store / Homebrew (only as «con RC1») |
+| /es/articles/mobaxterm-for-mac | «¿Existe MobaXterm para Mac?» (question form only; title «¿MobaXterm para Mac?»), guess | alternativa a MobaXterm para Mac (guess); alternativas gratuitas en 2026 (guess); MobaXterm con Wine (guess); servidor X / XQuartz, consola serie (guess) |
+| /es/articles/move-mobaxterm-sessions-to-mac-linux | exportar sesiones de MobaXterm (guess) | pasar las sesiones de MobaXterm a Mac o Linux (guess); dónde guarda MobaXterm sus sesiones / MobaXterm.ini (guess); importar las contraseñas de MobaXterm (FAQ, guess) |
+| /es/articles/termius-without-account-or-subscription | Termius sin cuenta ni suscripción (guess) | alternativa a Termius gratuita y de código abierto (guess); «¿Es gratis Termius sin suscripción?» (FAQ, guess); SSH local-first (English loanword kept, guess) |
+| /es/articles/free-rdp-client-mac | cliente RDP gratuito para Mac (guess) | alternativa a Windows App / a Microsoft Remote Desktop para Mac (guess); cliente RDP de código abierto para Mac (FAQ, guess); «¿Es gratis Windows App para Mac?» (guess) |
 
 ## To do with an account (owner)
 

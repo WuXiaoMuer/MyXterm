@@ -173,6 +173,25 @@ pub fn start_failed_message(e: &std::io::Error, open_terminals: usize) -> String
     )
 }
 
+/// Windows: draws the window's native title bar dark or light to match the app's theme (BUG-058). Windows alone
+/// would follow its own app mode (GPUI sets that when the window opens and when the mode changes), so the bar stayed
+/// light over a dark app and the other way round. macOS and Linux: nothing to do (macOS draws the bar from the window
+/// appearance, Linux window managers draw their own).
+pub fn match_title_bar(window: &gpui::Window, dark: bool) {
+    #[cfg(windows)]
+    {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        // Spelled out: `Window` also has an inherent `window_handle()` (GPUI's own handle type).
+        if let Ok(handle) = HasWindowHandle::window_handle(window)
+            && let RawWindowHandle::Win32(h) = handle.as_raw()
+        {
+            myxterm_title_bar::set_dark(h.hwnd.get(), dark);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (window, dark);
+}
+
 /// The user's home directory (`HOME`, or `USERPROFILE` on Windows).
 pub fn home_dir() -> Option<std::path::PathBuf> {
     myxterm_paths::home_dir()
@@ -315,6 +334,25 @@ pub fn program_files() -> Vec<std::path::PathBuf> {
             }
             v
         })
+}
+
+/// The folders Scoop installs into (Windows): `%SCOOP%` or `%USERPROFILE%\scoop` per user, `%SCOOP_GLOBAL%` or
+/// `%ProgramData%\scoop` for `scoop install -g`. Apps are under `<root>\apps\<app>\<version>\`.
+pub fn scoop_roots() -> Vec<std::path::PathBuf> {
+    let var = |name: &str| {
+        std::env::var_os(name)
+            .filter(|v| !v.is_empty())
+            .map(std::path::PathBuf::from)
+    };
+    [
+        var("SCOOP"),
+        myxterm_paths::home_dir().map(|p| p.join("scoop")),
+        var("SCOOP_GLOBAL"),
+        var("ProgramData").map(|p| p.join("scoop")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// `%SystemRoot%\System32` (Windows), for programs Windows ships (mstsc, wsl, cmd).

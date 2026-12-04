@@ -115,7 +115,7 @@
           </tbody>
         </table>
       </div>
-      <p data-i18n="fact">Der Name MyXterm ist im Microsoft Store reserviert, und der Release-Workflow baut ein Store-Paket, aber es wurde nicht eingereicht; MyXterm ist also noch nicht im Store. Ein <code>winget</code>-Paket ist geplant, sobald die Builds signiert sind.</p>
+      <p data-i18n="fact">Der Name MyXterm ist im Microsoft Store reserviert, und das Store-Paket von 0.1.0-rc.5 wurde am 4. Dezember 2026 eingereicht. Es wartet auf die Zertifizierung; MyXterm ist also noch nicht im Store. Ein <code>winget</code>-Paket ist geplant, sobald die Builds signiert sind.</p>
 
       <h2 id="install">Installation</h2>
       <h3>Portables .zip</h3>
@@ -131,6 +131,12 @@
         <li>Doppelklicken Sie darauf und bestätigen Sie die Administrator-Abfrage. Es gibt keinen Assistenten: Die Installation erfolgt nach <code>C:\Program Files\MyXterm</code> und fügt <strong>MyXterm</strong> zum Startmenü hinzu.</li>
         <li>Für eine stille Installation aus einer Administrator-PowerShell: <code>msiexec /i .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>.</li>
       </ol>
+      <h3 id="scoop">Scoop</h3>
+      <p>Wenn Sie den Paketmanager <a href="https://scoop.sh/">Scoop</a> verwenden, lädt er das portable .zip für Sie herunter, prüft es und entpackt es. In PowerShell:</p>
+<pre><code>scoop bucket add myxterm https://github.com/adramelech/scoop-bucket
+scoop install myxterm/myxterm-rc</code></pre>
+      <p data-i18n="fact"><code>myxterm-rc</code> folgt den Release Candidates, die noch nicht codesigniert sind; Scoop prüft den Download gegen den SHA-256-Wert, der mit dem Release veröffentlicht wird. Sessions, Einstellungen, Logs und vertrauenswürdige SSH-Hosts liegen in <code>%USERPROFILE%\scoop\persist\myxterm-rc\data</code> und bleiben dort über Updates hinweg erhalten; gespeicherte Passwörter liegen in der Anmeldeinformationsverwaltung. Aktualisieren Sie mit <code>scoop update myxterm-rc</code>. <code>scoop uninstall --purge myxterm-rc</code> entfernt das Programm und diesen Datenordner; ohne <code>--purge</code> bleiben die Daten erhalten.</p>
+      <p data-i18n="fact">In Releases nach 0.1.0-rc.5 ersetzt eine mit Scoop installierte Kopie niemals ihre eigenen Dateien: Findet ihre Updateprüfung eine neue Version, zeigt sie stattdessen den Befehl <code>scoop update</code> an. Der Bucket liegt unter <a href="https://github.com/adramelech/scoop-bucket">github.com/adramelech/scoop-bucket</a> und übernimmt ein neues Release innerhalb weniger Stunden.</p>
 
       <h2 id="first-run">Erster Start: die SmartScreen-Warnung</h2>
       <div data-i18n="fact" class="callout" role="note">

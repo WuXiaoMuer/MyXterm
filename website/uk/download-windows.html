@@ -115,7 +115,7 @@
           </tbody>
         </table>
       </div>
-      <p data-i18n="fact">Назву MyXterm зарезервовано в Microsoft Store, і робочий процес релізу збирає пакет для Store, але його ще не подано, тож у Store MyXterm поки немає. Пакет <code>winget</code> заплановано, щойно збірки будуть підписані.</p>
+      <p data-i18n="fact">Назву MyXterm зарезервовано в Microsoft Store, а пакет для Store версії 0.1.0-rc.5 подано 4&nbsp;грудня 2026&nbsp;року. Він чекає на сертифікацію, тож у Store MyXterm поки немає. Пакет <code>winget</code> заплановано, щойно збірки будуть підписані.</p>
 
       <h2 id="install">Встановлення</h2>
       <h3>Портативний .zip</h3>
@@ -131,6 +131,12 @@
         <li>Двічі клацніть файл і підтвердьте запит адміністратора. Майстра встановлення немає: пакет встановлюється в <code>C:\Program Files\MyXterm</code> і додає <strong>MyXterm</strong> до меню «Пуск».</li>
         <li>Для тихого встановлення з PowerShell, запущеного від імені адміністратора: <code>msiexec /i .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>.</li>
       </ol>
+      <h3 id="scoop">Scoop</h3>
+      <p>Якщо ви користуєтеся менеджером пакетів <a href="https://scoop.sh/">Scoop</a>, він сам завантажить, перевірить і розпакує портативний .zip. У PowerShell:</p>
+<pre><code>scoop bucket add myxterm https://github.com/adramelech/scoop-bucket
+scoop install myxterm/myxterm-rc</code></pre>
+      <p data-i18n="fact"><code>myxterm-rc</code> стежить за реліз-кандидатами, які ще не підписані; Scoop звіряє завантажений файл із SHA-256, опублікованим разом із релізом. Сесії, налаштування, журнали й довірені SSH-хости лежать у <code>%USERPROFILE%\scoop\persist\myxterm-rc\data</code> і зберігаються там під час оновлень; збережені паролі зберігаються в диспетчері облікових даних. Оновлення: <code>scoop update myxterm-rc</code>. <code>scoop uninstall --purge myxterm-rc</code> видаляє програму й цю папку з даними; без <code>--purge</code> дані залишаються.</p>
+      <p data-i18n="fact">У релізах після 0.1.0-rc.5 копія, встановлена через Scoop, ніколи не замінює власні файли: коли її перевірка оновлень знаходить нову версію, вона показує команду <code>scoop update</code>. Бакет розміщено за адресою <a href="https://github.com/adramelech/scoop-bucket">github.com/adramelech/scoop-bucket</a>; новий реліз з’являється в ньому протягом кількох годин.</p>
 
       <h2 id="first-run">Перший запуск: попередження SmartScreen</h2>
       <div data-i18n="fact" class="callout" role="note">

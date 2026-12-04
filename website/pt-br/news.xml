@@ -9,6 +9,84 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>Instale o MyXterm no Windows com o Scoop</title>
+    <id>tag:myxterm.org,2026-12-04:pt-br/news/windows-scoop-install</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/pt-br/news/windows-scoop-install"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>O MyXterm tem seu próprio bucket do Scoop: dois comandos instalam o release candidate no Windows, o download é conferido e seus dados são mantidos.</summary>
+    <content type="html">&lt;p&gt;Desde 4 de dezembro de 2026 o MyXterm tem seu próprio bucket do &lt;a href=&quot;https://scoop.sh/&quot;&gt;Scoop&lt;/a&gt;, &lt;a href=&quot;https://github.com/adramelech/scoop-bucket&quot;&gt;adramelech/scoop-bucket&lt;/a&gt;. Se você já usa o Scoop no Windows, dois comandos no PowerShell instalam o release candidate atual:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;scoop bucket add myxterm https://github.com/adramelech/scoop-bucket
+scoop install myxterm/myxterm-rc&lt;/code&gt;&lt;/pre&gt;
+&lt;h2 id=&quot;adicionado&quot;&gt;Adicionado&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;O pacote &lt;code&gt;myxterm-rc&lt;/code&gt;.&lt;/strong&gt; É o &lt;code&gt;.zip&lt;/code&gt; portátil do &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases&quot;&gt;GitHub Releases&lt;/a&gt;, descompactado pelo Scoop, com um atalho no menu Iniciar. Não precisa de direitos de administrador. Os release candidates ainda não têm assinatura de código.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Download conferido.&lt;/strong&gt; O Scoop compara o arquivo com o SHA-256 publicado junto com o release e o recusa se forem diferentes.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Dados que sobrevivem às atualizações.&lt;/strong&gt; Configurações, sessões, logs e hosts SSH confiáveis ficam na pasta persist do Scoop, &lt;code&gt;~\scoop\persist\myxterm-rc\data&lt;/code&gt;, e por isso continuam lá depois de atualizar ou reinstalar. &lt;code&gt;scoop uninstall --purge myxterm-rc&lt;/code&gt; remove esses dados também. As senhas salvas ficam, como sempre, no Gerenciador de Credenciais do Windows.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Releases novos sem esforço.&lt;/strong&gt; O bucket consulta o GitHub Releases a cada quatro horas e passa a oferecer cada novo release candidate sem ninguém precisar mexer.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;O MyXterm sabe que veio do Scoop.&lt;/strong&gt; A partir do próximo release candidate, uma cópia instalada assim não substitui mais os próprios arquivos quando a verificação de atualizações encontra uma versão nova. A página Updates mostra o comando no lugar: &lt;code&gt;scoop update myxterm-rc&lt;/code&gt;. Assim a versão que o Scoop tem registrada continua correta. Até lá, no 0.1.0-rc.5, atualize com esse comando, e não por dentro do aplicativo.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Os detalhes estão na &lt;a href=&quot;https://myxterm.org/pt-br/download-windows&quot;&gt;página de download para Windows&lt;/a&gt; e em &lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/docs/user/DATA_LOCATIONS.md&quot;&gt;Onde o MyXterm guarda seus dados&lt;/a&gt; (em inglês).&lt;/p&gt;
+&lt;h2 id=&quot;corrigido&quot;&gt;Corrigido&lt;/h2&gt;
+&lt;p&gt;Nada neste post.&lt;/p&gt;
+&lt;h2 id=&quot;não-testado&quot;&gt;Não testado&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;A instalação passa num runner &lt;code&gt;windows-latest&lt;/code&gt; do GitHub Actions, nas &lt;a href=&quot;https://github.com/adramelech/scoop-bucket/actions&quot;&gt;verificações&lt;/a&gt; do próprio bucket. Ninguém ainda a experimentou à mão num desktop com Windows 10 ou 11.&lt;/li&gt;
+&lt;li&gt;A forma como o MyXterm reconhece uma instalação do Scoop é coberta por testes automáticos da estrutura de pastas, mas ainda não por uma execução dentro de uma instalação real do Scoop.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Se você experimentar, conte como foi no &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>MyXterm vai para a Microsoft Store, e o RC5 encontra o Windows 11</title>
+    <id>tag:myxterm.org,2026-12-04:pt-br/news/store-submission-and-windows-11</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/pt-br/news/store-submission-and-windows-11"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>O MyXterm 0.1.0-rc.5 foi enviado à Microsoft Store e aguarda a análise. Também testamos o RC5 à mão no Windows 11: o que funciona e o que vamos corrigir.</summary>
+    <content type="html">&lt;p&gt;Em 4 de dezembro de 2026 enviamos o &lt;a href=&quot;https://myxterm.org/pt-br/news/release-candidate-5&quot;&gt;MyXterm 0.1.0-rc.5&lt;/a&gt; para a Microsoft Store. A análise da Microsoft (certificação) costuma levar de um a três dias úteis; avisaremos quando a página na loja estiver no ar. Até lá, use o &lt;code&gt;.msi&lt;/code&gt; ou o &lt;code&gt;.zip&lt;/code&gt; portátil da &lt;a href=&quot;https://myxterm.org/pt-br/download&quot;&gt;página de download&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 id=&quot;por-que-uma-versão-na-store&quot;&gt;Por que uma versão na Store&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Sem aviso do SmartScreen.&lt;/strong&gt; Nossos arquivos para Windows ainda não são assinados, e o Windows avisa sobre o &lt;code&gt;.msi&lt;/code&gt;; a Microsoft assina os pacotes da Store na entrega.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Atualizações pelo Windows.&lt;/strong&gt; O Windows instala e atualiza o MyXterm como qualquer app da Store, e a verificação de atualizações do próprio MyXterm fica desligada. Como todo build do MyXterm, ela é gratuita e não exige conta.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;O mesmo app.&lt;/strong&gt; Compilado pelo mesmo CI, a partir do mesmo commit da release no GitHub.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;As capturas da página vêm do build real para Windows, com hosts inventados e endereços de documentação:&lt;/p&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/hosts.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/hosts.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;A página Hosts no Windows&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/split.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/split.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;Dois painéis do PowerShell lado a lado&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/palette.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/palette.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;A paleta de comandos&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/light.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/light.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;O tema Light&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;h2 id=&quot;rc5-no-windows-11-testado-à-mão&quot;&gt;RC5 no Windows 11, testado à mão&lt;/h2&gt;
+&lt;p&gt;O RC5 passou por duas rodadas de testes manuais na nossa nova máquina com Windows 11 Enterprise 24H2.&lt;/p&gt;
+&lt;h3 id=&quot;o-que-funciona&quot;&gt;O que funciona&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Instalação.&lt;/strong&gt; O &lt;code&gt;.msi&lt;/code&gt; baixado no Edge confere com o &lt;code&gt;SHA256SUMS&lt;/code&gt;. O Edge e o SmartScreen avisam que o arquivo &quot;isn&#x27;t commonly downloaded&quot; (é pouco baixado) e o editor é desconhecido, o esperado sem assinatura; o Smart App Control não o bloqueou. &lt;strong&gt;About&lt;/strong&gt; mostra 0.1.0-rc.5.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Shells locais.&lt;/strong&gt; PowerShell e cmd em abas, cores, busca no histórico de rolagem, Ctrl+Shift+C / Ctrl+Shift+V. Colar com o botão direito funciona se ligado (&lt;strong&gt;Settings › Terminal › Paste with the mouse&lt;/strong&gt;; desligado por padrão).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Abas e painéis.&lt;/strong&gt; Renomear, duplicar, reordenar, dividir, &lt;strong&gt;Close other tabs&lt;/strong&gt;, Ctrl+Shift+T e a paleta de comandos com Ctrl+Shift+P.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;SSH, SFTP e túneis.&lt;/strong&gt; Login por chave, verificação da chave de host na primeira conexão (sem perguntas depois), download, upload com as opções de &quot;o arquivo já existe&quot;, encaminhamento de porta local e proxy SOCKS.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Área de transferência pela Área de Trabalho Remota.&lt;/strong&gt; Texto em cirílico vai e volta intacto entre Mac e Windows.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Temas.&lt;/strong&gt; Dark, Light e High contrast; maximizar, restaurar e os layouts de ajuste do Windows 11 (Win+Z).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Exportação.&lt;/strong&gt; Saída do terminal salva como texto e como HTML.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Memória.&lt;/strong&gt; O próprio MyXterm usou cerca de 15 MB sem abas e 149 MB com 30 abas do PowerShell, com 0% de CPU em repouso; o diálogo de saída contou as 30 sessões.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Desinstalação.&lt;/strong&gt; &lt;strong&gt;Settings › Apps&lt;/strong&gt; remove o programa e mantém suas sessões salvas.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;O cliente RDP embutido também entrou no Windows 11 com autenticação no nível da rede (NLA) pela primeira vez.&lt;/p&gt;
+&lt;h3 id=&quot;o-que-encontramos-e-vamos-corrigir-no-rc6&quot;&gt;O que encontramos e vamos corrigir no RC6&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Cartão de login do RDP:&lt;/strong&gt; Tab não ia do campo de usuário ao de senha; se o servidor exige NLA e nenhuma senha foi digitada, os campos sumiam; uma credencial salva podia se chamar &quot;RDP RDP …&quot;. Corrigido (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/138&quot;&gt;#138&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;SSH:&lt;/strong&gt; se o arquivo de chave de uma sessão não existe, o MyXterm pede uma senha em silêncio, em vez de avisar que o arquivo falta.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Painel de arquivos:&lt;/strong&gt; ao renomear um arquivo, Ctrl+A não seleciona o nome antigo, então o novo é acrescentado a ele.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Barra de título:&lt;/strong&gt; no Windows ela segue o modo claro ou escuro do Windows, não o tema do MyXterm.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;ainda-não-testado&quot;&gt;Ainda não testado&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Atualizar de dentro do app no Windows e a primeira execução com um perfil vazio: em andamento.&lt;/li&gt;
+&lt;li&gt;Escala de exibição de 125% e 150%: não dá para mudá-la via RDP.&lt;/li&gt;
+&lt;li&gt;O Narrador além do básico, e 60 abas (a máquina de testes tem 4 GB de memória).&lt;/li&gt;
+&lt;li&gt;Encaminhamento X11 e RDP para outro computador a partir do Windows.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Encontrou algo? Conte para nós no &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>MyXterm 0.1.0-rc.5: atalhos com Shift no Windows e no Linux, comandos inteiros nos logs de sessão e uma verificação de atualizações que encontra o próximo RC</title>
     <id>tag:myxterm.org,2026-12-04:pt-br/news/release-candidate-5</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/pt-br/news/release-candidate-5"/>

@@ -115,7 +115,7 @@
           </tbody>
         </table>
       </div>
-      <p data-i18n="fact">Le nom MyXterm est réservé dans le Microsoft Store et le workflow de publication construit un paquet pour le Store, mais celui-ci n’a pas été soumis&nbsp;: MyXterm n’est donc pas encore dans le Store. Un paquet <code>winget</code> est prévu une fois les builds signés.</p>
+      <p data-i18n="fact">Le nom MyXterm est réservé dans le Microsoft Store, et le paquet Store de 0.1.0-rc.5 a été soumis le 4&nbsp;décembre 2026. Il attend sa certification&nbsp;: MyXterm n’est donc pas encore dans le Store. Un paquet <code>winget</code> est prévu une fois les builds signés.</p>
 
       <h2 id="install">Installation</h2>
       <h3>.zip portable</h3>
@@ -131,6 +131,12 @@
         <li>Double-cliquez dessus et acceptez la demande d’élévation administrateur. Il n’y a pas d’assistant&nbsp;: il s’installe dans <code>C:\Program Files\MyXterm</code> et ajoute <strong>MyXterm</strong> au menu Démarrer.</li>
         <li>Pour une installation silencieuse depuis un PowerShell administrateur&nbsp;: <code>msiexec /i .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>.</li>
       </ol>
+      <h3 id="scoop">Scoop</h3>
+      <p>Si vous utilisez le gestionnaire de paquets <a href="https://scoop.sh/">Scoop</a>, il télécharge, vérifie et décompresse le .zip portable pour vous. Dans PowerShell&nbsp;:</p>
+<pre><code>scoop bucket add myxterm https://github.com/adramelech/scoop-bucket
+scoop install myxterm/myxterm-rc</code></pre>
+      <p data-i18n="fact"><code>myxterm-rc</code> suit les versions candidates, qui ne sont pas encore signées&nbsp;; Scoop vérifie le téléchargement avec le SHA-256 publié avec la version. Les sessions, les réglages, les journaux et les hôtes SSH de confiance se trouvent dans <code>%USERPROFILE%\scoop\persist\myxterm-rc\data</code> et y restent d’une mise à jour à l’autre&nbsp;; les mots de passe enregistrés sont dans le Gestionnaire d'identification. Mettez à jour avec <code>scoop update myxterm-rc</code>. <code>scoop uninstall --purge myxterm-rc</code> supprime le programme et ce dossier de données&nbsp;; sans <code>--purge</code>, les données sont conservées.</p>
+      <p data-i18n="fact">Dans les versions postérieures à 0.1.0-rc.5, une copie installée avec Scoop ne remplace jamais ses propres fichiers&nbsp;: quand sa vérification des mises à jour trouve une nouvelle version, elle affiche à la place la commande <code>scoop update</code>. Le bucket se trouve sur <a href="https://github.com/adramelech/scoop-bucket">github.com/adramelech/scoop-bucket</a> et reprend une nouvelle version en quelques heures.</p>
 
       <h2 id="first-run">Premier lancement&nbsp;: l’avertissement SmartScreen</h2>
       <div data-i18n="fact" class="callout" role="note">

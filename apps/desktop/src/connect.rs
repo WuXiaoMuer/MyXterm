@@ -1030,7 +1030,7 @@ impl SshTarget {
         if let Some(i) = &self.identity_file {
             hop.identity_files.push(expand_home(i));
         }
-        hop.identity_files.extend(defaults.iter().cloned());
+        hop.default_identity_files = defaults.clone();
         // Portable mode: MyXterm's own data/ssh/known_hosts only, never the host computer's (APP-101, ADR-0010).
         let known = match myxterm_paths::known_hosts_override() {
             Some(own) => {
@@ -1054,7 +1054,7 @@ impl SshTarget {
                     None => need_user()?,
                 };
                 let mut jh = myxterm_sshterm::Hop::new(h, p.unwrap_or(22), u);
-                jh.identity_files = defaults.clone();
+                jh.default_identity_files = defaults.clone();
                 t.jumps.push(jh);
             }
         }
