@@ -74,6 +74,10 @@ embed-resource = "3"
 # Linux needs a display backend: without these GPUI's Linux platform is headless-only (Zed itself enables both).
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
+# Behavioural UI tests (BUG-066): GPUI's test platform (fake clock, simulated keys and clicks), and cards built by the
+# test with the receiving end of the pane's answer.
+gpui = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377", features = ["test-support"] }
+myxterm-sshterm = { path = "../../crates/sshterm", features = ["test-cards"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377", features = ["wayland", "x11"] }
