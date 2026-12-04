@@ -105,7 +105,7 @@ jobs:
         run: |
           if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           files=$(git diff --name-only "$BASE...$HEAD")
-          re='^(\.github/workflows/(release-build|package-install)\.yml$|packaging/|scripts/release/|engines/|third_party/|xtask/|apps/desktop/|\.cargo/|crates/(package-identity|paths)/|crates/update/src/target\.rs$|(about|deny|rust-toolchain)\.toml$|(LICENSE|NOTICE|THIRD_PARTY_LICENSES\.md)$|docs/PROJECT_INFO\.md$)|(^|/)Cargo\.(toml|lock)$'
+          re='^(\.github/workflows/(release-build|package-install)\.yml$|packaging/|scripts/release/|engines/|third_party/|xtask/|apps/desktop/|\.cargo/|crates/(package-identity|paths|title-bar)/|crates/update/src/target\.rs$|(about|deny|rust-toolchain)\.toml$|(LICENSE|NOTICE|THIRD_PARTY_LICENSES\.md)$|docs/PROJECT_INFO\.md$)|(^|/)Cargo\.(toml|lock)$'
           if grep -E "$re" <<< "$files"; then
             echo "build=true" >> "$GITHUB_OUTPUT"
           else
