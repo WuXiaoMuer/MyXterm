@@ -3339,6 +3339,35 @@ regression = "REG-120"
 # count); Tab into a trust card lands on its safe button first. Held-back keys reach nothing (not the card, not the
 # shell, never replayed) and the card says typing was paused. Behavioural tests on GPUI's test platform (ui_tests).
 
+
+[[regression]]
+id = "REG-121"
+title = "Windows: AltGr characters are typed in terminals, never sent as Ctrl/Alt control bytes"
+expected = "On Windows a Ctrl+Alt key-down whose layout produces a printable character (AltGr: German @ { [ ] } \\ | ~ €, French AZERTY @ [ ] { } | \\ #, Polish programmer ą ć ę ł ń ó ś ź ż and capitals) is left to the text input and reaches the PTY / SSH channel as that UTF-8 text. Ctrl+Alt+key with no character (US layout) stays ESC + the control byte; Ctrl+Shift+C / Ctrl+Shift+V still copy and paste; the find bar types AltGr text; no off-mac app binding is Ctrl+Alt on a digit or punctuation key. macOS and Linux are unchanged."
+status = "passing"
+platforms = ["windows"]
+test = "myxterm-desktop: keys::tests::windows_altgr_characters_are_text, keys::tests::windows_ctrl_alt_without_a_character_stays_a_chord, keys::tests::ctrl_alt_is_a_chord_off_windows, terminal_view::tests::altgr_letters_are_text_and_ctrl_shift_c_still_copies, tests::off_mac_ctrl_alt_bindings_leave_altgr_keys_alone"
+
+[[bug]]
+id = "BUG-067"
+title = "Windows: AltGr characters (@ { [ € … on German, French, Polish layouts) were sent as Ctrl+Alt control bytes in terminal tabs"
+source = "Manual QA, v0.1.0-rc.5 on Windows 11, German QWERTZ, AltGr via the on-screen keyboard (local PowerShell, cmd and SSH tabs); Windows' own PowerShell window typed all nine keys correctly"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-121"
+# Root cause: Windows reports AltGr as Ctrl+Alt, and GPUI's keystroke carries the layout's character in key_char
+# (ToUnicode with the full keyboard state). The terminal's key handler saw Ctrl and encoded the chord before looking at
+# key_char: keys whose base has a Ctrl code became ESC + that byte (AltGr+Q "@" -> ESC ^Q, AltGr+7 "{" -> ESC ^_,
+# AltGr+8 "[" -> ESC DEL, AltGr+E "€" -> ESC ^E), while keys without one (9, 0, ß, <, +) fell through to key_char and
+# worked. Fix: keys::route treats a Ctrl+Alt key-down with a printable key_char as text on Windows
+# (platform::CTRL_ALT_IS_ALTGR) and leaves it to the OS text input, the same path as plain typing; GPUI already skips
+# key bindings for such a key while a terminal or text field has focus. The find bar no longer reads AltGr+U as Ctrl+U.
+# Not yet verified on real Windows: QA re-tests with the on-screen keyboard.
+
+
 [[regression]]
 id = "REG-128"
 title = "Secrets are typed only into wiped secret fields, with macOS Secure Keyboard Entry while one has focus"
