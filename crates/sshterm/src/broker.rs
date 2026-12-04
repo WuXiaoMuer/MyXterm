@@ -38,8 +38,8 @@
 
 use myxterm_ssh::{
     Answer, AuthOutcome, Broker, ConnectPhase, Connection, Error as SshError, HopLabel, HostKey,
-    HostKeyStatus, KnownHosts, MAX_ATTEMPTS, Notice, Prompt, PromptKind, PromptKindTag, Secret,
-    Unverified,
+    HostKeyStatus, KeyFileProblem, KnownHosts, MAX_ATTEMPTS, Notice, Prompt, PromptKind,
+    PromptKindTag, Secret, Unverified,
 };
 use myxterm_vault::remember::Held;
 use myxterm_vault::{CredentialStore, Destination, ProviderKind, Release, SecretStore};
@@ -511,6 +511,9 @@ struct State {
     remembering: Option<Remembering>,
     /// Host keys to append once their hop's key exchange is verified ("Trust and save").
     pending_save: Vec<(HopLabel, HostKey)>,
+    /// Configured key files of a hop that couldn't be used (name, problem), shown with that hop's next password or
+    /// keyboard-interactive question (BUG-056).
+    key_files_unavailable: HashMap<usize, Vec<(String, KeyFileProblem)>>,
 }
 
 /// The broker of one connection attempt. Build a new one per connection: the once-per-connection rule lives here.
@@ -1204,6 +1207,33 @@ fn looks_like_second_factor(p: &Prompt) -> bool {
     WORDS.iter().any(|w| text.contains(w))
 }
 
+/// "Key file id_lab wasn't found; the server asks for a password instead." for configured key files that couldn't be
+/// used (BUG-056). Names only, never paths; control characters are dropped.
+pub(crate) fn key_files_text(files: &[(String, KeyFileProblem)], kind: PromptKindTag) -> String {
+    let clean = |n: &str| n.chars().filter(|c| !c.is_control()).collect::<String>();
+    let mut out = String::new();
+    for (name, problem) in files {
+        let what = match problem {
+            KeyFileProblem::NotFound => "wasn't found",
+            KeyFileProblem::Unreadable => "couldn't be read",
+        };
+        if !out.is_empty() {
+            out.push_str("; ");
+        }
+        let lead = if out.is_empty() {
+            "Key file"
+        } else {
+            "key file"
+        };
+        out.push_str(&format!("{lead} {} {what}", clean(name)));
+    }
+    out.push_str(match kind {
+        PromptKindTag::Password => "; the server asks for a password instead.",
+        _ => "; signing in continues with the server's questions.",
+    });
+    out
+}
+
 pub(crate) fn rejected_text(label: &str) -> String {
     format!(
         "Stored password for \"{label}\" was rejected; enter it manually or update it in Credentials."
@@ -1241,13 +1271,32 @@ impl Broker for UiBroker {
             false
         };
         let mut note = None;
-        if matches!(
+        let secret_question = matches!(
             tag,
             PromptKindTag::Password | PromptKindTag::KeyboardInteractive
-        ) {
+        );
+        // A configured key file that couldn't be used is said once, with this hop's first password or
+        // keyboard-interactive question: on its card, or as a pane note when a stored secret answers it (BUG-056).
+        let key_files = if secret_question {
+            self.state()
+                .key_files_unavailable
+                .remove(&p.hop.index)
+                .map(|f| key_files_text(&f, tag))
+        } else {
+            None
+        };
+        if secret_question {
             match self.try_release(&p, kbd_first).await {
-                Ok(secret) if tag == PromptKindTag::Password => return Answer::Secret(secret),
-                Ok(secret) => return Answer::Responses(vec![secret]),
+                Ok(secret) => {
+                    if let Some(k) = key_files {
+                        self.note(NoteLevel::Warn, k);
+                    }
+                    return if tag == PromptKindTag::Password {
+                        Answer::Secret(secret)
+                    } else {
+                        Answer::Responses(vec![secret])
+                    };
+                }
                 Err(n) => note = n,
             }
         }
@@ -1259,6 +1308,12 @@ impl Broker for UiBroker {
                     "The server didn't accept that. Attempt {} of {MAX_ATTEMPTS}.",
                     p.attempt
                 ),
+            });
+        }
+        if let Some(k) = key_files {
+            note = Some(match note {
+                Some(n) => format!("{k} {n}"),
+                None => k,
             });
         }
         let offer = self.remember_offer(&p, kbd_first);
@@ -1360,6 +1415,12 @@ impl Broker for UiBroker {
                 self.progress(hop.clone(), Step::AgentSigning { fingerprint })
             }
             Notice::AgentDone => self.progress(hop.clone(), Step::Authenticating),
+            Notice::KeyFileUnavailable { name, problem } => self
+                .state()
+                .key_files_unavailable
+                .entry(hop.index)
+                .or_default()
+                .push((name, problem)),
             Notice::Phase(phase) => {
                 let step = match phase {
                     ConnectPhase::Connecting => Step::Connecting,
@@ -1540,6 +1601,51 @@ mod tests {
             .enable_all()
             .build()
             .unwrap()
+    }
+
+    /// BUG-056: a configured key file that couldn't be used is named on the hop's password card, once.
+    #[test]
+    fn unusable_key_file_is_named_on_the_password_card() {
+        let rt = rt();
+        let t = Target::new(
+            Hop::new("db.lab", 22, "root"),
+            vec!["/nonexistent/kh".into()],
+        );
+        let (b, rx) = UiBroker::new(&t, None, None);
+        let hop = prompt(0, 1, 1).hop;
+        b.notice(
+            &hop,
+            Notice::KeyFileUnavailable {
+                name: "mxqa_ed25519".into(),
+                problem: KeyFileProblem::NotFound,
+            },
+        );
+        let pane = cancel_next(rx);
+        assert!(matches!(
+            rt.block_on(b.prompt(prompt(0, 1, 1))),
+            Answer::Cancel
+        ));
+        let note = pane.join().unwrap().expect("a note on the card");
+        assert_eq!(
+            note,
+            "Key file mxqa_ed25519 wasn't found; the server asks for a password instead."
+        );
+        assert!(b.state().key_files_unavailable.is_empty(), "said once");
+    }
+
+    #[test]
+    fn key_files_text_lists_every_file() {
+        let t = key_files_text(
+            &[
+                ("a".into(), KeyFileProblem::NotFound),
+                ("b\u{1b}[2J".into(), KeyFileProblem::Unreadable),
+            ],
+            PromptKindTag::KeyboardInteractive,
+        );
+        assert_eq!(
+            t,
+            "Key file a wasn't found; key file b[2J couldn't be read; signing in continues with the server's questions."
+        );
     }
 
     #[test]

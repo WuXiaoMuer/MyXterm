@@ -3100,3 +3100,54 @@ severity = "low"
 status = "fixed"
 # Root cause: the label was always "RDP " + the session name, and quick-connect sessions are already named "RDP <host>".
 # Fix: credential_label keeps a name that already starts with the word RDP as it is.
+
+[[bug]]
+id = "BUG-056"
+title = "SSH: a configured key file that is missing or unreadable was skipped silently and the Password card gave no hint"
+source = "Manual QA, v0.1.0-rc.5 on Windows 11, built-in SSH session with a key file that doesn't exist"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+# Root cause: auth_key_file skipped every key file it couldn't read ("as OpenSSH does for default identities"), and the
+# session's own key was in the same list as the default ~/.ssh/id_* files, so a wrong path looked like a server that
+# wants a password. Fix: HopConfig keeps the configured keys (identity_files) apart from OpenSSH's defaults
+# (default_identity_files). A configured key that is missing or unreadable is listed in the attempted methods
+# ("key mxqa_ed25519 (file not found)") and reported as Notice::KeyFileUnavailable (file name only); the sign-in card
+# shows it with the hop's next password or keyboard-interactive question ("Key file mxqa_ed25519 wasn't found; the
+# server asks for a password instead."), or as a pane note when a stored password answers. Missing default identities
+# stay silent, and a default already configured explicitly is not offered twice.
+
+[[bug]]
+id = "BUG-057"
+title = "Files panel: Ctrl+A / Cmd+A didn't select the old name in the rename field (typing appended to it)"
+source = "Manual QA, v0.1.0-rc.5 on Windows 11, Files panel (SFTP): F2 on a file, then Ctrl+A"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+# Root cause: the inline fields of the Files panel and Commander (rename, path bar, new folder, permissions, SCP path)
+# use a minimal Field with a caret and no selection; it ignored every Ctrl/Cmd chord, so Select All did nothing, and off
+# macOS Ctrl+C / Ctrl+X / Ctrl+V did nothing either (only the app's Ctrl+Shift+V and Shift+Insert pasted). The panel
+# fields also lacked the "TextInput" key context, so app chords that are off in text fields (Move tab, Tab to the next
+# control) still acted there. Fix: the field keeps a whole-text selection (Select All), which typing, paste, Backspace
+# and Delete replace and Copy/Cut take, drawn highlighted; its key handler takes Copy/Cut/Paste with the clipboard; every
+# panel field carries the TextInput context like the Commander's.
+
+[[bug]]
+id = "BUG-058"
+title = "Windows: the native title bar followed the Windows app mode instead of MyXterm's theme"
+source = "Manual QA, v0.1.0-rc.5 on Windows 11: Windows Light with MyXterm Dark (and Windows Dark with MyXterm Light)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+# Root cause: GPUI sets DWMWA_USE_IMMERSIVE_DARK_MODE from the Windows app mode when the window opens and when that mode
+# changes; MyXterm never set it, so a Dark app had a light title bar on a Light Windows and the other way round. Fix:
+# every theme change (startup, the theme menu, "follow system") sets the attribute from the effective theme (Dark and
+# High contrast dark, Light light) through the new myxterm-title-bar crate (one dwmapi call, the only unsafe), with the
+# HWND from GPUI via raw-window-handle; after a Windows mode change it is set again on the next frame, after GPUI's own
+# call. No-op on macOS and Linux. Not verified on a real Windows machine yet (CI compiles it).
