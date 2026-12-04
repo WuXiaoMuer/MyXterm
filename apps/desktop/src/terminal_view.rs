@@ -568,7 +568,7 @@ impl TerminalView {
     }
 
     /// The saved session this pane shows, whether it is PROD (SSH-012) and its environment for the identity strip
-    /// (PREMIUM_R3 T1). Set by the workspace when the pane opens, again when the session is marked PROD.
+    /// (PREMIUM_R3 T1). Set by the workspace when the pane opens; [`Self::rebind_safety`] keeps it current.
     pub fn bind_session(
         &mut self,
         session: Option<String>,
@@ -577,6 +577,32 @@ impl TerminalView {
     ) {
         self.link.bind(session, prod);
         self.environment = environment;
+    }
+
+    /// The bound session's PROD state and environment as they are now (BUG-072): the workspace calls this for every
+    /// open pane when saved sessions or environment labels change, in both directions. Every guard of the pane
+    /// (paste card, right-click paste, reconnect's second press, the saved-password button, the strip) reads
+    /// [`Link::prod`], so they all follow at once. A pane that became PROD loses its "Send saved password" offer.
+    pub fn rebind_safety(
+        &mut self,
+        prod: bool,
+        environment: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.link.prod() == prod && self.environment == environment {
+            return;
+        }
+        self.link.set_prod(prod);
+        self.environment = environment;
+        if prod {
+            self.saved_password = None;
+        }
+        cx.notify();
+    }
+
+    /// The bound session's environment, as last bound.
+    pub fn environment(&self) -> Option<&str> {
+        self.environment.as_deref()
     }
 
     /// A note in the pane's note bar (e.g. why this tab can't use stored passwords).
@@ -1594,10 +1620,8 @@ impl TerminalView {
     /// multi-line or hidden-character paste still waits for Enter.
     fn mouse_paste(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let right = ev.button == MouseButton::Right;
-        let prod = self
-            .environment
-            .as_deref()
-            .is_some_and(myxterm_sessions::is_prod_env);
+        // The same PROD state as every other guard of the pane (kept current by `rebind_safety`).
+        let prod = self.link.prod();
         match click_paste(mouse_paste_setting(), right, prod) {
             ClickPaste::Ignore => {}
             ClickPaste::RefusedProd => {
@@ -3652,6 +3676,153 @@ mod tests {
         assert_eq!(click_paste(RightClick, true, true), ClickPaste::RefusedProd);
         assert_eq!(click_paste(Both, false, true), ClickPaste::RefusedProd);
         assert_eq!(click_paste(RightClick, false, true), ClickPaste::Ignore);
+    }
+
+    /// REG-126 (BUG-072): a pane that is already open follows its saved session into PROD and out of it, and every
+    /// guard of the pane answers from that one current state: the paste card, right-click paste, and the reconnect
+    /// bar's second press. Covers both ways a session becomes PROD: an edit of the session, and its custom label
+    /// being marked production-like.
+    #[test]
+    fn an_open_pane_follows_its_session_into_and_out_of_prod() {
+        use super::{ClickPaste, click_paste};
+        use crate::app_settings::MousePaste::RightClick;
+        use crate::reconnect::{Ask, Link, Press};
+        use crate::workspace::Safety;
+        use myxterm_sessions::Entry;
+        use myxterm_sessions::env_labels::{self, EnvColour, EnvLabel, EnvLabels};
+
+        // What the pane does with one line ending in Enter, a right click and a press of Reconnect, all read from
+        // the pane's link, as `paste_text`, `send_paste`, `mouse_paste` and the bar do.
+        fn guards(link: &mut Link) -> (bool, ClickPaste, Press) {
+            link.dropped(Some("connection lost".into()));
+            // Each look starts unarmed (Esc), so a second press is never mistaken for the first.
+            let _ = link.key("escape");
+            let asks =
+                crate::paste_guard::check("systemctl restart nginx\n").needs_confirm(link.prod());
+            let click = click_paste(RightClick, true, link.prod());
+            (asks, click, link.press(Ask::Reconnect))
+        }
+        // What the workspace does for every open pane when sessions or labels change (`rebind_open`).
+        fn resync(bound: &mut Safety, link: &mut Link, entry: Option<&Entry>) -> bool {
+            match bound.now(entry) {
+                Some(next) => {
+                    link.set_prod(next.prod);
+                    *bound = next;
+                    true
+                }
+                None => false,
+            }
+        }
+        const OPEN: (bool, ClickPaste, Press) =
+            (false, ClickPaste::Paste, Press::Run(Ask::Reconnect));
+        const GUARDED: (bool, ClickPaste, Press) =
+            (true, ClickPaste::RefusedProd, Press::Armed(Ask::Reconnect));
+
+        let _labels = crate::workspace::labels_test_lock();
+        let mut entry = Entry {
+            id: "s-1".into(),
+            name: "core-sw".into(),
+            host: "core-sw.example".into(),
+            environment: Some("lab".into()),
+            ..Entry::default()
+        };
+        // The pane opens on a lab session.
+        let mut bound = Safety::of(&entry);
+        let mut link = Link::default();
+        link.bind(Some(entry.id.clone()), bound.prod);
+        assert_eq!(guards(&mut link), OPEN);
+        assert!(
+            !resync(&mut bound, &mut link, Some(&entry)),
+            "nothing changed"
+        );
+
+        // The session is edited to PROD while the pane is open: every guard is on from the next action.
+        entry.environment = Some("Production".into());
+        assert!(resync(&mut bound, &mut link, Some(&entry)));
+        assert_eq!(
+            bound.env.as_deref(),
+            Some("Production"),
+            "the strip shows it"
+        );
+        assert_eq!(guards(&mut link), GUARDED);
+        assert_eq!(
+            link.key("enter"),
+            Press::Ignored,
+            "Enter is no choice on PROD"
+        );
+        assert_eq!(link.press(Ask::Reconnect), Press::Run(Ask::Reconnect));
+
+        // Edited back: the pane stops guarding, and a press that was armed under the old rule is dropped.
+        assert_eq!(link.press(Ask::Duplicate), Press::Armed(Ask::Duplicate));
+        entry.environment = Some("lab".into());
+        assert!(resync(&mut bound, &mut link, Some(&entry)));
+        assert_eq!(link.armed(), None);
+        assert_eq!(guards(&mut link), OPEN);
+
+        // A custom label: not PROD until the label is marked production-like. The session itself didn't change.
+        let name = "Zz Rebind Label";
+        let label = |production_like| {
+            EnvLabels::new(vec![EnvLabel {
+                name: name.into(),
+                colour: EnvColour::Orange,
+                production_like,
+            }])
+            .expect("labels")
+        };
+        entry.environment = Some(name.into());
+        env_labels::install(label(false));
+        assert!(resync(&mut bound, &mut link, Some(&entry)));
+        assert_eq!(guards(&mut link), OPEN);
+        env_labels::install(label(true));
+        assert!(resync(&mut bound, &mut link, Some(&entry)));
+        assert_eq!(guards(&mut link), GUARDED);
+
+        // The saved session can't be found (deleted, sessions unavailable): the pane keeps its guards...
+        assert!(!resync(&mut bound, &mut link, None));
+        assert_eq!(guards(&mut link), GUARDED);
+        // ...and gets them if the label it carries becomes production-like only now.
+        env_labels::install(label(false));
+        assert!(resync(&mut bound, &mut link, Some(&entry)));
+        assert_eq!(guards(&mut link), OPEN);
+        env_labels::install(label(true));
+        assert!(resync(&mut bound, &mut link, None));
+        assert_eq!(guards(&mut link), GUARDED);
+        // A missing record never removes a guard, even when the label is no longer production-like.
+        env_labels::install(EnvLabels::default());
+        assert!(!resync(&mut bound, &mut link, None));
+        assert_eq!(guards(&mut link), GUARDED);
+    }
+
+    /// REG-126: the pane has one PROD state. Nothing in the pane decides PROD from its own copy of the environment
+    /// (the right-click paste did, so it could disagree with the paste card), and `rebind_safety` is the one place
+    /// that changes it after the pane opened.
+    #[test]
+    fn every_guard_of_the_pane_reads_the_link() {
+        let src = include_str!("terminal_view.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        assert_eq!(
+            code.matches("is_prod_env").count(),
+            0,
+            "a guard decides PROD by itself instead of reading self.link.prod()"
+        );
+        let body = |name: &str| -> &str {
+            let start = code
+                .find(&format!("fn {name}("))
+                .unwrap_or_else(|| panic!("fn {name}"));
+            &code[start..start + code[start..].find("\n    }\n").expect("end")]
+        };
+        for guard in [
+            "mouse_paste",
+            "paste_text",
+            "send_paste",
+            "send_saved_password",
+        ] {
+            assert!(body(guard).contains("self.link.prod()"), "{guard}");
+        }
+        let rebind = body("rebind_safety");
+        assert!(rebind.contains("self.link.set_prod(prod);"));
+        assert!(rebind.contains("self.saved_password = None;"));
+        assert_eq!(code.matches("self.link.set_prod(").count(), 1);
     }
 
     /// The mouse paste and the Paste action share one path, so the paste guard (TERM-009) covers both: the mouse

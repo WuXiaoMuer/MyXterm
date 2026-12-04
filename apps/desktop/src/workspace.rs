@@ -416,6 +416,8 @@ pub struct Workspace {
     toast_hover: Option<u64>,
     /// Saved sessions deleted while open in a tab: the tab keeps their identity (environment, PROD guards).
     detached: Vec<Entry>,
+    /// What the open panes' PROD state was last derived from ([`Self::sync_safety`]).
+    safety_seen: Option<SafetySeen>,
     /// Demo mode (invented inventory): shown as a DEMO plate in the status bar.
     demo: bool,
     focus: FocusHandle,
@@ -706,6 +708,7 @@ impl Workspace {
             toast_seq: 0,
             toast_hover: None,
             detached: Vec::new(),
+            safety_seen: None,
             demo,
             focus: cx.focus_handle(),
             sidebar_open: true,
@@ -748,6 +751,10 @@ impl Workspace {
             upd_sheet_focus: false,
             _subs: Vec::new(),
         };
+        // BUG-072: every change of the workspace is followed by a look at what the open panes' PROD state derives
+        // from (two integers and a pointer); only a change there walks the panes.
+        let sub = cx.observe_self(|ws, cx| ws.sync_safety(cx));
+        ws._subs.push(sub);
         // An update notice from this start: warnings stay as a banner, "Updated to …" is a toast.
         if let Some(n) = ws.upd.notice.take() {
             if n.is_warning() {
@@ -927,22 +934,29 @@ impl Workspace {
             let jumps = self.jump_sessions(entry.jump.as_deref());
             let unread = crate::vault_io::uncached_for(entry, &jumps);
             if !unread.is_empty() {
-                self.read_credentials_then_open(entry.clone(), unread, window, cx);
+                self.read_credentials_then(
+                    entry.clone(),
+                    unread,
+                    window,
+                    cx,
+                    |ws, e, window, cx| ws.open_entry_ready(e, window, cx),
+                );
                 return;
             }
         }
         self.open_entry_ready(entry, window, cx);
     }
 
-    /// Reads the keychain records a session's sign-in plan needs (on the vault thread), then opens it. A slow store
-    /// gets a banner after [`crate::vault_io::STORE_TIMEOUT`]. A failed read is shown and the session opens anyway
-    /// without the stored credential's details (it asks for what it needs, as with no credential).
-    fn read_credentials_then_open(
+    /// Reads the keychain records a session's sign-in plan needs (on the vault thread), then opens it with `open`. A
+    /// slow store gets a banner after [`crate::vault_io::STORE_TIMEOUT`]. A failed read is shown and the session opens
+    /// anyway without the stored credential's details (it asks for what it needs, as with no credential).
+    pub(crate) fn read_credentials_then(
         &mut self,
         entry: Entry,
         ids: Vec<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
+        open: impl FnOnce(&mut Self, &Entry, &mut Window, &mut Context<Self>) + 'static,
     ) {
         let store = crate::credentials_view::store_name();
         let rx = crate::vault_io::spawn(move || crate::vault_io::read_details_blocking(&ids));
@@ -972,7 +986,7 @@ impl Workspace {
                     }
                     None => Some(format!("\"{}\": {}", entry.name, crate::vault_io::LOST)),
                 };
-                ws.open_entry_ready(&entry, window, cx);
+                open(ws, &entry, window, cx);
                 cx.notify();
             });
         })
@@ -1190,15 +1204,33 @@ impl Workspace {
         self.open_in_system_client(entry, true, window, cx);
     }
 
-    /// Opens `entry` in the built-in RDP tab.
+    /// Opens `entry` in the built-in RDP tab, at the end of the tab bar, and shows it.
     fn open_rdp_tab(&mut self, entry: &Entry, window: &mut Window, cx: &mut Context<Self>) {
+        match self.new_rdp_view(entry, window, cx) {
+            Ok(view) => {
+                self.tabs.push(Tab::Rdp(view));
+                self.activate(self.tabs.len() - 1, window, cx);
+            }
+            Err(m) => {
+                self.banner = Some(m);
+                cx.notify();
+            }
+        }
+    }
+
+    /// The built-in RDP view of `entry`, wired to the workspace; the caller places it in a tab. Creating it moves
+    /// neither the active tab nor the keyboard. `Err`: why the session can't open, as the user reads it.
+    pub(crate) fn new_rdp_view(
+        &mut self,
+        entry: &Entry,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<Entity<crate::rdp_view::RdpView>, String> {
         if let Err(m) = crate::remote_desktop::target(entry) {
-            self.banner = Some(format!(
+            return Err(format!(
                 "Can't open \"{}\": {m}. Edit the session.",
                 entry.name
             ));
-            cx.notify();
-            return;
         }
         // Only a session in the sessions file can keep a remembered password (an imported one can't).
         let saved = self
@@ -1244,8 +1276,22 @@ impl Workspace {
         );
         self._subs.push(sub);
         self.rdp_ids.insert(view.entity_id(), entry.id.clone());
-        self.tabs.push(Tab::Rdp(view));
-        self.activate(self.tabs.len() - 1, window, cx);
+        Ok(view)
+    }
+
+    /// Whether opening remote-desktop session `entry` may start another application (the system RDP/VNC client)
+    /// instead of a MyXterm tab. Decided without probing the disk for a client: "the system client, as in Settings"
+    /// counts as leaving the app even where none turns out to be installed. The background queue never opens such
+    /// a session (see [`crate::cold::Exclusion::SystemClient`]).
+    pub(crate) fn desktop_leaves_app(&self, entry: &Entry) -> bool {
+        matches!(entry.kind, Kind::Rdp | Kind::Vnc)
+            && desktop_leaves_app(
+                entry.kind == Kind::Rdp,
+                entry.desktop.embed,
+                self.rdp_client,
+                myxterm_rdp::engine_path().is_some(),
+                crate::rdp_view::tab_supported(entry).is_ok(),
+            )
     }
 
     /// The system client launcher (SESS-111), also the "Open in system client" fallback of an RDP tab.
@@ -1447,20 +1493,14 @@ impl Workspace {
             },
         );
         self._subs.push(sub);
-        // The reconnect bar re-opens this session id, never one inferred later (SSH-012).
+        // The reconnect bar re-opens this session id, never one inferred later (SSH-012). Whether the session is PROD
+        // is not fixed here: `sync_safety` re-derives it whenever saved sessions or labels change (BUG-072).
         let prod = self.session_is_prod(session.as_deref());
         let env = self.session_env(session.as_deref());
         view.update(cx, |v, _| v.bind_session(session.clone(), prod, env));
         // Telnet / serial: "Send saved password" for a credential the user marked "may be sent unencrypted" (index
         // hint; the vault re-checks the keychain record, the host and PROD at every press). Never on PROD.
-        let saved = if prod {
-            None
-        } else {
-            session
-                .as_deref()
-                .and_then(|id| self.entry_by_id(id))
-                .and_then(saved_password_of)
-        };
+        let saved = self.saved_password_for(session.as_deref(), prod);
         view.update(cx, |v, _| v.set_saved_password(saved));
         // TERM-014: "Log sessions", the saved session's own "Log automatically" or a policy for PROD starts the
         // pane's log at once. Demo mode never logs.
@@ -3908,6 +3948,8 @@ impl Render for Workspace {
             window.focus(&self.close_focus, cx);
         }
         self.refresh_tree();
+        // Whatever changed the sessions or the labels, nothing is drawn with a pane guarding by an older state.
+        self.sync_safety(cx);
         if self.tree.drag.is_some() && !cx.has_active_drag() {
             self.tree.drag = None; // dropped outside the tree
         }
@@ -7231,6 +7273,62 @@ impl Workspace {
     }
 }
 
+/// What the open panes' PROD state was derived from: the saved sessions' revision, the imported sessions'
+/// generation and the installed environment labels (held, so a later set can never sit at the same address).
+struct SafetySeen {
+    store: u64,
+    imported: u64,
+    labels: std::sync::Arc<myxterm_sessions::env_labels::EnvLabels>,
+}
+
+impl SafetySeen {
+    /// Whether nothing a pane's PROD state derives from changed since. Labels compare by identity: every install
+    /// is a change, whatever it contains.
+    fn is(
+        &self,
+        store: u64,
+        imported: u64,
+        labels: &std::sync::Arc<myxterm_sessions::env_labels::EnvLabels>,
+    ) -> bool {
+        self.store == store
+            && self.imported == imported
+            && std::sync::Arc::ptr_eq(&self.labels, labels)
+    }
+}
+
+/// What an open pane or tab enforces for its saved session (UI_SPEC §5): whether it is PROD, and the environment
+/// its identity strip shows.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct Safety {
+    pub prod: bool,
+    pub env: Option<String>,
+}
+
+impl Safety {
+    /// The state of saved session `entry` as it is now, with the labels installed now.
+    pub(crate) fn of(entry: &Entry) -> Safety {
+        Safety {
+            prod: entry.is_prod(),
+            env: entry.environment.clone(),
+        }
+    }
+
+    /// What a pane bound with `self` must switch to, given its saved session as it is now (`None`: nothing changed).
+    /// Both directions: a session edited to PROD, or one whose label became production-like, starts guarding; one
+    /// that left PROD stops. A pane whose session can't be found keeps what it has, and still becomes PROD if the
+    /// label it carries is production-like now: a missing record never removes a guard.
+    pub(crate) fn now(&self, entry: Option<&Entry>) -> Option<Safety> {
+        let next = match entry {
+            Some(e) => Safety::of(e),
+            None => Safety {
+                prod: self.prod || myxterm_sessions::is_prod_tag(self.env.as_deref()),
+                env: self.env.clone(),
+            },
+        };
+        (next != *self).then_some(next)
+    }
+}
+
 /// Reconnect (SSH-012): the workspace side of the pane's reconnect bar.
 impl Workspace {
     fn session_is_prod(&self, session: Option<&str>) -> bool {
@@ -7238,6 +7336,110 @@ impl Workspace {
             .and_then(|id| self.entry_by_id(id))
             .and_then(|e| e.environment.as_deref())
             .is_some_and(myxterm_sessions::is_prod_env)
+    }
+
+    /// Telnet / serial: the credential "Send saved password" offers in a pane of `session`. Never on PROD.
+    fn saved_password_for(
+        &self,
+        session: Option<&str>,
+        prod: bool,
+    ) -> Option<crate::terminal_view::SavedPassword> {
+        if prod {
+            return None;
+        }
+        session
+            .and_then(|id| self.entry_by_id(id))
+            .and_then(saved_password_of)
+    }
+
+    /// BUG-072: the PROD state of everything open follows the saved sessions and the environment labels. A pane
+    /// used to keep what it was created with, so a session edited to PROD (or a label marked production-like) left
+    /// its open panes without the paste guard and the reconnect confirmation while the tab bar already said PROD.
+    /// Cheap unless something changed: called after every workspace change and before every draw.
+    pub(crate) fn sync_safety(&mut self, cx: &mut Context<Self>) {
+        let store = self.store.as_ref().map_or(0, |s| s.revision());
+        let imported = self.tree.imported_gen;
+        let labels = myxterm_sessions::env_labels::installed();
+        if self
+            .safety_seen
+            .as_ref()
+            .is_some_and(|s| s.is(store, imported, &labels))
+        {
+            return;
+        }
+        self.safety_seen = Some(SafetySeen {
+            store,
+            imported,
+            labels,
+        });
+        self.rebind_open(cx);
+    }
+
+    /// Re-derives the PROD state and environment of every open terminal pane (with its Files dock and Commander)
+    /// and every RDP tab from their saved sessions as they are now.
+    fn rebind_open(&mut self, cx: &mut Context<Self>) {
+        let mut panes = Vec::new();
+        let mut desktops = Vec::new();
+        for tab in &self.tabs {
+            match tab {
+                Tab::Terminal(t) => {
+                    for p in &t.panes {
+                        let Some(id) = p.session.as_deref() else {
+                            continue;
+                        };
+                        let bound = {
+                            let v = p.view.read(cx);
+                            Safety {
+                                prod: v.link().prod(),
+                                env: v.environment().map(str::to_string),
+                            }
+                        };
+                        if let Some(next) = bound.now(self.entry_by_id(id)) {
+                            let saved = self.saved_password_for(Some(id), next.prod);
+                            panes.push((
+                                p.view.clone(),
+                                p.conn.clone(),
+                                id.to_string(),
+                                next,
+                                saved,
+                            ));
+                        }
+                    }
+                }
+                Tab::Rdp(v) => {
+                    let entry = self
+                        .rdp_ids
+                        .get(&v.entity_id())
+                        .and_then(|id| self.entry_by_id(id));
+                    if let Some(e) = entry {
+                        desktops.push((v.clone(), e.environment.clone()));
+                    }
+                }
+                _ => {}
+            }
+        }
+        for (view, conn, id, next, saved) in panes {
+            let became_prod = next.prod && !view.read(cx).link().prod();
+            let env = next.env.clone();
+            view.update(cx, |v, cx| {
+                v.rebind_safety(next.prod, next.env, cx);
+                v.set_saved_password(saved);
+            });
+            if let Some(fc) = conn {
+                fc.update(cx, |f, cx| f.set_environment(env, cx));
+            }
+            // TERM-014: a policy that logs PROD starts the log of a pane that has just become PROD.
+            if became_prod
+                && !self.demo
+                && crate::session_log::LogPolicy::current().forces(true)
+                && view.read(cx).log_state().is_none()
+            {
+                self.start_pane_log(&view, Some(&id), true, cx);
+            }
+        }
+        for (view, env) in desktops {
+            view.update(cx, |v, cx| v.set_environment(env, cx));
+        }
     }
 
     /// Re-opens the pane's bound session into the same pane: resolved from the stored session id (an unsaved tab:
@@ -7258,9 +7460,11 @@ impl Workspace {
             (v.link().prod(), v.identity().clone(), v.grid_size())
         };
         if !bound_prod && self.session_is_prod(req.session.as_deref()) {
-            // Marked PROD since the pane opened: from now on the pane asks twice, starting with this reconnect.
+            // Marked PROD since the pane last looked (`sync_safety` normally got there first): the pane asks twice,
+            // starting with this reconnect.
+            let env = self.session_env(req.session.as_deref());
             view.update(cx, |v, cx| {
-                v.bind_session(req.session.clone(), true, Some("prod".into()));
+                v.rebind_safety(true, env, cx);
                 v.reconnect_failed(
                     "this session is now marked PROD; press Reconnect again to confirm".into(),
                     cx,
@@ -7416,6 +7620,18 @@ fn rdp_opens_in_tab(
     }
 }
 
+/// Whether a remote desktop opens outside MyXterm: VNC always does; RDP when its tab can't carry it (`tab_ok`: a
+/// tunnelled session) or when the session or Settings choose the system client. Never probes for a client.
+fn desktop_leaves_app(
+    rdp: bool,
+    session: Option<bool>,
+    setting: crate::app_settings::RdpClient,
+    helper: bool,
+    tab_ok: bool,
+) -> bool {
+    !rdp || !tab_ok || rdp_opens_in_tab(session, setting, helper, || true) == RdpOpen::SystemClient
+}
+
 /// Whether a session no system RDP client could open goes to the built-in tab. `Err` carries the sentence to add to
 /// the launcher's error (None: nothing to add).
 fn no_client_fallback(
@@ -7439,14 +7655,135 @@ fn no_client_fallback(
     }
 }
 
+/// Serializes the desktop tests that install environment labels (they are process-wide and tests run in parallel).
+#[cfg(test)]
+pub(crate) fn labels_test_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|p| p.into_inner())
+}
+
 #[cfg(test)]
 mod tests {
+    /// REG-126 (BUG-072): open panes are looked at again exactly when something their PROD state derives from
+    /// changed: the saved sessions' revision, or the installed labels (any install, even of equal labels), and the
+    /// look happens after every workspace change and before every draw, for terminal panes, their file views and
+    /// RDP tabs.
+    #[test]
+    fn open_panes_are_rebound_when_sessions_or_labels_change() {
+        use myxterm_sessions::env_labels::{self, EnvLabels};
+        let _labels = super::labels_test_lock();
+        let seen = super::SafetySeen {
+            store: 7,
+            imported: 0,
+            labels: env_labels::installed(),
+        };
+        assert!(seen.is(7, 0, &env_labels::installed()));
+        assert!(
+            !seen.is(8, 0, &env_labels::installed()),
+            "a session was edited"
+        );
+        assert!(!seen.is(7, 1, &env_labels::installed()));
+        env_labels::install(EnvLabels::default());
+        assert!(
+            !seen.is(7, 0, &env_labels::installed()),
+            "labels were installed"
+        );
+
+        let src = include_str!("workspace.rs");
+        let code = src.split("\n#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        let body = |name: &str| -> &str {
+            let start = code
+                .find(&format!("fn {name}("))
+                .unwrap_or_else(|| panic!("fn {name}"));
+            &code[start..start + code[start..].find("\n    }\n").expect("end")]
+        };
+        assert!(code.contains("cx.observe_self(|ws, cx| ws.sync_safety(cx))"));
+        assert!(body("render").contains("self.sync_safety(cx);"));
+        assert!(
+            include_str!("env_labels_page.rs").contains("self.sync_safety(cx);"),
+            "a label change reaches open panes at once"
+        );
+        let sync = body("sync_safety");
+        assert!(sync.contains("s.revision()") && sync.contains("env_labels::installed()"));
+        assert!(sync.contains("self.rebind_open(cx);"));
+        let rebind = body("rebind_open");
+        for part in [
+            "bound.now(self.entry_by_id(id))",
+            "v.rebind_safety(next.prod, next.env, cx);",
+            "v.set_saved_password(saved);",
+            "f.set_environment(env, cx)",
+            "Tab::Rdp(v)",
+            "v.set_environment(env, cx)",
+        ] {
+            assert!(rebind.contains(part), "{part}");
+        }
+        // Multi-input asks the saved session itself at every keystroke, so it never had a copy to go stale.
+        assert!(body("pane_is_prod").contains("self.entry_by_id(id)"));
+    }
+
+    /// REG-126: an RDP tab's and a file connection's PROD rules follow the environment they are given.
+    #[test]
+    fn safety_is_the_sessions_state_now() {
+        use super::Safety;
+        use myxterm_sessions::Entry;
+        let _labels = super::labels_test_lock();
+        let mut e = Entry {
+            id: "s-1".into(),
+            environment: Some("staging".into()),
+            ..Entry::default()
+        };
+        let bound = Safety::of(&e);
+        assert_eq!(
+            bound,
+            Safety {
+                prod: false,
+                env: Some("staging".into())
+            }
+        );
+        assert_eq!(bound.now(Some(&e)), None);
+        e.environment = Some(" PROD ".into());
+        let prod = bound.now(Some(&e)).expect("changed");
+        assert!(prod.prod);
+        // Only the name changed (staging to lab): the strip follows, the guards stay off.
+        e.environment = Some("lab".into());
+        assert_eq!(
+            bound.now(Some(&e)),
+            Some(Safety {
+                prod: false,
+                env: Some("lab".into())
+            })
+        );
+        assert_eq!(prod.now(Some(&e)).map(|s| s.prod), Some(false), "and back");
+        e.environment = None;
+        assert_eq!(prod.now(Some(&e)), Some(Safety::default()));
+        assert_eq!(prod.now(None), None, "a missing session keeps its guards");
+    }
+
+    /// REG-127 (BUG-073): which remote desktops would leave MyXterm, decided without looking for a client.
+    #[test]
+    fn remote_desktops_that_leave_the_app_are_known_without_probing() {
+        use super::desktop_leaves_app;
+        use crate::app_settings::RdpClient::{Builtin, System};
+        // VNC always opens in the system client.
+        assert!(desktop_leaves_app(false, None, Builtin, true, true));
+        // RDP in a tab: the session says so, or Settings with the engine installed.
+        assert!(!desktop_leaves_app(true, Some(true), System, true, true));
+        assert!(!desktop_leaves_app(true, None, Builtin, true, true));
+        // The session or Settings choose the system client, or there is no engine.
+        assert!(desktop_leaves_app(true, Some(false), Builtin, true, true));
+        assert!(desktop_leaves_app(true, None, System, true, true));
+        assert!(desktop_leaves_app(true, None, Builtin, false, true));
+        // A tunnelled session can't be dialled from a tab: the system client opens it.
+        assert!(desktop_leaves_app(true, Some(true), Builtin, true, false));
+    }
+
     /// Discussion #86: a custom label is drawn in its own colour with the quiet list marker; a production-like one
     /// is PROD everywhere (red plate, red edge, the PROD test), and its own name is shown, never upper-cased.
     #[test]
     fn custom_labels_take_their_colour_and_production_like_ones_are_prod() {
         use myxterm_sessions::env_labels::{self, EnvColour, EnvLabel, EnvLabels};
-        // Names no other test uses (the installed labels are process-wide; only this desktop test installs).
+        let _labels = super::labels_test_lock();
+        // Names no other test uses (the installed labels are process-wide).
         let (calm, prodlike) = ("Zz Calm Label", "Zz Prod Label");
         let labels = EnvLabels::new(vec![
             EnvLabel {

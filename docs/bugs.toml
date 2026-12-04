@@ -3151,3 +3151,68 @@ status = "fixed"
 # High contrast dark, Light light) through the new myxterm-title-bar crate (one dwmapi call, the only unsafe), with the
 # HWND from GPUI via raw-window-handle; after a Windows mode change it is set again on the next frame, after GPUI's own
 # call. No-op on macOS and Linux. Not verified on a real Windows machine yet (CI compiles it).
+
+[[regression]]
+id = "REG-126"
+title = "An open pane follows its saved session into PROD and out of it"
+expected = "A terminal pane, its Files dock and Commander, and an RDP tab that are already open take the PROD state and environment of their saved session as it is now: after the session is edited to PROD, or its custom label is marked production-like, the paste card, right-click paste, the reconnect bar's second press, the saved-password offer and the identity strip all guard from the next action; after it leaves PROD they stop. A pane whose saved session can't be found keeps its guards. Every guard of the pane reads the one state the pane holds."
+status = "passing"
+platforms = ["macos", "windows", "linux"]
+test = "myxterm-desktop: terminal_view::tests::an_open_pane_follows_its_session_into_and_out_of_prod, terminal_view::tests::every_guard_of_the_pane_reads_the_link, workspace::tests::open_panes_are_rebound_when_sessions_or_labels_change, workspace::tests::safety_is_the_sessions_state_now"
+
+[[bug]]
+id = "BUG-072"
+title = "PROD safety: a session edited to PROD (or a label marked production-like) left its open panes without the paste guard and the reconnect confirmation"
+source = "Code review 2026-12-04 (finding P1-4)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-126"
+# Root cause: Workspace::new_pane derived prod/environment from the saved session once and handed them to the pane
+# (TerminalView::bind_session -> Link::bind); nothing looked again. The tab bar, status bar and multi-input read the
+# sessions file at every draw, so after an edit they said PROD while the pane's own guards (paste card, right-click
+# paste, reconnect's second press, "Send saved password") still used the value from when it opened; only a reconnect
+# noticed, and only in the PROD direction. A pane downgraded from PROD kept guarding, and an RDP tab kept the copy of
+# the session it was opened with. Right-click paste also decided PROD from the pane's environment text instead of the
+# link, a second copy of the same fact.
+# Fix: Workspace::sync_safety compares what the state derives from (sessions revision, installed labels, held by Arc)
+# after every workspace change (observe_self) and before every draw, and on a change rebind_open re-derives every open
+# terminal pane (TerminalView::rebind_safety -> Link::set_prod, which drops an armed press), its file connection
+# (FileConn::set_environment, re-read by the Files dock and Commander) and every RDP tab (RdpView::set_environment),
+# in both directions. A session that can't be found keeps its guards (Safety::now). The right-click paste reads the
+# link like every other guard. A policy that logs PROD starts the log of a pane that became PROD.
+# Not covered: a sign-in card already on screen keeps the PROD state its connection started with.
+# Confirmed by reading the code and by the unit tests; not reproduced by hand in the running app.
+
+[[regression]]
+id = "REG-127"
+title = "The background connect queue never moves the keyboard and never starts another app"
+expected = "A remote-desktop tab the queue connects (Open all, Connect all eligible, auto-connect) takes its cold tab's place without becoming the active tab; the keyboard moves only if it was on that cold tab's card. A remote desktop that would open in the system RDP/VNC client is not eligible for the queue: its tab stays cold, the restore bar counts it as staying manual and its own Connect opens it."
+status = "passing"
+platforms = ["macos", "windows", "linux"]
+test = "myxterm-desktop: cold::tests::the_queue_never_starts_another_app_and_never_moves_the_keyboard, cold::tests::a_queued_remote_desktop_never_activates_or_leaves_the_app, workspace::tests::remote_desktops_that_leave_the_app_are_known_without_probing"
+
+[[bug]]
+id = "BUG-073"
+title = "Open all: a queued RDP tab took the active tab and the keyboard, and a queued system-client session started another app in front of the user"
+source = "Code review 2026-12-04 (finding P1-14)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-127"
+# Root cause: connect_cold's remote-desktop branch called open_entry for every trigger, the queue included. That is
+# the route of an explicit open: open_rdp_tab pushes the tab and calls activate (active tab and keyboard move to it),
+# and a session set to the system client launches that app. The terminal branch already kept the keyboard still for
+# Why::Queue; the remote-desktop branch had no such check. With a credential still to be read from the keychain the
+# tab also arrived later, at the end of the tab bar instead of its cold tab's place.
+# Fix: for Why::Queue the branch goes to queue_desktop -> desktop_into_cold: the RDP view (new_rdp_view, split out of
+# open_rdp_tab) replaces the cold tab where it is, hidden unless that tab is on screen, after the keychain read and a
+# fresh eligibility check; the keyboard rule is the one function both branches use (cold::keyboard_follows). Remote
+# desktops that may open in the system client (VNC, RDP set to the system app, tunnelled RDP) get the new
+# cold::Exclusion::SystemClient and are never queued; the restore bar says "N opening in another app stay manual" and
+# the card says why. An explicit open (double-click, the card's Connect) is unchanged.
+# Confirmed by reading the code and by the unit tests; not reproduced by hand in the running app.
