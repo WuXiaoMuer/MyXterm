@@ -1695,7 +1695,7 @@ The result must equal the value on this page or the file's line in `SHA256SUMS`.
 | `myxterm-windows-x86_64-<tag>.zip` | Portable .zip: keeps everything in its own folder; good for USB sticks; saved passwords stay on the PC. `myxterm.exe`, a `MyXterm.portable` marker, licence files and an `UNSIGNED.txt` note. Nothing is installed. | You want to try it, have no administrator rights, or run it from a USB stick or a tools folder. |
 | `myxterm-windows-x86_64-<tag>.msi` | Windows Installer package: installs for all users into `C:\Program Files\MyXterm` with a Start menu shortcut, and upgrades in place. | You want a normal installed app. Every preview build includes it: a per-machine install, unsigned like the .zip. |
 
-The name MyXterm is reserved in the Microsoft Store and the release workflow builds a Store package, but it has not been submitted, so MyXterm is not in the Store yet. A `winget` package is planned once builds are signed.
+The name MyXterm is reserved in the Microsoft Store, and the Store package of 0.1.0-rc.5 was submitted on 4 December 2026. It is waiting for certification, so MyXterm is not in the Store yet. A `winget` package is planned once builds are signed.
 
 ### Install
 
@@ -2216,7 +2216,7 @@ The Windows `.zip` and the Linux `.tar.gz` ship a `MyXterm.portable` file, so th
 
 #### Microsoft Store package
 
-The release workflow also builds an MSIX package for the Microsoft Store, and the name MyXterm is reserved there. MyXterm is not in the Store yet: the package has not been submitted or certified. Inside that package the built-in updater is off and portable mode can't switch on.
+The release workflow also builds an MSIX package for the Microsoft Store, and the name MyXterm is reserved there. MyXterm is not in the Store yet: the package was submitted on 4 December 2026 and is waiting for certification. Inside that package the built-in updater is off and portable mode can't switch on.
 
 ### Profiles
 

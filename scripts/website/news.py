@@ -302,7 +302,8 @@ class Renderer:
         rel = asset_path(src, "image", self.where)
         w, h = png_size(SITE / rel)
         href = self.url("/" + rel)
-        return (f'<figure class="detail-figure post-figure"><a class="zoom detail-frame" href="{href}">'
+        # post-shot: scaled to the column (CSS), unlike the lead image, which keeps its size and is cropped.
+        return (f'<figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="{href}">'
                 f'<img src="{href}" width="{w}" height="{h}" loading="lazy" decoding="async" '
                 f'alt="{html.escape(alt)}"></a></figure>')
 

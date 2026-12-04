@@ -696,6 +696,9 @@ main > .wrap > h1 { margin-top: 48px; }
 .devlog { border-top: 1px solid var(--border); padding-top: 8px; }
 .devlog-intro { color: var(--text-2); }
 .post-figure { margin: 8px 0 32px; }
+/* Screenshots inside a post (a lone ![alt](/assets/...) line): as wide as the column, never wider than the PNG. */
+.post-shot .detail-frame { width: 100%; }
+.post-shot .detail-frame img { width: 100%; max-width: 100%; height: auto; }
 .post h2 { margin-top: 1.6em; }
 .post-nav { border-top: 1px solid var(--separator); margin-top: 48px; padding-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .post-nav a { display: inline-flex; align-items: center; min-height: 24px; font-weight: 600; }
