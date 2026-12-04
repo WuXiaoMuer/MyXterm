@@ -599,7 +599,7 @@ impl Workspace {
             return;
         }
         self.wsp.queue.push(eligible);
-        self.ensure_queue_task(window, cx);
+        self.queue_run(window, cx);
     }
 
     /// "Connect all eligible tabs" (restore bar, palette): the visible window's cold tabs that may connect in bulk.
@@ -612,57 +612,89 @@ impl Workspace {
         }
         self.wsp.queue.resume();
         self.wsp.queue.push(s.eligible);
-        self.ensure_queue_task(window, cx);
+        self.queue_run(window, cx);
         cx.notify();
     }
 
-    /// One timer while the queue has work; it stops by itself when the queue is empty (idle stays at zero).
-    fn ensure_queue_task(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.wsp.queue_task.is_some() || !self.wsp.queue.is_active() {
+    /// Something that can change the queue happened: a pane's sign-in moved or it ended, a tab closed. Nothing to
+    /// do, and nothing looked at, unless the queue has work.
+    pub(super) fn queue_event(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.wsp.queue.is_active() {
+            self.queue_run(window, cx);
+        }
+    }
+
+    /// The render-time safety net of [`Self::queue_run`]: a place is free, tabs wait, and nothing is armed (a place
+    /// freed outside a pane event). Two comparisons per frame; the look itself runs after the frame.
+    pub(super) fn queue_stalled(&self) -> bool {
+        self.wsp.queue_task.is_none() && self.wsp.queue.has_room()
+    }
+
+    /// Looks at the queue once: frees finished places, starts the tabs whose turn it is, and arms at most one
+    /// one-shot timer for the next moment that time alone changes something (`cold::ConnectQueue::wake`). The queue
+    /// is driven by pane events ([`Self::queue_event`]); while sign-in cards wait for the user there is no timer at
+    /// all, and nothing redraws (BUG-076: this was a 250 ms tick that notified the workspace for as long as any
+    /// card waited).
+    pub(super) fn queue_run(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.wsp.queue_task = None;
+        if !self.wsp.queue.is_active() {
             return;
         }
+        let to_start = self.queue_step(cx);
+        if !to_start.is_empty() {
+            self.start_queued(to_start, window, cx);
+            cx.notify();
+        }
+        let Some(wait) = self.queue_wake(cx) else {
+            return;
+        };
         self.wsp.queue_task = Some(cx.spawn_in(window, async move |ws, cx| {
-            loop {
-                cx.background_executor().timer(cold::TICK).await;
-                let more = ws
-                    .update_in(cx, |ws, window, cx| {
-                        let to_start = ws.queue_step(cx);
-                        ws.start_queued(to_start, window, cx);
-                        let more = ws.wsp.queue.is_active();
-                        if !more {
-                            ws.wsp.queue_task = None;
-                        }
-                        cx.notify();
-                        more
-                    })
-                    .unwrap_or(false);
-                if !more {
-                    break;
-                }
-            }
+            cx.background_executor().timer(wait).await;
+            let _ = ws.update_in(cx, |ws, window, cx| {
+                ws.queue_run(window, cx);
+                // The restore bar counts the tabs still waiting.
+                cx.notify();
+            });
         }));
     }
 
-    fn queue_step(&mut self, cx: &mut Context<Self>) -> Vec<u64> {
-        let now = std::time::Instant::now();
-        let mut states: std::collections::HashMap<u64, (Slot, String)> = Default::default();
+    /// How each started tab holds its place, with its name for the pause message.
+    fn queue_holds(
+        &self,
+        cx: &App,
+    ) -> std::collections::HashMap<u64, ((Slot, Option<std::time::Duration>), String)> {
+        let mut holds = std::collections::HashMap::new();
         for tab in &self.tabs {
             if let Tab::Terminal(t) = tab {
                 // RC2 S12.07: a tab holds its slot until every pane is signed in (not just until its first card
                 // is answered), and a pane that fails or ends before signing in pauses the queue.
-                let slot = cold::tab_slot(
+                let hold = cold::tab_hold(
                     t.panes
                         .iter()
-                        .map(|p| cold::pane_slot(&p.view.read(cx).queue_state(cx))),
+                        .map(|p| cold::pane_hold(&p.view.read(cx).queue_state(cx))),
                 );
-                states.insert(t.uid, (slot, self.tab_label(tab, cx)));
+                holds.insert(t.uid, (hold, self.tab_label(tab, cx)));
             }
         }
+        holds
+    }
+
+    fn queue_step(&mut self, cx: &mut Context<Self>) -> Vec<u64> {
+        let now = std::time::Instant::now();
+        let holds = self.queue_holds(cx);
         self.wsp.queue.step(
             now,
-            |k| states.get(&k).map_or(Slot::Done, |s| s.0),
-            |k| states.get(&k).map(|s| s.1.clone()).unwrap_or_default(),
+            |k| holds.get(&k).map_or(Slot::Done, |h| h.0.0),
+            |k| holds.get(&k).map(|h| h.1.clone()).unwrap_or_default(),
         )
+    }
+
+    /// When the queue next needs a look by itself, if ever (read after the step, with the tabs it just started).
+    fn queue_wake(&self, cx: &App) -> Option<std::time::Duration> {
+        let holds = self.queue_holds(cx);
+        self.wsp.queue.wake(std::time::Instant::now(), |k| {
+            holds.get(&k).map_or((Slot::Done, None), |h| h.0)
+        })
     }
 
     /// Starts queued tabs; eligibility is checked again now (R1 M3). A background conversion never moves the keyboard.
@@ -1719,7 +1751,7 @@ impl Workspace {
                         .h(px(22.0))
                         .on_click(cx.listener(|ws, _, window, cx| {
                             ws.wsp.queue.resume();
-                            ws.ensure_queue_task(window, cx);
+                            ws.queue_run(window, cx);
                             cx.notify();
                         })),
                 )

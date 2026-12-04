@@ -7,7 +7,7 @@
 //!   **eligible** tabs: no PROD pane (current entry *or* saved snapshot), no startup command, no unsaved destination,
 //!   nothing missing ([`exclusion`]). Everything else waits for its own Connect button.
 //! - Bulk connect goes through one [`ConnectQueue`]: at most [`MAX_CONCURRENT`] tabs signing in at once. A started
-//!   tab holds its slot until it is signed in ([`pane_slot`]: connecting, waiting for the user and checking an answer
+//!   tab holds its slot until it is signed in ([`pane_hold`]: connecting, waiting for the user and checking an answer
 //!   all count), and a tab that fails or ends while signing in pauses the whole queue (an expired password must not
 //!   be tried thirty times: account lockout; R1 M3, RC2 S12.07).
 
@@ -18,8 +18,12 @@ use std::time::{Duration, Instant};
 pub(crate) const MAX_CONCURRENT: usize = 4;
 /// A started tab holds its slot at least this long, so a connection that fails at once is seen as a failure.
 pub(crate) const MIN_SLOT: Duration = Duration::from_millis(1500);
-/// How often the queue looks at its slots while it has work (no timer when it is empty: idle stays at zero).
-pub(crate) const TICK: Duration = Duration::from_millis(250);
+/// A free place while tabs still wait (a tab turned out not to start): the queue looks again this much later, once.
+/// The queue has no repeating timer: pane events drive it, and [`ConnectQueue::wake`] names the only moments when
+/// time alone changes anything (BUG-076; a sign-in card that waits for the user needs no timer at all).
+pub(crate) const RETRY: Duration = Duration::from_millis(250);
+/// The shortest one-shot the queue ever arms.
+pub(crate) const WAKE_FLOOR: Duration = Duration::from_millis(20);
 /// Opening more tabs than this at once asks first (SESS-102).
 pub(crate) const ASK_ABOVE: usize = 10;
 
@@ -258,55 +262,84 @@ pub(crate) struct PaneState {
     pub age: Duration,
 }
 
+/// The slot of [`pane_hold`] alone.
+#[cfg(test)]
+pub(crate) fn pane_slot(p: &PaneState) -> Slot {
+    pane_hold(p).0
+}
+
 /// How one started pane holds its tab's place in the queue (RC2 S12.07): until it is signed in, a tab is still
 /// connecting and keeps its slot, so no more than [`MAX_CONCURRENT`] tabs reach their servers before signing in.
 /// A pane that ends or fails before it was signed in is a failure, which pauses the queue.
-pub(crate) fn pane_slot(p: &PaneState) -> Slot {
+///
+/// With it, for a busy pane, how long until time alone ends the wait ([`SETTLE`]). `None` for a busy pane means
+/// only an event ends it (a card answered, signed in, failed, ended): every such change is a pane event, so the
+/// queue keeps no timer for it (BUG-076).
+pub(crate) fn pane_hold(p: &PaneState) -> (Slot, Option<Duration>) {
     let signed_in = p.auth.is_some_and(|a| a.signed_in);
     if p.auth.is_some_and(|a| a.failed) {
-        return Slot::Failed;
+        return (Slot::Failed, None);
     }
     if p.exited {
         return if p.by_user || signed_in {
-            Slot::Done
+            (Slot::Done, None)
         } else {
-            Slot::Failed
+            (Slot::Failed, None)
         };
     }
     if p.attention || p.auth.is_some_and(|a| a.card) {
-        return Slot::Busy;
+        return (Slot::Busy, None);
     }
     if signed_in {
-        return Slot::Done;
+        return (Slot::Done, None);
     }
     let settled = |since: Duration| {
         if since >= SETTLE {
-            Slot::Done
+            (Slot::Done, None)
         } else {
-            Slot::Busy
+            (Slot::Busy, Some(SETTLE - since))
         }
     };
     match p.auth {
         // The built-in engine says when it is signed in or failed.
-        Some(a) if !a.system => Slot::Busy,
+        Some(a) if !a.system => (Slot::Busy, None),
         Some(a) => settled(a.quiet),
         None if p.unreported_ssh => settled(p.age),
         // Local shells, serial and telnet: nothing to sign in to here ([`MIN_SLOT`] still applies).
-        None => Slot::Done,
+        None => (Slot::Done, None),
     }
 }
 
 /// A tab's slot from its panes: any failure fails it, any pane still signing in keeps it busy.
+#[cfg(test)]
 pub(crate) fn tab_slot(panes: impl IntoIterator<Item = Slot>) -> Slot {
-    let mut out = Slot::Done;
-    for s in panes {
+    tab_hold(panes.into_iter().map(|s| (s, None))).0
+}
+
+/// A tab's slot from its panes (any failure fails it, any pane still signing in keeps it busy), with the time after
+/// which a busy tab is worth another look: the latest of its panes' waits, and `None` as soon as one busy pane
+/// waits for an event.
+pub(crate) fn tab_hold(
+    panes: impl IntoIterator<Item = (Slot, Option<Duration>)>,
+) -> (Slot, Option<Duration>) {
+    let mut busy: Option<Option<Duration>> = None;
+    for (s, wait) in panes {
         match s {
-            Slot::Failed => return Slot::Failed,
-            Slot::Busy => out = Slot::Busy,
+            Slot::Failed => return (Slot::Failed, None),
+            Slot::Busy => {
+                busy = Some(match (busy, wait) {
+                    (None, w) => w,
+                    (Some(Some(a)), Some(b)) => Some(a.max(b)),
+                    _ => None,
+                })
+            }
             Slot::Done => {}
         }
     }
-    out
+    match busy {
+        Some(wait) => (Slot::Busy, wait),
+        None => (Slot::Done, None),
+    }
 }
 
 /// The bulk-connect queue (tab keys).
@@ -327,11 +360,40 @@ impl ConnectQueue {
         }
     }
 
-    /// Whether there is anything to do (the workspace keeps its timer only while this is true): a started tab is
-    /// still signing in, or tabs wait and the queue isn't paused. A paused queue with nothing in flight needs no
-    /// timer (idle stays at zero); Resume starts it again.
+    /// Whether there is anything to do (pane events reach the queue only while this is true): a started tab is
+    /// still signing in, or tabs wait and the queue isn't paused. A paused queue with nothing in flight does
+    /// nothing (idle stays at zero); Resume starts it again.
     pub fn is_active(&self) -> bool {
         !self.slots.is_empty() || (!self.waiting.is_empty() && self.paused.is_none())
+    }
+
+    /// A place is free and tabs wait for it: the next [`ConnectQueue::step`] starts some.
+    pub fn has_room(&self) -> bool {
+        self.paused.is_none() && !self.waiting.is_empty() && self.slots.len() < MAX_CONCURRENT
+    }
+
+    /// After a [`ConnectQueue::step`]: how long until time alone changes something, for **one** one-shot timer, or
+    /// `None` when only a pane event can (BUG-076: the queue used to look four times a second for as long as any
+    /// sign-in card waited). Time matters in three cases: a finished tab still inside its [`MIN_SLOT`], a
+    /// system-ssh tab that nothing confirms ([`SETTLE`]), and a free place left by a tab that didn't start
+    /// ([`RETRY`]). `hold(key)` is the tab's [`tab_hold`].
+    pub fn wake(
+        &self,
+        now: Instant,
+        hold: impl Fn(u64) -> (Slot, Option<Duration>),
+    ) -> Option<Duration> {
+        let slots = self.slots.iter().filter_map(|(k, since)| {
+            let min = MIN_SLOT.saturating_sub(now.saturating_duration_since(*since));
+            match hold(*k) {
+                (Slot::Busy, None) => None,
+                (Slot::Busy, Some(settle)) => Some(settle.max(min)),
+                // `step` frees these once their minimum time is over.
+                (Slot::Done | Slot::Failed, _) => Some(min),
+            }
+        });
+        let retry = self.has_room().then_some(RETRY);
+        // Never a busy loop, whatever the clocks say.
+        slots.chain(retry).min().map(|d| d.max(WAKE_FLOOR))
     }
 
     /// Tabs still waiting to start.
@@ -824,16 +886,29 @@ mod tests {
         assert!(!q.is_active(), "no timer keeps running for an empty queue");
     }
 
-    /// The workspace's side of the queue, step for step as `Workspace::queue_step`, `start_queued` and `connect_cold`
-    /// do it (the contract test below pins those calls), against a lab server that counts its TCP connections.
+    /// How finely the lab's clock moves.
+    const TICK: Duration = Duration::from_millis(250);
+
+    /// The workspace's side of the queue, step for step as `Workspace::queue_run`, `start_queued` and `connect_cold`
+    /// do it (the contract tests below pin those calls), against a lab server that counts its TCP connections. As
+    /// in the app, the queue is looked at only when a pane event arrived or its one one-shot timer is due.
     struct Lab {
         q: ConnectQueue,
         /// Started tabs' one pane each; a key not here is still cold (the workspace reads cold tabs as `Done`).
         panes: std::collections::HashMap<u64, PaneState>,
         prod: std::collections::HashSet<u64>,
+        /// What a started tab's pane is at first.
+        opens_as: PaneState,
         /// Connections the server accepted.
         accepted: usize,
         now: Instant,
+        /// A pane event (or a user action on the queue) waits to be delivered.
+        event: bool,
+        /// The one-shot timer, if one is armed.
+        armed: Option<Instant>,
+        /// Timers armed so far, and looks at the queue so far.
+        timers: usize,
+        looks: usize,
     }
 
     impl Lab {
@@ -845,14 +920,38 @@ mod tests {
                 q,
                 panes: Default::default(),
                 prod: prod.iter().copied().collect(),
+                // Built-in engine: connecting, then the password card is up and waits for the user.
+                opens_as: with(ssh(false), |a| a.card = true),
                 accepted: 0,
                 now: Instant::now(),
+                // `enqueue_eligible` runs the queue at once.
+                event: true,
+                armed: None,
+                timers: 0,
+                looks: 0,
             }
         }
 
-        /// One timer tick (`cold::TICK` later), as `ensure_queue_task` runs it. Returns the tabs started.
+        /// [`TICK`] passes. The queue is looked at only if a pane event arrived meanwhile or its timer is due
+        /// (`Workspace::queue_event`, the one-shot of `Workspace::queue_run`). Returns the tabs started.
         fn tick(&mut self) -> Vec<u64> {
             self.now += TICK;
+            for p in self.panes.values_mut() {
+                p.age += TICK;
+                if let Some(a) = p.auth.as_mut() {
+                    a.quiet += TICK;
+                }
+            }
+            let due = self.armed.is_some_and(|at| at <= self.now);
+            if !std::mem::take(&mut self.event) && !due {
+                return Vec::new();
+            }
+            self.look()
+        }
+
+        /// `Workspace::queue_run`: one step, then at most one one-shot timer (the earlier one is dropped).
+        fn look(&mut self) -> Vec<u64> {
+            self.looks += 1;
             let panes = &self.panes;
             let start = self.q.step(
                 self.now,
@@ -871,9 +970,16 @@ mod tests {
                 }
                 self.q.connecting(k);
                 self.accepted += 1;
-                // Built-in engine: connecting, then the password card is up and waits for the user.
-                self.panes.insert(k, with(ssh(false), |a| a.card = true));
+                self.panes.insert(k, self.opens_as);
             }
+            let panes = &self.panes;
+            let wake = self.q.wake(self.now, |k| {
+                panes
+                    .get(&k)
+                    .map_or((Slot::Done, None), |p| tab_hold([pane_hold(p)]))
+            });
+            self.armed = wake.map(|d| self.now + d);
+            self.timers += usize::from(wake.is_some());
             start
         }
 
@@ -884,11 +990,29 @@ mod tests {
             }
         }
 
+        /// The sign-in of tab `k` changes: its pane tells the workspace (`AuthEvent::Changed`).
         fn set(&mut self, k: u64, f: impl FnOnce(&mut AuthFacts)) {
             let p = self.panes.get_mut(&k).expect("started");
             if let Some(a) = p.auth.as_mut() {
                 f(a);
+                a.quiet = Duration::ZERO;
             }
+            self.event = true;
+        }
+
+        /// Tab `k`'s pane ends (`TerminalEvent::Exited`), by the user's Disconnect or not.
+        fn exit(&mut self, k: u64, by_user: bool) {
+            let p = self.panes.get_mut(&k).expect("started");
+            p.exited = true;
+            p.by_user = by_user;
+            self.event = true;
+        }
+
+        /// The user closes tab `k` (`Workspace::close` → `forget_tab`, then a look at the queue).
+        fn close(&mut self, k: u64) {
+            self.q.remove(k);
+            self.panes.remove(&k);
+            self.event = true;
         }
 
         /// The password was right: the card closes and the engine reports the connection.
@@ -925,6 +1049,11 @@ mod tests {
         );
         assert_eq!(lab.signing_in(), 4);
         assert_eq!(lab.q.waiting(), 8);
+        assert_eq!(
+            (lab.looks, lab.timers),
+            (1, 0),
+            "nothing looked at the queue, and no timer ran, while the prompts waited (BUG-076)"
+        );
         // The answer is being checked (card gone, not signed in yet): still held.
         lab.set(1, |a| a.card = false);
         lab.ticks(Duration::from_secs(5));
@@ -935,14 +1064,10 @@ mod tests {
         lab.ticks(Duration::from_secs(5));
         assert_eq!(lab.accepted, 5);
         // The tab holding slot 2 is closed (`forget_tab`): its slot frees, one more starts.
-        lab.q.remove(2);
-        lab.panes.remove(&2);
+        lab.close(2);
         assert_eq!(lab.tick(), [6]);
         // The user disconnects tab 3 while it signs in: a choice, not a failure; it frees the slot and doesn't pause.
-        if let Some(p) = lab.panes.get_mut(&3) {
-            p.exited = true;
-            p.by_user = true;
-        }
+        lab.exit(3, true);
         assert_eq!(lab.tick(), [7]);
         assert!(lab.q.paused().is_none());
         assert_eq!(lab.accepted, 7);
@@ -989,14 +1114,13 @@ mod tests {
         );
         // Resume: four at a time again; PROD tab 6 is never in the queue.
         lab.q.resume();
+        lab.event = true; // the Resume button runs the queue
         assert!(lab.q.is_active());
         assert_eq!(lab.tick(), [5, 7, 8, 9]);
         lab.ticks(Duration::from_secs(10));
         assert_eq!(lab.accepted, 8);
         // Ended before signing in (ssh exited, e.g. the server dropped it after the last attempt): pauses too.
-        if let Some(p) = lab.panes.get_mut(&7) {
-            p.exited = true;
-        }
+        lab.exit(7, false);
         assert!(lab.tick().is_empty());
         assert!(lab.q.paused().is_some());
         // Cancel the rest: the waiting tabs stay cold, nothing more connects.
@@ -1008,6 +1132,137 @@ mod tests {
         assert_eq!(lab.accepted, 8);
         assert!(!lab.panes.contains_key(&6), "PROD stayed cold");
         assert!(!lab.q.is_active());
+    }
+
+    /// BUG-076: the queue used to wake four times a second (and redraw the window each time) for as long as any
+    /// sign-in card waited. Now a waiting card arms nothing: whatever happens next (an answer, a failure, the tab
+    /// closing) is an event, and only that looks at the queue again.
+    #[test]
+    fn a_waiting_sign_in_card_keeps_no_timer() {
+        let mut lab = Lab::open_all(12, &[]);
+        assert_eq!(lab.tick(), [1, 2, 3, 4]);
+        assert_eq!(
+            lab.armed, None,
+            "four cards wait: no timer, repeating or not"
+        );
+        lab.ticks(Duration::from_secs(600));
+        assert_eq!((lab.looks, lab.timers), (1, 0), "ten idle minutes");
+        assert_eq!(lab.accepted, 4);
+        // The answer is being checked, then the engine reports the sign-in: two events, two looks, still no timer
+        // while the other three cards wait (the tab was held far longer than MIN_SLOT).
+        lab.set(1, |a| a.card = false);
+        assert!(lab.tick().is_empty());
+        lab.sign_in(1);
+        assert_eq!(lab.tick(), [5]);
+        assert_eq!((lab.looks, lab.timers), (3, 0));
+        assert_eq!(lab.armed, None);
+        // The rule itself: a busy pane that waits for an event names no time.
+        for p in [
+            ssh(false),
+            with(ssh(false), |a| a.card = true),
+            with(ssh(true), |a| a.card = true),
+            PaneState {
+                attention: true,
+                ..PaneState::default()
+            },
+        ] {
+            assert_eq!(pane_hold(&p), (Slot::Busy, None), "{p:?}");
+        }
+    }
+
+    /// Time alone matters in three cases, each one one-shot: a finished tab inside its minimum time, a system-ssh
+    /// tab that nothing confirms, and a place left free by a tab that didn't start. When the work is done nothing
+    /// is armed.
+    #[test]
+    fn the_queue_arms_one_shot_timers_only_when_time_matters() {
+        // Local shells are up at once: each batch of four holds its places for MIN_SLOT, then the next four start.
+        let mut lab = Lab::open_all(12, &[]);
+        lab.opens_as = PaneState::default();
+        assert_eq!(lab.tick(), [1, 2, 3, 4]);
+        assert_eq!(lab.armed, Some(lab.now + MIN_SLOT));
+        lab.ticks(MIN_SLOT - TICK);
+        assert_eq!(lab.accepted, 4, "not before the minimum time");
+        assert_eq!(lab.tick(), [5, 6, 7, 8]);
+        lab.ticks(MIN_SLOT);
+        assert_eq!(lab.accepted, 12);
+        lab.ticks(Duration::from_secs(60));
+        assert!(!lab.q.is_active());
+        assert_eq!(lab.armed, None, "done: nothing armed");
+        assert_eq!(
+            (lab.looks, lab.timers),
+            (4, 3),
+            "one look per batch and one to free the last places; one timer after each batch, none at the end"
+        );
+
+        // System ssh that nothing confirms: one timer for the rest of SETTLE, not a look every tick.
+        let mut lab = Lab::open_all(5, &[]);
+        lab.opens_as = PaneState {
+            age: Duration::ZERO,
+            ..ssh(true)
+        };
+        assert_eq!(lab.tick(), [1, 2, 3, 4]);
+        assert_eq!(lab.armed, Some(lab.now + SETTLE));
+        lab.ticks(SETTLE - TICK);
+        assert_eq!((lab.accepted, lab.looks, lab.timers), (4, 1, 1));
+        assert_eq!(lab.tick(), [5]);
+        // A password card in one pane: its tab waits for the answer, whatever the other pane's time says.
+        let hold = tab_hold([
+            pane_hold(&with(ssh(true), |a| a.quiet = Duration::from_secs(4))),
+            pane_hold(&with(ssh(true), |a| a.card = true)),
+        ]);
+        assert_eq!(hold, (Slot::Busy, None));
+        // Otherwise a tab is worth a look when the last of its panes has settled.
+        let hold = tab_hold([
+            pane_hold(&with(ssh(true), |a| a.quiet = Duration::from_secs(4))),
+            pane_hold(&with(ssh(true), |a| a.quiet = Duration::from_secs(7))),
+            pane_hold(&PaneState::default()),
+        ]);
+        assert_eq!(hold, (Slot::Busy, Some(Duration::from_secs(6))));
+
+        // Tabs that turn out not to start when their turn comes (edited to PROD while they waited) free their
+        // places: the queue looks again after RETRY, once, and stops.
+        let mut lab = Lab::open_all(6, &[]);
+        lab.prod = (1..=4).collect();
+        assert_eq!(lab.tick(), [1, 2, 3, 4]);
+        assert_eq!((lab.accepted, lab.armed), (0, Some(lab.now + RETRY)));
+        assert_eq!(lab.tick(), [5, 6]);
+        assert_eq!(lab.accepted, 2);
+        lab.ticks(Duration::from_secs(60));
+        assert_eq!((lab.looks, lab.timers), (2, 1));
+    }
+
+    /// The workspace's part of BUG-076: no loop around a timer, one place that arms the one-shot, and every pane
+    /// event that can change a tab's place (sign-in cards, exit) or free one (a closed tab) looks at the queue.
+    #[test]
+    fn the_workspace_drives_the_queue_from_pane_events() {
+        let src = include_str!("workspaces_view.rs");
+        let run = src
+            .split("fn queue_run(")
+            .nth(1)
+            .and_then(|b| b.split("\n    fn ").next())
+            .expect("fn queue_run");
+        assert!(!run.contains("loop"), "a one-shot, never a repeating timer");
+        assert_eq!(run.matches(".timer(").count(), 1);
+        assert!(run.contains("self.wsp.queue_task = None;"));
+        assert!(run.contains("self.queue_wake(cx)"));
+        assert_eq!(
+            src.matches("queue_task = Some(").count(),
+            1,
+            "one place arms the queue's timer"
+        );
+        let ws = include_str!("workspace.rs");
+        let wire = ws
+            .split("fn wire_pane(")
+            .nth(1)
+            .and_then(|b| b.split("\n    fn ").next())
+            .expect("fn wire_pane");
+        assert!(wire.contains("ws.queue_event(window, cx);"));
+        let close = ws
+            .split("\n    fn close(")
+            .nth(1)
+            .and_then(|b| b.split("\n    fn ").next())
+            .expect("fn close");
+        assert!(close.contains("self.queue_event(window, cx);"));
     }
 
     /// The contract the simulation above relies on: converting a cold tab only takes it off the waiting list (its

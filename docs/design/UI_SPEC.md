@@ -28,6 +28,19 @@ Regions (**one command bar row**, amended by DES-006 / MENUBAR_R1: 36 px (DES-00
 Hard rules: elements never move between levels. **Overlays never resize a terminal** (no SIGWINCH, no pager corruption on network gear);
 pinned docks may resize, and warn once if a pane would drop below 80 columns. Docks never auto-open. Any tab, pane, dock or tool can
 be detached into its own window; workspaces remember monitor placement and never restore off-screen.
+**Files dock and "Open Files automatically" (the one dock that follows a tab; BUG-075).** A dock is a layout column, so it may
+appear or disappear only when the user acts, never when a background event arrives: the SFTP answer comes a moment *after* the
+shell started, and a column inserted then narrows the terminal under whatever is running (vim, top, a router's pager). Rules:
+(1) **reserved at tab open**: an SSH tab whose saved session had SFTP the last time it answered opens with the Files column
+already in place (it says "Waiting for the terminal to sign in", then lists), so the terminal has its final width before the
+shell exists; (2) a session that never answered or has no SFTP (switch, router, firewall) opens **without** the column, so a
+device never shows an empty one; (3) when SFTP comes up on a tab that opened without the column (a server's first connection),
+nothing moves: the status bar's Files hint reads "Files ready", and the dock opens the next time the user comes to that tab
+or presses the Files shortcut; (4) a reserved column whose SFTP is missing or failed stays, saying why, until the user comes
+to the tab again. "The user acts" = activating the tab, moving the keyboard to another pane of a split, toggling Files or the
+setting. Chosen over "reserve for every SSH tab" (an empty column beside every network device until the user acts) and over
+"always wait for the next user action" (Files would never be beside a freshly opened server tab, the MobaXterm behaviour the
+setting exists for). What is remembered is the session id only (`files_seen` in settings.toml, capped), never a host name.
 Core implication: all terminal state lives in the Rust core; renderers are stateless views.
 Wireframes at 1440×900 and 1280×720: R1 §1.4–1.5.
 
