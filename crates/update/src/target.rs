@@ -340,6 +340,21 @@ pub fn method(kind: &InstallKind, target: Option<&Target>) -> Method {
     }
 }
 
+/// Why the Updates page has no "Revert to <previous>" for this kind of install, when an update can be installed but
+/// never reverted (BUG-062). An MSI update is installed by Windows Installer (`msiexec /i`, a major upgrade that
+/// replaces the files in place), not by MyXterm's journaled swap: no previous copy, no session-store snapshot and no
+/// probation record are kept, so neither the 14-day revert nor the automatic rollback exists for it. Windows
+/// Installer undoes a failed install by itself.
+pub fn revert_unavailable(kind: &InstallKind) -> Option<&'static str> {
+    match kind {
+        InstallKind::WindowsMsi => Some(MSI_NO_REVERT),
+        _ => None,
+    }
+}
+
+/// The line the Updates page shows for an MSI install instead of "Revert to <previous>".
+pub const MSI_NO_REVERT: &str = "Revert isn't available for an MSI install: Windows Installer replaces the files and keeps no copy of the old version. To go back, install the older .msi from the GitHub releases page (if Windows refuses, uninstall MyXterm in Settings > Apps first; your sessions and settings are kept).";
+
 /// The exact shell command shown (and copyable) for notify-only installs, if there is one.
 pub fn notify_command(kind: &InstallKind, target: Option<&Target>) -> Option<String> {
     let file = target.and_then(|t| t.url.file_name())?;
@@ -404,6 +419,24 @@ mod tests {
         };
         assert_eq!(detect(Os::Windows, None, &msi), InstallKind::WindowsMsi);
         assert_eq!(method(&InstallKind::WindowsMsi, None), Method::MsiAfterQuit);
+        // BUG-062: msiexec installs the update, so there is nothing to revert to; the page says so.
+        assert_eq!(
+            revert_unavailable(&InstallKind::WindowsMsi),
+            Some(MSI_NO_REVERT)
+        );
+        for kept in [
+            InstallKind::WindowsZip { dir: "D:/x".into() },
+            InstallKind::WindowsPortable { dir: "D:/x".into() },
+            InstallKind::MacApp {
+                bundle: "/Applications/MyXterm.app".into(),
+            },
+        ] {
+            assert_eq!(
+                revert_unavailable(&kept),
+                None,
+                "{kept:?} keeps the previous copy"
+            );
+        }
         let portable = Probe {
             portable_marker: true,
             program_files: pf.clone(),
