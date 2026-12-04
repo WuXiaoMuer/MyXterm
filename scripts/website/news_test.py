@@ -134,6 +134,7 @@ class NewsBuild(unittest.TestCase):
                 "release-candidate-2.html",
                 "release-candidate-3.html",
                 "release-candidate-4.html",
+                "release-candidate-5.html",
                 "since-rc1-labels-and-password-changes.html",
                 "ssh-proxies-run-on-many-hosts-and-scp.html",
                 "tab-menu-terminal-links-and-zmodem.html",
@@ -141,7 +142,7 @@ class NewsBuild(unittest.TestCase):
             ],
         )
         index = (self.site / "news.html").read_text(encoding="utf-8")
-        self.assertEqual(index.count('<li><article><h3><a href="/news/'), 14)
+        self.assertEqual(index.count('<li><article><h3><a href="/news/'), 15)
         self.assertLess(index.index("/news/production-safety"), index.index("/news/hosts-page-and-sessions-tree"))
         self.assertIn("Full development log", index)
         feed = ET.parse(self.site / "news.xml").getroot()
@@ -149,6 +150,7 @@ class NewsBuild(unittest.TestCase):
         ids = [e.find("a:id", ns).text for e in feed.findall("a:entry", ns)]
         self.assertEqual([i for i in ids if ":news/" in i],
                          ["tag:myxterm.org,2026-12-07:news/production-safety",
+                          "tag:myxterm.org,2026-12-04:news/release-candidate-5",
                           "tag:myxterm.org,2026-12-04:news/release-candidate-4",
                           "tag:myxterm.org,2026-12-04:news/release-candidate-3",
                           "tag:myxterm.org,2026-12-04:news/release-candidate-2",
@@ -166,7 +168,7 @@ class NewsBuild(unittest.TestCase):
         self.assertTrue(any(i.endswith(":devlog") for i in ids), "devlog entries are kept")
         locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
                 for u in ET.parse(self.site / "sitemap.xml").getroot()]
-        posts = ["production-safety", "release-candidate-4", "release-candidate-3", "release-candidate-2", "since-rc1-labels-and-password-changes", "release-candidate-1",
+        posts = ["production-safety", "release-candidate-5", "release-candidate-4", "release-candidate-3", "release-candidate-2", "since-rc1-labels-and-password-changes", "release-candidate-1",
                  "mac-signed-and-notarized", "first-user-feedback-and-plans", "tab-menu-terminal-links-and-zmodem", "x11-forwarding-and-ssh-keys", "hosts-page-and-sessions-tree",
                  "ssh-proxies-run-on-many-hosts-and-scp",
                  "rdp-clipboard-and-linux-packages", "rdp-in-a-tab"]
@@ -187,14 +189,14 @@ class NewsBuild(unittest.TestCase):
             self.assertIn(a, en)
         self.assertIn('<link rel="alternate" hreflang="de" href="https://myxterm.org/de/news/production-safety">', en)
         self.assertIn('<time datetime="2026-12-07">7 декабря 2026 г.</time>', ru)
-        self.assertIn('href="/ru/news/release-candidate-4" rel="prev"', ru)
+        self.assertIn('href="/ru/news/release-candidate-5" rel="prev"', ru)
         self.assertIn('<a class="lang-link" href="/news/production-safety" hreflang="en" lang="en">English</a>', ru)
         self.assertIn('<a class="lang-link" href="/ru/news/production-safety" hreflang="ru" lang="ru">Русский</a>', en)
         self.assertNotIn('class="en-mark"', ru)
         index = (self.site / "ru/news.html").read_text(encoding="utf-8")
-        self.assertEqual(index.count('<li><article><h3><a href="/ru/news/'), 14)
+        self.assertEqual(index.count('<li><article><h3><a href="/ru/news/'), 15)
         feed = ET.parse(self.site / "ru/news.xml").getroot()
-        self.assertEqual(len(feed.findall("a:entry", ns)), 14)
+        self.assertEqual(len(feed.findall("a:entry", ns)), 15)
         self.assertIn("/ru/news/production-safety", ET.tostring(feed, encoding="unicode"))
         check_html(self, self.site / "ru/news/production-safety.html")
         self.assertEqual(len(locs), len(set(locs)))

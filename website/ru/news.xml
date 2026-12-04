@@ -9,6 +9,47 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>MyXterm 0.1.0-rc.5: сочетания с Shift в Windows и Linux, целые команды в журналах сессий и проверка обновлений, которая находит следующий RC</title>
+    <id>tag:myxterm.org,2026-12-04:ru/news/release-candidate-5</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/ru/news/release-candidate-5"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>RC5 чинит сочетания с Shift в Windows и Linux, длинные команды в текстовых журналах и проверку обновлений. RC1–RC4 не узнают о RC5: скачайте его один раз.</summary>
+    <content type="html">&lt;p&gt;&lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.5&quot;&gt;MyXterm v0.1.0-rc.5&lt;/a&gt; опубликован на GitHub 4 декабря 2026 года. Он исправляет то, что нашло тестирование &lt;a href=&quot;https://myxterm.org/ru/news/release-candidate-4&quot;&gt;RC4&lt;/a&gt; в Linux: сочетания клавиш, текстовые журналы сессий и проверку обновлений. Это по-прежнему предварительная версия; стабильной пока нет.&lt;/p&gt;
+&lt;h2 id=&quot;у-вас-rc1-rc4-один-раз-обновитесь-вручную&quot;&gt;У вас RC1–RC4? Один раз обновитесь вручную&lt;/h2&gt;
+&lt;p&gt;С настройками по умолчанию RC1–RC4 не узнают, что вышел RC5: все выпуски MyXterm до сих пор — предварительные, а эти версии ищут их, только если включено &lt;strong&gt;Include preview builds&lt;/strong&gt;, а по умолчанию оно было выключено. Либо один раз скачайте RC5 со &lt;a href=&quot;https://myxterm.org/ru/download&quot;&gt;страницы загрузки&lt;/a&gt;, либо откройте &lt;strong&gt;Help › Updates…&lt;/strong&gt;, включите &lt;strong&gt;Include preview builds&lt;/strong&gt; и нажмите &lt;strong&gt;Check now&lt;/strong&gt;. Начиная с RC5 кандидаты в релиз находят более новые кандидаты сами.&lt;/p&gt;
+&lt;h2 id=&quot;загрузка-и-проверка&quot;&gt;Загрузка и проверка&lt;/h2&gt;
+&lt;p&gt;На &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.5&quot;&gt;странице релиза&lt;/a&gt;: &lt;code&gt;.dmg&lt;/code&gt; и &lt;code&gt;.zip&lt;/code&gt; для Mac с Apple silicon, &lt;code&gt;.msi&lt;/code&gt; и переносной &lt;code&gt;.zip&lt;/code&gt; для Windows x64, &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage и &lt;code&gt;.tar.gz&lt;/code&gt; для Linux x64. Приложение для Mac подписано и нотаризовано Apple; файлы для Windows и Linux пока не подписаны, поэтому Windows SmartScreen показывает предупреждение. Сверьте каждый файл с &lt;code&gt;SHA256SUMS&lt;/code&gt; (&lt;a href=&quot;https://myxterm.org/ru/articles/is-myxterm-safe-to-install&quot;&gt;как это сделать&lt;/a&gt;). На Mac &lt;code&gt;brew install --cask adramelech/tap/myxterm@rc&lt;/code&gt; тоже ставит RC5.&lt;/p&gt;
+&lt;h2 id=&quot;исправлено&quot;&gt;Исправлено&lt;/h2&gt;
+&lt;h3 id=&quot;сочетания-с-shift-в-windows-и-linux&quot;&gt;Сочетания с Shift в Windows и Linux&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;Ctrl+Shift+,&lt;/strong&gt; печатало &lt;code&gt;&amp;lt;&lt;/code&gt; в оболочку вместо того, чтобы открыть настройки, а &lt;strong&gt;Alt+Shift+=&lt;/strong&gt; и &lt;strong&gt;Alt+Shift+-&lt;/strong&gt; не делили панель. Windows и Linux сообщают Shift с клавишей знака препинания как уже набранный символ без Shift, поэтому эти сочетания никогда не срабатывали. Теперь они распознаются и в такой форме, а символ в оболочку больше не попадает. В macOS ничего не изменилось (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/133&quot;&gt;#133&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;длинные-команды-в-текстовых-журналах-сессий&quot;&gt;Длинные команды в текстовых журналах сессий&lt;/h3&gt;
+&lt;p&gt;Команда шире панели сохранялась искажённой: её конец записывался поверх приглашения, потому что журнал не знал ширину панели. Теперь журнал следит за шириной при каждом изменении размера и воспроизводит редактирование строки так, как его показывает экран: перенесённая команда — одна строка в журнале. Проверено на записанных сессиях bash и zsh (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/135&quot;&gt;#135&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;проверка-обновлений&quot;&gt;Проверка обновлений&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Кандидат в релиз теперь по умолчанию ищет более новые кандидаты. Стабильные версии по-прежнему получают только стабильные релизы; ваш собственный выбор и политика администратора по-прежнему важнее.&lt;/li&gt;
+&lt;li&gt;Из подписанных релизов выбирается самая высокая версия, а не первая в списке GitHub.&lt;/li&gt;
+&lt;li&gt;В Linux копия из &lt;code&gt;.tar.gz&lt;/code&gt; на компьютере, где установлен и &lt;code&gt;.deb&lt;/code&gt;, больше не принимается за установку из &lt;code&gt;.deb&lt;/code&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/136&quot;&gt;#136&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;улучшено&quot;&gt;Улучшено&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Текстовые журналы в режиме &lt;strong&gt;New file&lt;/strong&gt; теперь получают строки заголовка и окончания с сессией, хостом и временем. &lt;strong&gt;Settings › Logging › Header and footer lines&lt;/strong&gt; включено по умолчанию, в том числе в уже сохранённых настройках. Журналы Raw не изменились (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/135&quot;&gt;#135&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;известные-проблемы&quot;&gt;Известные проблемы&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Там, где Alt+Shift переключает раскладку клавиатуры, сочетания с Alt и Shift набрать нельзя: система перехватывает их раньше. Пользуйтесь меню вкладки, меню &lt;strong&gt;Pane&lt;/strong&gt; или палитрой команд (BUG-048, открыта).&lt;/li&gt;
+&lt;li&gt;Новые формы рассчитаны на символы американской раскладки; например, в немецкой раскладке Ctrl+Shift+, по-прежнему не открывает настройки.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;что-ещё-не-проверено&quot;&gt;Что ещё не проверено&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Windows 11 вручную: лабораторная машина ещё настраивается. В Windows эти исправления проверены только в CI; исправление проверки обновлений проверено вживую в Linux.&lt;/li&gt;
+&lt;li&gt;Установка обновления изнутри приложения.&lt;/li&gt;
+&lt;li&gt;Раскладки, кроме американской, и Wayland: сочетания в Linux проверены под X11 с имитацией нажатий.&lt;/li&gt;
+&lt;li&gt;Журналы живой SSH-сессии и повторная ручная проверка этих исправлений в macOS.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Нашли что-то? Расскажите в &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>MyXterm 0.1.0-rc.4: десятки вкладок без «Too many open files» и Open all по четыре хоста за раз</title>
     <id>tag:myxterm.org,2026-12-04:ru/news/release-candidate-4</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/ru/news/release-candidate-4"/>

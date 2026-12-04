@@ -9,6 +9,47 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>MyXterm 0.1.0-rc.5: atalhos com Shift no Windows e no Linux, comandos inteiros nos logs de sessão e uma verificação de atualizações que encontra o próximo RC</title>
+    <id>tag:myxterm.org,2026-12-04:pt-br/news/release-candidate-5</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/pt-br/news/release-candidate-5"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>O RC5 corrige atalhos com Shift no Windows e no Linux, comandos longos em logs de texto e a busca de atualizações. RC1 a RC4 não veem o RC5: baixe uma vez.</summary>
+    <content type="html">&lt;p&gt;O &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.5&quot;&gt;MyXterm v0.1.0-rc.5&lt;/a&gt; foi publicado no GitHub em 4 de dezembro de 2026. Ele corrige o que os testes do &lt;a href=&quot;https://myxterm.org/pt-br/news/release-candidate-4&quot;&gt;RC4&lt;/a&gt; no Linux encontraram: atalhos de teclado, logs de sessão em texto e a verificação de atualizações. Continua sendo uma versão prévia; ainda não há versão estável.&lt;/p&gt;
+&lt;h2 id=&quot;está-no-rc1-a-rc4-pegue-o-rc5-uma-vez-à-mão&quot;&gt;Está no RC1 a RC4? Pegue o RC5 uma vez à mão&lt;/h2&gt;
+&lt;p&gt;Com as configurações padrão, RC1 a RC4 não ficam sabendo que o RC5 existe: todas as versões do MyXterm até agora são prévias, e essas versões só as procuram com &lt;strong&gt;Include preview builds&lt;/strong&gt; ligado, e por padrão ele estava desligado. Baixe o RC5 uma vez na &lt;a href=&quot;https://myxterm.org/pt-br/download&quot;&gt;página de download&lt;/a&gt;, ou abra &lt;strong&gt;Help › Updates…&lt;/strong&gt;, ligue &lt;strong&gt;Include preview builds&lt;/strong&gt; e clique em &lt;strong&gt;Check now&lt;/strong&gt;. A partir do RC5, versões candidatas encontram sozinhas as mais novas.&lt;/p&gt;
+&lt;h2 id=&quot;download-e-verificação&quot;&gt;Download e verificação&lt;/h2&gt;
+&lt;p&gt;Na &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.5&quot;&gt;página da versão&lt;/a&gt;: &lt;code&gt;.dmg&lt;/code&gt; e &lt;code&gt;.zip&lt;/code&gt; para Macs com Apple silicon, &lt;code&gt;.msi&lt;/code&gt; e &lt;code&gt;.zip&lt;/code&gt; portátil para Windows x64, &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage e &lt;code&gt;.tar.gz&lt;/code&gt; para Linux x64. O app para Mac é assinado e notarizado pela Apple; os arquivos para Windows e Linux ainda não têm assinatura de código, por isso o Windows SmartScreen avisa. Confira cada arquivo com o &lt;code&gt;SHA256SUMS&lt;/code&gt; (&lt;a href=&quot;https://myxterm.org/pt-br/articles/is-myxterm-safe-to-install&quot;&gt;como&lt;/a&gt;). No Mac, &lt;code&gt;brew install --cask adramelech/tap/myxterm@rc&lt;/code&gt; também instala o RC5.&lt;/p&gt;
+&lt;h2 id=&quot;corrigido&quot;&gt;Corrigido&lt;/h2&gt;
+&lt;h3 id=&quot;atalhos-com-shift-no-windows-e-no-linux&quot;&gt;Atalhos com Shift no Windows e no Linux&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;Ctrl+Shift+,&lt;/strong&gt; digitava &lt;code&gt;&amp;lt;&lt;/code&gt; no shell em vez de abrir as configurações, e &lt;strong&gt;Alt+Shift+=&lt;/strong&gt; e &lt;strong&gt;Alt+Shift+-&lt;/strong&gt; não dividiam o painel. O Windows e o Linux informam Shift com uma tecla de pontuação como o caractere já transformado, sem Shift, então esses atalhos nunca batiam. Agora eles batem também com essa forma, e o shell não recebe mais o caractere. O macOS não muda (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/133&quot;&gt;#133&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;comandos-longos-nos-logs-de-sessão-em-texto&quot;&gt;Comandos longos nos logs de sessão em texto&lt;/h3&gt;
+&lt;p&gt;Um comando mais largo que o painel era gravado embaralhado, com o final escrito por cima do prompt: o log não conhecia a largura do painel. Agora o log acompanha a largura a cada redimensionamento e reproduz a edição da linha como a tela mostra: um comando quebrado em várias linhas da tela é uma só linha no log. Testado com sessões gravadas de bash e zsh (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/135&quot;&gt;#135&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;a-verificação-de-atualizações&quot;&gt;A verificação de atualizações&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Uma versão candidata agora procura, por padrão, versões candidatas mais novas. Versões estáveis continuam recebendo só versões estáveis; a sua própria escolha e a política do administrador continuam valendo primeiro.&lt;/li&gt;
+&lt;li&gt;Entre as versões assinadas, é escolhida a mais alta, não a primeira que o GitHub lista.&lt;/li&gt;
+&lt;li&gt;No Linux, uma cópia do &lt;code&gt;.tar.gz&lt;/code&gt; num computador que também tem o &lt;code&gt;.deb&lt;/code&gt; instalado não é mais tomada pela instalação do &lt;code&gt;.deb&lt;/code&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/136&quot;&gt;#136&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;melhorado&quot;&gt;Melhorado&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Logs de texto no modo &lt;strong&gt;New file&lt;/strong&gt; agora recebem as linhas de cabeçalho e rodapé com a sessão, o host e a hora. &lt;strong&gt;Settings › Logging › Header and footer lines&lt;/strong&gt; vem ligado por padrão, inclusive em configurações já salvas. Logs Raw não mudam (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/135&quot;&gt;#135&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;problemas-conhecidos&quot;&gt;Problemas conhecidos&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Onde Alt+Shift troca o layout do teclado, atalhos com Alt e Shift não podem ser digitados: o sistema os captura antes. Use o menu da aba, o menu &lt;strong&gt;Pane&lt;/strong&gt; ou a paleta de comandos (BUG-048, aberto).&lt;/li&gt;
+&lt;li&gt;As novas formas usam os caracteres do layout americano; num layout alemão, por exemplo, Ctrl+Shift+, continua sem abrir as configurações.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;ainda-não-testado&quot;&gt;Ainda não testado&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Windows 11 à mão: a máquina do laboratório ainda está sendo preparada. No Windows estas correções são verificadas só no CI; a correção das atualizações foi verificada ao vivo no Linux.&lt;/li&gt;
+&lt;li&gt;Instalar uma atualização de dentro do app.&lt;/li&gt;
+&lt;li&gt;Layouts de teclado diferentes do americano, e Wayland: os atalhos no Linux foram verificados no X11 com teclas simuladas.&lt;/li&gt;
+&lt;li&gt;Logs de uma sessão SSH real e um novo teste à mão destas correções no macOS.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Encontrou algo? Conte para nós no &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>MyXterm 0.1.0-rc.4: dezenas de abas sem &quot;Too many open files&quot; e Open all de quatro em quatro</title>
     <id>tag:myxterm.org,2026-12-04:pt-br/news/release-candidate-4</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/pt-br/news/release-candidate-4"/>

@@ -9,6 +9,47 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>MyXterm 0.1.0-rc.5: Shift shortcuts on Windows and Linux, whole commands in session logs, and update checks that find the next RC</title>
+    <id>tag:myxterm.org,2026-12-04:news/release-candidate-5</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news/release-candidate-5"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>RC5 fixes Shift shortcuts on Windows and Linux, long commands in plain-text logs and the update check. RC1 to RC4 are not told about RC5: download it once.</summary>
+    <content type="html">&lt;p&gt;&lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.5&quot;&gt;MyXterm v0.1.0-rc.5&lt;/a&gt; was published on GitHub on 4 December 2026. It fixes what testing of &lt;a href=&quot;https://myxterm.org/news/release-candidate-4&quot;&gt;RC4&lt;/a&gt; on Linux found: keyboard shortcuts, plain-text session logs and the update check. It is still a pre-release; there is no stable version yet.&lt;/p&gt;
+&lt;h2 id=&quot;on-rc1-to-rc4-get-rc5-once-by-hand&quot;&gt;On RC1 to RC4? Get RC5 once by hand&lt;/h2&gt;
+&lt;p&gt;With default settings, RC1 to RC4 are not told that RC5 exists: every MyXterm release so far is a pre-release, and they look for pre-releases only when &lt;strong&gt;Include preview builds&lt;/strong&gt; is on, which it was not by default. Either download RC5 once from the &lt;a href=&quot;https://myxterm.org/download&quot;&gt;download page&lt;/a&gt;, or open &lt;strong&gt;Help › Updates…&lt;/strong&gt;, turn on &lt;strong&gt;Include preview builds&lt;/strong&gt; and click &lt;strong&gt;Check now&lt;/strong&gt;. From RC5 on, release candidates find newer release candidates by default.&lt;/p&gt;
+&lt;h2 id=&quot;download-and-check&quot;&gt;Download and check&lt;/h2&gt;
+&lt;p&gt;On the &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.5&quot;&gt;release page&lt;/a&gt;: &lt;code&gt;.dmg&lt;/code&gt; and &lt;code&gt;.zip&lt;/code&gt; for Apple silicon Macs, &lt;code&gt;.msi&lt;/code&gt; and portable &lt;code&gt;.zip&lt;/code&gt; for Windows x64, &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage and &lt;code&gt;.tar.gz&lt;/code&gt; for Linux x64. The Mac app is signed and notarized by Apple; the Windows and Linux files are not code-signed yet, so Windows SmartScreen warns. Check each file against &lt;code&gt;SHA256SUMS&lt;/code&gt; (&lt;a href=&quot;https://myxterm.org/articles/is-myxterm-safe-to-install&quot;&gt;how&lt;/a&gt;). On a Mac, &lt;code&gt;brew install --cask adramelech/tap/myxterm@rc&lt;/code&gt; installs RC5 too.&lt;/p&gt;
+&lt;h2 id=&quot;fixed&quot;&gt;Fixed&lt;/h2&gt;
+&lt;h3 id=&quot;shift-shortcuts-on-windows-and-linux&quot;&gt;Shift shortcuts on Windows and Linux&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;Ctrl+Shift+,&lt;/strong&gt; typed &lt;code&gt;&amp;lt;&lt;/code&gt; into the shell instead of opening Settings, and &lt;strong&gt;Alt+Shift+=&lt;/strong&gt; and &lt;strong&gt;Alt+Shift+-&lt;/strong&gt; did not split the pane. Windows and Linux report Shift with a punctuation key as the shifted character without Shift, so these shortcuts never matched. Now they match that form too, and the shell no longer receives the character. macOS is unchanged (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/133&quot;&gt;#133&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;long-commands-in-plain-text-session-logs&quot;&gt;Long commands in plain-text session logs&lt;/h3&gt;
+&lt;p&gt;A command wider than the pane was stored garbled, its end written over the prompt: the log did not know the width of the pane. Now the log follows the width through every resize and replays line editing as the screen shows it: a wrapped command is one line in the log. Tested with recorded bash and zsh sessions (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/135&quot;&gt;#135&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;the-update-check&quot;&gt;The update check&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;A release candidate now looks for newer release candidates by default. Stable versions still get only stable releases; your own choice and an administrator&#x27;s policy still win.&lt;/li&gt;
+&lt;li&gt;Of the signed releases, the highest version is chosen, not the first one GitHub lists.&lt;/li&gt;
+&lt;li&gt;On Linux, a &lt;code&gt;.tar.gz&lt;/code&gt; copy on a computer with the &lt;code&gt;.deb&lt;/code&gt; installed is no longer taken for the &lt;code&gt;.deb&lt;/code&gt; install (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/136&quot;&gt;#136&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;improved&quot;&gt;Improved&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Plain-text logs in &lt;strong&gt;New file&lt;/strong&gt; mode now get the header and footer lines that name the session, host and time. &lt;strong&gt;Settings › Logging › Header and footer lines&lt;/strong&gt; is on by default, existing settings included. Raw logs are unchanged (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/135&quot;&gt;#135&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;known-issues&quot;&gt;Known issues&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Where Alt+Shift switches the keyboard layout, shortcuts with Alt and Shift can&#x27;t be typed: the system takes them first. Use the tab menu, the &lt;strong&gt;Pane&lt;/strong&gt; menu or the command palette (BUG-048, open).&lt;/li&gt;
+&lt;li&gt;The new forms use US-layout characters; on a German layout, for example, Ctrl+Shift+, still doesn&#x27;t open Settings.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;not-tested-yet&quot;&gt;Not tested yet&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Windows 11 by hand: the lab machine is still being set up. On Windows these fixes are checked by CI only; the update fix was checked live on Linux.&lt;/li&gt;
+&lt;li&gt;Installing an update from inside the app.&lt;/li&gt;
+&lt;li&gt;Keyboard layouts other than US, and Wayland: the Linux shortcuts were checked under X11 with simulated keys.&lt;/li&gt;
+&lt;li&gt;Session logs from a live SSH session, and a hand re-test of these fixes on macOS.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Found something? Tell us in &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>MyXterm 0.1.0-rc.4: dozens of tabs without &quot;Too many open files&quot;, and Open all four at a time</title>
     <id>tag:myxterm.org,2026-12-04:news/release-candidate-4</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/news/release-candidate-4"/>
