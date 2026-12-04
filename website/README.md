@@ -302,6 +302,9 @@ keywords in visible text. The facts stay as they are: no claim gets stronger to 
 | `/articles/free-ssh-connection-manager` | free SSH connection manager | free SSH client; open-source SSH client; SSH session manager; SSH client with SFTP; no subscription, no account |
 | `/articles/terminals-and-ssh-clients-2026` | terminal emulators and SSH clients 2026 | terminal emulator comparison; GPU terminal vs SSH client; AI terminal |
 | `/articles/what-is-a-connection-manager` | what is a connection manager | SSH connection manager; remote connection manager; connection manager vs terminal emulator |
+| `/articles/free-ssh-client-windows` | free SSH client for Windows with tabs and SFTP (comparison intent; `/download-windows` keeps the download intent) | which Windows SSH clients are free for work; Windows SSH client with file browser; free for commercial use |
+| `/articles/is-mobaxterm-free-for-work` | is MobaXterm free for work (question form) | MobaXterm Home vs Professional; MobaXterm licence for commercial use; MobaXterm Home limits |
+| `/articles/securecrt-alternatives-network-engineers` | free SecureCRT alternatives | terminal for network engineers; serial and Telnet client; send command to many switches |
 | `/docs/guides/manage-many-ssh-sessions` | manage many SSH sessions | organise SSH connections; ssh config Include; ProxyJump jump host; remote host identification has changed |
 | `/docs/guides/network-engineer-ssh-serial-telnet` | terminal for network engineers | serial console settings (9600 8N1); no matching key exchange method found; run a command on many switches; SCP to a switch |
 | `/faq` | question forms: is MyXterm free, is there a MobaXterm for Mac or Linux | where SSH passwords are stored; alternative to Termius, SecureCRT or PuTTY |

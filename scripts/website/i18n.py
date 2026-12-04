@@ -113,6 +113,9 @@ TEMPLATES = {
     "articles/free-ssh-connection-manager": ("articles/free-ssh-connection-manager", "articles/free-ssh-connection-manager.html"),
     "articles/is-myxterm-safe-to-install": ("articles/is-myxterm-safe-to-install", "articles/is-myxterm-safe-to-install.html"),
     "articles/ssh-flow-control": ("articles/ssh-flow-control", "articles/ssh-flow-control.html"),
+    "articles/free-ssh-client-windows": ("articles/free-ssh-client-windows", "articles/free-ssh-client-windows.html"),
+    "articles/is-mobaxterm-free-for-work": ("articles/is-mobaxterm-free-for-work", "articles/is-mobaxterm-free-for-work.html"),
+    "articles/securecrt-alternatives-network-engineers": ("articles/securecrt-alternatives-network-engineers", "articles/securecrt-alternatives-network-engineers.html"),
     "404": (None, "404.html"),
 }
 # Files a language gets next to its pages, written by news.py (posts, feed): i18n.py renders news.html and news.py
