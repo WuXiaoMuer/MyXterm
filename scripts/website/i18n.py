@@ -116,6 +116,10 @@ TEMPLATES = {
     "articles/free-ssh-client-windows": ("articles/free-ssh-client-windows", "articles/free-ssh-client-windows.html"),
     "articles/is-mobaxterm-free-for-work": ("articles/is-mobaxterm-free-for-work", "articles/is-mobaxterm-free-for-work.html"),
     "articles/securecrt-alternatives-network-engineers": ("articles/securecrt-alternatives-network-engineers", "articles/securecrt-alternatives-network-engineers.html"),
+    "articles/ssh-no-matching-host-key-type-ssh-rsa": ("articles/ssh-no-matching-host-key-type-ssh-rsa", "articles/ssh-no-matching-host-key-type-ssh-rsa.html"),
+    "articles/openssh-post-quantum-key-exchange-warning": ("articles/openssh-post-quantum-key-exchange-warning", "articles/openssh-post-quantum-key-exchange-warning.html"),
+    "articles/putty-alternatives-fake-putty-downloads": ("articles/putty-alternatives-fake-putty-downloads", "articles/putty-alternatives-fake-putty-downloads.html"),
+    "articles/x11-forwarding-macos-26-xquartz": ("articles/x11-forwarding-macos-26-xquartz", "articles/x11-forwarding-macos-26-xquartz.html"),
     "404": (None, "404.html"),
 }
 # Files a language gets next to its pages, written by news.py (posts, feed): i18n.py renders news.html and news.py
