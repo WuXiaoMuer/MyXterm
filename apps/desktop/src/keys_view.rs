@@ -21,6 +21,7 @@ use gpui::{
 };
 use myxterm_ssh::keys::{self, KeyFileEntry, KeyGenRequest, KeyScan, KeyType};
 use myxterm_ssh::{AgentListing, AgentSource, HostsView, KnownHostLine, KnownHostsFile};
+use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -54,13 +55,70 @@ struct GenForm {
     no_passphrase: bool,
     busy: bool,
     error: Option<String>,
+    /// Focus handles of the form's chips and buttons (its text fields have their own), made on first use.
+    stops: RefCell<Vec<(GenStop, FocusHandle)>>,
     _task: Option<Task<()>>,
+}
+
+/// One Tab stop of the Generate-key form. The order is explicit ([`gen_tab_order`]): text and secret fields are not
+/// GPUI tab stops, and the app's Tab binding is off inside them, so GPUI's window-wide `focus_next` skipped them and
+/// Tab did nothing in a field (BUG-077).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum GenStop {
+    Type(KeyType),
+    Name,
+    Comment,
+    WithPassphrase,
+    NoPassphrase,
+    Passphrase,
+    Again,
+    Cancel,
+    Generate,
+}
+
+/// The form's Tab order, in visual order: type chips, file name, comment, protection chips, the two passphrase
+/// fields (only while a passphrase is chosen), Cancel and Generate (not while a key is being generated). Tab wraps
+/// from the last stop to the first.
+fn gen_tab_order(no_passphrase: bool, busy: bool) -> Vec<GenStop> {
+    let mut v: Vec<GenStop> = KeyType::ALL.iter().map(|&t| GenStop::Type(t)).collect();
+    v.extend([
+        GenStop::Name,
+        GenStop::Comment,
+        GenStop::WithPassphrase,
+        GenStop::NoPassphrase,
+    ]);
+    if !no_passphrase {
+        v.extend([GenStop::Passphrase, GenStop::Again]);
+    }
+    if !busy {
+        v.extend([GenStop::Cancel, GenStop::Generate]);
+    }
+    v
 }
 
 impl GenForm {
     fn wipe(&self, cx: &mut Context<KeysView>) {
         for f in [&self.pass, &self.again] {
             f.update(cx, |t, cx| t.clear(cx));
+        }
+    }
+
+    /// The focus handle of `stop`: a field's own, or one the form keeps for a chip or button.
+    fn stop_handle(&self, stop: GenStop, cx: &App) -> FocusHandle {
+        match stop {
+            GenStop::Name => self.name.focus_handle(cx),
+            GenStop::Comment => self.comment.focus_handle(cx),
+            GenStop::Passphrase => self.pass.focus_handle(cx),
+            GenStop::Again => self.again.focus_handle(cx),
+            _ => {
+                let mut stops = self.stops.borrow_mut();
+                if let Some((_, h)) = stops.iter().find(|(s, _)| *s == stop) {
+                    return h.clone();
+                }
+                let h = cx.focus_handle().tab_stop(true);
+                stops.push((stop, h.clone()));
+                h
+            }
         }
     }
 }
@@ -386,6 +444,7 @@ impl KeysView {
             no_passphrase: false,
             busy: false,
             error: None,
+            stops: RefCell::default(),
             _task: None,
         };
         if let Some(old) = self.form.take() {
@@ -564,14 +623,33 @@ impl KeysView {
         ]
         .iter()
         .any(|h| h.is_focused(window));
+        let m = &ev.keystroke.modifiers;
         match ev.keystroke.key.as_str() {
             // A running generation can't be stopped half-way; the form stays until it ends (R2 S1).
             "escape" if f.busy => {}
             "escape" => self.close_form(window, cx),
             "enter" if in_field => self.submit_form(window, cx),
+            // Inside a field the app's Tab binding is off, so the key arrives here (BUG-077).
+            "tab" if !(m.control || m.alt || m.platform) => {
+                self.move_form_focus(!m.shift, window, cx)
+            }
             _ => return,
         }
         cx.stop_propagation();
+    }
+
+    /// Tab (`forward`) / Shift+Tab: the next stop of [`gen_tab_order`], wrapping within the form (BUG-077).
+    fn move_form_focus(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(f) = self.form.as_ref() else { return };
+        let order = gen_tab_order(f.no_passphrase, f.busy);
+        let at = order
+            .iter()
+            .position(|s| f.stop_handle(*s, cx).is_focused(window));
+        let Some(next) = crate::session_editor::step(order.len(), at, forward).map(|i| order[i])
+        else {
+            return;
+        };
+        window.focus(&f.stop_handle(next, cx), cx);
     }
 
     // ---- known-hosts removal -------------------------------------------------------------------------------------
@@ -1523,8 +1601,10 @@ impl KeysView {
             )
             .into_any_element()
         };
-        let chip = |id: &'static str, text: &'static str, on: bool| {
+        // Every chip and button has the form's own stop handle, so Tab follows `gen_tab_order` (BUG-077).
+        let chip = |id: &'static str, text: &'static str, on: bool, stop: GenStop| {
             crate::workspace::focusable(div().id(id))
+                .track_focus(&f.stop_handle(stop, cx))
                 .h(px(26.0))
                 .px_2()
                 .flex()
@@ -1544,7 +1624,7 @@ impl KeysView {
         let mut types = div().flex().flex_wrap().gap_2();
         for kt in KeyType::ALL {
             types = types.child(
-                chip(kt.label(), kt.label(), f.key_type == kt)
+                chip(kt.label(), kt.label(), f.key_type == kt, GenStop::Type(kt))
                     .on_click(cx.listener(move |this, _, _, cx| this.set_type(kt, cx))),
             );
         }
@@ -1553,27 +1633,45 @@ impl KeysView {
             .flex()
             .gap_2()
             .child(
-                chip("pp-yes", "Passphrase (recommended)", !no_pass).on_click(cx.listener(
-                    |this, _, _, cx| {
-                        if let Some(f) = this.form.as_mut() {
-                            f.no_passphrase = false;
-                        }
-                        cx.notify();
-                    },
-                )),
-            )
-            .child(
-                chip("pp-no", "No passphrase", no_pass).on_click(cx.listener(|this, _, _, cx| {
+                chip(
+                    "pp-yes",
+                    "Passphrase (recommended)",
+                    !no_pass,
+                    GenStop::WithPassphrase,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(f) = this.form.as_mut() {
-                        f.no_passphrase = true;
-                        f.pass.update(cx, |t, cx| t.clear(cx));
-                        f.again.update(cx, |t, cx| t.clear(cx));
+                        f.no_passphrase = false;
                     }
                     cx.notify();
                 })),
+            )
+            .child(
+                chip("pp-no", "No passphrase", no_pass, GenStop::NoPassphrase).on_click(
+                    cx.listener(|this, _, _, cx| {
+                        if let Some(f) = this.form.as_mut() {
+                            f.no_passphrase = true;
+                            f.pass.update(cx, |t, cx| t.clear(cx));
+                            f.again.update(cx, |t, cx| t.clear(cx));
+                        }
+                        cx.notify();
+                    }),
+                ),
             );
         let mut d = div()
             .on_key_down(cx.listener(Self::on_form_key))
+            // Tab / Shift+Tab on a chip or button arrive as the workspace's FocusNextControl / FocusPrevControl,
+            // which would walk the whole window: the form takes them and keeps its own order.
+            .on_action(
+                cx.listener(|this, _: &crate::FocusNextControl, window, cx| {
+                    this.move_form_focus(true, window, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &crate::FocusPrevControl, window, cx| {
+                    this.move_form_focus(false, window, cx)
+                }),
+            )
             .p_4()
             .rounded(px(8.0))
             .bg(c(color::RAISED))
@@ -1620,15 +1718,18 @@ impl KeysView {
                 .gap_2()
                 .when(!f.busy, |d| {
                     d.child(
-                        Workspace::button("gen-cancel", "", "Cancel", false).on_click(
-                            cx.listener(|this, _, window, cx| this.close_form(window, cx)),
-                        ),
+                        Workspace::button("gen-cancel", "", "Cancel", false)
+                            .track_focus(&f.stop_handle(GenStop::Cancel, cx))
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.close_form(window, cx)),
+                            ),
                     )
                 })
                 .child(if f.busy {
                     Workspace::button("gen-busy", "clock", "Generating…", true).into_any_element()
                 } else {
                     Workspace::button("gen-go", "key", "Generate", true)
+                        .track_focus(&f.stop_handle(GenStop::Generate, cx))
                         .on_click(cx.listener(|this, _, window, cx| this.submit_form(window, cx)))
                         .into_any_element()
                 }),
@@ -1806,5 +1907,81 @@ mod tests {
         assert_eq!(literal_host("a b"), None);
         assert_eq!(literal_host(""), None);
         assert_eq!(literal_host("web:notaport"), None);
+    }
+
+    /// The stop Tab (`forward`) or Shift+Tab reaches from `from`, as `move_form_focus` picks it.
+    fn tab_from(order: &[GenStop], from: GenStop, forward: bool) -> GenStop {
+        let at = order.iter().position(|s| *s == from);
+        order[crate::session_editor::step(order.len(), at, forward).unwrap()]
+    }
+
+    /// REG-131 / BUG-077 (Windows QA): in Generate key, Tab in Passphrase did nothing, so Again could only be reached
+    /// with the mouse. Tab and Shift+Tab now walk the form's fields, chips and buttons in visual order and wrap.
+    #[test]
+    fn tab_walks_the_generate_key_form() {
+        let order = gen_tab_order(false, false);
+        assert_eq!(tab_from(&order, GenStop::Passphrase, true), GenStop::Again);
+        assert_eq!(tab_from(&order, GenStop::Again, false), GenStop::Passphrase);
+        assert_eq!(tab_from(&order, GenStop::Name, true), GenStop::Comment);
+        assert_eq!(
+            tab_from(&order, GenStop::NoPassphrase, true),
+            GenStop::Passphrase
+        );
+        assert_eq!(tab_from(&order, GenStop::Again, true), GenStop::Cancel);
+        assert_eq!(tab_from(&order, GenStop::Cancel, true), GenStop::Generate);
+        // Wraps both ways.
+        assert_eq!(
+            tab_from(&order, GenStop::Generate, true),
+            GenStop::Type(KeyType::ALL[0])
+        );
+        assert_eq!(
+            tab_from(&order, GenStop::Type(KeyType::ALL[0]), false),
+            GenStop::Generate
+        );
+        // Every type chip is a stop, in order, before the file name.
+        assert_eq!(
+            order[..KeyType::ALL.len()],
+            KeyType::ALL.map(GenStop::Type)[..]
+        );
+        // No passphrase: the hidden fields are no stops.
+        let bare = gen_tab_order(true, false);
+        assert!(!bare.contains(&GenStop::Passphrase) && !bare.contains(&GenStop::Again));
+        assert_eq!(
+            tab_from(&bare, GenStop::NoPassphrase, true),
+            GenStop::Cancel
+        );
+        // While generating there are no buttons to reach.
+        let busy = gen_tab_order(false, true);
+        assert_eq!(busy.last(), Some(&GenStop::Again));
+    }
+
+    /// The wiring: Tab in a field reaches `on_form_key` (the app binding is off there) and Tab on a chip or button
+    /// arrives as FocusNextControl / FocusPrevControl; both go through `move_form_focus`, and every chip and button
+    /// of the form tracks its own stop handle.
+    #[test]
+    fn generate_key_tab_goes_through_the_explicit_order() {
+        let src = include_str!("keys_view.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        let flat: String = code.split_whitespace().collect();
+        let key = &code[code.find("fn on_form_key(").unwrap()..];
+        let key = &key[..key.find("\n    }\n").unwrap()];
+        assert!(key.contains("self.move_form_focus(!m.shift, window, cx)"));
+        assert!(flat.contains(
+            "_:&crate::FocusNextControl,window,cx|{this.move_form_focus(true,window,cx)"
+        ));
+        assert!(flat.contains(
+            "_:&crate::FocusPrevControl,window,cx|{this.move_form_focus(false,window,cx)"
+        ));
+        let mv = &code[code.find("fn move_form_focus(").unwrap()..];
+        let mv = &mv[..mv.find("\n    }\n").unwrap()];
+        assert!(mv.contains("gen_tab_order(f.no_passphrase, f.busy)"));
+        assert!(!code.contains("window.focus_next("));
+        assert!(!code.contains("window.focus_prev("));
+        let form = &code[code.find("fn form_view(").unwrap()..];
+        let form = &form[..form.find("\n    }\n").unwrap()];
+        for stop in ["GenStop::Cancel", "GenStop::Generate"] {
+            assert!(form.contains(&format!(".track_focus(&f.stop_handle({stop}, cx))")));
+        }
+        assert!(form.contains(".track_focus(&f.stop_handle(stop, cx))"));
     }
 }

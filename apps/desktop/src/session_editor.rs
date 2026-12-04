@@ -402,7 +402,7 @@ fn pages_for(kind: Kind) -> Vec<(Page, &'static str)> {
 
 /// Tab (`forward`) or Shift+Tab from position `at` of `len` stops, wrapping within the sheet. From nowhere (the sheet
 /// itself focused), Tab goes to the first stop and Shift+Tab to the last.
-fn step(len: usize, at: Option<usize>, forward: bool) -> Option<usize> {
+pub(crate) fn step(len: usize, at: Option<usize>, forward: bool) -> Option<usize> {
     if len == 0 {
         return None;
     }

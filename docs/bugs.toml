@@ -3375,3 +3375,33 @@ regression = "REG-128"
 # they show the keyboard-layout / Caps Lock hint like the sign-in cards.
 # Not part of this fix: "Send saved password" (Telnet, serial) still copies the secret into a buffer that is not wiped.
 # Not verified by hand: the forms on screen, and Secure Keyboard Entry with an event-tap tool running.
+
+[[regression]]
+id = "REG-131"
+title = "Tab and Shift+Tab move through every field of the Generate-key and Credentials forms"
+expected = "In Keys > Generate key and in Credentials (new credential, change secret, password-manager sources), Tab and Shift+Tab move to the next / previous control in visual order (text and secret fields, chips, checkboxes, Test and confirmation buttons, Cancel, Save / Generate) and wrap within the form, both from inside a field (where the app's Tab binding is off) and from a control. Passphrase -> Again and Secret -> Again work. Nothing uses GPUI's window-wide focus_next; Enter on a focused control clicks it and does not also submit."
+status = "passing"
+test = "myxterm-desktop: keys_view::tests::tab_walks_the_generate_key_form, keys_view::tests::generate_key_tab_goes_through_the_explicit_order, credentials_view::tests::tab_walks_the_credential_form, credentials_view::tests::tab_reaches_the_password_manager_fields, credentials_view::tests::credential_tab_goes_through_the_explicit_order"
+
+[[bug]]
+id = "BUG-077"
+title = "Tab did nothing in the Generate-key form and skipped the secret fields in Credentials"
+source = "Windows QA (pre-existing on main)"
+report_date = "2026-12-05"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-131"
+# Root cause: the app's Tab / Shift+Tab bindings (FocusNextControl / FocusPrevControl) are off inside TextInput and
+# SecureInput on purpose, so in a field the key reaches the form's own key handler. The Generate-key form's handler
+# took only Escape and Enter, so Tab in Passphrase did nothing and Again was reachable only with the mouse. The
+# Credentials form passed Tab to GPUI's window-wide focus_next / focus_prev, but text and secret field focus handles
+# are not GPUI tab stops, so Tab skipped Secret, Again and the password-manager fields.
+# Fix: both forms have an explicit Tab order (gen_tab_order, cred_tab_order) built from what the form shows, and Tab /
+# Shift+Tab, in a field or on a control (FocusNextControl / FocusPrevControl taken by the form), move to the next stop
+# with session_editor::step, wrapping within the form, as the session editor does. Each chip, checkbox and button tracks
+# a focus handle the form keeps. In Credentials the type and source chips and "Ask me to confirm" are now reachable
+# with the keyboard, and Enter on a focused control clicks it instead of also saving. SecureInput is unchanged (its
+# value is still wiped; focus moves never read it).
+# Not verified by hand on screen yet, on Windows or macOS; no scroll-into-view (both forms fit in the tool page).
