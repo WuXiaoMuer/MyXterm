@@ -1623,13 +1623,19 @@ MyXterm is free (Apache-2.0) for Windows, Mac and Linux and is at release candid
 
 ### Before you run it
 
-**Release candidate v0.1.0-rc.5, no stable release yet.** A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest pre-release (the release candidate or a newer preview build) instead, labelled “Download preview”. **macOS builds are signed with an Apple Developer ID and notarized by Apple** (since 3 December 2026), so they open without a Gatekeeper warning. Windows and Linux builds are **unsigned** (no Windows Authenticode yet), so Windows SmartScreen may warn before the app opens. Do not use preview builds against production hosts.
+**Release candidate v0.1.0-rc.5, no stable release yet.** The buttons offer published releases only: the newest stable release that has a file for them, and until a stable release exists, the newest release candidate, marked “RC”. They never offer the automatic build of every change (see Preview builds). **macOS builds are signed with an Apple Developer ID and notarized by Apple** (since 3 December 2026), so they open without a Gatekeeper warning. Windows and Linux builds are **unsigned** (no Windows Authenticode yet), so Windows SmartScreen may warn before the app opens. Do not use release candidates or preview builds against production hosts.
 
 When a release has a `SHA256SUMS` file it is linked above, and each file's SHA-256 is shown when GitHub provides it. The hash comes from the same GitHub API as the file, so it detects a corrupted download, not a compromised account. Check it with `shasum -a 256 <file>` (macOS), `sha256sum <file>` (Linux) or `Get-FileHash <file>` (PowerShell).
 
-### CI preview builds
+### Preview builds (untested, every commit)
 
-Every change merged into `main` (website-only changes excepted) runs the [release workflow](https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml) in GitHub Actions. Only when every package on every system has built and passed its checks are all eight files and `SHA256SUMS` published together as a GitHub pre-release named `preview-` plus the commit, so the buttons above always offer the newest complete set: Windows `.msi` and `.zip`, macOS `.dmg` and `.zip` (Apple silicon), Linux `.deb`, `.rpm`, AppImage and `.tar.gz`. The newest five previews are kept. These are **test builds** with the release profile, checked by a launch test on each system. The macOS app and `.dmg` are signed with the Developer ID of Pavel Stegnii and notarized by Apple; the Windows and Linux files are unsigned. The in-app update check never offers them. Do not use them against production hosts.
+**Not a release, and never what the buttons above offer.** A preview build is made automatically from every change merged into `main`. Nobody has tried it by hand, it can be broken, and the in-app update check never offers it. Use one only to test a specific fix, and never against production hosts.
+
+Every change merged into `main` (website-only changes excepted) runs the [release workflow](https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml) in GitHub Actions. Only when every package on every system has built and passed its automatic checks are all eight files and `SHA256SUMS` published together as a GitHub pre-release named `preview-` plus the commit: Windows `.msi` and `.zip`, macOS `.dmg` and `.zip` (Apple silicon), Linux `.deb`, `.rpm`, AppImage and `.tar.gz`. The newest five previews are kept. They are built with the release profile and checked by a launch test on each system. The macOS app and `.dmg` are signed with the Developer ID of Pavel Stegnii and notarized by Apple; the Windows and Linux files are unsigned.
+
+Show the files of the newest preview build
+
+Checking GitHub Releases…
 
 **Homebrew (macOS):** `brew install --cask adramelech/tap/myxterm@rc` for release candidates, `brew install --cask adramelech/tap/myxterm` once a stable release ships. The casks are made from `v*` releases only, never from preview builds ([details](https://myxterm.org/download-macos#formats)).
 
@@ -2068,7 +2074,7 @@ As of 2 December 2026:
 
 - Every push to `main` and every pull request is built and tested in CI on Ubuntu 24.04. The release workflow builds the four packages, validates the desktop file and AppStream metadata, inspects the .deb and .rpm, and runs the AppImage with `--version`.
 - Nobody has run MyXterm by hand on a Linux desktop yet. Wayland vs X11, GPU drivers and distributions other than the CI's Ubuntu are not checked.
-- Every preview build on GitHub Releases includes the .deb, .rpm, AppImage and .tar.gz, all unsigned; the card above always offers the newest.
+- Every release candidate and every preview build on GitHub Releases includes the .deb, .rpm, AppImage and .tar.gz, all unsigned. The card above offers the newest published release; the automatic build of every change is only under [Preview builds](https://myxterm.org/download#preview).
 
 Reports from real Linux machines are very welcome: please [open an issue](https://github.com/adramelech/MyXterm/issues).
 
