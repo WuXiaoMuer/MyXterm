@@ -795,7 +795,10 @@ impl Workspace {
         let uid = t.uid;
         let had_focus = t.connect_focus.is_focused(window) || t.body_focus.is_focused(window);
         let saved = t.saved.clone();
-        self.wsp.queue.remove(uid);
+        // It no longer waits; a slot the queue gave it stays until its sign-in ends or the tab closes (RC3 S12.07:
+        // `remove` here freed the slot at once, so all of Open all reached the servers before one password was
+        // answered, and a failed sign-in never paused the rest).
+        self.wsp.queue.connecting(uid);
         // A remote desktop tab: it opens the way it always does (a tab or the system client), in this tab's place.
         if let [p] = saved.panes.as_slice()
             && let Some(e) = p
@@ -1674,7 +1677,7 @@ impl Workspace {
             return None;
         }
         let s = self.cold_summary(cx);
-        if s.cold == 0 {
+        if !cold::bar_shown(self.wsp.bar, self.wsp.queue.paused().is_some(), s.cold) {
             return None;
         }
         let paused = self.wsp.queue.paused().map(str::to_string);

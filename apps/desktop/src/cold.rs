@@ -73,6 +73,12 @@ pub(crate) fn exclusion(panes: &[PaneFacts]) -> Option<Exclusion> {
     }
 }
 
+/// Whether the restore bar shows: while cold tabs remain and the user hasn't closed it, and always while the queue is
+/// paused, so Resume / Cancel the rest come back even after the bar was closed (RC2/RC3 S12.07).
+pub(crate) fn bar_shown(open: bool, paused: bool, cold: usize) -> bool {
+    cold > 0 && (open || paused)
+}
+
 /// The restore bar's sentence: "22 tabs not connected · 2 PROD, 1 with a startup command stay manual".
 pub(crate) fn bar_text(cold: usize, excluded: &[(Exclusion, usize)]) -> String {
     let mut s = format!(
@@ -321,9 +327,11 @@ impl ConnectQueue {
         }
     }
 
-    /// Whether there is anything to do (the workspace keeps its timer only while this is true).
+    /// Whether there is anything to do (the workspace keeps its timer only while this is true): a started tab is
+    /// still signing in, or tabs wait and the queue isn't paused. A paused queue with nothing in flight needs no
+    /// timer (idle stays at zero); Resume starts it again.
     pub fn is_active(&self) -> bool {
-        !self.waiting.is_empty() || !self.slots.is_empty()
+        !self.slots.is_empty() || (!self.waiting.is_empty() && self.paused.is_none())
     }
 
     /// Tabs still waiting to start.
@@ -356,7 +364,16 @@ impl ConnectQueue {
         n
     }
 
-    /// Forgets `key` (its tab closed or connected by hand).
+    /// Tab `key` connects now: the queue started it, or the user pressed its own Connect. It no longer waits, but a
+    /// slot the queue gave it **stays** until its sign-in ends ([`ConnectQueue::step`]: signed in, failed, cancelled)
+    /// or its tab closes ([`ConnectQueue::remove`]). RC3 S12.07: the conversion used to call `remove`, which freed
+    /// the slot the moment the tab started, so each tick started four more (all twelve reached their servers before
+    /// one password was answered) and a failed sign-in was never seen, so nothing paused.
+    pub fn connecting(&mut self, key: u64) {
+        self.waiting.retain(|k| *k != key);
+    }
+
+    /// Forgets `key` entirely, its slot included: its tab closed.
     pub fn remove(&mut self, key: u64) {
         self.waiting.retain(|k| *k != key);
         self.slots.retain(|(k, _)| *k != key);
@@ -805,5 +822,229 @@ mod tests {
             q.remove(k);
         }
         assert!(!q.is_active(), "no timer keeps running for an empty queue");
+    }
+
+    /// The workspace's side of the queue, step for step as `Workspace::queue_step`, `start_queued` and `connect_cold`
+    /// do it (the contract test below pins those calls), against a lab server that counts its TCP connections.
+    struct Lab {
+        q: ConnectQueue,
+        /// Started tabs' one pane each; a key not here is still cold (the workspace reads cold tabs as `Done`).
+        panes: std::collections::HashMap<u64, PaneState>,
+        prod: std::collections::HashSet<u64>,
+        /// Connections the server accepted.
+        accepted: usize,
+        now: Instant,
+    }
+
+    impl Lab {
+        fn open_all(n: u64, prod: &[u64]) -> Lab {
+            let mut q = ConnectQueue::default();
+            // `enqueue_eligible`: PROD never enters the queue (S7.06).
+            q.push((1..=n).filter(|k| !prod.contains(k)));
+            Lab {
+                q,
+                panes: Default::default(),
+                prod: prod.iter().copied().collect(),
+                accepted: 0,
+                now: Instant::now(),
+            }
+        }
+
+        /// One timer tick (`cold::TICK` later), as `ensure_queue_task` runs it. Returns the tabs started.
+        fn tick(&mut self) -> Vec<u64> {
+            self.now += TICK;
+            let panes = &self.panes;
+            let start = self.q.step(
+                self.now,
+                |k| {
+                    panes
+                        .get(&k)
+                        .map_or(Slot::Done, |p| tab_slot([pane_slot(p)]))
+                },
+                |k| format!("lab-{k:02}"),
+            );
+            for &k in &start {
+                // `connect_cold`: eligibility again at dequeue (R1 M3); PROD stays cold and frees its slot.
+                if self.prod.contains(&k) {
+                    self.q.release(k);
+                    continue;
+                }
+                self.q.connecting(k);
+                self.accepted += 1;
+                // Built-in engine: connecting, then the password card is up and waits for the user.
+                self.panes.insert(k, with(ssh(false), |a| a.card = true));
+            }
+            start
+        }
+
+        fn ticks(&mut self, d: Duration) {
+            let n = d.as_millis() / TICK.as_millis();
+            for _ in 0..n {
+                self.tick();
+            }
+        }
+
+        fn set(&mut self, k: u64, f: impl FnOnce(&mut AuthFacts)) {
+            let p = self.panes.get_mut(&k).expect("started");
+            if let Some(a) = p.auth.as_mut() {
+                f(a);
+            }
+        }
+
+        /// The password was right: the card closes and the engine reports the connection.
+        fn sign_in(&mut self, k: u64) {
+            self.set(k, |a| {
+                a.card = false;
+                a.signed_in = true;
+            });
+        }
+
+        /// Tabs started and still signing in (connected to the server, not signed in).
+        fn signing_in(&self) -> usize {
+            self.panes
+                .values()
+                .filter(|p| pane_slot(p) == Slot::Busy)
+                .count()
+        }
+    }
+
+    /// RC3 S12.07, as QA ran it: Open all on 12 profiles. Four connect and their password prompts wait; for a whole
+    /// minute nothing else reaches the server (QA saw 4 → 16 connections at once). One sign-in finishing starts exactly
+    /// one more; closing a tab that holds a slot frees it; the user's own Disconnect frees it without pausing.
+    #[test]
+    fn open_all_keeps_four_connections_until_their_sign_ins_end() {
+        let mut lab = Lab::open_all(12, &[]);
+        assert_eq!(lab.tick(), [1, 2, 3, 4]);
+        assert_eq!(lab.accepted, 4);
+        assert_eq!(lab.q.waiting(), 8, "four connecting, eight waiting");
+        // A pending prompt keeps the slot, however long the user takes.
+        lab.ticks(Duration::from_secs(60));
+        assert_eq!(
+            lab.accepted, 4,
+            "no new server connection while four prompts wait"
+        );
+        assert_eq!(lab.signing_in(), 4);
+        assert_eq!(lab.q.waiting(), 8);
+        // The answer is being checked (card gone, not signed in yet): still held.
+        lab.set(1, |a| a.card = false);
+        lab.ticks(Duration::from_secs(5));
+        assert_eq!(lab.accepted, 4);
+        // Signed in: exactly one more starts.
+        lab.sign_in(1);
+        assert_eq!(lab.tick(), [5]);
+        lab.ticks(Duration::from_secs(5));
+        assert_eq!(lab.accepted, 5);
+        // The tab holding slot 2 is closed (`forget_tab`): its slot frees, one more starts.
+        lab.q.remove(2);
+        lab.panes.remove(&2);
+        assert_eq!(lab.tick(), [6]);
+        // The user disconnects tab 3 while it signs in: a choice, not a failure; it frees the slot and doesn't pause.
+        if let Some(p) = lab.panes.get_mut(&3) {
+            p.exited = true;
+            p.by_user = true;
+        }
+        assert_eq!(lab.tick(), [7]);
+        assert!(lab.q.paused().is_none());
+        assert_eq!(lab.accepted, 7);
+        assert!(lab.signing_in() <= MAX_CONCURRENT);
+    }
+
+    /// RC3 S12.07 second half: a profile that uses up its password attempts pauses the queue (no further connection),
+    /// the bar with Resume / Cancel the rest shows even if it was closed, the timer stops once nothing is in flight,
+    /// Resume goes on four at a time, Cancel the rest leaves the waiting tabs cold. PROD never connects (S7.06).
+    #[test]
+    fn used_up_password_attempts_pause_open_all_until_resumed() {
+        let mut lab = Lab::open_all(12, &[6]);
+        assert_eq!(lab.tick(), [1, 2, 3, 4]);
+        lab.ticks(Duration::from_secs(3));
+        // Wrong password until the engine gives up on tab 1.
+        lab.set(1, |a| {
+            a.card = false;
+            a.failed = true;
+        });
+        assert!(lab.tick().is_empty());
+        let why = lab.q.paused().expect("paused").to_string();
+        assert!(
+            why.starts_with("Paused: \u{201c}lab-01\u{201d} ended while signing in"),
+            "{why}"
+        );
+        assert!(
+            bar_shown(false, true, 8),
+            "the paused bar comes back after it was closed"
+        );
+        assert!(bar_shown(true, false, 8) && !bar_shown(false, false, 8));
+        assert!(
+            !bar_shown(true, true, 0),
+            "no cold tab left: nothing to resume"
+        );
+        // The others sign in meanwhile: free slots, but nothing starts while paused.
+        for k in 2..=4 {
+            lab.sign_in(k);
+        }
+        lab.ticks(Duration::from_secs(30));
+        assert_eq!(lab.accepted, 4, "paused: no new connection");
+        assert!(
+            !lab.q.is_active(),
+            "paused with nothing in flight: the timer stops (idle stays at zero)"
+        );
+        // Resume: four at a time again; PROD tab 6 is never in the queue.
+        lab.q.resume();
+        assert!(lab.q.is_active());
+        assert_eq!(lab.tick(), [5, 7, 8, 9]);
+        lab.ticks(Duration::from_secs(10));
+        assert_eq!(lab.accepted, 8);
+        // Ended before signing in (ssh exited, e.g. the server dropped it after the last attempt): pauses too.
+        if let Some(p) = lab.panes.get_mut(&7) {
+            p.exited = true;
+        }
+        assert!(lab.tick().is_empty());
+        assert!(lab.q.paused().is_some());
+        // Cancel the rest: the waiting tabs stay cold, nothing more connects.
+        assert_eq!(lab.q.cancel(), 3);
+        for k in [5, 8, 9] {
+            lab.sign_in(k);
+        }
+        lab.ticks(Duration::from_secs(10));
+        assert_eq!(lab.accepted, 8);
+        assert!(!lab.panes.contains_key(&6), "PROD stayed cold");
+        assert!(!lab.q.is_active());
+    }
+
+    /// The contract the simulation above relies on: converting a cold tab only takes it off the waiting list (its
+    /// slot stays until the sign-in ends), only a closed tab is removed outright, and the paused bar's rule is
+    /// [`bar_shown`]. RC3 S12.07 was `queue.remove(uid)` in `connect_cold`.
+    #[test]
+    fn the_workspace_keeps_the_slot_when_a_queued_tab_connects() {
+        let src = include_str!("workspaces_view.rs");
+        let body = |name: &str| {
+            src.split(&format!("fn {name}("))
+                .nth(1)
+                .and_then(|b| b.split("\n    pub(super) fn ").next())
+                .and_then(|b| b.split("\n    fn ").next())
+                .unwrap_or_else(|| panic!("fn {name}"))
+                .to_string()
+        };
+        let convert = body("connect_cold");
+        assert!(convert.contains("self.wsp.queue.connecting(uid);"));
+        assert!(!convert.contains("queue.remove("), "frees the slot at once");
+        assert!(!convert.contains("queue.release("));
+        let start = body("start_queued");
+        assert!(
+            start.contains("self.wsp.queue.release(k)"),
+            "only a tab that didn't start frees its slot"
+        );
+        assert!(body("restore_bar").contains("cold::bar_shown("));
+        assert_eq!(
+            src.matches("queue.remove(").count(),
+            0,
+            "only a closed tab (workspace.rs forget_tab) leaves the queue with its slot"
+        );
+        let ws = include_str!("workspace.rs");
+        let forget = ws
+            .split("fn forget_tab(")
+            .nth(1)
+            .and_then(|b| b.split("\n    fn ").next())
+            .expect("fn forget_tab");
+        assert!(forget.contains("self.wsp.queue.remove(key);"));
     }
 }
