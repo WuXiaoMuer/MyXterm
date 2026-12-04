@@ -2,7 +2,7 @@
 
 > MyXterm is a free, open-source SSH client and connection manager: saved hosts, tabbed terminals, SFTP, tunnels and serial consoles in one app that always shows which host your keystrokes go to. No accounts, no telemetry, no paid edition.
 
-Status (as of 2026-12-04): release candidate · Release candidate v0.1.0-rc.3, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop. Developer: Pavel Stegnii. Source code: https://github.com/adramelech/MyXterm. MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm.
+Status (as of 2026-12-04): release candidate · Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop. Developer: Pavel Stegnii. Source code: https://github.com/adramelech/MyXterm. MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm.
 
 The full text of the main pages, as one Markdown file: https://myxterm.org/llms-full.txt
 
@@ -70,6 +70,7 @@ Language: these files are in English and cover the English pages only. Translate
 
 ## News
 
+- [MyXterm 0.1.0-rc.4: dozens of tabs without "Too many open files", and Open all four at a time](https://myxterm.org/news/release-candidate-4) (2026-12-04): RC4 lifts the open-file limit, so dozens of tabs no longer fail with "Too many open files", and Open all really signs in four hosts at a time.
 - [MyXterm 0.1.0-rc.3: safer PROD reconnects and a keyboard-only session editor](https://myxterm.org/news/release-candidate-3) (2026-12-04): RC3: PROD reconnects take two presses, Tab reaches every field of the session editor, clearer file conflict cards and higher-contrast colours.
 - [MyXterm 0.1.0-rc.2: your own environment labels and password changes](https://myxterm.org/news/release-candidate-2) (2026-12-04): RC2 adds custom environment labels, Change and Forget for stored passwords, a stricter PROD paste guard and RDP fixes. Signed and notarized on macOS.
 - [Since RC1: your own environment labels, password changes and more fixes](https://myxterm.org/news/since-rc1-labels-and-password-changes) (2026-12-03): Custom environment labels, Change and Forget for stored passwords, a stricter PROD paste guard and RDP fixes. In preview builds now, in RC2 next.
@@ -86,4 +87,4 @@ Language: these files are in English and cover the English pages only. Translate
 ## Source
 
 - [GitHub repository](https://github.com/adramelech/MyXterm): code, issues, discussions and releases
-- [GitHub Releases](https://github.com/adramelech/MyXterm/releases): release candidate v0.1.0-rc.3 (macOS signed and notarized; Windows and Linux not code-signed yet) and preview builds; no stable release yet
+- [GitHub Releases](https://github.com/adramelech/MyXterm/releases): release candidate v0.1.0-rc.4 (macOS signed and notarized; Windows and Linux not code-signed yet) and preview builds; no stable release yet

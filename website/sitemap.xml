@@ -161,6 +161,7 @@
   <url><loc>https://myxterm.org/pt-br/news</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/ru/news</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/uk/news</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/news/release-candidate-4</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/news/release-candidate-3</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/news/release-candidate-2</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/news/since-rc1-labels-and-password-changes</loc><lastmod>2026-12-03</lastmod></url>
@@ -173,6 +174,7 @@
   <url><loc>https://myxterm.org/news/ssh-proxies-run-on-many-hosts-and-scp</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/news/rdp-clipboard-and-linux-packages</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/news/rdp-in-a-tab</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/de/news/release-candidate-4</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/de/news/release-candidate-3</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/de/news/release-candidate-2</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/de/news/since-rc1-labels-and-password-changes</loc><lastmod>2026-12-03</lastmod></url>
@@ -185,6 +187,7 @@
   <url><loc>https://myxterm.org/de/news/ssh-proxies-run-on-many-hosts-and-scp</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/de/news/rdp-clipboard-and-linux-packages</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/de/news/rdp-in-a-tab</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/es/news/release-candidate-4</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/es/news/release-candidate-3</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/es/news/release-candidate-2</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/es/news/since-rc1-labels-and-password-changes</loc><lastmod>2026-12-03</lastmod></url>
@@ -197,6 +200,7 @@
   <url><loc>https://myxterm.org/es/news/ssh-proxies-run-on-many-hosts-and-scp</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/es/news/rdp-clipboard-and-linux-packages</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/es/news/rdp-in-a-tab</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/fr/news/release-candidate-4</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/fr/news/release-candidate-3</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/fr/news/release-candidate-2</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/fr/news/since-rc1-labels-and-password-changes</loc><lastmod>2026-12-03</lastmod></url>
@@ -209,6 +213,7 @@
   <url><loc>https://myxterm.org/fr/news/ssh-proxies-run-on-many-hosts-and-scp</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/fr/news/rdp-clipboard-and-linux-packages</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/fr/news/rdp-in-a-tab</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/news/release-candidate-4</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/pt-br/news/release-candidate-3</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/pt-br/news/release-candidate-2</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/pt-br/news/since-rc1-labels-and-password-changes</loc><lastmod>2026-12-03</lastmod></url>
@@ -221,6 +226,7 @@
   <url><loc>https://myxterm.org/pt-br/news/ssh-proxies-run-on-many-hosts-and-scp</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/pt-br/news/rdp-clipboard-and-linux-packages</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/pt-br/news/rdp-in-a-tab</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/ru/news/release-candidate-4</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/ru/news/release-candidate-3</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/ru/news/release-candidate-2</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/ru/news/since-rc1-labels-and-password-changes</loc><lastmod>2026-12-03</lastmod></url>
@@ -233,6 +239,7 @@
   <url><loc>https://myxterm.org/ru/news/ssh-proxies-run-on-many-hosts-and-scp</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/ru/news/rdp-clipboard-and-linux-packages</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/ru/news/rdp-in-a-tab</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/uk/news/release-candidate-4</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/uk/news/release-candidate-3</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/uk/news/release-candidate-2</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/uk/news/since-rc1-labels-and-password-changes</loc><lastmod>2026-12-03</lastmod></url>

@@ -9,6 +9,39 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>MyXterm 0.1.0-rc.4: десятки вкладок без «Too many open files» і Open all по чотири хости за раз</title>
+    <id>tag:myxterm.org,2026-12-04:uk/news/release-candidate-4</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/uk/news/release-candidate-4"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>RC4 піднімає ліміт відкритих файлів: десятки вкладок більше не падають із «Too many open files», а Open all справді входить на хости по чотири за раз.</summary>
+    <content type="html">&lt;p&gt;&lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.4&quot;&gt;MyXterm v0.1.0-rc.4&lt;/a&gt; опубліковано на GitHub 4 грудня 2026 р. Він виправляє дві відомі проблеми &lt;a href=&quot;https://myxterm.org/uk/news/release-candidate-3&quot;&gt;RC3&lt;/a&gt;, обидві знайдені під час ручного тестування RC3 на macOS, і більше нічого не змінює. Це досі попередній випуск (pre-release): стабільної версії ще немає.&lt;/p&gt;
+&lt;h2 id=&quot;завантаження-й-перевірка&quot;&gt;Завантаження й перевірка&lt;/h2&gt;
+&lt;p&gt;На &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.4&quot;&gt;сторінці релізу&lt;/a&gt;: &lt;code&gt;.dmg&lt;/code&gt; і &lt;code&gt;.zip&lt;/code&gt; для Mac з Apple silicon, &lt;code&gt;.msi&lt;/code&gt; і портативний &lt;code&gt;.zip&lt;/code&gt; для Windows x64, &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage і &lt;code&gt;.tar.gz&lt;/code&gt; для Linux x64. Застосунок для Mac підписано й нотаризовано Apple; файли для Windows і Linux ще не мають підпису коду, тому Windows SmartScreen показує попередження. Звіряйте кожен файл із &lt;code&gt;SHA256SUMS&lt;/code&gt; (&lt;a href=&quot;https://myxterm.org/uk/articles/is-myxterm-safe-to-install&quot;&gt;як це зробити&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;виправлено&quot;&gt;Виправлено&lt;/h2&gt;
+&lt;h3 id=&quot;десятки-вкладок-без-too-many-open-files&quot;&gt;Десятки вкладок без «Too many open files»&lt;/h3&gt;
+&lt;p&gt;Коли було відкрито 47 вкладок (30 SSH-сесій з &lt;strong&gt;Open all&lt;/strong&gt; і 17 локальних оболонок), наступна локальна оболонка не запускалася з помилкою «Too many open files (os error 24)», і повторна спроба закінчувалася так само. Застосунок для Mac, запущений із Finder або Dock, отримує м’який ліміт (soft limit) у 256 відкритих файлів, і MyXterm ніколи його не піднімав, хоча кожна вкладка термінала тримає кілька файлових дескрипторів. Тепер MyXterm під час запуску піднімає власний м’який ліміт до жорсткого (hard limit), але не вище за 10 240, на macOS і Linux. Він ніколи не знижує ліміт, і запуск через це ніколи не зривається. У Windows такого ліміту немає (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/129&quot;&gt;#129&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;open-all-входить-на-хости-по-чотири-за-раз&quot;&gt;Open all входить на хости по чотири за раз&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;Open all&lt;/strong&gt; для папки з 12 хостів показував, що чотири підключаються, а вісім чекають, проте сервер бачив усі 12 підключень ще до того, як було введено бодай один пароль. Коли пароль раз у раз не підходив, ніщо не зупинялося. Обмеження «по чотири за раз» має значення в реальних мережах: OpenSSH починає відхиляти неавтентифіковані підключення понад значення &lt;code&gt;MaxStartups&lt;/code&gt;, а один хибний пароль, спробуваний на багатьох хостах, може заблокувати обліковий запис. Тепер вкладка утримує своє місце, доки її вхід не завершиться: успішно, з помилкою, після вичерпання спроб, від’єднанням або закриттям. Відкритий запит пароля теж утримує місце. Невдалий вхід призупиняє решту підключень, з кнопками &lt;strong&gt;Resume&lt;/strong&gt; і &lt;strong&gt;Cancel the rest&lt;/strong&gt;, навіть якщо ви закрили цю панель. PROD-сесії ніколи не потрапляють у чергу (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/130&quot;&gt;#130&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;покращено&quot;&gt;Покращено&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Кожна вкладка термінала займає на один файловий дескриптор менше: 4 замість 5 на macOS, це виміряно тестом (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/129&quot;&gt;#129&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Якщо ліміт усе ж вичерпано, повідомлення називає його та кількість відкритих терміналів і пропонує закрити вкладки.&lt;/li&gt;
+&lt;li&gt;Призупинений &lt;strong&gt;Open all&lt;/strong&gt;, у якому нічого не виконується, зупиняє свій таймер, тож вікно в простої не виконує жодної роботи (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/130&quot;&gt;#130&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;додано&quot;&gt;Додано&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;MYXTERM_DEBUG_FDS=1&lt;/code&gt; виводить ліміт відкритих файлів до і після підняття; це знадобиться для звітів про помилки.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;що-ще-не-перевірено&quot;&gt;Що ще не перевірено&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Обидва виправлення мають регресійні тести: один знижує ліміт до 256, а потім відкриває 70 локальних термінальних сесій; інший рахує прийняті підключення в змодельованій лабораторії і на старому коді падає, нарахувавши 12 замість 4.&lt;/li&gt;
+&lt;li&gt;Ще не повторено вручну: підписаний застосунок, запущений із Finder, з 47 і більше справжніми вкладками, а також &lt;strong&gt;Open all&lt;/strong&gt; проти справжнього SSH-сервера з хибним паролем.&lt;/li&gt;
+&lt;li&gt;Windows і Linux: для цих виправлень лише CI.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Працюєте з великим парком хостів? Перегляньте наш посібник із &lt;a href=&quot;https://myxterm.org/uk/docs/guides/manage-many-ssh-sessions&quot;&gt;керування багатьма SSH-сесіями&lt;/a&gt; і розкажіть, що знайдете, у &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>MyXterm 0.1.0-rc.3: безпечніше перепідключення до PROD і редактор сесії без миші</title>
     <id>tag:myxterm.org,2026-12-04:uk/news/release-candidate-3</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/uk/news/release-candidate-3"/>

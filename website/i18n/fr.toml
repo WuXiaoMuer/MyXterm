@@ -4655,11 +4655,11 @@ fact = true
 src = '''<strong>Landed on 3 and 4 December (in RC3):</strong> on PROD, Reconnect needs a second press and Enter alone never reconnects; a cold PROD tab reaches its Connect button with Tab (<a href="https://github.com/adramelech/MyXterm/pull/124">#124</a>); the file conflict card names the host, answers Esc and keeps the file name whole, and removing the PROD mark asks for a visible Confirm save (<a href="https://github.com/adramelech/MyXterm/pull/127">#127</a>); Tab in the session editor reaches every field in the order they are drawn (<a href="https://github.com/adramelech/MyXterm/pull/128">#128</a>); higher-contrast terminal colours, Reopen closed tab, an import summary before anything is written, and smaller fixes (<a href="https://github.com/adramelech/MyXterm/pull/122">#122</a>) (<a href="/news/release-candidate-3">news</a>)'''
 tgt = '''<strong>Arrivé les 3 et 4 décembre (dans RC3) :</strong> en PROD, Reconnect demande un second appui et Entrée seule ne reconnecte jamais ; un onglet PROD inactif atteint son bouton Connect avec Tab (<a href="https://github.com/adramelech/MyXterm/pull/124">#124</a>) ; la fiche de conflit de fichiers nomme l’hôte, répond à Échap et garde le nom de fichier entier, et retirer la marque PROD demande un Confirm save bien visible (<a href="https://github.com/adramelech/MyXterm/pull/127">#127</a>) ; dans l’éditeur de session, Tab atteint chaque champ dans l’ordre où ils sont affichés (<a href="https://github.com/adramelech/MyXterm/pull/128">#128</a>) ; des couleurs de terminal plus contrastées, Reopen closed tab, un récapitulatif de l’import avant toute écriture, et de plus petits correctifs (<a href="https://github.com/adramelech/MyXterm/pull/122">#122</a>) (<a href="/news/release-candidate-3">actualité</a>)'''
 
-[segments.7cd2157f9349]
+[segments.b032a0171a6f]
 pages = ["roadmap"]
 fact = true
-src = '''<strong>After RC3, on 4 December (in the preview builds, next in RC4):</strong> a higher open-file limit at start, so dozens of tabs no longer run out of file descriptors, and one descriptor fewer per terminal tab (<a href="https://github.com/adramelech/MyXterm/pull/129">#129</a>); Open all keeps to four sign-ins at a time and pauses when a password is used up (<a href="https://github.com/adramelech/MyXterm/pull/130">#130</a>)'''
-tgt = '''<strong>Après RC3, le 4 décembre (dans les préversions, ensuite dans RC4) :</strong> une limite de fichiers ouverts relevée au démarrage, pour que des dizaines d’onglets ne manquent plus de descripteurs de fichiers, et un descripteur de moins par onglet de terminal (<a href="https://github.com/adramelech/MyXterm/pull/129">#129</a>) ; Open all s’en tient à quatre authentifications à la fois et s’interrompt quand une authentification a épuisé ses essais de mot de passe (<a href="https://github.com/adramelech/MyXterm/pull/130">#130</a>)'''
+src = '''<strong>After RC3, on 4 December (in RC4):</strong> a higher open-file limit at start, so dozens of tabs no longer run out of file descriptors, and one descriptor fewer per terminal tab (<a href="https://github.com/adramelech/MyXterm/pull/129">#129</a>); Open all keeps to four sign-ins at a time and pauses when a sign-in runs out of attempts (<a href="https://github.com/adramelech/MyXterm/pull/130">#130</a>) (<a href="/news/release-candidate-4">news</a>)'''
+tgt = '''<strong>Après RC3, le 4 décembre (dans RC4) :</strong> une limite de fichiers ouverts relevée au démarrage, pour que des dizaines d’onglets ne manquent plus de descripteurs de fichiers, et un descripteur de moins par onglet de terminal (<a href="https://github.com/adramelech/MyXterm/pull/129">#129</a>) ; Open all s’en tient à quatre authentifications à la fois et s’interrompt quand une authentification a épuisé ses essais (<a href="https://github.com/adramelech/MyXterm/pull/130">#130</a>) (<a href="/news/release-candidate-4">actualité</a>)'''
 
 [segments.8b9d41912c4e]
 pages = ["roadmap"]
@@ -4799,17 +4799,17 @@ fact = true
 src = '''In a new session, Tab skipped the user name and port fields, so a session could not be created with the keyboard alone: fixed in <a href="https://github.com/adramelech/MyXterm/pull/128">#128</a>, in RC3'''
 tgt = '''Dans une nouvelle session, Tab sautait les champs du nom d’utilisateur et du port, si bien qu’on ne pouvait pas créer une session au clavier seul : corrigé dans <a href="https://github.com/adramelech/MyXterm/pull/128">#128</a>, dans RC3'''
 
-[segments.d7141c4fe4d8]
+[segments.792bb9897700]
 pages = ["roadmap"]
 fact = true
-src = '''Open all started every connection of a folder at once instead of four at a time: fixed in <a href="https://github.com/adramelech/MyXterm/pull/124">#124</a> and <a href="https://github.com/adramelech/MyXterm/pull/130">#130</a>; the complete fix is in the preview builds, next in RC4'''
-tgt = '''Open all lançait toutes les connexions d’un dossier d’un coup au lieu de quatre à la fois : corrigé dans <a href="https://github.com/adramelech/MyXterm/pull/124">#124</a> et <a href="https://github.com/adramelech/MyXterm/pull/130">#130</a> ; le correctif complet est dans les préversions, ensuite dans RC4'''
+src = '''Open all started every connection of a folder at once instead of four at a time: fixed in <a href="https://github.com/adramelech/MyXterm/pull/124">#124</a> and <a href="https://github.com/adramelech/MyXterm/pull/130">#130</a>; the complete fix is in RC4'''
+tgt = '''Open all lançait toutes les connexions d’un dossier d’un coup au lieu de quatre à la fois : corrigé dans <a href="https://github.com/adramelech/MyXterm/pull/124">#124</a> et <a href="https://github.com/adramelech/MyXterm/pull/130">#130</a> ; le correctif complet est dans RC4'''
 
-[segments.cf36d1e246f2]
+[segments.04d5ba56e920]
 pages = ["roadmap"]
 fact = true
-src = '''After 47 tabs, a new local shell failed with <q>Too many open files</q>: fixed in <a href="https://github.com/adramelech/MyXterm/pull/129">#129</a>, in the preview builds, next in RC4'''
-tgt = '''Après 47 onglets, un nouveau shell local échouait avec <q>Too many open files</q> : corrigé dans <a href="https://github.com/adramelech/MyXterm/pull/129">#129</a>, dans les préversions, ensuite dans RC4'''
+src = '''After 47 tabs, a new local shell failed with <q>Too many open files</q>: fixed in <a href="https://github.com/adramelech/MyXterm/pull/129">#129</a>, in RC4'''
+tgt = '''Après 47 onglets, un nouveau shell local échouait avec <q>Too many open files</q> : corrigé dans <a href="https://github.com/adramelech/MyXterm/pull/129">#129</a>, dans RC4'''
 
 [segments.993f6b4b3b96]
 pages = ["roadmap"]
@@ -4853,11 +4853,11 @@ fact = true
 src = "4 December 2026 (done)"
 tgt = "4 décembre 2026 (fait)"
 
-[segments.313d27b2566d]
+[segments.c744a261a086]
 pages = ["roadmap"]
 fact = true
-src = '''RC2 and RC3 are published (<a href="/news/release-candidate-2">RC2</a>, <a href="/news/release-candidate-3">RC3</a>)'''
-tgt = '''RC2 et RC3 sont publiées (<a href="/news/release-candidate-2">RC2</a>, <a href="/news/release-candidate-3">RC3</a>)'''
+src = '''RC2, RC3 and RC4 are published (<a href="/news/release-candidate-2">RC2</a>, <a href="/news/release-candidate-3">RC3</a>, <a href="/news/release-candidate-4">RC4</a>)'''
+tgt = '''RC2, RC3 et RC4 sont publiées (<a href="/news/release-candidate-2">RC2</a>, <a href="/news/release-candidate-3">RC3</a>, <a href="/news/release-candidate-4">RC4</a>)'''
 
 [segments.7c05274264fb]
 pages = ["roadmap"]
@@ -4871,11 +4871,11 @@ fact = true
 src = "The first Microsoft Store submission (Microsoft's review usually takes one to three business days); MyXterm is not in the Store yet"
 tgt = "La première soumission au Microsoft Store (l’examen de Microsoft prend en général un à trois jours ouvrés) ; MyXterm n’est pas encore dans le Store"
 
-[segments.91f18a63a856]
+[segments.c2bc006357fd]
 pages = ["roadmap"]
 fact = true
-src = '''RC4, with the fixes made after RC3, and a test of signed update notifications inside the app: every release candidate has the update signing keys built in (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>), so it can be told about a newer one'''
-tgt = '''RC4, avec les correctifs apportés après RC3, et un test des avis de mise à jour signés dans l’application : chaque version candidate intègre les clés de signature des mises à jour (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>) et peut donc être informée d’une version plus récente'''
+src = '''A test of signed update notifications inside the app: every release candidate has the update signing keys built in (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>), so it can be told about a newer one'''
+tgt = '''Un test des avis de mise à jour signés dans l’application : chaque version candidate intègre les clés de signature des mises à jour (<a href="https://github.com/adramelech/MyXterm/pull/94">#94</a>) et peut donc être informée d’une version plus récente'''
 
 [segments.5313e5bf1714]
 pages = ["roadmap"]
@@ -9708,15 +9708,15 @@ pages = ["news"]
 src = '''Design, research and docs <span class="muted small">(<data/>)</span>'''
 tgt = '''Conception, recherche et documentation <span class="muted small">(<data/>)</span>'''
 
-[segments.8935c869176b]
-pages = ["news"]
-src = '''New <span class="muted small">(<data/>)</span>'''
-tgt = '''Nouveautés <span class="muted small">(<data/>)</span>'''
-
 [segments.911cc8383785]
 pages = ["news"]
 src = '''Under the hood <span class="muted small">(<data/>)</span>'''
 tgt = '''Sous le capot <span class="muted small">(<data/>)</span>'''
+
+[segments.8935c869176b]
+pages = ["news"]
+src = '''New <span class="muted small">(<data/>)</span>'''
+tgt = '''Nouveautés <span class="muted small">(<data/>)</span>'''
 
 [segments.fdefc43ecf32]
 pages = ["news"]
