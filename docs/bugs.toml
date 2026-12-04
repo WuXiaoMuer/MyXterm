@@ -3061,3 +3061,42 @@ regression = "REG-112"
 # undecided and no check ever ran) and showed "sudo apt install" for rc.4. Fix: the probe reads that list (bounded,
 # 1 MiB) and counts it only when it names this executable, directly or through a symlink (target::dpkg_lists).
 # Real .deb builds carry the compile-time "deb" marker and never reach this probe.
+
+[[bug]]
+id = "BUG-053"
+title = "RDP sign-in card: Tab did not move from the user name field to the password field"
+source = "Owner, v0.1.0-rc.3 and rc.5 on macOS, built-in RDP tab to the Windows 11 lab VM"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+# Root cause: the card's key handler (RdpView::key_down) only knew Enter; the text fields don't handle Tab either, so the
+# key went nowhere and the password had to be clicked. Fix: Tab / Shift+Tab (no Ctrl, Alt or Cmd) moves between the two
+# fields (card_tab); with the saved credential ticked there is no password field and Tab stays on the user name.
+
+[[bug]]
+id = "BUG-054"
+title = "RDP: Connect with an empty password on an NLA server ended on a card without fields"
+source = "Owner, v0.1.0-rc.5 on macOS, built-in RDP tab to the Windows 11 lab VM (session set to NLA preferred)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+# Root cause: with "NLA preferred" an empty card may connect (a TLS server shows its own sign-in), and when the server
+# asked for NLA the view ended the attempt (vault_failed) on the Ended card, which has Reconnect but no fields. Fix: the
+# attempt ends and the sign-in card comes back with its fields and the message inline (back_to_card), and the field to
+# type next gets the cursor; Reconnect focuses it too. Nothing is sent in either case.
+
+[[bug]]
+id = "BUG-055"
+title = "RDP: a remembered password's credential was named \"RDP RDP <session>\" for sessions named \"RDP …\""
+source = "Owner, v0.1.0-rc.5 on macOS, Remember this password after an NLA sign-in"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+# Root cause: the label was always "RDP " + the session name, and quick-connect sessions are already named "RDP <host>".
+# Fix: credential_label keeps a name that already starts with the word RDP as it is.

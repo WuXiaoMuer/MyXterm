@@ -204,6 +204,38 @@ fn is_release_chord(k: &Keystroke) -> bool {
     }
 }
 
+/// On the sign-in card when an NLA server asked for a password and none was typed (BUG-054).
+pub(crate) const NLA_NEEDS_CREDENTIALS: &str = "This server signs in with Network Level Authentication (NLA): type \
+     the user name and password, then press Connect. Nothing was sent.";
+
+/// The sign-in card's text fields, in Tab order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CardField {
+    User,
+    Password,
+}
+
+/// Tab or Shift+Tab with no other modifier (Ctrl+Tab and Cmd+Tab belong to the app and the OS).
+fn plain_tab(m: &gpui::Modifiers) -> bool {
+    !m.control && !m.alt && !m.platform
+}
+
+/// Where Tab / Shift+Tab goes on the sign-in card (BUG-053, owner report 2026-12-04: Tab stayed in the user name
+/// field, so the password had to be clicked). `from`: the focused field, if any; `password_shown`: the password field
+/// is on the card (not the saved-credential hint). Two stops, so both directions go to the other field; from
+/// outside the fields Tab starts at the user name and Shift+Tab at the password.
+pub(crate) fn card_tab(from: Option<CardField>, back: bool, password_shown: bool) -> CardField {
+    if !password_shown {
+        return CardField::User;
+    }
+    match (from, back) {
+        (Some(CardField::User), _) => CardField::Password,
+        (Some(CardField::Password), _) => CardField::User,
+        (None, false) => CardField::User,
+        (None, true) => CardField::Password,
+    }
+}
+
 /// Chords the OS or the app keeps even while the keyboard is captured.
 fn os_reserved(k: &Keystroke) -> bool {
     cfg!(target_os = "macos")
@@ -331,6 +363,22 @@ pub(crate) fn remember_step(u: &Update) -> RememberStep {
     }
 }
 
+/// The label of a remembered RDP password: "RDP <session>", without doubling a name that already starts with "RDP"
+/// (BUG-055, owner, RC5: an unnamed session "RDP 203.0.113.5" saved "RDP RDP 203.0.113.5").
+pub(crate) fn credential_label(session_name: &str) -> String {
+    let name = session_name.trim();
+    let named_rdp = name.get(..3).is_some_and(|p| p.eq_ignore_ascii_case("rdp"))
+        && name[3..]
+            .chars()
+            .next()
+            .is_none_or(|c| !c.is_alphanumeric());
+    if named_rdp {
+        name.to_string()
+    } else {
+        format!("RDP {name}")
+    }
+}
+
 /// Creates the named credential for a remembered RDP password: label "RDP <session>", the typed user name, the
 /// secret in the store's keychain only, scoped to exactly the session's host. Returns (id, label).
 pub(crate) fn save_rdp_credential<S: myxterm_vault::SecretStore>(
@@ -340,7 +388,7 @@ pub(crate) fn save_rdp_credential<S: myxterm_vault::SecretStore>(
     username: &str,
     password: &str,
 ) -> Result<(String, String), String> {
-    let label: String = format!("RDP {session_name}")
+    let label: String = credential_label(session_name)
         .chars()
         .filter(|c| !c.is_control())
         .take(80)
@@ -633,6 +681,9 @@ pub struct RdpView {
     sequence: Option<myxterm_rdp::Sequence>,
     phase: Phase,
     card_error: Option<String>,
+    /// The sign-in card came back (an NLA server and nothing typed, or Reconnect): the next frame puts the cursor in
+    /// the field to type next (the event that brings the card back has no window to focus with).
+    focus_field: bool,
     client: Option<Client>,
     nla: bool,
     /// Server handovers followed on this connection (GNOME remote login).
@@ -866,6 +917,7 @@ impl RdpView {
             credential,
             phase: Phase::Card,
             card_error: None,
+            focus_field: false,
             client: None,
             nla: false,
             handovers: 0,
@@ -1888,6 +1940,27 @@ impl RdpView {
         }
     }
 
+    /// Tab / Shift+Tab on the sign-in card: the other text field (see [`card_tab`]).
+    fn tab_card_field(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let user = self.user.read(cx).focus_handle(cx);
+        let pass = self.password.read(cx).focus_handle(cx);
+        let from = if user.is_focused(window) {
+            Some(CardField::User)
+        } else if pass.is_focused(window) {
+            Some(CardField::Password)
+        } else {
+            None
+        };
+        // With the saved credential ticked the password's place is the hint, not a field.
+        let password_shown = !(self.use_credential && self.credential.is_some());
+        let to = match card_tab(from, back, password_shown) {
+            CardField::User => user,
+            CardField::Password => pass,
+        };
+        window.focus(&to, cx);
+        cx.notify();
+    }
+
     /// "Remember this password" is stored only after an NLA success; on the TLS path it is dropped with a notice.
     fn can_remember(&self) -> bool {
         self.saved && !(self.use_credential && self.credential.is_some())
@@ -1906,12 +1979,9 @@ impl RdpView {
         if nla {
             let nothing_typed = source == Source::Typed && self.password.read(cx).is_empty();
             if nothing_typed || self.connect_user.is_empty() {
-                return self.vault_failed(
-                    "This server signs in with Network Level Authentication (NLA): type the user name and \
-                     password, then connect. Nothing was sent."
-                        .into(),
-                    cx,
-                );
+                // BUG-054 (owner, RC5): this ended the attempt on a card with no fields, so the password couldn't be
+                // typed until Reconnect. Stay on the sign-in card with the fields, say why, and focus the field.
+                return self.back_to_card(Some(NLA_NEEDS_CREDENTIALS.into()), cx);
             }
             return self.supply_password(source, nonce, true, cx);
         }
@@ -2078,6 +2148,16 @@ impl RdpView {
             error: true,
             summary: None,
         };
+        cx.notify();
+    }
+
+    /// Ends the attempt and shows the sign-in card again (fields kept, nothing sent), with `error` on it, and puts
+    /// the cursor in the field to type next.
+    fn back_to_card(&mut self, error: Option<String>, cx: &mut Context<Self>) {
+        self.end_attempt();
+        self.phase = Phase::Card;
+        self.card_error = error;
+        self.focus_field = true;
         cx.notify();
     }
 
@@ -2589,6 +2669,10 @@ impl RdpView {
             }
             Phase::Card if key == "enter" => {
                 self.connect(window, cx);
+                cx.stop_propagation();
+            }
+            Phase::Card if key == "tab" && plain_tab(&ev.keystroke.modifiers) => {
+                self.tab_card_field(ev.keystroke.modifiers.shift, window, cx);
                 cx.stop_propagation();
             }
             Phase::Connecting(_) if key == "escape" => {
@@ -3391,6 +3475,7 @@ impl RdpView {
             // Back to the card: credentials are asked again (none were kept).
             this.phase = Phase::Card;
             this.card_error = None;
+            this.focus_field = true;
             cx.notify();
         }));
         let system = self.system_client_button_styled(system_first, cx);
@@ -3406,6 +3491,7 @@ impl RdpView {
                 this.legacy_once = true;
                 this.phase = Phase::Card;
                 this.card_error = None;
+                this.focus_field = true;
                 cx.notify();
             }))
         });
@@ -3455,6 +3541,9 @@ impl Render for RdpView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         for img in self.retired.drain(..) {
             let _ = window.drop_image(img);
+        }
+        if std::mem::take(&mut self.focus_field) {
+            self.focus_card_field(window, cx);
         }
         let connected = matches!(self.phase, Phase::Connected);
         if connected && self.visible {
@@ -3849,6 +3938,80 @@ mod tests {
     }
 
     use super::*;
+
+    /// BUG-055: the remembered credential's label doesn't repeat "RDP".
+    #[test]
+    fn credential_label_does_not_double_rdp() {
+        assert_eq!(credential_label("RDP 203.0.113.5"), "RDP 203.0.113.5");
+        assert_eq!(credential_label("rdp-jump"), "rdp-jump");
+        assert_eq!(credential_label("RDP"), "RDP");
+        assert_eq!(credential_label("win-jump"), "RDP win-jump");
+        assert_eq!(credential_label("rdpgw01"), "RDP rdpgw01");
+        assert_eq!(credential_label("  db host "), "RDP db host");
+    }
+
+    /// BUG-054: an NLA server with nothing typed brings back the sign-in card (with its fields) instead of an ended
+    /// card without them, and the field to type next gets the cursor; Reconnect focuses it too.
+    #[test]
+    fn nla_without_a_password_keeps_the_sign_in_fields() {
+        let src = include_str!("rdp_view.rs");
+        let req = &src[src.find("fn password_requested(").unwrap()..];
+        let req = &req[..req.find("\n    }\n").unwrap()];
+        assert!(req.contains("self.back_to_card(Some(NLA_NEEDS_CREDENTIALS.into()), cx)"));
+        assert!(!req.contains("vault_failed"));
+        let back = &src[src.find("fn back_to_card(").unwrap()..];
+        let back = &back[..back.find("\n    }\n").unwrap()];
+        assert!(back.contains("self.phase = Phase::Card;"));
+        assert!(back.contains("self.focus_field = true;"));
+        let render = &src[src.find("fn render(&mut self, window").unwrap()..];
+        let render = &render[..render.find("\n    }\n").unwrap()];
+        assert!(render.contains("if std::mem::take(&mut self.focus_field) {"));
+        let ended = &src[src.find("\"rdp-reconnect\",").unwrap()..];
+        let ended = &ended[..ended.find("let body = body.child(").unwrap()];
+        assert_eq!(
+            ended.matches("this.focus_field = true;").count(),
+            2,
+            "both Reconnect buttons"
+        );
+        assert!(NLA_NEEDS_CREDENTIALS.contains("Nothing was sent."));
+    }
+
+    /// BUG-053: Tab and Shift+Tab move between the user name and password fields; with the saved credential ticked
+    /// there is no password field, so Tab stays on the user name.
+    #[test]
+    fn tab_moves_between_the_sign_in_fields() {
+        use CardField::{Password, User};
+        assert_eq!(card_tab(Some(User), false, true), Password);
+        assert_eq!(card_tab(Some(Password), false, true), User);
+        assert_eq!(card_tab(Some(Password), true, true), User);
+        assert_eq!(card_tab(Some(User), true, true), Password);
+        assert_eq!(card_tab(None, false, true), User);
+        assert_eq!(card_tab(None, true, true), Password);
+        for from in [None, Some(User), Some(Password)] {
+            for back in [false, true] {
+                assert_eq!(card_tab(from, back, false), User);
+            }
+        }
+        let g = |control, alt, platform| gpui::Modifiers {
+            control,
+            alt,
+            platform,
+            shift: true,
+            ..Default::default()
+        };
+        assert!(plain_tab(&g(false, false, false)));
+        assert!(!plain_tab(&g(true, false, false)));
+        assert!(!plain_tab(&g(false, true, false)));
+        assert!(!plain_tab(&g(false, false, true)));
+        // The card's key handler routes Tab here before the field could swallow it.
+        let src = include_str!("rdp_view.rs");
+        let down = &src[src
+            .find("fn key_down(&mut self, ev: &KeyDownEvent")
+            .unwrap()..];
+        let down = &down[..down.find("\n    }\n").unwrap()];
+        assert!(down.contains("Phase::Card if key == \"tab\""));
+        assert!(down.contains("self.tab_card_field("));
+    }
 
     /// Owner review 2026-11-30: with the saved credential ticked, the password's place says how to type one, and a
     /// click there unticks and focuses the field; a click on a card never takes the keyboard from its field.
