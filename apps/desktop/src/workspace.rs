@@ -1057,7 +1057,7 @@ impl Workspace {
                 self.activate(self.tabs.len() - 1, window, cx);
             }
             Err(e) => {
-                self.banner = Some(format!("Couldn't start the session: {e}"));
+                self.banner = Some(platform::start_failed_message(&e, self.open_terminals()));
                 cx.notify();
             }
         }
@@ -1350,10 +1350,22 @@ impl Workspace {
                 self.activate(self.tabs.len() - 1, window, cx);
             }
             Err(e) => {
-                self.banner = Some(format!("Couldn't start the session: {e}"));
+                self.banner = Some(platform::start_failed_message(&e, self.open_terminals()));
                 cx.notify();
             }
         }
+    }
+
+    /// Terminal panes open in this window (every split pane holds its own session), for the out-of-descriptors
+    /// banner (BUG-045).
+    fn open_terminals(&self) -> usize {
+        self.tabs
+            .iter()
+            .map(|t| match t {
+                Tab::Terminal(t) => t.panes.len(),
+                _ => 0,
+            })
+            .sum()
     }
 
     fn open_terminal(
@@ -1377,7 +1389,7 @@ impl Workspace {
                 self.activate(self.tabs.len() - 1, window, cx);
             }
             Err(e) => {
-                self.banner = Some(format!("Couldn't start the session: {e}"));
+                self.banner = Some(platform::start_failed_message(&e, self.open_terminals()));
                 cx.notify();
             }
         }
