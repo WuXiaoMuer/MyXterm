@@ -11,8 +11,10 @@ pub struct Hop {
     pub host: String,
     pub port: u16,
     pub user: String,
-    /// Private key files tried after the agent; missing files are skipped.
+    /// Key files the session configured, tried after the agent; one that is missing or unreadable is reported.
     pub identity_files: Vec<PathBuf>,
+    /// OpenSSH's default identities, tried after `identity_files`; missing ones are skipped silently.
+    pub default_identity_files: Vec<PathBuf>,
 }
 
 impl Hop {
@@ -22,12 +24,14 @@ impl Hop {
             port,
             user: user.into(),
             identity_files: Vec::new(),
+            default_identity_files: Vec::new(),
         }
     }
 
     fn config(&self) -> HopConfig {
         let mut h = HopConfig::new(self.host.clone(), self.port, self.user.clone());
         h.identity_files = self.identity_files.clone();
+        h.default_identity_files = self.default_identity_files.clone();
         h
     }
 
@@ -129,6 +133,9 @@ mod tests {
     fn config_carries_chain_and_options() {
         let mut t = Target::new(Hop::new("db.example", 2222, "root"), vec!["/tmp/kh".into()]);
         t.hop.identity_files.push("/k/id".into());
+        t.hop
+            .default_identity_files
+            .push("/home/me/.ssh/id_ed25519".into());
         t.jumps.push(Hop::new("bastion", 22, "ops"));
         t.keepalive = Some(Duration::from_secs(10));
         t.timeout = Some(Duration::from_secs(7));
@@ -137,6 +144,11 @@ mod tests {
         assert_eq!(c.target.host, "db.example");
         assert_eq!(c.target.port, 2222);
         assert_eq!(c.target.identity_files, vec![PathBuf::from("/k/id")]);
+        assert_eq!(
+            c.target.default_identity_files,
+            vec![PathBuf::from("/home/me/.ssh/id_ed25519")],
+            "default identities stay apart from the configured key (BUG-056)"
+        );
         assert_eq!(c.jumps.len(), 1);
         assert_eq!(c.jumps[0].user, "ops");
         assert!(c.jumps[0].identity_files.is_empty());

@@ -40,9 +40,13 @@ pub struct HopConfig {
     pub host: String,
     pub port: u16,
     pub user: String,
-    /// Private key files, tried in order after the agent. OpenSSH, PEM and PuTTY formats; `<path>-cert.pub` next to a key
-    /// is used as its certificate.
+    /// Private key files the user configured, tried in order after the agent. OpenSSH, PEM and PuTTY formats;
+    /// `<path>-cert.pub` next to a key is used as its certificate. One that is missing or unreadable is reported
+    /// ([`crate::Notice::KeyFileUnavailable`] and the attempted-methods list) and skipped.
     pub identity_files: Vec<PathBuf>,
+    /// OpenSSH's default identities ([`crate::default_identity_files`]), tried after `identity_files` (a path already
+    /// there is not offered twice). Missing or unreadable ones are skipped silently, as OpenSSH does.
+    pub default_identity_files: Vec<PathBuf>,
     /// If not empty, only agent identities with these SHA256 fingerprints (`SHA256:...`) are offered, in this order
     /// (OpenSSH's `IdentitiesOnly` idea). Key files are always offered.
     pub identity_fingerprints: Vec<String>,
@@ -57,6 +61,7 @@ impl HopConfig {
             port,
             user: user.into(),
             identity_files: Vec::new(),
+            default_identity_files: Vec::new(),
             identity_fingerprints: Vec::new(),
             methods: AuthMethods::default(),
             legacy: LegacyAlgorithms::default(),
