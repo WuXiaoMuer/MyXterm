@@ -35,6 +35,9 @@ pub(crate) const SHEET_CANCEL: ButtonKind = ButtonKind::Secondary;
 /// The fixed request shown under "What is sent" (verbatim).
 const WHAT_IS_SENT: &str = "GET /adramelech/MyXterm/releases/latest/download/latest.json HTTP/1.1\nHost: github.com\nUser-Agent: MyXterm-Update\nAccept: */*\nAccept-Encoding: identity\nConnection: close\n\n(the same for latest.json.minisig; redirects only to github.com, objects.githubusercontent.com and release-assets.githubusercontent.com, then myxterm.org. No cookies, no query string, no language, no version, no identifiers. With preview builds on, the release list at api.github.com is read first.)";
 
+/// Under "Include preview builds" (BUG-051: a pre-release copy follows pre-releases until the user decides).
+const PREVIEWS_HELP: &str = "Release candidates and other pre-release builds, checked against the same MyXterm signature. On by default while this copy is itself a pre-release; a stable copy gets stable releases only unless you turn this on.";
+
 fn local_time(t: myxterm_update::Secs) -> String {
     jiff::Timestamp::from_second(t)
         .map(|ts| {
@@ -655,9 +658,16 @@ impl Workspace {
                 .gap_2()
                 .min_w_0()
                 .child(div().text_color(c(color::TEXT)).child("Check for updates"))
-                .child(self.segments("upd-freq", &labels, freq, u.unavailable.is_none(), cx, |ws, i| {
-                    ws.upd.set_frequency(Frequency::ALL[i.min(4)]);
-                }))
+                .child(self.segments(
+                    "upd-freq",
+                    &labels,
+                    freq,
+                    u.unavailable.is_none(),
+                    cx,
+                    |ws, i| {
+                        ws.upd.set_frequency(Frequency::ALL[i.min(4)]);
+                    },
+                ))
                 .into_any_element(),
             div()
                 .flex()
@@ -670,18 +680,25 @@ impl Workspace {
                         .flex()
                         .flex_col()
                         .gap_1()
-                        .child(div().text_color(c(color::TEXT)).child("Include preview builds"))
-                        .child(div().text_size(px(size::UI_SECONDARY)).text_color(c(color::TEXT_SECONDARY)).child(
-                            "Pre-release builds, checked against the same MyXterm signature. Today only preview builds exist, so with this off no update is found.",
-                        )),
+                        .child(
+                            div()
+                                .text_color(c(color::TEXT))
+                                .child("Include preview builds"),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(size::UI_SECONDARY))
+                                .text_color(c(color::TEXT_SECONDARY))
+                                .child(PREVIEWS_HELP),
+                        ),
                 )
                 .child(self.switch(
                     "upd-previews",
-                    u.state.include_previews,
+                    u.previews(),
                     u.unavailable.is_none() && u.policy.allow_previews != Some(false),
                     cx,
                     |ws, _, cx| {
-                        let on = !ws.upd.state.include_previews;
+                        let on = !ws.upd.previews();
                         ws.upd.set_previews(on);
                         cx.notify();
                     },
@@ -691,7 +708,11 @@ impl Workspace {
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(div().text_color(c(color::TEXT)).child("When an update is found"))
+                .child(
+                    div()
+                        .text_color(c(color::TEXT))
+                        .child("When an update is found"),
+                )
                 .child(self.segments(
                     "upd-auto",
                     &["Tell me", "Download it, install when I quit"],

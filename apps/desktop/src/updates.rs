@@ -44,6 +44,26 @@ fn own_appimage(exe: &Path) -> Option<PathBuf> {
     target::trusted_appimage(Some(&image), appdir.as_deref(), &exe, is_file)
 }
 
+/// Whether the installed `myxterm` .deb lists this executable (Linux; [`target::dpkg_lists`]). Reads one bounded file.
+fn dpkg_owns(exe: &Path) -> bool {
+    use std::io::Read;
+    if !cfg!(target_os = "linux") {
+        return false;
+    }
+    let Ok(f) = std::fs::File::open(target::DPKG_LIST) else {
+        return false;
+    };
+    let mut list = String::new();
+    if f.take(target::DPKG_LIST_MAX)
+        .read_to_string(&mut list)
+        .is_err()
+    {
+        return false;
+    }
+    let exe = std::fs::canonicalize(exe).unwrap_or_else(|_| exe.to_path_buf());
+    target::dpkg_lists(&list, &exe, |p| std::fs::canonicalize(p).ok())
+}
+
 /// [`probe`] without the write test (what start-up uses: no file is created).
 fn probe_paths() -> Probe {
     let exe = std::env::current_exe().unwrap_or_default();
@@ -54,7 +74,7 @@ fn probe_paths() -> Probe {
         appimage: own_appimage(&exe),
         flatpak: Path::new("/.flatpak-info").exists(),
         store_build: myxterm_paths::is_store_build(),
-        dpkg_owns: Path::new("/var/lib/dpkg/info/myxterm.list").exists(),
+        dpkg_owns: dpkg_owns(&exe),
         program_files: crate::platform::program_files(),
         writable: false,
         exe,
@@ -78,11 +98,11 @@ pub fn probe() -> Probe {
             .parent()
             .is_some_and(|d| d.join(target::PORTABLE_MARKER).is_file()),
         writable: file_ok && replaced.as_deref().is_some_and(dir_writable),
+        dpkg_owns: dpkg_owns(&exe),
         exe,
         appimage,
         flatpak: Path::new("/.flatpak-info").exists(),
         store_build: myxterm_paths::is_store_build(),
-        dpkg_owns: Path::new("/var/lib/dpkg/info/myxterm.list").exists(),
         program_files: crate::platform::program_files(),
     }
 }
@@ -488,9 +508,13 @@ impl Updater {
         self.layout.as_ref()
     }
 
-    /// "Include preview builds" in effect (owner decision 3; policy can lock it off).
+    /// "Include preview builds" in effect (owner decision 3; policy can lock it off). Left untouched, it is on while
+    /// this copy is itself a pre-release ([`State::previews`], BUG-051).
     pub fn previews(&self) -> bool {
-        self.state.include_previews && self.policy.allow_previews != Some(false)
+        match version::parse(about::version()) {
+            Ok(installed) => self.state.previews(&self.policy, &installed),
+            Err(_) => self.state.include_previews && self.policy.allow_previews != Some(false),
+        }
     }
 
     pub fn env(&self) -> Environment {
@@ -523,7 +547,7 @@ impl Updater {
     }
 
     pub fn set_previews(&mut self, on: bool) {
-        self.state.include_previews = on;
+        self.state.set_previews(on);
         #[cfg(feature = "update-checker")]
         {
             self.ctx = self.context();

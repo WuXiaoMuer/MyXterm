@@ -3005,3 +3005,59 @@ regression = "REG-110"
 # plain logs are framed the same way in both modes. The setting is stored under a new key (`header_footer`): every
 # settings file written so far holds the old default `header = false` (all fields are saved), which nobody chose,
 # so it is not carried over. Raw logs stay byte-identical.
+
+# ---------- Found in the B4 update-check QA run (v0.1.0-rc.3 tarball, Linux X11) ----------
+
+[[regression]]
+id = "REG-111"
+title = "A pre-release install is offered the next signed pre-release with default settings; the highest version wins"
+expected = "On a copy whose version is a pre-release (0.1.0-rc.3) with \"Include preview builds\" never touched, a check finds the newest signed pre-release (0.1.0-rc.4) and the status bar shows it at the next launch. A stable copy with default settings is never offered a pre-release. Turning the switch off (explicit choice, kept in state.json) or the policy lock allow_previews = false wins. From the GitHub release list the highest SemVer tag (vX.Y.Z[-pre]) with both latest.json and latest.json.minisig is used, whatever the list order; drafts, preview-<sha> builds and files outside github.com are ignored; the signature is verified as before and nothing <= the installed version is offered."
+status = "passing"
+test = "myxterm-update: state::tests::a_pre_release_install_follows_pre_releases_until_the_user_says_otherwise, source::tests::the_highest_signed_version_wins_whatever_the_list_order, check::tests::an_rc_install_with_default_settings_is_offered_the_next_rc, check::tests::explicit_off_the_policy_lock_and_stable_installs_get_no_pre_release"
+
+[[bug]]
+id = "BUG-051"
+title = "An RC build never learned about the next RC with default settings: \"Include preview builds\" was off and only pre-releases exist"
+source = "B4 QA (owner question: does an old version show at launch that a new one is out?), v0.1.0-rc.3 Linux tarball, Ubuntu 26.04 X11, Xvfb + openbox"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.4"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-111"
+# Root cause: "Include preview builds" defaulted to off for every install (owner decision 3, written for stable
+# installs). With it off a check asks only releases/latest/download/latest.json and myxterm.org/latest.json; every
+# published release so far is a GitHub pre-release, so both answer 404 and rc.3 with checks on reported "github.com,
+# myxterm.org: no update information there (not found)" instead of offering the signed rc.4 (live, 2026-12-04). With
+# the switch on, the same build found rc.4, verified it and showed "0.1.0-rc.4 available" at the next launch. Second
+# defect on the same path: the releases API lookup took the first release in list order that had signed metadata;
+# GitHub orders by date, not version, so a re-published or back-ported older RC listed first would have been the
+# answer (and "up to date" for anyone already on it). Fix: State::previews: the policy lock wins, then the user's own
+# choice (new `previews_set` flag; files written before it always hold `include_previews: false`, which nobody chose,
+# so a missing flag means untouched), else on exactly when the installed version is a pre-release. newest_from_api
+# picks the highest SemVer tag among non-draft releases with both files on github.com.
+
+[[regression]]
+id = "REG-112"
+title = "Linux: only the executable the myxterm .deb installed counts as the .deb install"
+expected = "A tarball (or any unpacked copy) run on a computer that also has the myxterm .deb installed is detected as a tarball: the first-run update question is asked and updates replace the folder. Only an executable named in /var/lib/dpkg/info/myxterm.list (directly or through a symlink) is treated as the .deb; builds with the compile-time deb marker are unaffected."
+status = "passing"
+platforms = ["linux"]
+test = "myxterm-update: target::tests::only_the_executable_the_deb_installed_counts_as_the_deb, target::tests::linux_packages_are_notify_only_with_the_exact_command"
+
+[[bug]]
+id = "BUG-052"
+title = "Linux: a tarball copy was treated as the .deb install when the myxterm .deb was also installed on the computer (no consent question, apt command instead of self-update)"
+source = "B4 QA, v0.1.0-rc.3 Linux tarball on a host with the myxterm .deb installed (Ubuntu 26.04)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.4"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-112"
+# Root cause: the install probe set dpkg_owns when /var/lib/dpkg/info/myxterm.list existed, i.e. when the package is
+# installed anywhere on the system, not when this executable belongs to it. The rc.3 tarball in /tmp therefore said
+# "Installed with a .deb package", skipped the first-run question (package installs never ask, so consent stayed
+# undecided and no check ever ran) and showed "sudo apt install" for rc.4. Fix: the probe reads that list (bounded,
+# 1 MiB) and counts it only when it names this executable, directly or through a symlink (target::dpkg_lists).
+# Real .deb builds carry the compile-time "deb" marker and never reach this probe.
