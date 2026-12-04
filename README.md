@@ -32,6 +32,18 @@ alternative that also runs natively on Mac and Linux.
 ships, `brew install --cask adramelech/tap/myxterm`. The casks are built from the `v*` releases on GitHub (never from
 preview builds) and appear with the first such release that has a `.dmg`.
 
+**Scoop (Windows):** for release candidates,
+
+```powershell
+scoop bucket add myxterm https://github.com/adramelech/scoop-bucket
+scoop install myxterm/myxterm-rc
+```
+
+This is the portable `.zip`, unpacked and updated by Scoop (`scoop update myxterm-rc`). Release candidates are not
+code-signed yet; Scoop checks the download against the release's SHA-256. Your data is in
+`~\scoop\persist\myxterm-rc\data` and survives updates; `scoop uninstall --purge myxterm-rc` removes it together with
+the program. The bucket is [adramelech/scoop-bucket](https://github.com/adramelech/scoop-bucket).
+
 ## Why MyXterm
 
 Network, security and systems engineers spend all day in terminals, often on production devices. The tools they use

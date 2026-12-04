@@ -1713,6 +1713,19 @@ Portable means no installer and nothing in your user profile: sessions, settings
 2. Double-click it and approve the administrator prompt. There is no wizard: it installs into `C:\Program Files\MyXterm` and adds **MyXterm** to the Start menu.
 3. For a silent install from an administrator PowerShell: `msiexec /i .\myxterm-windows-x86_64-<tag>.msi /qn`.
 
+#### Scoop
+
+If you use the [Scoop](https://scoop.sh/) package manager, it downloads, checks and unpacks the portable .zip for you. In PowerShell:
+
+```
+scoop bucket add myxterm https://github.com/adramelech/scoop-bucket
+scoop install myxterm/myxterm-rc
+```
+
+`myxterm-rc` follows the release candidates, which are not code-signed yet; Scoop checks the download against the SHA-256 published with the release. Sessions, settings, logs and trusted SSH hosts are in `%USERPROFILE%\scoop\persist\myxterm-rc\data` and stay there across updates; saved passwords are in Credential Manager. Update with `scoop update myxterm-rc`. `scoop uninstall --purge myxterm-rc` removes the program and that data folder; without `--purge` the data stays.
+
+In releases after 0.1.0-rc.5, a copy installed with Scoop never replaces its own files: when its update check finds a new version, it shows the `scoop update` command instead. The bucket is at [github.com/adramelech/scoop-bucket](https://github.com/adramelech/scoop-bucket) and picks up a new release within a few hours.
+
 ### First run: the SmartScreen warning
 
 **Release candidate and preview builds.** The Windows builds of MyXterm are not code-signed yet, so Windows SmartScreen shows “Windows protected your PC” with “Unknown publisher”. That is expected for an unsigned build. **Signed builds are coming**; once they are, this step goes away.
