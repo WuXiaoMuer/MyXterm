@@ -829,6 +829,9 @@ impl TerminalView {
             let _ = tx.unbounded_send(e);
         })
         .map_err(|e| format!("Can't start logging: {e}"))?;
+        // Plain logs join soft-wrapped rows and apply a shell's redraw to the right row: they need the width, before
+        // the first chunk and after every resize.
+        logger.set_columns(self.session.size().cols);
         let mut tap = logger.tap();
         self.session
             .set_output_sink(Some(Box::new(move |b: &[u8]| tap.observe(b))))
@@ -1184,6 +1187,9 @@ impl TerminalView {
         };
         if new != self.session.size() {
             self.session.resize(new);
+            if let Some(l) = &self.log {
+                l.logger.set_columns(self.session.size().cols);
+            }
             cx.notify();
         }
     }

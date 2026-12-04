@@ -50,7 +50,7 @@ pub use template::{
 
 use std::fmt;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
@@ -226,8 +226,8 @@ type OnEvent = Arc<dyn Fn(Event) + Send + Sync>;
 #[derive(Default)]
 pub(crate) struct Queue {
     pub(crate) data: Vec<u8>,
-    /// (offset into `data`, arrival time); the first mark is always at 0.
-    pub(crate) marks: Vec<(usize, SystemTime)>,
+    /// (offset into `data`, arrival time, the pane's column count then); the first mark is always at 0.
+    pub(crate) marks: Vec<(usize, SystemTime, u16)>,
 }
 
 impl Queue {
@@ -254,6 +254,9 @@ pub(crate) struct Shared {
     /// The writer thread ended (normally or by a panic).
     gone: AtomicBool,
     unlogged: AtomicU64,
+    /// The pane's width in columns (0: not known), set by the UI on every resize; each chunk carries the value it
+    /// was received with, so the plain format wraps lines where the screen did.
+    cols: AtomicU16,
     input_lock: Option<Arc<AtomicBool>>,
     on_event: OnEvent,
 }
@@ -428,6 +431,7 @@ pub(crate) fn start_with(
         retry: AtomicBool::new(false),
         gone: AtomicBool::new(false),
         unlogged: AtomicU64::new(0),
+        cols: AtomicU16::new(0),
         input_lock: config.input_lock.clone(),
         on_event,
     });
@@ -512,6 +516,14 @@ impl Logger {
         self.shared.is_failed()
     }
 
+    /// The pane's width in columns: call before the first chunk and on every resize. The plain format needs it to
+    /// tell a soft-wrapped row (joined into one line, like a screen copy) from a line end, and to apply a carriage
+    /// return or cursor move after a wrap to the row the screen applied it to (a shell redrawing a long command
+    /// line). Output received after the call uses the new width. 0 means unknown: lines are never wrapped.
+    pub fn set_columns(&self, cols: u16) {
+        self.shared.cols.store(cols, Ordering::Relaxed);
+    }
+
     /// Stops logging (same as dropping it).
     pub fn stop(self) {}
 
@@ -583,9 +595,10 @@ impl Tap {
             return;
         }
         let was_empty = q.data.is_empty();
+        let cols = s.cols.load(Ordering::Relaxed);
         if q.marks.len() < MAX_MARKS {
             let off = q.data.len();
-            q.marks.push((off, at));
+            q.marks.push((off, at, cols));
         }
         q.data.extend_from_slice(bytes);
         drop(q);

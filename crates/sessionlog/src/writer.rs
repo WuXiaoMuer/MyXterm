@@ -370,8 +370,9 @@ impl Writer {
                 self.chunk(&q.data, SystemTime::now());
             }
             for i in 0..n {
-                let (off, at) = q.marks[i];
+                let (off, at, cols) = q.marks[i];
                 let end = q.marks.get(i + 1).map_or(q.data.len(), |m| m.0);
+                self.plain.set_columns(cols);
                 self.chunk(&q.data[off..end], at);
             }
             self.end_batch();

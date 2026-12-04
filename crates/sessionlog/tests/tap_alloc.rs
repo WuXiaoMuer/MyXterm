@@ -91,3 +91,32 @@ fn observing_allocates_nothing_in_steady_state() {
     assert!(!logger.is_failed());
     drop(logger);
 }
+
+/// The writer thread's plain converter: once its line buffers have grown, converting output (colours, a command line
+/// readline wraps and redraws, double-width, combining and tab characters, long wrapped lines) allocates nothing.
+#[test]
+fn the_plain_converter_allocates_nothing_in_steady_state() {
+    use myxterm_sessionlog::PlainText;
+    use std::time::SystemTime;
+    let mut stream = Vec::new();
+    stream.extend_from_slice(b"\x1b[01;34mprojects\x1b[0m  \x1b[32mrun.sh\x1b[0m\tnotes.txt\r\n");
+    stream.extend_from_slice(&b"p".repeat(79));
+    stream.extend_from_slice(b"e \rcho one; echo two\x08\x1b[K\x1b[A\x1b[3C\x1b[1@x\r\n\r\n");
+    stream.extend_from_slice("日本語 cafe\u{301} \u{2714}\u{fe0f}\r\n".as_bytes());
+    stream.extend_from_slice(&b"w".repeat(300));
+    stream.extend_from_slice(b"\r\n");
+    let mut p = PlainText::new();
+    p.set_columns(80);
+    let t = SystemTime::UNIX_EPOCH;
+    let mut seen = 0usize;
+    for _ in 0..10 {
+        p.feed(&stream, t, &mut |l, _| seen += l.len());
+    }
+    let n = allocations(|| {
+        for _ in 0..500 {
+            p.feed(&stream, t, &mut |l, _| seen += l.len());
+        }
+    });
+    assert_eq!(n, 0, "allocations in the plain converter in steady state");
+    assert!(seen > 0);
+}

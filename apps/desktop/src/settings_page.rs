@@ -134,7 +134,7 @@ pub(crate) const SETTINGS: [SettingDef; 31] = [
         id: "log_header",
         section: "Logging",
         label: "Header and footer lines",
-        help: "Plain logs: a line with the session, host and start time, and one with the end time. Always on when appending. The remote host can print look-alike lines, so a log is a record, not evidence.",
+        help: "Plain logs: a line with the session, host and start time, and one with the end time, in new and appended logs. On by default; always on when appending. The remote host can print look-alike lines, so a log is a record, not evidence.",
         synonyms: &["log", "header", "footer", "banner", "start", "end"],
         needs: Needs::Reconnect,
     },

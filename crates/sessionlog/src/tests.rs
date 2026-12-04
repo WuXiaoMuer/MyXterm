@@ -60,11 +60,17 @@ fn names() -> Names {
 
 /// Runs a real logger over `chunks` and returns the files it wrote, in creation order, with their contents.
 fn log_to_files(cfg: Config, chunks: &[&[u8]]) -> Vec<(PathBuf, Vec<u8>)> {
+    log_to_files_cols(cfg, 0, chunks)
+}
+
+/// [`log_to_files`] for a pane `cols` columns wide.
+fn log_to_files_cols(cfg: Config, cols: u16, chunks: &[&[u8]]) -> Vec<(PathBuf, Vec<u8>)> {
     let (on, rx) = events();
     let opener = file::RealOpener::new(&cfg.root, &cfg.template, names())
         .expect("template")
         .with(cfg.if_exists, cfg.resume.clone());
     let logger = start_with(Box::new(opener), &cfg, on, header_label(&names())).expect("start");
+    logger.set_columns(cols);
     let mut tap = logger.tap();
     let (first, _) = wait_for(&rx, |e| matches!(e, Event::Opened { .. }));
     let mut paths = vec![match first {
@@ -126,12 +132,17 @@ erase me\x1b[2K\rnew line\r\n\
 /// The screen text of `bytes` through the real VT engine: scrollback + screen, one entry per line, trailing blanks
 /// trimmed, trailing empty lines dropped.
 fn screen_text(bytes: &[u8]) -> Vec<String> {
+    screen_text_cols(bytes, 120)
+}
+
+/// [`screen_text`] on a screen `cols` columns wide. Soft-wrapped rows come out joined, as in a copy of the screen.
+fn screen_text_cols(bytes: &[u8], cols: usize) -> Vec<String> {
     use alacritty_terminal::event::VoidListener;
     use alacritty_terminal::grid::Dimensions;
     use alacritty_terminal::index::{Column, Line, Point};
     use alacritty_terminal::term::{Config as TermConfig, Term};
     use alacritty_terminal::vte::ansi::{Processor, StdSyncHandler};
-    struct Dims;
+    struct Dims(usize);
     impl Dimensions for Dims {
         fn total_lines(&self) -> usize {
             40
@@ -140,20 +151,20 @@ fn screen_text(bytes: &[u8]) -> Vec<String> {
             40
         }
         fn columns(&self) -> usize {
-            120
+            self.0
         }
     }
     let cfg = TermConfig {
-        scrolling_history: 1000,
+        scrolling_history: 10_000,
         ..TermConfig::default()
     };
-    let mut term = Term::new(cfg, &Dims, VoidListener);
+    let mut term = Term::new(cfg, &Dims(cols), VoidListener);
     let mut p: Processor<StdSyncHandler> = Processor::new();
     p.advance(&mut term, bytes);
     let history = i32::try_from(term.grid().history_size()).expect("history");
     let text = term.bounds_to_string(
         Point::new(Line(-history), Column(0)),
-        Point::new(Line(39), Column(119)),
+        Point::new(Line(39), Column(cols - 1)),
     );
     let mut lines: Vec<String> = text.lines().map(|l| l.trim_end().to_string()).collect();
     while lines.last().is_some_and(|l| l.is_empty()) {
@@ -1023,4 +1034,386 @@ fn close_writes_the_partial_line_and_the_footer() {
         lines[lines.len() - 1].starts_with("=== MyXterm log · ended "),
         "{text}"
     );
+}
+
+// ---- Soft-wrapped lines and shell line editing (BUG-049: wrapped command lines were stored garbled) ----------------
+//
+// The byte streams below were recorded from real shells on a 30-column PTY (`TERM=xterm-256color`, prompt
+// `user@host:~$ `, keys typed one at a time): bash 3.2 (readline) and zsh with `-f`. Once a typed line reaches the
+// right margin, readline writes the last-column character, then " \r": the space wraps to the next row and the
+// carriage return goes back to that row's start. A converter without the screen width sees one long row instead, so
+// the CR sends the rest of the command over the prompt (`cho one; echo two…@host:~$ e` in the QA report).
+
+const PROMPT: &[u8] = b"user@host:~$ ";
+
+fn cat(parts: &[&[u8]]) -> Vec<u8> {
+    parts.concat()
+}
+
+/// The plain converter alone, for a terminal `cols` wide; trailing empty lines dropped.
+fn plain_cols(cols: u16, bytes: &[u8]) -> Vec<String> {
+    let mut p = PlainText::new();
+    p.set_columns(cols);
+    let mut lines = Vec::new();
+    let t = SystemTime::UNIX_EPOCH;
+    p.feed(bytes, t, &mut |l, _| lines.push(l.to_string()));
+    p.finish(t, &mut |l, _| lines.push(l.to_string()));
+    while lines.last().is_some_and(|l| l.is_empty()) {
+        lines.pop();
+    }
+    lines
+}
+
+/// bash: typing `echo one; echo two; echo three` past the margin, then Enter.
+fn bash_typed() -> Vec<u8> {
+    cat(&[
+        PROMPT,
+        b"echo one; echo tw \ro; echo three\r\none\r\ntwo\r\nthree\r\n",
+        PROMPT,
+        b"exit\r\nexit\r\n",
+    ])
+}
+
+/// bash: the same line, then backspaces back across the wrap (readline goes up a row with CUU, forward with CUF and
+/// erases with EL; the erase at the last column un-wraps the row), then `three`, Enter.
+fn bash_backspace() -> Vec<u8> {
+    let cuf29 = b"\x1b[C".repeat(29);
+    cat(&[
+        PROMPT,
+        b"echo one; echo tw \ro; xx\x08\x1b[K\x08\x1b[K\x08\x1b[K\x08\x1b[K\r\x1b[K\x1b[A",
+        &cuf29,
+        b"\x1b[K\r\n\r\x1b[K\x1b[A",
+        &cuf29,
+        &b"\x08\x1b[K".repeat(7),
+        b"three\r\none\r\nbash: three: command not found\r\n",
+        PROMPT,
+        b"exit\r\nexit\r\n",
+    ])
+}
+
+/// bash: Left arrow back to the start of the second row, then `X` (inserted with ICH), Enter.
+fn bash_left_insert() -> Vec<u8> {
+    cat(&[
+        PROMPT,
+        b"echo one; echo tw \ro; echo three",
+        &b"\x08".repeat(12),
+        b"\r\x1b[1@X\r\none\r\ntwXo\r\nthree\r\n",
+        PROMPT,
+        b"exit\r\nexit\r\n",
+    ])
+}
+
+/// bash: Ctrl+A on the wrapped line, then `: ` typed at its start (readline redraws across the wrap with CUU, CUF,
+/// autowrap and ICH), Enter.
+fn bash_ctrl_a() -> Vec<u8> {
+    cat(&[
+        PROMPT,
+        b"echo one; echo tw \ro; echo three\x1b[A:echo one; echo tw\x1b[1@o\x1b[A",
+        &b"\x1b[C".repeat(12),
+        b" echo one; echo t\x1b[1@w\x1b[A",
+        &b"\x1b[C".repeat(13),
+        b"\r\n\r\r\ntwo\r\nthree\r\n",
+        PROMPT,
+        b"exit\r\nexit\r\n",
+    ])
+}
+
+/// bash: Up arrow recalls the long line (readline writes it in one go and fixes the wrap with CR), Enter.
+fn bash_history() -> Vec<u8> {
+    cat(&[
+        PROMPT,
+        b"echo one; echo tw \ro; echo three\r\none\r\ntwo\r\nthree\r\n",
+        PROMPT,
+        b"echo one; echo two\ro; echo three\r\none\r\ntwo\r\nthree\r\n",
+        PROMPT,
+        b"exit\r\nexit\r\n",
+    ])
+}
+
+/// zsh -f: typing the line (" \r" then EL), PROMPT_SP's `%` + blanks + "\r \r", ED, then Up arrow + Enter.
+fn zsh_session() -> Vec<u8> {
+    cat(&[
+        PROMPT,
+        b"e\x08echo one; echo tw \r\x1b[Ko\ro; echo three\x1b[?2004l\r\r\none\r\ntwo\r\nthree\r\n",
+        b"\x1b[1m\x1b[7m%\x1b[27m\x1b[1m\x1b[0m",
+        &b" ".repeat(29),
+        b"\r \r\r\x1b[0m\x1b[27m\x1b[24m\x1b[J",
+        PROMPT,
+        b"\x1b[K\x1b[?2004hecho one; echo two; echo three\x1b[K\x1b[?2004l\r\r\none\r\ntwo\r\nthree\r\n",
+    ])
+}
+
+#[test]
+fn a_wrapped_command_line_is_logged_as_typed() {
+    let line = "user@host:~$ echo one; echo two; echo three";
+    assert_eq!(
+        plain_cols(30, &bash_typed()),
+        [line, "one", "two", "three", "user@host:~$ exit", "exit"]
+    );
+    assert_eq!(
+        plain_cols(30, &bash_history()),
+        [
+            line,
+            "one",
+            "two",
+            "three",
+            line,
+            "one",
+            "two",
+            "three",
+            "user@host:~$ exit",
+            "exit"
+        ]
+    );
+    assert_eq!(
+        plain_cols(30, &zsh_session()),
+        [line, "one", "two", "three", line, "one", "two", "three"]
+    );
+}
+
+#[test]
+fn readline_editing_across_the_wrap_is_logged_as_the_screen_shows_it() {
+    assert_eq!(
+        plain_cols(30, &bash_backspace()),
+        [
+            "user@host:~$ echo one;three",
+            "one",
+            "bash: three: command not found",
+            "user@host:~$ exit",
+            "exit"
+        ]
+    );
+    assert_eq!(
+        plain_cols(30, &bash_left_insert()),
+        [
+            "user@host:~$ echo one; echo twXo; echo three",
+            "one",
+            "twXo",
+            "three",
+            "user@host:~$ exit",
+            "exit"
+        ]
+    );
+    assert_eq!(
+        plain_cols(30, &bash_ctrl_a()),
+        [
+            "user@host:~$ : echo one; echo two; echo three",
+            "two",
+            "three",
+            "user@host:~$ exit",
+            "exit"
+        ]
+    );
+}
+
+/// The QA case (S9.01): a 67-column pane whose prompt ends one column before the margin, so the `e` of `echo` is the
+/// last character of the row and readline's " \r" follows it.
+#[test]
+fn the_qa_wrap_at_67_columns_keeps_the_prompt_and_the_command() {
+    let prompt = format!(
+        "{}@lab-host:~$ ",
+        "tester-with-a-long-user-name-for-the-wrap-check-01234"
+    );
+    assert_eq!(prompt.len(), 66);
+    let bytes = cat(&[
+        prompt.as_bytes(),
+        b"e \rcho one; echo two\r\none\r\ntwo\r\n",
+        prompt.as_bytes(),
+        b"exit\r\n",
+    ]);
+    let want = [
+        format!("{prompt}echo one; echo two"),
+        "one".into(),
+        "two".into(),
+        format!("{prompt}exit"),
+    ];
+    assert_eq!(screen_text_cols(&bytes, 67), want, "the screen shows this");
+    assert_eq!(plain_cols(67, &bytes), want);
+}
+
+/// Every recorded shell stream gives the same lines as a copy of the real VT engine's screen and scrollback
+/// (soft-wrapped rows joined), at the recorded width.
+#[test]
+fn recorded_shell_streams_equal_the_screen_text() {
+    for (name, bytes) in [
+        ("bash typed", bash_typed()),
+        ("bash backspace", bash_backspace()),
+        ("bash left+insert", bash_left_insert()),
+        ("bash ctrl-a", bash_ctrl_a()),
+        ("bash history", bash_history()),
+        ("zsh", zsh_session()),
+    ] {
+        assert_eq!(
+            plain_cols(30, &bytes),
+            screen_text_cols(&bytes, 30),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn long_output_lines_wide_and_combining_characters_wrap_like_the_screen() {
+    for (cols, bytes) in [
+        // Output longer than the row: one line, however many rows it took.
+        (30, cat(&[&b"x".repeat(75), b"\r\nnext\r\n"])),
+        // Exactly one row: the CR clears the pending wrap, the line ends there.
+        (30, cat(&[&b"y".repeat(30), b"\r\nnext\r\n"])),
+        // Double-width characters: a row holds five; one that doesn't fit leaves a blank and wraps.
+        (10, "日本語日本語\r\n".as_bytes().to_vec()),
+        (10, "abcdefghi日\r\n".as_bytes().to_vec()),
+        // A CR after the wrap overwrites the second row only.
+        (10, "日本語日本語\r!!\r\n".as_bytes().to_vec()),
+        // Combining marks stay on their character, across the wrap too.
+        (5, "abcde\u{301}fghi\u{308}j\r\n".as_bytes().to_vec()),
+        // A tab near the margin, then text that wraps.
+        (10, b"a\tbcdefgh\r\n".to_vec()),
+        // A progress line redrawn with CR on a wrapped row.
+        (
+            10,
+            b"downloading: 10%\rdownloading: 99%\r\x1b[Kdone\r\n".to_vec(),
+        ),
+    ] {
+        assert_eq!(
+            plain_cols(cols, &bytes),
+            screen_text_cols(&bytes, usize::from(cols)),
+            "{cols} columns: {:?}",
+            String::from_utf8_lossy(&bytes)
+        );
+    }
+}
+
+/// Random line-editing streams (text, wide and combining characters, CR, CRLF, BS, TAB, EL, ECH, DCH, ICH, CUF,
+/// CUB, CHA, ED) at random widths give the same text as the real VT engine. Deterministic seed.
+#[test]
+fn random_line_editing_equals_the_screen_text() {
+    let mut seed: u64 = 0x9e37_79b9_7f4a_7c15;
+    let mut next = move |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % n
+    };
+    // Start on the bottom row, as an interactive shell usually is: no rows below the cursor.
+    let start = b"\r\n".repeat(39);
+    let mut engine_panics = 0;
+    for case in 0..600 {
+        let cols = 2 + next(40) as usize;
+        let mut bytes = start.clone();
+        for _ in 0..(20 + next(200)) {
+            match next(20) {
+                0..=7 => {
+                    for _ in 0..(1 + next(12)) {
+                        bytes.push(b'a' + next(26) as u8);
+                    }
+                }
+                8 => bytes.extend_from_slice("日".as_bytes()),
+                9 => bytes.extend_from_slice("e\u{301}".as_bytes()),
+                10 => bytes.push(b'\r'),
+                11 => bytes.extend_from_slice(b"\r\n"),
+                12 => bytes.push(0x08),
+                13 => bytes.push(b'\t'),
+                14 => bytes.extend_from_slice(format!("\x1b[{}K", next(3)).as_bytes()),
+                15 => bytes.extend_from_slice(format!("\x1b[{}X", next(4)).as_bytes()),
+                16 => bytes.extend_from_slice(format!("\x1b[{}P", next(4)).as_bytes()),
+                17 => bytes.extend_from_slice(format!("\x1b[{}@", next(4)).as_bytes()),
+                18 => {
+                    let f = ['C', 'D', 'G'][next(3) as usize];
+                    let n = next(cols as u64 + 3);
+                    bytes.extend_from_slice(format!("\x1b[{n}{f}").as_bytes());
+                }
+                _ => bytes.extend_from_slice(b"\x1b[J"),
+            }
+        }
+        bytes.extend_from_slice(b"\r\n");
+        let mut got = plain_cols(u16::try_from(cols).expect("cols"), &bytes);
+        let Ok(mut want) = std::panic::catch_unwind(|| screen_text_cols(&bytes, cols)) else {
+            eprintln!(
+                "case {case}: the engine panicked: {:?}",
+                String::from_utf8_lossy(&bytes[start.len()..])
+            );
+            engine_panics += 1;
+            continue;
+        };
+        // The leading blank lines are on both sides (and some scrolled out of the engine's history).
+        while got.first().is_some_and(|l| l.is_empty()) {
+            got.remove(0);
+        }
+        while want.first().is_some_and(|l| l.is_empty()) {
+            want.remove(0);
+        }
+        assert_eq!(
+            got,
+            want,
+            "case {case}, {cols} columns: {:?}",
+            String::from_utf8_lossy(&bytes[start.len()..])
+        );
+    }
+    // A case is skipped only when the engine itself panics (an arithmetic overflow check of its debug build).
+    assert!(engine_panics < 30, "{engine_panics} cases skipped");
+}
+
+#[test]
+fn a_resize_reflows_the_line_being_written() {
+    let mut p = PlainText::new();
+    let mut lines = Vec::new();
+    let t = SystemTime::UNIX_EPOCH;
+    // 30 columns: the command wraps; the pane is widened to 80 before Enter: still one line.
+    p.set_columns(30);
+    p.feed(
+        &cat(&[PROMPT, b"echo one; echo tw \ro; echo three"]),
+        t,
+        &mut |l, _| lines.push(l.to_string()),
+    );
+    p.set_columns(80);
+    p.feed(b"\r\none\r\n", t, &mut |l, _| lines.push(l.to_string()));
+    // Narrowed to 20: a long output line wraps at the new width; the CR goes to the start of its last row.
+    p.set_columns(20);
+    p.feed(
+        &cat(&[&b"z".repeat(50), b"\r\x1b[Kshort\r\n"]),
+        t,
+        &mut |l, _| lines.push(l.to_string()),
+    );
+    assert_eq!(
+        lines,
+        [
+            "user@host:~$ echo one; echo two; echo three".to_string(),
+            "one".to_string(),
+            "z".repeat(40) + "short",
+        ]
+    );
+}
+
+#[test]
+fn a_wrapped_line_is_bounded_at_any_width() {
+    for cols in [2u16, 7, 80, 500] {
+        let long = vec![b'x'; MAX_LINE * 2 + 5];
+        let out = plain_cols(cols, &long);
+        assert!(out.iter().all(|l| l.chars().count() <= MAX_LINE), "{cols}");
+        assert_eq!(
+            out.iter().map(String::len).sum::<usize>(),
+            MAX_LINE * 2 + 5,
+            "{cols} columns: nothing lost"
+        );
+    }
+}
+
+/// End to end through the logger: the pane's width reaches the writer with the chunks, and a wrapped command line
+/// is one line in the file, in New-file and Append mode alike.
+#[test]
+fn a_logger_told_the_pane_width_writes_wrapped_lines_whole() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let bytes = bash_typed();
+    for cfg in [
+        config(dir.path(), Format::Plain),
+        append_cfg(dir.path(), Format::Plain),
+    ] {
+        let files = log_to_files_cols(cfg, 30, &uneven(&bytes));
+        let text = read_text(&files[0].0);
+        assert!(
+            text.lines()
+                .any(|l| l == "user@host:~$ echo one; echo two; echo three"),
+            "{text}"
+        );
+        assert!(!text.lines().any(|l| l.starts_with("cho ")), "{text}");
+    }
 }
