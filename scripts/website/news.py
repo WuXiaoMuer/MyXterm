@@ -751,6 +751,10 @@ SITEMAP_PAGES = [
     ("articles/free-ssh-client-windows", "articles/free-ssh-client-windows.html"),
     ("articles/is-mobaxterm-free-for-work", "articles/is-mobaxterm-free-for-work.html"),
     ("articles/securecrt-alternatives-network-engineers", "articles/securecrt-alternatives-network-engineers.html"),
+    ("articles/cisco-console-mac-usb-serial", "articles/cisco-console-mac-usb-serial.html"),
+    ("articles/run-command-on-multiple-servers", "articles/run-command-on-multiple-servers.html"),
+    ("articles/move-putty-sessions-to-mac-linux", "articles/move-putty-sessions-to-mac-linux.html"),
+    ("articles/ssh-tunnel-port-forwarding-mac", "articles/ssh-tunnel-port-forwarding-mac.html"),
 ]
 
 
