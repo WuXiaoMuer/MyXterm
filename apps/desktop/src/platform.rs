@@ -315,6 +315,25 @@ pub fn program_files() -> Vec<std::path::PathBuf> {
         })
 }
 
+/// The folders Scoop installs into (Windows): `%SCOOP%` or `%USERPROFILE%\scoop` per user, `%SCOOP_GLOBAL%` or
+/// `%ProgramData%\scoop` for `scoop install -g`. Apps are under `<root>\apps\<app>\<version>\`.
+pub fn scoop_roots() -> Vec<std::path::PathBuf> {
+    let var = |name: &str| {
+        std::env::var_os(name)
+            .filter(|v| !v.is_empty())
+            .map(std::path::PathBuf::from)
+    };
+    [
+        var("SCOOP"),
+        myxterm_paths::home_dir().map(|p| p.join("scoop")),
+        var("SCOOP_GLOBAL"),
+        var("ProgramData").map(|p| p.join("scoop")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
 /// `%SystemRoot%\System32` (Windows), for programs Windows ships (mstsc, wsl, cmd).
 pub fn system32() -> Option<std::path::PathBuf> {
     std::env::var_os("SystemRoot").map(|r| std::path::PathBuf::from(r).join("System32"))

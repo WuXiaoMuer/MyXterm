@@ -9,6 +9,34 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>Install MyXterm on Windows with Scoop</title>
+    <id>tag:myxterm.org,2026-12-04:news/windows-scoop-install</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news/windows-scoop-install"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>MyXterm has its own Scoop bucket: two commands install the release candidate on Windows, the download is checked, and your data survives updates.</summary>
+    <content type="html">&lt;p&gt;Since 4 December 2026 MyXterm has its own &lt;a href=&quot;https://scoop.sh/&quot;&gt;Scoop&lt;/a&gt; bucket, &lt;a href=&quot;https://github.com/adramelech/scoop-bucket&quot;&gt;adramelech/scoop-bucket&lt;/a&gt;. If you already use Scoop on Windows, two commands in PowerShell install the current release candidate:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;scoop bucket add myxterm https://github.com/adramelech/scoop-bucket
+scoop install myxterm/myxterm-rc&lt;/code&gt;&lt;/pre&gt;
+&lt;h2 id=&quot;added&quot;&gt;Added&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;The package &lt;code&gt;myxterm-rc&lt;/code&gt;.&lt;/strong&gt; It is the portable &lt;code&gt;.zip&lt;/code&gt; from &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases&quot;&gt;GitHub Releases&lt;/a&gt;, unpacked by Scoop, with a Start menu shortcut. No administrator rights are needed. Release candidates are not code-signed yet.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;A checked download.&lt;/strong&gt; Scoop compares the file with the SHA-256 published with the release and refuses it if they differ.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Data that survives updates.&lt;/strong&gt; Settings, sessions, logs and trusted SSH hosts are in Scoop&#x27;s persist folder, &lt;code&gt;~\scoop\persist\myxterm-rc\data&lt;/code&gt;, so they stay through updates and reinstalls. &lt;code&gt;scoop uninstall --purge myxterm-rc&lt;/code&gt; removes them too. Saved passwords are in Windows Credential Manager, as always.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;New releases by themselves.&lt;/strong&gt; The bucket checks GitHub Releases every four hours and picks up a new release candidate without anyone touching it.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;MyXterm knows it came from Scoop.&lt;/strong&gt; Starting with the next release candidate, a copy installed this way no longer replaces its own files when its update check finds a new version. The Updates page shows the command instead: &lt;code&gt;scoop update myxterm-rc&lt;/code&gt;. That keeps the version Scoop has on record right. Until then, in 0.1.0-rc.5, update with that command and not from inside the app.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;The details are on the &lt;a href=&quot;https://myxterm.org/download-windows&quot;&gt;Windows download page&lt;/a&gt; and in &lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/docs/user/DATA_LOCATIONS.md&quot;&gt;Where MyXterm keeps your data&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 id=&quot;fixed&quot;&gt;Fixed&lt;/h2&gt;
+&lt;p&gt;Nothing in this post.&lt;/p&gt;
+&lt;h2 id=&quot;not-tested&quot;&gt;Not tested&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;The install passes on a GitHub Actions &lt;code&gt;windows-latest&lt;/code&gt; runner, in the bucket&#x27;s own &lt;a href=&quot;https://github.com/adramelech/scoop-bucket/actions&quot;&gt;checks&lt;/a&gt;. Nobody has tried it by hand on a Windows 10 or 11 desktop yet.&lt;/li&gt;
+&lt;li&gt;How MyXterm recognises a Scoop install is covered by automated tests of the folder layout, not yet by a run inside a real Scoop install.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;If you try it, tell us how it went in &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>MyXterm goes to the Microsoft Store, and RC5 meets Windows 11</title>
     <id>tag:myxterm.org,2026-12-04:news/store-submission-and-windows-11</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/news/store-submission-and-windows-11"/>

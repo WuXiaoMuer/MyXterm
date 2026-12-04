@@ -291,6 +291,25 @@ impl Card {
     pub fn is_live(&self) -> bool {
         !self.reply.is_closed()
     }
+
+    /// UI tests only: a card as the broker would send it, and the receiving end of the pane's answer.
+    #[cfg(feature = "test-cards")]
+    pub fn for_test(
+        ask: Ask,
+        note: Option<String>,
+        remember: RememberOffer,
+    ) -> (Card, oneshot::Receiver<Reply>) {
+        let (reply, rx) = oneshot::channel();
+        (
+            Card {
+                ask,
+                note,
+                remember,
+                reply,
+            },
+            rx,
+        )
+    }
 }
 
 /// Connection progress, for the pane's progress line.

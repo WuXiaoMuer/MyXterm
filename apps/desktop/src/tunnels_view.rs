@@ -136,6 +136,11 @@ impl TunnelsView {
         view
     }
 
+    /// Tunnels running now (each one stops when the app quits): the quit and restart guards count them (BUG-064).
+    pub fn running_count(&self) -> usize {
+        self.runner.running_ids().len()
+    }
+
     pub fn set_sessions(&mut self, sessions: Vec<Entry>, cx: &mut Context<Self>) {
         self.sessions = sessions;
         cx.notify();

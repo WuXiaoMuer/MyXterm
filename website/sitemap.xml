@@ -161,6 +161,7 @@
   <url><loc>https://myxterm.org/pt-br/news</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/ru/news</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/uk/news</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/news/windows-scoop-install</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/news/store-submission-and-windows-11</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/news/release-candidate-5</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/news/release-candidate-4</loc><lastmod>2026-12-04</lastmod></url>
@@ -176,6 +177,7 @@
   <url><loc>https://myxterm.org/news/ssh-proxies-run-on-many-hosts-and-scp</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/news/rdp-clipboard-and-linux-packages</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/news/rdp-in-a-tab</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/de/news/windows-scoop-install</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/de/news/store-submission-and-windows-11</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/de/news/release-candidate-5</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/de/news/release-candidate-4</loc><lastmod>2026-12-04</lastmod></url>
@@ -191,6 +193,7 @@
   <url><loc>https://myxterm.org/de/news/ssh-proxies-run-on-many-hosts-and-scp</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/de/news/rdp-clipboard-and-linux-packages</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/de/news/rdp-in-a-tab</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/es/news/windows-scoop-install</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/es/news/store-submission-and-windows-11</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/es/news/release-candidate-5</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/es/news/release-candidate-4</loc><lastmod>2026-12-04</lastmod></url>
@@ -206,6 +209,7 @@
   <url><loc>https://myxterm.org/es/news/ssh-proxies-run-on-many-hosts-and-scp</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/es/news/rdp-clipboard-and-linux-packages</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/es/news/rdp-in-a-tab</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/fr/news/windows-scoop-install</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/fr/news/store-submission-and-windows-11</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/fr/news/release-candidate-5</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/fr/news/release-candidate-4</loc><lastmod>2026-12-04</lastmod></url>
@@ -221,6 +225,7 @@
   <url><loc>https://myxterm.org/fr/news/ssh-proxies-run-on-many-hosts-and-scp</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/fr/news/rdp-clipboard-and-linux-packages</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/fr/news/rdp-in-a-tab</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/news/windows-scoop-install</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/pt-br/news/store-submission-and-windows-11</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/pt-br/news/release-candidate-5</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/pt-br/news/release-candidate-4</loc><lastmod>2026-12-04</lastmod></url>
@@ -236,6 +241,7 @@
   <url><loc>https://myxterm.org/pt-br/news/ssh-proxies-run-on-many-hosts-and-scp</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/pt-br/news/rdp-clipboard-and-linux-packages</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/pt-br/news/rdp-in-a-tab</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/ru/news/windows-scoop-install</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/ru/news/store-submission-and-windows-11</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/ru/news/release-candidate-5</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/ru/news/release-candidate-4</loc><lastmod>2026-12-04</lastmod></url>
@@ -251,6 +257,7 @@
   <url><loc>https://myxterm.org/ru/news/ssh-proxies-run-on-many-hosts-and-scp</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/ru/news/rdp-clipboard-and-linux-packages</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://myxterm.org/ru/news/rdp-in-a-tab</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://myxterm.org/uk/news/windows-scoop-install</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/uk/news/store-submission-and-windows-11</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/uk/news/release-candidate-5</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/uk/news/release-candidate-4</loc><lastmod>2026-12-04</lastmod></url>
@@ -413,6 +420,34 @@
   <url><loc>https://myxterm.org/pt-br/articles/is-mobaxterm-free-for-work</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/ru/articles/is-mobaxterm-free-for-work</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/uk/articles/is-mobaxterm-free-for-work</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/articles/mobaxterm-for-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/de/articles/mobaxterm-for-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/es/articles/mobaxterm-for-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/fr/articles/mobaxterm-for-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/articles/mobaxterm-for-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/ru/articles/mobaxterm-for-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/uk/articles/mobaxterm-for-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/articles/move-mobaxterm-sessions-to-mac-linux</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/de/articles/move-mobaxterm-sessions-to-mac-linux</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/es/articles/move-mobaxterm-sessions-to-mac-linux</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/fr/articles/move-mobaxterm-sessions-to-mac-linux</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/articles/move-mobaxterm-sessions-to-mac-linux</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/ru/articles/move-mobaxterm-sessions-to-mac-linux</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/uk/articles/move-mobaxterm-sessions-to-mac-linux</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/articles/termius-without-account-or-subscription</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/de/articles/termius-without-account-or-subscription</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/es/articles/termius-without-account-or-subscription</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/fr/articles/termius-without-account-or-subscription</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/articles/termius-without-account-or-subscription</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/ru/articles/termius-without-account-or-subscription</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/uk/articles/termius-without-account-or-subscription</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/articles/free-rdp-client-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/de/articles/free-rdp-client-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/es/articles/free-rdp-client-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/fr/articles/free-rdp-client-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/articles/free-rdp-client-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/ru/articles/free-rdp-client-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/uk/articles/free-rdp-client-mac</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/articles/securecrt-alternatives-network-engineers</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/de/articles/securecrt-alternatives-network-engineers</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/es/articles/securecrt-alternatives-network-engineers</loc><lastmod>2026-12-04</lastmod></url>
@@ -420,4 +455,32 @@
   <url><loc>https://myxterm.org/pt-br/articles/securecrt-alternatives-network-engineers</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/ru/articles/securecrt-alternatives-network-engineers</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://myxterm.org/uk/articles/securecrt-alternatives-network-engineers</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/articles/cisco-console-mac-usb-serial</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/de/articles/cisco-console-mac-usb-serial</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/es/articles/cisco-console-mac-usb-serial</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/fr/articles/cisco-console-mac-usb-serial</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/articles/cisco-console-mac-usb-serial</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/ru/articles/cisco-console-mac-usb-serial</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/uk/articles/cisco-console-mac-usb-serial</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/articles/run-command-on-multiple-servers</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/de/articles/run-command-on-multiple-servers</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/es/articles/run-command-on-multiple-servers</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/fr/articles/run-command-on-multiple-servers</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/articles/run-command-on-multiple-servers</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/ru/articles/run-command-on-multiple-servers</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/uk/articles/run-command-on-multiple-servers</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/articles/move-putty-sessions-to-mac-linux</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/de/articles/move-putty-sessions-to-mac-linux</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/es/articles/move-putty-sessions-to-mac-linux</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/fr/articles/move-putty-sessions-to-mac-linux</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/articles/move-putty-sessions-to-mac-linux</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/ru/articles/move-putty-sessions-to-mac-linux</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/uk/articles/move-putty-sessions-to-mac-linux</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/de/articles/ssh-tunnel-port-forwarding-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/es/articles/ssh-tunnel-port-forwarding-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/fr/articles/ssh-tunnel-port-forwarding-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/pt-br/articles/ssh-tunnel-port-forwarding-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/ru/articles/ssh-tunnel-port-forwarding-mac</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://myxterm.org/uk/articles/ssh-tunnel-port-forwarding-mac</loc><lastmod>2026-12-04</lastmod></url>
 </urlset>

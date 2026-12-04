@@ -305,6 +305,14 @@ keywords in visible text. The facts stay as they are: no claim gets stronger to 
 | `/articles/free-ssh-client-windows` | free SSH client for Windows with tabs and SFTP (comparison intent; `/download-windows` keeps the download intent) | which Windows SSH clients are free for work; Windows SSH client with file browser; free for commercial use |
 | `/articles/is-mobaxterm-free-for-work` | is MobaXterm free for work (question form) | MobaXterm Home vs Professional; MobaXterm licence for commercial use; MobaXterm Home limits |
 | `/articles/securecrt-alternatives-network-engineers` | free SecureCRT alternatives | terminal for network engineers; serial and Telnet client; send command to many switches |
+| `/articles/cisco-console-mac-usb-serial` | cisco console mac | putty mac serial; usb console cable mac; 9600 8N1; send BREAK from a Mac |
+| `/articles/run-command-on-multiple-servers` | run command on multiple servers | ssh multiple hosts at once; send command to multiple sessions; pssh, Ansible ad hoc, tmux synchronize-panes |
+| `/articles/move-putty-sessions-to-mac-linux` | move PuTTY sessions to a Mac or Linux (how-to intent; `/putty-alternative` keeps the comparison intent) | export putty sessions; putty sessions mac; convert .ppk to OpenSSH |
+| `/articles/ssh-tunnel-port-forwarding-mac` | SSH port forwarding on a Mac | ssh tunnel gui mac; ssh -L gui; LocalForward; GatewayPorts |
+| `/articles/mobaxterm-for-mac` | MobaXterm for Mac (question form: is there a MobaXterm for Mac; `/mobaxterm-alternative` keeps the full comparison) | MobaXterm alternative for Mac; free MobaXterm alternative for Mac; X11, RDP, VNC and serial on a Mac |
+| `/articles/move-mobaxterm-sessions-to-mac-linux` | export MobaXterm sessions | import MobaXterm sessions; MobaXterm sessions file (MobaXterm.ini); move MobaXterm sessions to Mac or Linux |
+| `/articles/termius-without-account-or-subscription` | Termius without an account | free Termius alternative; open-source Termius alternative; SSH client without an account (`/termius-alternative` keeps the side-by-side table) |
+| `/articles/free-rdp-client-mac` | free RDP client for Mac | Microsoft Remote Desktop Mac alternative; Windows App alternative; open-source RDP client for Mac |
 | `/docs/guides/manage-many-ssh-sessions` | manage many SSH sessions | organise SSH connections; ssh config Include; ProxyJump jump host; remote host identification has changed |
 | `/docs/guides/network-engineer-ssh-serial-telnet` | terminal for network engineers | serial console settings (9600 8N1); no matching key exchange method found; run a command on many switches; SCP to a switch |
 | `/faq` | question forms: is MyXterm free, is there a MobaXterm for Mac or Linux | where SSH passwords are stored; alternative to Termius, SecureCRT or PuTTY |
