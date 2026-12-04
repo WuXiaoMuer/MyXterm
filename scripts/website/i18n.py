@@ -115,7 +115,15 @@ TEMPLATES = {
     "articles/ssh-flow-control": ("articles/ssh-flow-control", "articles/ssh-flow-control.html"),
     "articles/free-ssh-client-windows": ("articles/free-ssh-client-windows", "articles/free-ssh-client-windows.html"),
     "articles/is-mobaxterm-free-for-work": ("articles/is-mobaxterm-free-for-work", "articles/is-mobaxterm-free-for-work.html"),
+    "articles/mobaxterm-for-mac": ("articles/mobaxterm-for-mac", "articles/mobaxterm-for-mac.html"),
+    "articles/move-mobaxterm-sessions-to-mac-linux": ("articles/move-mobaxterm-sessions-to-mac-linux", "articles/move-mobaxterm-sessions-to-mac-linux.html"),
+    "articles/termius-without-account-or-subscription": ("articles/termius-without-account-or-subscription", "articles/termius-without-account-or-subscription.html"),
+    "articles/free-rdp-client-mac": ("articles/free-rdp-client-mac", "articles/free-rdp-client-mac.html"),
     "articles/securecrt-alternatives-network-engineers": ("articles/securecrt-alternatives-network-engineers", "articles/securecrt-alternatives-network-engineers.html"),
+    "articles/cisco-console-mac-usb-serial": ("articles/cisco-console-mac-usb-serial", "articles/cisco-console-mac-usb-serial.html"),
+    "articles/run-command-on-multiple-servers": ("articles/run-command-on-multiple-servers", "articles/run-command-on-multiple-servers.html"),
+    "articles/move-putty-sessions-to-mac-linux": ("articles/move-putty-sessions-to-mac-linux", "articles/move-putty-sessions-to-mac-linux.html"),
+    "articles/ssh-tunnel-port-forwarding-mac": ("articles/ssh-tunnel-port-forwarding-mac", "articles/ssh-tunnel-port-forwarding-mac.html"),
     "404": (None, "404.html"),
 }
 # Files a language gets next to its pages, written by news.py (posts, feed): i18n.py renders news.html and news.py

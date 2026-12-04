@@ -991,6 +991,14 @@ impl TerminalView {
             .is_some_and(|a| a.read(cx).blocks_input())
     }
 
+    /// Typed input was just dropped by [`Self::input_blocked`]: if a sign-in card is up, that was type-ahead, and the
+    /// card's guard counts it (no key decides the card while typing goes on) and says typing was paused (BUG-066).
+    fn input_held_back(&mut self, cx: &mut Context<Self>) {
+        if let Some(a) = self.auth.clone() {
+            a.update(cx, |a, cx| a.typing_held_back(cx));
+        }
+    }
+
     pub fn title(&self) -> &str {
         &self.title
     }
@@ -1057,6 +1065,7 @@ impl TerminalView {
     /// Writes user input to this pane's PTY and, while broadcasting, reports it for the other panes.
     fn typed(&mut self, bytes: Vec<u8>, cx: &mut Context<Self>) {
         if self.input_blocked(cx) {
+            self.input_held_back(cx);
             return;
         }
         if self.broadcast {
@@ -1068,6 +1077,7 @@ impl TerminalView {
 
     fn pasted(&mut self, text: &str, cx: &mut Context<Self>) {
         if self.input_blocked(cx) {
+            self.input_held_back(cx);
             return;
         }
         if self.broadcast {
@@ -1652,7 +1662,8 @@ impl TerminalView {
         }
         self.scroll_acc -= lines;
         if self.session.alt_screen() {
-            if self.link_card.is_some() || self.link_focus.is_some() {
+            // While sign-in holds input back (a card is up), the wheel sends no arrow keys either.
+            if self.link_card.is_some() || self.link_focus.is_some() || self.input_blocked(cx) {
                 return;
             }
             // Alternate screen (vim, less, htop): wheel becomes arrow keys, as most terminals do.
@@ -2598,7 +2609,10 @@ impl Render for TerminalView {
         self.last_cursor = snapshot.cursor.map(|c| (c.col, c.row));
         let marked = self.marked.clone();
         let pad = self.pad;
-        // A sign-in card takes focus only from this pane's own terminal, never from another tab or pane.
+        // A sign-in card takes focus only from this pane's own terminal, never from another tab or pane: the card is
+        // this pane's own connection asking, and a keyboard user must be able to answer it. Typing that was meant
+        // for the terminal then lands on the card, so the card's guard (auth_card.rs, BUG-066) lets no such key
+        // answer it: no single-key shortcut, no default button on trust cards, half a second of no typing first.
         if focused
             && let Some(target) = self.auth.as_ref().and_then(|a| a.read(cx).focus_target(cx))
         {
