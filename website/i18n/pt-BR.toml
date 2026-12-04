@@ -1754,6 +1754,28 @@ pages = ["download-windows"]
 src = '''For a silent install from an administrator PowerShell: <code>msiexec /i .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>.'''
 tgt = '''Para uma instalação silenciosa a partir de um PowerShell de administrador: <code>msiexec /i .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>.'''
 
+[segments.f1a13c3ad5f1]
+pages = ["download-windows"]
+src = "Scoop"
+tgt = "Scoop"
+
+[segments.2b98f5837f30]
+pages = ["download-windows"]
+src = '''If you use the <a href="https://scoop.sh/">Scoop</a> package manager, it downloads, checks and unpacks the portable .zip for you. In PowerShell:'''
+tgt = '''Se você usa o gerenciador de pacotes <a href="https://scoop.sh/">Scoop</a>, ele baixa, verifica e descompacta o .zip portátil para você. No PowerShell:'''
+
+[segments.c50846645d35]
+pages = ["download-windows"]
+fact = true
+src = '''<code>myxterm-rc</code> follows the release candidates, which are not code-signed yet; Scoop checks the download against the SHA-256 published with the release. Sessions, settings, logs and trusted SSH hosts are in <code>%USERPROFILE%\scoop\persist\myxterm-rc\data</code> and stay there across updates; saved passwords are in Credential Manager. Update with <code>scoop update myxterm-rc</code>. <code>scoop uninstall --purge myxterm-rc</code> removes the program and that data folder; without <code>--purge</code> the data stays.'''
+tgt = '''<code>myxterm-rc</code> acompanha os release candidates, que ainda não têm assinatura de código; o Scoop confere o download com o SHA-256 publicado junto com o release. Sessões, configurações, logs e hosts SSH confiáveis ficam em <code>%USERPROFILE%\scoop\persist\myxterm-rc\data</code> e continuam lá entre as atualizações; as senhas salvas ficam no Gerenciador de Credenciais. Atualize com <code>scoop update myxterm-rc</code>. <code>scoop uninstall --purge myxterm-rc</code> remove o programa e essa pasta de dados; sem <code>--purge</code>, os dados ficam.'''
+
+[segments.9293a7612343]
+pages = ["download-windows"]
+fact = true
+src = '''In releases after 0.1.0-rc.5, a copy installed with Scoop never replaces its own files: when its update check finds a new version, it shows the <code>scoop update</code> command instead. The bucket is at <a href="https://github.com/adramelech/scoop-bucket">github.com/adramelech/scoop-bucket</a> and picks up a new release within a few hours.'''
+tgt = '''Nos releases posteriores ao 0.1.0-rc.5, uma cópia instalada com o Scoop nunca substitui os próprios arquivos: quando a verificação de atualizações dela encontra uma versão nova, ela mostra o comando <code>scoop update</code> em vez disso. O bucket fica em <a href="https://github.com/adramelech/scoop-bucket">github.com/adramelech/scoop-bucket</a> e passa a oferecer um release novo em poucas horas.'''
+
 [segments.cb409ff8ed56]
 pages = ["download-windows"]
 src = "First run: the SmartScreen warning"
