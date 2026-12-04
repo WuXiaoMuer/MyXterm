@@ -1319,8 +1319,9 @@ impl TerminalView {
             shift: k.modifiers.shift,
         };
         // Plain text goes through the OS text-input system (EntityInputHandler below), which gives correct results for
-        // every keyboard layout, dead keys, IME, dictation and accessibility tools. Only control/navigation keys and
-        // Ctrl/Meta chords are translated here.
+        // every keyboard layout, dead keys, IME, dictation and accessibility tools. So does AltGr text on Windows, which
+        // arrives as Ctrl+Alt plus the layout's character (BUG-067, `platform::CTRL_ALT_IS_ALTGR`): left unhandled, the
+        // key becomes WM_CHAR. Only control/navigation keys and Ctrl/Meta chords are translated here.
         // "Option as Meta" (S14.02): which side is held is read only for an Alt press under Left/Right.
         let setting = option_as_meta();
         let meta = mods.alt
@@ -1332,15 +1333,13 @@ impl TerminalView {
                     None
                 },
             );
-        if keys::is_plain_text(&k.key, mods, meta) {
-            return;
-        }
-        if let Some(bytes) = keys::to_bytes(
+        if let keys::Route::Bytes(bytes) = keys::route(
             &k.key,
             k.key_char.as_deref(),
             mods,
             self.session.app_cursor(),
             meta,
+            crate::platform::CTRL_ALT_IS_ALTGR,
         ) {
             self.session.scroll_to_bottom();
             self.session.selection_clear();
@@ -3940,6 +3939,36 @@ mod tests {
         );
         // macOS uses the ⌘C / ⌘V key bindings instead.
         assert_eq!(clip_chord("c", true, true, false, true), None);
+    }
+
+    /// BUG-067: in key_down's order (clipboard chord, then `keys::route`), Windows AltGr+C / AltGr+V (Polish ć, and
+    /// AltGr+Shift+C Ć) are typed, never copy or paste, and Ctrl+Shift+C / Ctrl+Shift+V still are.
+    #[test]
+    fn altgr_letters_are_text_and_ctrl_shift_c_still_copies() {
+        let decide = |key: &str, ch: Option<&str>, ctrl, shift, alt| {
+            clip_chord(key, ctrl, shift, alt, false)
+                .map(Ok)
+                .unwrap_or_else(|| {
+                    Err(keys::route(
+                        key,
+                        ch,
+                        Mods { ctrl, alt, shift },
+                        false,
+                        false,
+                        true,
+                    ))
+                })
+        };
+        assert_eq!(decide("c", None, true, true, false), Ok(ClipChord::Copy));
+        assert_eq!(decide("v", None, true, true, false), Ok(ClipChord::Paste));
+        assert_eq!(
+            decide("c", Some("ć"), true, false, true),
+            Err(keys::Route::Text)
+        );
+        assert_eq!(
+            decide("c", Some("Ć"), true, true, true),
+            Err(keys::Route::Text)
+        );
     }
 
     /// TERM-014 save output: an added extension never replaces a file the dialog didn't confirm.
