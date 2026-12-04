@@ -117,37 +117,89 @@ pub fn to_bytes(
     Some(bytes)
 }
 
+/// What the terminal does with a key-down ([`route`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Route {
+    /// Leave the key to the OS text-input system: it arrives as committed text (EntityInputHandler), which is right
+    /// for every layout, dead keys, IME and AltGr.
+    Text,
+    /// Send these bytes to the PTY / channel.
+    Bytes(Vec<u8>),
+    /// Nothing to send (a lone modifier, a key without text).
+    Nothing,
+}
+
+/// The terminal's decision for one key-down, in the order the view applies it: AltGr text first (BUG-067), then
+/// plain text, then the xterm encoding of [`to_bytes`]. `ctrl_alt_is_altgr` is [`crate::platform::CTRL_ALT_IS_ALTGR`]
+/// (Windows); it is a parameter so the Windows rule is tested on every host.
+pub fn route(
+    key: &str,
+    key_char: Option<&str>,
+    m: Mods,
+    app_cursor: bool,
+    option_as_meta: bool,
+    ctrl_alt_is_altgr: bool,
+) -> Route {
+    if is_altgr_text(key, key_char, m, ctrl_alt_is_altgr) || is_plain_text(key, m, option_as_meta) {
+        return Route::Text;
+    }
+    match to_bytes(key, key_char, m, app_cursor, option_as_meta) {
+        Some(b) => Route::Bytes(b),
+        None => Route::Nothing,
+    }
+}
+
+/// BUG-067: a Ctrl+Alt key-down that carries a printable character is the layout's AltGr level, not a chord.
+///
+/// Windows reports AltGr as Ctrl+Alt (left Ctrl + right Alt), and GPUI's keystroke can't tell the sides apart. GPUI's
+/// Windows backend fills `key_char` with what `ToUnicode` gives for the full keyboard state (German AltGr+Q: "@",
+/// Polish programmer AltGr+A: "ą") and leaves it empty when the layout has no character for the chord or only a
+/// control code (US Ctrl+Alt+Q). So, like Windows Terminal (which treats any Ctrl+Alt chord that yields a character as
+/// AltGr), a printable `key_char` with Ctrl and Alt down is text, never ESC + a control byte. Named keys (Enter,
+/// arrows, F-keys, Space …) keep their encodings. Only where `ctrl_alt_is_altgr` (Windows): macOS Option and Linux's
+/// level-3 shift arrive without Ctrl, so plain text already covers them, and their Ctrl+Alt chords stay chords.
+pub fn is_altgr_text(key: &str, key_char: Option<&str>, m: Mods, ctrl_alt_is_altgr: bool) -> bool {
+    ctrl_alt_is_altgr
+        && m.ctrl
+        && m.alt
+        && key != "space"
+        && !SPECIAL.contains(&key)
+        && key_char.is_some_and(|s| !s.is_empty() && !s.chars().any(char::is_control))
+}
+
+/// Keys [`to_bytes`] always encodes itself (they type no text of their own).
+const SPECIAL: &[&str] = &[
+    "enter",
+    "backspace",
+    "tab",
+    "escape",
+    "up",
+    "down",
+    "left",
+    "right",
+    "home",
+    "end",
+    "pageup",
+    "pagedown",
+    "insert",
+    "delete",
+    "f1",
+    "f2",
+    "f3",
+    "f4",
+    "f5",
+    "f6",
+    "f7",
+    "f8",
+    "f9",
+    "f10",
+    "f11",
+    "f12",
+];
+
 /// True when the key should be left to the OS text-input system (it produces ordinary text):
 /// no Ctrl, no Meta-mode Alt, and not one of the control/navigation keys handled by [`to_bytes`].
 pub fn is_plain_text(key: &str, m: Mods, option_as_meta: bool) -> bool {
-    const SPECIAL: &[&str] = &[
-        "enter",
-        "backspace",
-        "tab",
-        "escape",
-        "up",
-        "down",
-        "left",
-        "right",
-        "home",
-        "end",
-        "pageup",
-        "pagedown",
-        "insert",
-        "delete",
-        "f1",
-        "f2",
-        "f3",
-        "f4",
-        "f5",
-        "f6",
-        "f7",
-        "f8",
-        "f9",
-        "f10",
-        "f11",
-        "f12",
-    ];
     !m.ctrl && !(m.alt && option_as_meta) && !SPECIAL.contains(&key)
 }
 
@@ -370,5 +422,159 @@ mod tests {
     #[test]
     fn unknown_keys_without_text_send_nothing() {
         assert_eq!(to_bytes("shift", None, NONE, false, false), None);
+        assert_eq!(
+            route(
+                "shift",
+                None,
+                Mods { ctrl: true, ..NONE },
+                false,
+                false,
+                true
+            ),
+            Route::Nothing
+        );
+    }
+
+    const CTRL_ALT: Mods = Mods {
+        ctrl: true,
+        alt: true,
+        shift: false,
+    };
+
+    /// The terminal's decision for a key-down as GPUI's Windows backend delivers it (Ctrl+Alt for AltGr, `key` from
+    /// `MapVirtualKeyW`, `key_char` from `ToUnicode` with the full keyboard state), with Option-as-Meta off.
+    fn windows(key: &str, key_char: Option<&str>, m: Mods) -> Route {
+        route(key, key_char, m, false, false, true)
+    }
+
+    /// BUG-067: AltGr characters on Windows are typed text, never ESC + a control byte. RC5 QA on German QWERTZ got
+    /// ^Q for AltGr+Q, ^_ for AltGr+7, ^H for AltGr+8, ^E for AltGr+E. Fails while Ctrl+Alt+key is always a chord.
+    #[test]
+    fn windows_altgr_characters_are_text() {
+        let shift_ctrl_alt = Mods {
+            shift: true,
+            ..CTRL_ALT
+        };
+        let cases: &[(&str, &str, &str, Mods)] = &[
+            // German QWERTZ: the nine keys of the QA report, and µ.
+            ("de", "q", "@", CTRL_ALT),
+            ("de", "ß", "\\", CTRL_ALT),
+            ("de", "7", "{", CTRL_ALT),
+            ("de", "8", "[", CTRL_ALT),
+            ("de", "9", "]", CTRL_ALT),
+            ("de", "0", "}", CTRL_ALT),
+            ("de", "<", "|", CTRL_ALT),
+            ("de", "+", "~", CTRL_ALT),
+            ("de", "e", "€", CTRL_ALT),
+            ("de", "m", "µ", CTRL_ALT),
+            // French AZERTY: the digit row's unshifted characters are the keys GPUI names.
+            ("fr", "à", "@", CTRL_ALT),
+            ("fr", "(", "[", CTRL_ALT),
+            ("fr", ")", "]", CTRL_ALT),
+            ("fr", "'", "{", CTRL_ALT),
+            ("fr", "=", "}", CTRL_ALT),
+            ("fr", "-", "|", CTRL_ALT),
+            ("fr", "_", "\\", CTRL_ALT),
+            ("fr", "\"", "#", CTRL_ALT),
+            ("fr", "e", "€", CTRL_ALT),
+            // Polish programmer: letters with diacritics, capitals with Shift.
+            ("pl", "a", "ą", CTRL_ALT),
+            ("pl", "c", "ć", CTRL_ALT),
+            ("pl", "e", "ę", CTRL_ALT),
+            ("pl", "l", "ł", CTRL_ALT),
+            ("pl", "n", "ń", CTRL_ALT),
+            ("pl", "o", "ó", CTRL_ALT),
+            ("pl", "s", "ś", CTRL_ALT),
+            ("pl", "x", "ź", CTRL_ALT),
+            ("pl", "z", "ż", CTRL_ALT),
+            ("pl", "u", "€", CTRL_ALT),
+            ("pl", "a", "Ą", shift_ctrl_alt),
+        ];
+        for &(layout, key, ch, m) in cases {
+            assert_eq!(
+                windows(key, Some(ch), m),
+                Route::Text,
+                "{layout} AltGr+{key} must type {ch}"
+            );
+            assert!(is_altgr_text(key, Some(ch), m, true), "{layout} {key}");
+        }
+        // The exact failure: AltGr+A on Polish must not become ESC ^A (or ESC a).
+        assert_ne!(
+            windows("a", Some("ą"), CTRL_ALT),
+            Route::Bytes(vec![0x1b, 0x01])
+        );
+        // Option-as-Meta set to Both on Windows doesn't turn AltGr into Meta either.
+        assert_eq!(
+            route("q", Some("@"), CTRL_ALT, false, true, true),
+            Route::Text
+        );
+    }
+
+    /// Where the layout has no character for Ctrl+Alt+key (US), it stays the xterm chord: ESC + the control byte
+    /// ("meta sends escape"). Named keys keep their encodings; control codes in `key_char` are not text.
+    #[test]
+    fn windows_ctrl_alt_without_a_character_stays_a_chord() {
+        assert_eq!(windows("q", None, CTRL_ALT), Route::Bytes(vec![0x1b, 0x11]));
+        assert_eq!(windows("r", None, CTRL_ALT), Route::Bytes(vec![0x1b, 0x12]));
+        assert_eq!(windows("7", None, CTRL_ALT), Route::Bytes(vec![0x1b, 0x1f]));
+        assert_eq!(
+            windows("q", Some("\u{11}"), CTRL_ALT),
+            Route::Bytes(vec![0x1b, 0x11]),
+            "a C0 code is no character"
+        );
+        assert_eq!(
+            windows("q", Some("\u{85}"), CTRL_ALT),
+            Route::Bytes(vec![0x1b, 0x11]),
+            "nor is a C1 code"
+        );
+        assert_eq!(
+            windows("q", Some(""), CTRL_ALT),
+            Route::Bytes(vec![0x1b, 0x11])
+        );
+        assert_eq!(
+            windows("space", Some(" "), CTRL_ALT),
+            Route::Bytes(vec![0x00])
+        );
+        assert_eq!(
+            windows("backspace", None, CTRL_ALT),
+            Route::Bytes(vec![0x08])
+        );
+        assert_eq!(
+            windows("up", None, CTRL_ALT),
+            Route::Bytes(b"\x1b[1;7A".to_vec())
+        );
+        // Ctrl alone and Alt alone are unchanged: Ctrl+Q is ^Q, Alt+Q is the input system's (Option-as-Meta off).
+        let ctrl = Mods { ctrl: true, ..NONE };
+        let alt = Mods { alt: true, ..NONE };
+        assert_eq!(windows("q", None, ctrl), Route::Bytes(vec![0x11]));
+        assert_eq!(windows("q", Some("q"), alt), Route::Text);
+        // Ctrl+Shift+C (the Windows/Linux copy chord) has no Alt: the AltGr rule never takes it. The view's clipboard
+        // check runs first (`clip_chord`), so it copies; the encoder alone would give ^C.
+        let ctrl_shift = Mods {
+            ctrl: true,
+            shift: true,
+            alt: false,
+        };
+        assert!(!is_altgr_text("c", None, ctrl_shift, true));
+        assert_eq!(windows("c", None, ctrl_shift), Route::Bytes(vec![0x03]));
+    }
+
+    /// macOS and Linux keep their behaviour: Linux AltGr arrives as a level-3 shift without Ctrl/Alt (plain text),
+    /// macOS Option composes (or is Meta), and a Ctrl+Alt chord there is ESC + the control byte even with a character.
+    #[test]
+    fn ctrl_alt_is_a_chord_off_windows() {
+        let off_windows = |key, ch, m, meta| route(key, ch, m, false, meta, false);
+        assert_eq!(off_windows("q", Some("@"), NONE, false), Route::Text);
+        assert_eq!(
+            off_windows("q", Some("@"), CTRL_ALT, false),
+            Route::Bytes(vec![0x1b, 0x11])
+        );
+        assert!(!is_altgr_text("q", Some("@"), CTRL_ALT, false));
+        let alt = Mods { alt: true, ..NONE };
+        assert_eq!(off_windows("q", Some("œ"), alt, false), Route::Text);
+        assert_eq!(
+            off_windows("b", Some("∫"), alt, true),
+            Route::Bytes(b"\x1bb".to_vec())
+        );
     }
 }
