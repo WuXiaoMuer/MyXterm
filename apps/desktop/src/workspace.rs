@@ -1841,6 +1841,9 @@ impl Workspace {
                 .filter(|i| matches!(self.tabs.get(**i), Some(Tab::RunOn(v)) if v.read(cx).is_running()))
                 .count()
         };
+        if self.pending_quit {
+            return crate::close_sheet::quit_sheet(&live, runs, &self.quit_work(cx));
+        }
         crate::close_sheet::sheet_with_runs(&scope, &live, runs)
     }
 
@@ -2030,6 +2033,8 @@ impl Workspace {
                                         "close",
                                         if self.pending_disconnect {
                                             "Disconnect"
+                                        } else if self.pending_quit && sheet.hosts.is_empty() {
+                                            "Quit"
                                         } else {
                                             "Close and disconnect"
                                         },
@@ -5840,15 +5845,60 @@ impl Workspace {
             )
     }
 
-    /// Asks before quitting when sessions are live (same guard as closing tabs). True: nothing live, go ahead.
+    /// Asks before quitting when sessions are live (same guard as closing tabs), or when tunnels, transfers or file
+    /// operations are running (BUG-064: they used to stop without a question). True: nothing live, go ahead.
     fn request_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let all: Vec<usize> = (0..self.tabs.len()).collect();
-        if !self.close_asks(&all, cx) {
+        if !self.close_asks(&all, cx) && self.quit_work(cx).is_empty() {
             return true;
         }
+        let tabs: Vec<usize> = all
+            .into_iter()
+            .filter(|&i| !matches!(self.tabs[i], Tab::Home))
+            .collect();
+        self.menu = None;
+        self.pending_disconnect = false;
+        self.pending_pane = None;
         self.pending_quit = true;
-        self.request_close(all, window, cx);
+        self.pending_close = Some(self.keys_of(&tabs));
+        self.close_on_confirm = false;
+        window.focus(&self.close_focus, cx);
+        cx.notify();
         false
+    }
+
+    /// What quitting (or restarting for an update) stops besides the tabs' sessions: running tunnels (the Tunnels
+    /// tab's and the RDP/VNC "via SSH" ones), and transfers and file operations in flight on any connection.
+    pub(super) fn quit_work(&self, cx: &App) -> crate::close_sheet::Sharing {
+        let mut w = crate::close_sheet::Sharing {
+            tunnels: self
+                .tunnels
+                .as_ref()
+                .map_or(0, |t| t.read(cx).running_count())
+                + self
+                    .desktops
+                    .as_ref()
+                    .map_or(0, |d| d.read(cx).tunnel_count()),
+            ..Default::default()
+        };
+        let mut seen: Vec<gpui::EntityId> = Vec::new();
+        let conns = self.tabs.iter().flat_map(|t| -> Vec<Entity<FileConn>> {
+            match t {
+                Tab::Terminal(tt) => tt.panes.iter().filter_map(|p| p.conn.clone()).collect(),
+                Tab::Commander(v) => vec![v.read(cx).connection().clone()],
+                _ => Vec::new(),
+            }
+        });
+        for conn in conns {
+            if seen.contains(&conn.entity_id()) {
+                continue;
+            }
+            seen.push(conn.entity_id());
+            let c = conn.read(cx);
+            w.transfers += c.transfers.active.len();
+            w.operations += c.ops_in_flight();
+        }
+        w
     }
 
     /// Starts the log of `view` with the app settings and the saved session's own settings over them (the one
