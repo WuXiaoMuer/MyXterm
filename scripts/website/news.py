@@ -750,6 +750,10 @@ SITEMAP_PAGES = [
     ("articles/ssh-flow-control", "articles/ssh-flow-control.html"),
     ("articles/free-ssh-client-windows", "articles/free-ssh-client-windows.html"),
     ("articles/is-mobaxterm-free-for-work", "articles/is-mobaxterm-free-for-work.html"),
+    ("articles/mobaxterm-for-mac", "articles/mobaxterm-for-mac.html"),
+    ("articles/move-mobaxterm-sessions-to-mac-linux", "articles/move-mobaxterm-sessions-to-mac-linux.html"),
+    ("articles/termius-without-account-or-subscription", "articles/termius-without-account-or-subscription.html"),
+    ("articles/free-rdp-client-mac", "articles/free-rdp-client-mac.html"),
     ("articles/securecrt-alternatives-network-engineers", "articles/securecrt-alternatives-network-engineers.html"),
 ]
 
