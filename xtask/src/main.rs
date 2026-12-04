@@ -6,6 +6,7 @@
 
 mod bundle;
 mod fixtures;
+mod release_notes;
 mod status;
 mod update_meta;
 
@@ -24,8 +25,11 @@ Commands:
   run               bundle-macos --fast, then open the app
   ssh-fixtures keys|up|down|status
                     Manage the test-only SSH servers in test-infrastructure/ssh (needs ssh-keygen + docker)
-  update-metadata --dist <dir> --version <v> --tag <t> [--channel stable|preview] [--notes-file <f>] [--date <unix>] --out <file>
-                    Write latest.json for a release from its artifacts (unsigned; signing is a separate step)
+  update-metadata --dist <dir> --version <v> --tag <t> [--channel stable|preview] [--changelog <CHANGELOG.md>]
+                  [--notes-file <f>] [--date <unix>] --out <file>
+                    Write latest.json for a release from its artifacts (unsigned; signing is a separate step). Notes:
+                    the version's CHANGELOG section, else a multi-line --notes-file, else the Unreleased section,
+                    else the --notes-file, else a pointer to the release page
   flatpak-symbols   Check that a build without the update checker contains none of its symbols (needs nm)
   help              Show this help
 ";

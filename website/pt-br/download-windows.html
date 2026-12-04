@@ -131,6 +131,12 @@
         <li>Clique duas vezes nele e aprove o pedido de administrador. Não há assistente: ele instala em <code>C:\Program Files\MyXterm</code> e adiciona o <strong>MyXterm</strong> ao menu Iniciar.</li>
         <li>Para uma instalação silenciosa a partir de um PowerShell de administrador: <code>msiexec /i .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>.</li>
       </ol>
+      <h3 id="scoop">Scoop</h3>
+      <p>Se você usa o gerenciador de pacotes <a href="https://scoop.sh/">Scoop</a>, ele baixa, verifica e descompacta o .zip portátil para você. No PowerShell:</p>
+<pre><code>scoop bucket add myxterm https://github.com/adramelech/scoop-bucket
+scoop install myxterm/myxterm-rc</code></pre>
+      <p data-i18n="fact"><code>myxterm-rc</code> acompanha os release candidates, que ainda não têm assinatura de código; o Scoop confere o download com o SHA-256 publicado junto com o release. Sessões, configurações, logs e hosts SSH confiáveis ficam em <code>%USERPROFILE%\scoop\persist\myxterm-rc\data</code> e continuam lá entre as atualizações; as senhas salvas ficam no Gerenciador de Credenciais. Atualize com <code>scoop update myxterm-rc</code>. <code>scoop uninstall --purge myxterm-rc</code> remove o programa e essa pasta de dados; sem <code>--purge</code>, os dados ficam.</p>
+      <p data-i18n="fact">Nos releases posteriores ao 0.1.0-rc.5, uma cópia instalada com o Scoop nunca substitui os próprios arquivos: quando a verificação de atualizações dela encontra uma versão nova, ela mostra o comando <code>scoop update</code> em vez disso. O bucket fica em <a href="https://github.com/adramelech/scoop-bucket">github.com/adramelech/scoop-bucket</a> e passa a oferecer um release novo em poucas horas.</p>
 
       <h2 id="first-run">Primeira execução: o aviso do SmartScreen</h2>
       <div data-i18n="fact" class="callout" role="note">
