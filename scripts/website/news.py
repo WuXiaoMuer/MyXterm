@@ -755,6 +755,10 @@ SITEMAP_PAGES = [
     ("articles/termius-without-account-or-subscription", "articles/termius-without-account-or-subscription.html"),
     ("articles/free-rdp-client-mac", "articles/free-rdp-client-mac.html"),
     ("articles/securecrt-alternatives-network-engineers", "articles/securecrt-alternatives-network-engineers.html"),
+    ("articles/cisco-console-mac-usb-serial", "articles/cisco-console-mac-usb-serial.html"),
+    ("articles/run-command-on-multiple-servers", "articles/run-command-on-multiple-servers.html"),
+    ("articles/move-putty-sessions-to-mac-linux", "articles/move-putty-sessions-to-mac-linux.html"),
+    ("articles/ssh-tunnel-port-forwarding-mac", "articles/ssh-tunnel-port-forwarding-mac.html"),
 ]
 
 
