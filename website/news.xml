@@ -5,9 +5,42 @@
   <id>tag:myxterm.org,2026:devlog</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/news"/>
-  <updated>2026-12-04T08:01:16Z</updated>
+  <updated>2026-12-04T09:14:50Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>MyXterm 0.1.0-rc.4: dozens of tabs without &quot;Too many open files&quot;, and Open all four at a time</title>
+    <id>tag:myxterm.org,2026-12-04:news/release-candidate-4</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news/release-candidate-4"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>RC4 lifts the open-file limit, so dozens of tabs no longer fail with &quot;Too many open files&quot;, and Open all really signs in four hosts at a time.</summary>
+    <content type="html">&lt;p&gt;&lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.4&quot;&gt;MyXterm v0.1.0-rc.4&lt;/a&gt; was published on GitHub on 4 December 2026. It fixes the two known issues of &lt;a href=&quot;https://myxterm.org/news/release-candidate-3&quot;&gt;RC3&lt;/a&gt;, both found by hand testing RC3 on macOS, and changes nothing else. It is still a pre-release: there is no stable version yet.&lt;/p&gt;
+&lt;h2 id=&quot;download-and-check&quot;&gt;Download and check&lt;/h2&gt;
+&lt;p&gt;On the &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.4&quot;&gt;release page&lt;/a&gt;: &lt;code&gt;.dmg&lt;/code&gt; and &lt;code&gt;.zip&lt;/code&gt; for Apple silicon Macs, &lt;code&gt;.msi&lt;/code&gt; and portable &lt;code&gt;.zip&lt;/code&gt; for Windows x64, &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage and &lt;code&gt;.tar.gz&lt;/code&gt; for Linux x64. The Mac app is signed and notarized by Apple; the Windows and Linux files are not code-signed yet, so Windows SmartScreen warns. Check each file against &lt;code&gt;SHA256SUMS&lt;/code&gt; (&lt;a href=&quot;https://myxterm.org/articles/is-myxterm-safe-to-install&quot;&gt;how&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;fixed&quot;&gt;Fixed&lt;/h2&gt;
+&lt;h3 id=&quot;dozens-of-tabs-without-too-many-open-files&quot;&gt;Dozens of tabs without &quot;Too many open files&quot;&lt;/h3&gt;
+&lt;p&gt;With 47 tabs open (30 SSH sessions from &lt;strong&gt;Open all&lt;/strong&gt; and 17 local shells), the next local shell failed with &quot;Too many open files (os error 24)&quot;, and again on retry. A Mac app started from the Finder or the Dock gets a soft limit of 256 open files, and MyXterm never raised it, while every terminal tab holds a few file descriptors. Now MyXterm raises its own soft limit at start, to the hard limit but at most 10,240, on macOS and Linux. It never lowers the limit and never fails to start because of it. Windows has no such limit (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/129&quot;&gt;#129&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;open-all-signs-in-four-hosts-at-a-time&quot;&gt;Open all signs in four hosts at a time&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;Open all&lt;/strong&gt; on a folder of 12 hosts said four were connecting and eight waiting, yet the server saw all 12 connections before any password was typed. When a password failed again and again, nothing stopped. Four at a time matters on real networks: OpenSSH starts refusing unauthenticated connections beyond its &lt;code&gt;MaxStartups&lt;/code&gt; setting, and one wrong password tried on many hosts can lock an account. Now a tab keeps its place until its sign-in ends: signed in, failed, out of attempts, disconnected or closed. A password prompt that is still open keeps the place too. A failed sign-in pauses the rest, with &lt;strong&gt;Resume&lt;/strong&gt; and &lt;strong&gt;Cancel the rest&lt;/strong&gt;, even if you had closed that bar. PROD sessions never join the queue (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/130&quot;&gt;#130&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;improved&quot;&gt;Improved&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Each terminal tab uses one file descriptor fewer: 4 instead of 5 on macOS, measured by a test (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/129&quot;&gt;#129&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;If the limit is reached anyway, the message names it and the number of open terminals, and suggests closing tabs.&lt;/li&gt;
+&lt;li&gt;A paused &lt;strong&gt;Open all&lt;/strong&gt; with nothing in progress stops its timer, so an idle window does no work (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/130&quot;&gt;#130&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;added&quot;&gt;Added&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;MYXTERM_DEBUG_FDS=1&lt;/code&gt; prints the open-file limit before and after the raise, for bug reports.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;not-tested-yet&quot;&gt;Not tested yet&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Both fixes have regression tests: one lowers the limit to 256 and then opens 70 local terminal sessions; the other counts accepted connections in a simulated lab and fails with 12 instead of 4 on the old code.&lt;/li&gt;
+&lt;li&gt;Not repeated by hand yet: the signed app from the Finder with 47 or more real tabs, and &lt;strong&gt;Open all&lt;/strong&gt; against a real SSH server with a wrong password.&lt;/li&gt;
+&lt;li&gt;Windows and Linux: CI only for these fixes.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Working with large inventories? See our guide to &lt;a href=&quot;https://myxterm.org/docs/guides/manage-many-ssh-sessions&quot;&gt;managing many SSH sessions&lt;/a&gt;, and tell us what you find in &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>MyXterm 0.1.0-rc.3: safer PROD reconnects and a keyboard-only session editor</title>
     <id>tag:myxterm.org,2026-12-04:news/release-candidate-3</id>
@@ -509,8 +542,8 @@
     <title>MyXterm devlog, 2026-12-04</title>
     <id>tag:myxterm.org,2026-12-04:devlog</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/news#d-2026-12-04"/>
-    <updated>2026-12-04T08:01:16Z</updated>
-    <summary>5 commits landed on 2026-12-04. (5 commits)</summary>
+    <updated>2026-12-04T09:14:50Z</updated>
+    <summary>8 commits landed on 2026-12-04. (8 commits)</summary>
   </entry>
   <entry>
     <title>MyXterm devlog, 2026-12-03</title>

@@ -9,6 +9,39 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>MyXterm 0.1.0-rc.4: decenas de pestañas sin «Too many open files» y Open all de cuatro en cuatro</title>
+    <id>tag:myxterm.org,2026-12-04:es/news/release-candidate-4</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/es/news/release-candidate-4"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>RC4 sube el límite de archivos abiertos: decenas de pestañas ya no fallan con «Too many open files» y Open all inicia sesión de verdad en cuatro hosts a la vez.</summary>
+    <content type="html">&lt;p&gt;&lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.4&quot;&gt;MyXterm v0.1.0-rc.4&lt;/a&gt; se publicó en GitHub el 4 de diciembre de 2026. Corrige los dos problemas conocidos de &lt;a href=&quot;https://myxterm.org/es/news/release-candidate-3&quot;&gt;RC3&lt;/a&gt;, ambos encontrados en las pruebas manuales de RC3 en macOS, y no cambia nada más. Sigue siendo una versión preliminar: todavía no hay ninguna versión estable.&lt;/p&gt;
+&lt;h2 id=&quot;descarga-y-comprobación&quot;&gt;Descarga y comprobación&lt;/h2&gt;
+&lt;p&gt;En la &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.4&quot;&gt;página de la versión&lt;/a&gt;: &lt;code&gt;.dmg&lt;/code&gt; y &lt;code&gt;.zip&lt;/code&gt; para los Mac con Apple silicon, &lt;code&gt;.msi&lt;/code&gt; y &lt;code&gt;.zip&lt;/code&gt; portable para Windows x64, &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage y &lt;code&gt;.tar.gz&lt;/code&gt; para Linux x64. La aplicación para Mac está firmada y notarizada por Apple; los archivos de Windows y Linux todavía no tienen firma de código, así que Windows SmartScreen muestra una advertencia. Conviene comprobar cada archivo con &lt;code&gt;SHA256SUMS&lt;/code&gt; (&lt;a href=&quot;https://myxterm.org/es/articles/is-myxterm-safe-to-install&quot;&gt;cómo&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;corregido&quot;&gt;Corregido&lt;/h2&gt;
+&lt;h3 id=&quot;decenas-de-pestañas-sin-too-many-open-files&quot;&gt;Decenas de pestañas sin «Too many open files»&lt;/h3&gt;
+&lt;p&gt;Con 47 pestañas abiertas (30 sesiones SSH de &lt;strong&gt;Open all&lt;/strong&gt; y 17 shells locales), el siguiente shell local fallaba con «Too many open files (os error 24)», y volvía a fallar al reintentarlo. Una aplicación de Mac iniciada desde el Finder o el Dock recibe un límite flexible (soft limit) de 256 archivos abiertos, y MyXterm nunca lo elevaba, mientras que cada pestaña de terminal ocupa unos cuantos descriptores de archivo. Ahora MyXterm eleva su propio límite flexible al arrancar, hasta el límite estricto (hard limit) pero como máximo a 10 240, en macOS y Linux. Nunca reduce el límite, y el arranque nunca falla por su causa. Windows no tiene un límite así (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/129&quot;&gt;#129&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;open-all-inicia-sesión-en-cuatro-hosts-a-la-vez&quot;&gt;Open all inicia sesión en cuatro hosts a la vez&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;Open all&lt;/strong&gt; en una carpeta de 12 hosts indicaba cuatro conectando y ocho en espera, pero el servidor veía las 12 conexiones antes de que se escribiera ninguna contraseña. Cuando una contraseña fallaba una y otra vez, nada se detenía. Ir de cuatro en cuatro importa en las redes reales: OpenSSH empieza a rechazar las conexiones sin autenticar que superan su ajuste &lt;code&gt;MaxStartups&lt;/code&gt;, y una contraseña incorrecta probada en muchos hosts puede bloquear una cuenta. Ahora una pestaña conserva su plaza hasta que termina su inicio de sesión: con éxito, fallido, sin intentos restantes, desconectada o cerrada. Una solicitud de contraseña que sigue abierta también conserva la plaza. Un inicio de sesión fallido pone en pausa el resto, con &lt;strong&gt;Resume&lt;/strong&gt; y &lt;strong&gt;Cancel the rest&lt;/strong&gt;, aunque se haya cerrado esa barra. Las sesiones PROD nunca entran en la cola (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/130&quot;&gt;#130&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;mejorado&quot;&gt;Mejorado&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Cada pestaña de terminal usa un descriptor de archivo menos: 4 en lugar de 5 en macOS, medido con una prueba (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/129&quot;&gt;#129&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Si aun así se alcanza el límite, el mensaje lo indica junto con el número de terminales abiertos y sugiere cerrar pestañas.&lt;/li&gt;
+&lt;li&gt;Un &lt;strong&gt;Open all&lt;/strong&gt; en pausa sin nada en curso detiene su temporizador, así que una ventana inactiva no hace ningún trabajo (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/130&quot;&gt;#130&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;novedades&quot;&gt;Novedades&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;MYXTERM_DEBUG_FDS=1&lt;/code&gt; muestra el límite de archivos abiertos antes y después de elevarlo, para los informes de errores.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;sin-probar-todavía&quot;&gt;Sin probar todavía&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Ambas correcciones tienen pruebas de regresión: una baja el límite a 256 y luego abre 70 sesiones de terminal locales; la otra cuenta las conexiones aceptadas en un laboratorio simulado y, con el código antiguo, falla con 12 en lugar de 4.&lt;/li&gt;
+&lt;li&gt;Aún no se ha repetido a mano: la aplicación firmada iniciada desde el Finder con 47 pestañas reales o más, y &lt;strong&gt;Open all&lt;/strong&gt; contra un servidor SSH real con una contraseña incorrecta.&lt;/li&gt;
+&lt;li&gt;Windows y Linux: solo CI para estas correcciones.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;¿Trabaja con inventarios grandes? Consulte nuestra guía para &lt;a href=&quot;https://myxterm.org/es/docs/guides/manage-many-ssh-sessions&quot;&gt;gestionar muchas sesiones SSH&lt;/a&gt; y cuéntenos lo que encuentre en &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>MyXterm 0.1.0-rc.3: reconexiones más seguras en PROD y un editor de sesiones solo con teclado</title>
     <id>tag:myxterm.org,2026-12-04:es/news/release-candidate-3</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/es/news/release-candidate-3"/>

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>MyXterm 0.1.0-rc.4: десятки вкладок без «Too many open files» і Open all по чотири хости за раз · Новини MyXterm</title>
+  <meta name="description" content="RC4 піднімає ліміт відкритих файлів: десятки вкладок більше не падають із «Too many open files», а Open all справді входить на хости по чотири за раз.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="alternate" type="application/atom+xml" title="Новини MyXterm" href="/uk/news.xml">
+  <link rel="canonical" href="https://myxterm.org/uk/news/release-candidate-4">
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/news/release-candidate-4">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/news/release-candidate-4">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/news/release-candidate-4">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/news/release-candidate-4">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/news/release-candidate-4">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/news/release-candidate-4">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/news/release-candidate-4">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/news/release-candidate-4">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="MyXterm 0.1.0-rc.4: десятки вкладок без «Too many open files» і Open all по чотири хости за раз">
+  <meta property="og:description" content="RC4 піднімає ліміт відкритих файлів: десятки вкладок більше не падають із «Too many open files», а Open all справді входить на хости по чотири за раз.">
+  <meta property="og:url" content="https://myxterm.org/uk/news/release-candidate-4">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta property="article:published_time" content="2026-12-04">
+  <meta property="article:author" content="https://github.com/adramelech">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MyXterm 0.1.0-rc.4: десятки вкладок без «Too many open files» і Open all по чотири хости за раз">
+  <meta name="twitter:description" content="RC4 піднімає ліміт відкритих файлів: десятки вкладок більше не падають із «Too many open files», а Open all справді входить на хости по чотири за раз.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "MyXterm 0.1.0-rc.4: десятки вкладок без «Too many open files» і Open all по чотири хости за раз", "description": "RC4 піднімає ліміт відкритих файлів: десятки вкладок більше не падають із «Too many open files», а Open all справді входить на хости по чотири за раз.", "datePublished": "2026-12-04", "dateModified": "2026-12-04", "url": "https://myxterm.org/uk/news/release-candidate-4", "mainEntityOfPage": "https://myxterm.org/uk/news/release-candidate-4", "inLanguage": "uk", "image": "https://myxterm.org/assets/og-card.png", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Новини", "item": "https://myxterm.org/uk/news"}, {"@type": "ListItem", "position": 2, "name": "MyXterm 0.1.0-rc.4: десятки вкладок без «Too many open files» і Open all по чотири хости за раз", "item": "https://myxterm.org/uk/news/release-candidate-4"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти до вмісту</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/uk/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основна навігація">
+        <ul>
+          <li><a href="/uk/docs/">Документація</a></li>
+          <li><a href="/uk/articles/">Статті</a></li>
+          <li><a href="/uk/alternatives">Порівняння</a></li>
+          <li><a href="/uk/faq">FAQ</a></li>
+          <li><a href="/uk/roadmap">Дорожня карта</a></li>
+          <li><a href="/uk/news" aria-current="page">Новини</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/news/release-candidate-4" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/news/release-candidate-4" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/news/release-candidate-4" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/news/release-candidate-4" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/news/release-candidate-4" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/news/release-candidate-4" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/uk/download">Завантажити</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Інтерфейс застосунку та трекер завдань (issues) на GitHub — англійською. Завдання ми читаємо англійською (також приймаємо російською).</p>
+      <p class="breadcrumbs"><a href="/uk/news">Новини</a> / MyXterm 0.1.0-rc.4: десятки вкладок без «Too many open files» і Open all по чотири хости за раз</p>
+      <article class="doc post">
+<h1>MyXterm 0.1.0-rc.4: десятки вкладок без «Too many open files» і Open all по чотири хости за раз</h1>
+<p class="doc-meta">Опубліковано <time datetime="2026-12-04">4 грудня 2026 р.</time> · <a href="/uk/news.xml">Atom-стрічка</a></p>
+<p><a href="https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.4">MyXterm v0.1.0-rc.4</a> опубліковано на GitHub 4 грудня 2026 р. Він виправляє дві відомі проблеми <a href="/uk/news/release-candidate-3">RC3</a>, обидві знайдені під час ручного тестування RC3 на macOS, і більше нічого не змінює. Це досі попередній випуск (pre-release): стабільної версії ще немає.</p>
+<h2 id="завантаження-й-перевірка">Завантаження й перевірка</h2>
+<p>На <a href="https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.4">сторінці релізу</a>: <code>.dmg</code> і <code>.zip</code> для Mac з Apple silicon, <code>.msi</code> і портативний <code>.zip</code> для Windows x64, <code>.deb</code>, <code>.rpm</code>, AppImage і <code>.tar.gz</code> для Linux x64. Застосунок для Mac підписано й нотаризовано Apple; файли для Windows і Linux ще не мають підпису коду, тому Windows SmartScreen показує попередження. Звіряйте кожен файл із <code>SHA256SUMS</code> (<a href="/uk/articles/is-myxterm-safe-to-install">як це зробити</a>).</p>
+<h2 id="виправлено">Виправлено</h2>
+<h3 id="десятки-вкладок-без-too-many-open-files">Десятки вкладок без «Too many open files»</h3>
+<p>Коли було відкрито 47 вкладок (30 SSH-сесій з <strong>Open all</strong> і 17 локальних оболонок), наступна локальна оболонка не запускалася з помилкою «Too many open files (os error 24)», і повторна спроба закінчувалася так само. Застосунок для Mac, запущений із Finder або Dock, отримує м’який ліміт (soft limit) у 256 відкритих файлів, і MyXterm ніколи його не піднімав, хоча кожна вкладка термінала тримає кілька файлових дескрипторів. Тепер MyXterm під час запуску піднімає власний м’який ліміт до жорсткого (hard limit), але не вище за 10 240, на macOS і Linux. Він ніколи не знижує ліміт, і запуск через це ніколи не зривається. У Windows такого ліміту немає (<a href="https://github.com/adramelech/MyXterm/pull/129">#129</a>).</p>
+<h3 id="open-all-входить-на-хости-по-чотири-за-раз">Open all входить на хости по чотири за раз</h3>
+<p><strong>Open all</strong> для папки з 12 хостів показував, що чотири підключаються, а вісім чекають, проте сервер бачив усі 12 підключень ще до того, як було введено бодай один пароль. Коли пароль раз у раз не підходив, ніщо не зупинялося. Обмеження «по чотири за раз» має значення в реальних мережах: OpenSSH починає відхиляти неавтентифіковані підключення понад значення <code>MaxStartups</code>, а один хибний пароль, спробуваний на багатьох хостах, може заблокувати обліковий запис. Тепер вкладка утримує своє місце, доки її вхід не завершиться: успішно, з помилкою, після вичерпання спроб, від’єднанням або закриттям. Відкритий запит пароля теж утримує місце. Невдалий вхід призупиняє решту підключень, з кнопками <strong>Resume</strong> і <strong>Cancel the rest</strong>, навіть якщо ви закрили цю панель. PROD-сесії ніколи не потрапляють у чергу (<a href="https://github.com/adramelech/MyXterm/pull/130">#130</a>).</p>
+<h2 id="покращено">Покращено</h2>
+<ul>
+<li>Кожна вкладка термінала займає на один файловий дескриптор менше: 4 замість 5 на macOS, це виміряно тестом (<a href="https://github.com/adramelech/MyXterm/pull/129">#129</a>).</li>
+<li>Якщо ліміт усе ж вичерпано, повідомлення називає його та кількість відкритих терміналів і пропонує закрити вкладки.</li>
+<li>Призупинений <strong>Open all</strong>, у якому нічого не виконується, зупиняє свій таймер, тож вікно в простої не виконує жодної роботи (<a href="https://github.com/adramelech/MyXterm/pull/130">#130</a>).</li>
+</ul>
+<h2 id="додано">Додано</h2>
+<ul>
+<li><code>MYXTERM_DEBUG_FDS=1</code> виводить ліміт відкритих файлів до і після підняття; це знадобиться для звітів про помилки.</li>
+</ul>
+<h2 id="що-ще-не-перевірено">Що ще не перевірено</h2>
+<ul>
+<li>Обидва виправлення мають регресійні тести: один знижує ліміт до 256, а потім відкриває 70 локальних термінальних сесій; інший рахує прийняті підключення в змодельованій лабораторії і на старому коді падає, нарахувавши 12 замість 4.</li>
+<li>Ще не повторено вручну: підписаний застосунок, запущений із Finder, з 47 і більше справжніми вкладками, а також <strong>Open all</strong> проти справжнього SSH-сервера з хибним паролем.</li>
+<li>Windows і Linux: для цих виправлень лише CI.</li>
+</ul>
+<p>Працюєте з великим парком хостів? Перегляньте наш посібник із <a href="/uk/docs/guides/manage-many-ssh-sessions">керування багатьма SSH-сесіями</a> і розкажіть, що знайдете, у <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a>.</p>
+<nav class="post-nav" aria-label="Інші новини"><a href="/uk/news/release-candidate-3" rel="prev">Раніше: MyXterm 0.1.0-rc.3: безпечніше перепідключення до PROD і редактор сесії без миші</a> <a href="/uk/news">Усі новини</a></nav>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Безкоштовно й з відкритим кодом назавжди. Без облікових записів. Без телеметрії.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/uk/download">Завантажити</a></li>
+            <li><a href="/uk/docs/">Документація</a></li>
+            <li><a href="/uk/alternatives">Порівняння</a></li>
+            <li><a href="/uk/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/uk/docs/guides/">Посібники</a></li>
+            <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
+            <li><a href="/uk/faq">FAQ</a></li>
+            <li><a href="/uk/news">Новини</a></li>
+            <li><a href="/uk/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/docs/security">Безпека</a></li>
+            <li><a href="/uk/privacy">Конфіденційність</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторій</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Завдання (issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обговорення</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релізи</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Політика безпеки</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Мова">
+          <h2 class="footer-h">Мова</h2>
+          <ul><li><a href="/news/release-candidate-4" hreflang="en" lang="en">English</a></li><li><a href="/de/news/release-candidate-4" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/news/release-candidate-4" hreflang="es" lang="es">Español</a></li><li><a href="/fr/news/release-candidate-4" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/news/release-candidate-4" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/news/release-candidate-4" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/news/release-candidate-4" hreflang="uk" lang="uk" aria-current="true">Українська</a></li></ul>
+          <p class="small lang-credits">Цей переклад ще не перевірив носій мови&nbsp;— допоможіть покращити його на GitHub: <a href="/uk/docs/contributing#translations">як допомогти з перекладом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
+      <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-12-04">04.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>
