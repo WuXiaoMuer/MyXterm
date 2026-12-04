@@ -70,6 +70,7 @@ Language: these files are in English and cover the English pages only. Translate
 
 ## News
 
+- [MyXterm goes to the Microsoft Store, and RC5 meets Windows 11](https://myxterm.org/news/store-submission-and-windows-11) (2026-12-04): MyXterm 0.1.0-rc.5 is submitted to the Microsoft Store and awaits review. We also tested RC5 by hand on Windows 11: what works and what we are fixing.
 - [MyXterm 0.1.0-rc.5: Shift shortcuts on Windows and Linux, whole commands in session logs, and update checks that find the next RC](https://myxterm.org/news/release-candidate-5) (2026-12-04): RC5 fixes Shift shortcuts on Windows and Linux, long commands in plain-text logs and the update check. RC1 to RC4 are not told about RC5: download it once.
 - [MyXterm 0.1.0-rc.4: dozens of tabs without "Too many open files", and Open all four at a time](https://myxterm.org/news/release-candidate-4) (2026-12-04): RC4 lifts the open-file limit, so dozens of tabs no longer fail with "Too many open files", and Open all really signs in four hosts at a time.
 - [MyXterm 0.1.0-rc.3: safer PROD reconnects and a keyboard-only session editor](https://myxterm.org/news/release-candidate-3) (2026-12-04): RC3: PROD reconnects take two presses, Tab reaches every field of the session editor, clearer file conflict cards and higher-contrast colours.

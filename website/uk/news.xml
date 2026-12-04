@@ -9,6 +9,56 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>MyXterm надіслано до Microsoft Store, а RC5 — на Windows 11</title>
+    <id>tag:myxterm.org,2026-12-04:uk/news/store-submission-and-windows-11</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/uk/news/store-submission-and-windows-11"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>MyXterm 0.1.0-rc.5 надіслано до Microsoft Store, він чекає на перевірку. А ще ми вручну протестували RC5 на Windows 11: що працює і що виправляємо.</summary>
+    <content type="html">&lt;p&gt;4 грудня 2026 року ми надіслали &lt;a href=&quot;https://myxterm.org/uk/news/release-candidate-5&quot;&gt;MyXterm 0.1.0-rc.5&lt;/a&gt; до Microsoft Store. Перевірка в Microsoft (сертифікація) зазвичай триває від одного до трьох робочих днів; коли сторінка в Store запрацює, напишемо окремо. А поки що користувачі Windows можуть ставити &lt;code&gt;.msi&lt;/code&gt; або переносний &lt;code&gt;.zip&lt;/code&gt; зі &lt;a href=&quot;https://myxterm.org/uk/download&quot;&gt;сторінки завантаження&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 id=&quot;навіщо-версія-для-store&quot;&gt;Навіщо версія для Store&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Без попередження SmartScreen.&lt;/strong&gt; Наші файли для Windows поки не підписані, тож Windows попереджає про &lt;code&gt;.msi&lt;/code&gt;; пакети зі Store Microsoft підписує під час доставки.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Оновлення силами Windows.&lt;/strong&gt; Windows встановлює й оновлює MyXterm, як будь-який інший застосунок зі Store; власна перевірка оновлень MyXterm у цій версії вимкнена. Як і будь-яка збірка MyXterm, вона безплатна й не потребує облікового запису.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Той самий застосунок.&lt;/strong&gt; Його збирає той самий CI з того самого коміту, що й реліз на GitHub.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Знімки екрана для сторінки в Store зроблено зі справжньої збірки для Windows, з вигаданими хостами й адресами з документації:&lt;/p&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/hosts.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/hosts.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;Сторінка Hosts у Windows&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/split.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/split.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;Дві панелі PowerShell поруч&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/palette.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/palette.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;Палітра команд&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/light.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/light.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;Тема Light&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;h2 id=&quot;rc5-на-windows-11-ручне-тестування&quot;&gt;RC5 на Windows 11: ручне тестування&lt;/h2&gt;
+&lt;p&gt;RC5 пройшов два кола ручних тестів на нашій новій тестовій машині з Windows 11 Enterprise 24H2.&lt;/p&gt;
+&lt;h3 id=&quot;що-працює&quot;&gt;Що працює&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Встановлення.&lt;/strong&gt; &lt;code&gt;.msi&lt;/code&gt;, завантажений в Edge, збігається з &lt;code&gt;SHA256SUMS&lt;/code&gt;. Edge і SmartScreen попереджають, що файл «isn’t commonly downloaded» (завантажують нечасто) і видавець невідомий, — для непідписаного файлу це очікувано; Smart App Control його не заблокував. У вікні &lt;strong&gt;About&lt;/strong&gt; — 0.1.0-rc.5.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Локальні оболонки.&lt;/strong&gt; PowerShell і cmd у вкладках, кольори, пошук у буфері прокручування, Ctrl+Shift+C / Ctrl+Shift+V. Вставлення правою кнопкою миші працює, якщо його ввімкнути (&lt;strong&gt;Settings › Terminal › Paste with the mouse&lt;/strong&gt;; типово вимкнене).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Вкладки й панелі.&lt;/strong&gt; Перейменування, дублювання, зміна порядку, розділення, &lt;strong&gt;Close other tabs&lt;/strong&gt;, Ctrl+Shift+T і палітра команд через Ctrl+Shift+P.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;SSH, SFTP і тунелі.&lt;/strong&gt; Вхід за ключем, перевірка ключа хоста під час першого підключення (і жодних повторних запитів потім), завантаження файлів, вивантаження з вибором дії, якщо файл уже існує, локальне перенаправлення порту та SOCKS-проксі.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Буфер обміну через віддалений робочий стіл.&lt;/strong&gt; Текст із кирилицею передається в обидва боки між Mac і Windows без пошкоджень.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Теми.&lt;/strong&gt; Dark, Light і High contrast; розгортання й відновлення вікна, макети прикріплення Windows 11 (Win+Z).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Експорт.&lt;/strong&gt; Вивід термінала зберігається як текст і як HTML.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Пам’ять.&lt;/strong&gt; Сам MyXterm займав близько 15 МБ без вкладок і 149 МБ із 30 вкладками PowerShell, за 0% CPU у простої; діалог виходу нарахував усі 30 сесій.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Видалення.&lt;/strong&gt; &lt;strong&gt;Settings › Apps&lt;/strong&gt; у Windows видаляє програму, а збережені сесії лишаються.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Вбудований RDP-клієнт до того ж уперше ввійшов у Windows 11 з автентифікацією на рівні мережі (NLA).&lt;/p&gt;
+&lt;h3 id=&quot;що-знайшли-й-виправляємо-до-rc6&quot;&gt;Що знайшли й виправляємо до RC6&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Картка входу RDP:&lt;/strong&gt; Tab не перемикав між полями імені користувача й пароля; якщо сервер вимагає NLA, а пароль не введено, поля зникали; збережені облікові дані могли називатися «RDP RDP …». Виправлено (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/138&quot;&gt;#138&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;SSH:&lt;/strong&gt; якщо файлу ключа, вказаного в сесії, немає, MyXterm мовчки питає пароль, а не повідомляє, що файлу немає.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Панель файлів:&lt;/strong&gt; під час перейменування файлу Ctrl+A не виділяє старе ім’я, і нове дописується до нього.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Заголовок вікна:&lt;/strong&gt; у Windows він стежить за світлим чи темним режимом Windows, а не за темою MyXterm.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;ще-не-перевірено&quot;&gt;Ще не перевірено&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Оновлення зсередини застосунку в Windows і перший запуск із порожнім профілем: ці тести тривають зараз.&lt;/li&gt;
+&lt;li&gt;Масштаб екрана 125% і 150%: через віддалений робочий стіл його не змінити.&lt;/li&gt;
+&lt;li&gt;Екранний диктор (Narrator) глибше за основи та 60 вкладок (у тестової машини 4 ГБ пам’яті).&lt;/li&gt;
+&lt;li&gt;X11-перенаправлення й підключення по RDP до іншого комп’ютера зсередини Windows.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Знайшли щось? Розкажіть у &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>MyXterm 0.1.0-rc.5: поєднання з Shift у Windows і Linux, цілі команди в журналах сесій і перевірка оновлень, що знаходить наступний RC</title>
     <id>tag:myxterm.org,2026-12-04:uk/news/release-candidate-5</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/uk/news/release-candidate-5"/>

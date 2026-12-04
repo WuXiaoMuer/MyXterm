@@ -1694,11 +1694,11 @@ fact = true
 src = "You want a normal installed app. Every preview build includes it: a per-machine install, unsigned like the .zip."
 tgt = "Se quiere una aplicación instalada normal. Todas las versiones preliminares lo incluyen: instalación por equipo, sin firmar como el .zip."
 
-[segments.f87f30fcf7f7]
+[segments.2675a656a1cf]
 pages = ["download-windows"]
 fact = true
-src = "The name MyXterm is reserved in the Microsoft Store and the release workflow builds a Store package, but it has not been submitted, so MyXterm is not in the Store yet. A <code>winget</code> package is planned once builds are signed."
-tgt = "El nombre MyXterm está reservado en Microsoft Store y el workflow de versiones genera un paquete para la Store, pero no se ha enviado, así que MyXterm todavía no está en la Store. Hay previsto un paquete de <code>winget</code> cuando las compilaciones estén firmadas."
+src = "The name MyXterm is reserved in the Microsoft Store, and the Store package of 0.1.0-rc.5 was submitted on 4 December 2026. It is waiting for certification, so MyXterm is not in the Store yet. A <code>winget</code> package is planned once builds are signed."
+tgt = "El nombre MyXterm está reservado en Microsoft Store, y el paquete para la Store de 0.1.0-rc.5 se envió el 4 de diciembre de 2026. Está pendiente de certificación, así que MyXterm todavía no está en la Store. Hay previsto un paquete de <code>winget</code> cuando las compilaciones estén firmadas."
 
 [segments.569ca49f4aaf]
 pages = ["download-windows", "download-macos", "download-linux"]
@@ -4557,11 +4557,11 @@ fact = true
 src = "Done (in preview builds)"
 tgt = "Hecho (en las versiones preliminares)"
 
-[segments.78720ffeb8b5]
+[segments.a4c53550e96c]
 pages = ["roadmap"]
 fact = true
-src = '''These work today, mostly on macOS. Windows and Linux builds pass CI and have had only first hands-on checks. <a href="/download">The release candidate and the preview builds</a> carry them.'''
-tgt = '''Esto funciona hoy, sobre todo en macOS. Las compilaciones para Windows y Linux pasan la CI y solo han tenido unas primeras pruebas a mano. <a href="/download">La versión candidata y las versiones preliminares</a> lo incluyen.'''
+src = '''These work today, mostly on macOS. Windows and Linux builds pass CI and have had first hands-on checks; manual testing on Windows 11 started with RC5 (<a href="/news/store-submission-and-windows-11">news</a>). <a href="/download">The release candidate and the preview builds</a> carry them.'''
+tgt = '''Esto funciona hoy, sobre todo en macOS. Las compilaciones para Windows y Linux pasan la CI y han tenido unas primeras pruebas a mano; las pruebas manuales en Windows 11 empezaron con RC5 (<a href="/news/store-submission-and-windows-11">noticia</a>). <a href="/download">La versión candidata y las versiones preliminares</a> lo incluyen.'''
 
 [segments.71d5fa242141]
 pages = ["roadmap"]
@@ -4611,11 +4611,11 @@ fact = true
 src = '''<strong>Landed on 29 November:</strong> post-quantum ML-KEM key exchange first in the built-in SSH engine <span class="st st-partial">partial</span> <span class="id">SSH-106</span>; clipboard from the remote over OSC 52, guarded <span class="st st-partial">partial</span> <span class="id">TERM-007</span>; Cmd/Ctrl-click on web addresses; SSH through SOCKS5, HTTP CONNECT and proxy commands, also in front of jump hosts <span class="st st-partial">partial</span> <span class="id">SSH-010</span>; one command on many hosts with a preview, a canary host first and grouped results <span class="st st-partial">partial</span> <span class="id">AUTO-002</span>; SCP for devices without SFTP, single files only <span class="st st-partial">partial</span> <span class="id">SFTP-002</span>'''
 tgt = '''<strong>Llegó el 29 de noviembre:</strong> intercambio de claves poscuántico ML-KEM en primer lugar en el motor SSH integrado <span class="st st-partial">parcial</span> <span class="id">SSH-106</span>; portapapeles desde el equipo remoto por OSC 52, con protección <span class="st st-partial">parcial</span> <span class="id">TERM-007</span>; Cmd/Ctrl-clic en direcciones web; SSH a través de SOCKS5, HTTP CONNECT y comandos proxy, también delante de hosts de salto <span class="st st-partial">parcial</span> <span class="id">SSH-010</span>; un comando en muchos hosts con vista previa, primero un host de prueba y resultados agrupados <span class="st st-partial">parcial</span> <span class="id">AUTO-002</span>; SCP para dispositivos sin SFTP, solo archivos sueltos <span class="st st-partial">parcial</span> <span class="id">SFTP-002</span>'''
 
-[segments.90fb0d0fe9a4]
+[segments.aa8c89b6a5ee]
 pages = ["roadmap"]
 fact = true
-src = '''<strong>Builds:</strong> a fresh preview after every merge, published only when all eight packages pass their checks; downloads that start on a clean Windows and open on macOS without the "damaged" message; a Microsoft Store package, not submitted yet <span class="st st-partial">partial</span> <span class="id">APP-102</span>'''
-tgt = '''<strong>Compilaciones:</strong> una versión preliminar nueva tras cada fusión, publicada solo si los ocho paquetes pasan sus comprobaciones; descargas que arrancan en un Windows limpio y se abren en macOS sin el mensaje de «dañada»; un paquete para Microsoft Store, aún sin enviar <span class="st st-partial">parcial</span> <span class="id">APP-102</span>'''
+src = '''<strong>Builds:</strong> a fresh preview after every merge, published only when all eight packages pass their checks; downloads that start on a clean Windows and open on macOS without the "damaged" message; a Microsoft Store package, submitted on 4 December 2026 and waiting for certification <span class="st st-partial">partial</span> <span class="id">APP-102</span>'''
+tgt = '''<strong>Compilaciones:</strong> una versión preliminar nueva tras cada fusión, publicada solo si los ocho paquetes pasan sus comprobaciones; descargas que arrancan en un Windows limpio y se abren en macOS sin el mensaje de «dañada»; un paquete para Microsoft Store, enviado el 4 de diciembre de 2026 y pendiente de certificación <span class="st st-partial">parcial</span> <span class="id">APP-102</span>'''
 
 [segments.2a65fb7c3a5d]
 pages = ["roadmap"]
@@ -4869,11 +4869,11 @@ fact = true
 src = "December 2026"
 tgt = "Diciembre de 2026"
 
-[segments.1a523f3ffd50]
+[segments.1ae8112163fd]
 pages = ["roadmap"]
 fact = true
-src = "The first Microsoft Store submission (Microsoft's review usually takes one to three business days); MyXterm is not in the Store yet"
-tgt = "El primer envío a la Microsoft Store (la revisión de Microsoft suele tardar de uno a tres días hábiles); MyXterm todavía no está en la Store"
+src = '''The Microsoft Store listing: 0.1.0-rc.5 was submitted on 4 December and is waiting for certification (Microsoft's review usually takes one to three business days); MyXterm is not in the Store yet (<a href="/news/store-submission-and-windows-11">news</a>)'''
+tgt = '''La ficha en Microsoft Store: 0.1.0-rc.5 se envió el 4 de diciembre y está pendiente de certificación (la revisión de Microsoft suele tardar de uno a tres días hábiles); MyXterm todavía no está en la Store (<a href="/news/store-submission-and-windows-11">noticia</a>)'''
 
 [segments.c2bc006357fd]
 pages = ["roadmap"]
@@ -10284,11 +10284,11 @@ fact = true
 src = "Microsoft Store package"
 tgt = "Paquete para Microsoft Store"
 
-[segments.988d4eb27fdb]
+[segments.142ba9a8750b]
 pages = ["docs/getting-started"]
 fact = true
-src = "The release workflow also builds an MSIX package for the Microsoft Store, and the name MyXterm is reserved there. MyXterm is not in the Store yet: the package has not been submitted or certified. Inside that package the built-in updater is off and portable mode can't switch on."
-tgt = "El workflow de versiones también genera un paquete MSIX para Microsoft Store, y el nombre MyXterm está reservado allí. MyXterm todavía no está en la Store: el paquete no se ha enviado ni certificado. Dentro de ese paquete, el actualizador integrado está desactivado y el modo portátil no se puede activar."
+src = "The release workflow also builds an MSIX package for the Microsoft Store, and the name MyXterm is reserved there. MyXterm is not in the Store yet: the package was submitted on 4 December 2026 and is waiting for certification. Inside that package the built-in updater is off and portable mode can't switch on."
+tgt = "El workflow de versiones también genera un paquete MSIX para Microsoft Store, y el nombre MyXterm está reservado allí. MyXterm todavía no está en la Store: el paquete se envió el 4 de diciembre de 2026 y está pendiente de certificación. Dentro de ese paquete, el actualizador integrado está desactivado y el modo portátil no se puede activar."
 
 [segments.535e52e4a261]
 pages = ["docs/getting-started"]
