@@ -12,7 +12,7 @@ MyXterm is a free, open-source SSH client and connection manager: saved hosts, t
 
 [View on GitHub](https://github.com/adramelech/MyXterm) · [Build from source](https://myxterm.org/download#build)
 
-RC4 Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
+RC5 Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
 
 Inside the app
 
@@ -134,14 +134,14 @@ Progress is tracked per feature with acceptance criteria. Of 211 tracked feature
 
 ### Try the release candidate
 
-MyXterm is at release candidate v0.1.0-rc.4; there is no stable release yet. The macOS build is signed and notarized by Apple; the Windows and Linux builds are not code-signed yet. You can also build from source.
+MyXterm is at release candidate v0.1.0-rc.5; there is no stable release yet. The macOS build is signed and notarized by Apple; the Windows and Linux builds are not code-signed yet. You can also build from source.
 
 [Build from source](https://myxterm.org/download#build) · [All files on GitHub Releases](https://github.com/adramelech/MyXterm/releases)
 
 ### Short answers
 
 - **Is it free?**: Yes, forever: Apache-2.0, no paid edition, no license keys, no account.
-- **Can I download it?**: Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. [Download page](https://myxterm.org/download)
+- **Can I download it?**: Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. [Download page](https://myxterm.org/download)
 - **Does it import MobaXterm sessions?**: Yes: SSH sessions and folders, without reading saved passwords.
 - **Where are passwords stored?**: Only in the OS keychain. No telemetry, no cloud.
 
@@ -154,7 +154,7 @@ MyXterm is at release candidate v0.1.0-rc.4; there is no stable release yet. The
 - **Price**: 0. Free for everyone, no paid edition, no license keys, no account
 - **License**: [Apache-2.0](https://github.com/adramelech/MyXterm/blob/main/LICENSE)
 - **Platforms**: macOS, Windows, Linux. Developed and run on macOS (Apple silicon); a Windows preview started on a clean Windows Server 2022; Linux builds in CI, not tested by hand
-- **Status**: Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.
+- **Status**: Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.
 - **Language**: Rust; the UI uses GPUI, the GPU UI framework of the Zed editor
 - **First commit**: 2026-11-27
 - **Source**: [github.com/adramelech/MyXterm](https://github.com/adramelech/MyXterm)
@@ -165,7 +165,7 @@ MyXterm is at release candidate v0.1.0-rc.4; there is no stable release yet. The
 
 URL: https://myxterm.org/faq
 
-MyXterm is a free, open-source (Apache-2.0) SSH, SFTP and terminal app for macOS, Linux and Windows. It is a release candidate (v0.1.0-rc.4), with no stable release yet. Short, honest answers below. If yours is missing, ask in [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions) or [open an issue](https://github.com/adramelech/MyXterm/issues).
+MyXterm is a free, open-source (Apache-2.0) SSH, SFTP and terminal app for macOS, Linux and Windows. It is a release candidate (v0.1.0-rc.5), with no stable release yet. Short, honest answers below. If yours is missing, ask in [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions) or [open an issue](https://github.com/adramelech/MyXterm/issues).
 
 ### Price and licence
 
@@ -181,11 +181,11 @@ macOS, Windows and Linux, as one native app. Today it is developed and run on ma
 
 #### Is it ready to use?
 
-Not as a finished product. MyXterm is a release candidate: v0.1.0-rc.4, with no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. Most features work but are partial against their full specification. Do not rely on it for production work yet.
+Not as a finished product. MyXterm is a release candidate: v0.1.0-rc.5, with no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. Most features work but are partial against their full specification. Do not rely on it for production work yet.
 
 #### Where can I download it?
 
-From the [download page](https://myxterm.org/download), which links to files on [GitHub Releases](https://github.com/adramelech/MyXterm/releases). Today that is the release candidate v0.1.0-rc.4 for Windows (x64), macOS (Apple silicon) and Linux (x64), signed and notarized on macOS only, plus preview builds rebuilt after every merged change to the app; you can also build from source with Rust 1.100 using `cargo run --release -p myxterm-desktop`.
+From the [download page](https://myxterm.org/download), which links to files on [GitHub Releases](https://github.com/adramelech/MyXterm/releases). Today that is the release candidate v0.1.0-rc.5 for Windows (x64), macOS (Apple silicon) and Linux (x64), signed and notarized on macOS only, plus preview builds rebuilt after every merged change to the app; you can also build from source with Rust 1.100 using `cargo run --release -p myxterm-desktop`.
 
 ### Security and privacy
 
@@ -321,7 +321,7 @@ Docs menu
 
 Sources: the project engineering guide (§2, §3, §5), [docs/design/UI_SPEC.md](https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md) §3 and §5, [SECURITY.md](https://github.com/adramelech/MyXterm/blob/main/SECURITY.md) and the [changelog](https://myxterm.org/docs/changelog), rendered at commit `d3c5c87`.
 
-MyXterm stores secrets only in the OS keychain, never accepts a changed host key silently, binds listeners to loopback by default and marks production hosts in words. It is a release candidate (v0.1.0-rc.4) and has had no human or third-party security audit.
+MyXterm stores secrets only in the OS keychain, never accepts a changed host key silently, binds listeners to loopback by default and marks production hosts in words. It is a release candidate (v0.1.0-rc.5) and has had no human or third-party security audit.
 
 MyXterm is a release candidate and has not had a security audit yet (planned for milestone M13). This page separates the **rules** every feature must follow from what is **in the app today**. Production safety is specified as a release-gating test suite; that suite is planned (`SAFE-001`), so today's protections are partial.
 
@@ -392,9 +392,9 @@ Acknowledgement within **3 business days**, an initial assessment within **10 bu
 
 URL: https://myxterm.org/mobaxterm-alternative
 
-MyXterm is a free (Apache-2.0), open-source SSH client and connection manager for people who work in terminals all day, currently a release candidate (v0.1.0-rc.4). It runs natively on Mac and Linux as well as Windows and imports MobaXterm sessions. This page compares the two from public sources, including where MyXterm is behind.
+MyXterm is a free (Apache-2.0), open-source SSH client and connection manager for people who work in terminals all day, currently a release candidate (v0.1.0-rc.5). It runs natively on Mac and Linux as well as Windows and imports MobaXterm sessions. This page compares the two from public sources, including where MyXterm is behind.
 
-MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. It is named here only to describe compatibility and differences. MyXterm is a release candidate: many items below are partial or planned. Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.
+MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. It is named here only to describe compatibility and differences. MyXterm is a release candidate: many items below are partial or planned. Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.
 
 ### In short
 
@@ -420,7 +420,7 @@ MobaXterm column: what Mobatek's own pages say, each cell linked to its page, as
 | Platforms | A Windows application; its changelog mentions running it on macOS or Linux through Wine, PlayOnMac or CrossOver. [changelog v20.4, v21.0](https://mobaxterm.mobatek.net/download-home-edition.html) | Native on macOS, Windows and Linux. Developed and run on macOS (Apple silicon); a Windows preview started on a clean Windows Server 2022; Linux builds in CI, not tested by hand yet [partial] `APP-001` |
 | Price and editions | Free Home edition with stated limits (12 saved sessions, 2 SSH tunnels, 4 macros); paid Professional edition per user. [download page](https://mobaxterm.mobatek.net/download.html) | Free for everyone, forever. One edition, no caps, no license keys, no account |
 | Licence | Mobatek's licence terms; Home edition for one user per copy. [licence page](https://mobaxterm.mobatek.net/license.html) | Open source, Apache-2.0 |
-| Releases | Installer and portable editions. [download page](https://mobaxterm.mobatek.net/download.html) | Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. Installers and packages [partial] `APP-102`; portable mode [implemented] `APP-101` |
+| Releases | Installer and portable editions. [download page](https://mobaxterm.mobatek.net/download.html) | Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. Installers and packages [partial] `APP-102`; portable mode [implemented] `APP-101` |
 | Import sessions | Not applicable | Imports MobaXterm SSH sessions and folders, never reads passwords [partial] `SESS-005`; also PuTTY `SESS-006`, SecureCRT `SESS-008` (Royal TS planned), OpenSSH config `SSH-011` |
 | Session types | SSH, Telnet, Rsh, XDMCP, RDP, VNC, FTP, SFTP, Serial, File, Shell, Browser, Mosh, AWS S3, WSL. [documentation §1.2](https://mobaxterm.mobatek.net/documentation.html#1_2) | SSH `SSH-013`, Telnet `PROTO-001`, serial `SER-001`, mosh `PROTO-002`, local shells `TERM-111` [partial]; RDP in a built-in tab `PROTO-003` [partial]; VNC in the system client `SESS-111` [partial]; FTP/FTPS engine only, not in the app yet `PROTO-006`; S3 [planned] `PROTO-007` |
 | Split panes | Split into 2 terminals (vertical or horizontal) or 4. [documentation §2.1](https://mobaxterm.mobatek.net/documentation.html#2_1) | Up to 9 panes per tab in columns, rows or grid [partial] `TERM-004` |
@@ -465,7 +465,7 @@ URL: https://myxterm.org/termius-securecrt-alternative · Last updated: 2026-12-
 
 MyXterm is a free, open-source SSH client and connection manager for macOS, Linux and Windows. This page puts it next to the tools people usually compare it with: Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY and Tabby. What each vendor says about itself is quoted from its own site, with the date it was read; where MyXterm is behind, it says so.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
 
 ### The tools at a glance
 
@@ -544,9 +544,9 @@ All read on 28 November 2026. Product names are trademarks of their owners; MyXt
 
 URL: https://myxterm.org/alternatives · Last updated: 2026-12-04
 
-MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.4). This page lists the twelve tools people most often compare it with, in one table, each with its own page: what the vendor says about it, who should stay with it, where MyXterm differs, where MyXterm is behind, and how to move your sessions.
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.5). This page lists the twelve tools people most often compare it with, in one table, each with its own page: what the vendor says about it, who should stay with it, where MyXterm differs, where MyXterm is behind, and how to move your sessions.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
 
 ### The tools at a glance
 
@@ -646,9 +646,9 @@ Sources 1 to 14 read on 28 November 2026, 15 to 19 on 1 December 2026, except wh
 
 URL: https://myxterm.org/putty-alternative · Last updated: 2026-12-04
 
-MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.4). PuTTY describes itself as a free implementation of SSH and Telnet for Windows and Unix platforms [1]. This page is for PuTTY users who want tabs, a session tree and a file browser in the same window, and it says plainly where PuTTY is still the better pick.
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.5). PuTTY describes itself as a free implementation of SSH and Telnet for Windows and Unix platforms [1]. This page is for PuTTY users who want tabs, a session tree and a file browser in the same window, and it says plainly where PuTTY is still the better pick.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
 
 ### PuTTY and MyXterm at a glance
 
@@ -746,9 +746,9 @@ Comparing other free Windows clients with tabs and an SFTP panel? See [Free SSH 
 
 URL: https://myxterm.org/termius-alternative · Last updated: 2026-12-04
 
-MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.4). Termius calls itself a modern SSH client for Mac, Windows, Linux, iOS and Android [1], with a free Starter plan and paid plans that add cloud sync and team vaults [2]. MyXterm is a different trade: desktop only, nothing to sign up for, and no paid tier.
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.5). Termius calls itself a modern SSH client for Mac, Windows, Linux, iOS and Android [1], with a free Starter plan and paid plans that add cloud sync and team vaults [2]. MyXterm is a different trade: desktop only, nothing to sign up for, and no paid tier.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
 
 ### Termius and MyXterm at a glance
 
@@ -836,9 +836,9 @@ All read on 28 November 2026. Vendors change their pages, prices and licences; c
 
 URL: https://myxterm.org/securecrt-alternative · Last updated: 2026-12-04
 
-MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.4). SecureCRT is VanDyke Software's commercial terminal client for Windows, macOS and Linux [1], sold per licence with a year or three of updates [2]. It is mature and scriptable; MyXterm is younger and free. This page sets out what that means in practice.
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.5). SecureCRT is VanDyke Software's commercial terminal client for Windows, macOS and Linux [1], sold per licence with a year or three of updates [2]. It is mature and scriptable; MyXterm is younger and free. This page sets out what that means in practice.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
 
 ### SecureCRT and MyXterm at a glance
 
@@ -925,9 +925,9 @@ All read on 28 November 2026. Vendors change their pages, prices and licences; c
 
 URL: https://myxterm.org/xshell-alternative · Last updated: 2026-12-04
 
-MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.4). Xshell is NetSarang's SSH client for Windows [2], sold as a perpetual licence, with a free licence for personal and educational use only [3]. If you need the same tool on a Mac or Linux, or a free tool you may use at work, read on.
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.5). Xshell is NetSarang's SSH client for Windows [2], sold as a perpetual licence, with a free licence for personal and educational use only [3]. If you need the same tool on a Mac or Linux, or a free tool you may use at work, read on.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
 
 ### Xshell and MyXterm at a glance
 
@@ -1012,9 +1012,9 @@ All read on 28 November 2026. Vendors change their pages, prices and licences; c
 
 URL: https://myxterm.org/royal-ts-alternative · Last updated: 2026-12-04
 
-MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.4). Royal TS (Windows) and Royal TSX (macOS) are Royal Apps' multi-protocol remote management tools for RDP, VNC, SSH, web, file transfer and Windows administration [1]. MyXterm covers a narrower field, terminals and files, and is free with no connection limit.
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.5). Royal TS (Windows) and Royal TSX (macOS) are Royal Apps' multi-protocol remote management tools for RDP, VNC, SSH, web, file transfer and Windows administration [1]. MyXterm covers a narrower field, terminals and files, and is free with no connection limit.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
 
 ### Royal TS and MyXterm at a glance
 
@@ -1096,9 +1096,9 @@ All read on 28 November 2026. Vendors change their pages, prices and licences; c
 
 URL: https://myxterm.org/remote-desktop-manager-alternative · Last updated: 2026-12-04
 
-MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.4). Remote Desktop Manager (RDM) is Devolutions' application for centralising remote connections and sharing them with a team, listing 150+ protocols and 200+ integrations [1]. MyXterm does far less, on purpose: it is a workstation for people who spend the day in terminals.
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.5). Remote Desktop Manager (RDM) is Devolutions' application for centralising remote connections and sharing them with a team, listing 150+ protocols and 200+ integrations [1]. MyXterm does far less, on purpose: it is a workstation for people who spend the day in terminals.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
 
 ### Remote Desktop Manager and MyXterm at a glance
 
@@ -1180,9 +1180,9 @@ All read on 28 November 2026. Vendors change their pages, prices and licences; c
 
 URL: https://myxterm.org/tabby-alternative · Last updated: 2026-12-04
 
-MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.4). Tabby is also open source (MIT): its README calls it a highly configurable terminal emulator, SSH and serial client for Windows, macOS and Linux [1]. Both are free, so the choice is about design and maturity, not price.
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.5). Tabby is also open source (MIT): its README calls it a highly configurable terminal emulator, SSH and serial client for Windows, macOS and Linux [1]. Both are free, so the choice is about design and maturity, not price.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
 
 ### Tabby and MyXterm at a glance
 
@@ -1267,9 +1267,9 @@ All read on 28 November 2026. Vendors change their pages, prices and licences; c
 
 URL: https://myxterm.org/mremoteng-alternative · Last updated: 2026-12-04
 
-MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.4). mRemoteNG is also free and open source (GPL-2.0): its README calls it an open source, multi-protocol, tabbed remote connections manager, and lists Windows as its only supported system [1]. If you are looking for an mRemoteNG alternative because you moved to a Mac or Linux, or because your work is mostly SSH, this page shows where MyXterm fits and where mRemoteNG is still the better tool.
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.5). mRemoteNG is also free and open source (GPL-2.0): its README calls it an open source, multi-protocol, tabbed remote connections manager, and lists Windows as its only supported system [1]. If you are looking for an mRemoteNG alternative because you moved to a Mac or Linux, or because your work is mostly SSH, this page shows where MyXterm fits and where mRemoteNG is still the better tool.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
 
 ### mRemoteNG and MyXterm at a glance
 
@@ -1357,9 +1357,9 @@ All read on 1 December 2026. Vendors change their pages, prices and licences; ch
 
 URL: https://myxterm.org/remmina-alternative · Last updated: 2026-12-04
 
-MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.4). Remmina is a free, copyleft (GPLv2+) remote desktop client written in GTK; it supports RDP, VNC, SPICE, X2Go, SSH, WWW and EXEC [1]. The two overlap less than the word “alternative” suggests: Remmina is built around remote desktops, MyXterm around terminals. On Linux, MyXterm even opens RDP sessions in Remmina when it is installed.
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.5). Remmina is a free, copyleft (GPLv2+) remote desktop client written in GTK; it supports RDP, VNC, SPICE, X2Go, SSH, WWW and EXEC [1]. The two overlap less than the word “alternative” suggests: Remmina is built around remote desktops, MyXterm around terminals. On Linux, MyXterm even opens RDP sessions in Remmina when it is installed.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
 
 ### Remmina and MyXterm at a glance
 
@@ -1444,9 +1444,9 @@ All read on 1 December 2026. Vendors change their pages, prices and licences; ch
 
 URL: https://myxterm.org/windterm-alternative · Last updated: 2026-12-04
 
-MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.4). WindTerm describes itself as a professional cross-platform SSH/SFTP/Shell/Telnet/Tmux/Serial terminal, free for commercial and non-commercial use [1]. Both cover the same ground on all three systems; they differ in how open the code is, in maturity, and in what each puts first.
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.5). WindTerm describes itself as a professional cross-platform SSH/SFTP/Shell/Telnet/Tmux/Serial terminal, free for commercial and non-commercial use [1]. Both cover the same ground on all three systems; they differ in how open the code is, in maturity, and in what each puts first.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
 
 ### WindTerm and MyXterm at a glance
 
@@ -1530,9 +1530,9 @@ All read on 1 December 2026. Vendors change their pages, prices and licences; ch
 
 URL: https://myxterm.org/electerm-alternative · Last updated: 2026-12-04
 
-MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.4). electerm is also free and open source (MIT): its repository calls it a terminal/ssh/sftp/ftp/telnet/serialport/RDP/VNC/Spice client for desktop and mobile systems [1]. Both are free, so the choice is about design, scope and maturity, not price.
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Linux and Windows, currently a release candidate (v0.1.0-rc.5). electerm is also free and open source (MIT): its repository calls it a terminal/ssh/sftp/ftp/telnet/serialport/RDP/VNC/Spice client for desktop and mobile systems [1]. Both are free, so the choice is about design, scope and maturity, not price.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
 
 ### electerm and MyXterm at a glance
 
@@ -1617,13 +1617,13 @@ All read on 1 December 2026. Vendors change their pages, prices and licences; ch
 
 URL: https://myxterm.org/download
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.
 
-MyXterm is free (Apache-2.0) for Windows, Mac and Linux and is at release candidate v0.1.0-rc.4: there is no stable release yet. The buttons below read the [GitHub Releases](https://github.com/adramelech/MyXterm/releases) of the project when this page loads and link straight to the files there. Nothing is downloaded from this site.
+MyXterm is free (Apache-2.0) for Windows, Mac and Linux and is at release candidate v0.1.0-rc.5: there is no stable release yet. The buttons below read the [GitHub Releases](https://github.com/adramelech/MyXterm/releases) of the project when this page loads and link straight to the files there. Nothing is downloaded from this site.
 
 ### Before you run it
 
-**Release candidate v0.1.0-rc.4, no stable release yet.** A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest pre-release (the release candidate or a newer preview build) instead, labelled “Download preview”. **macOS builds are signed with an Apple Developer ID and notarized by Apple** (since 3 December 2026), so they open without a Gatekeeper warning. Windows and Linux builds are **unsigned** (no Windows Authenticode yet), so Windows SmartScreen may warn before the app opens. Do not use preview builds against production hosts.
+**Release candidate v0.1.0-rc.5, no stable release yet.** A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest pre-release (the release candidate or a newer preview build) instead, labelled “Download preview”. **macOS builds are signed with an Apple Developer ID and notarized by Apple** (since 3 December 2026), so they open without a Gatekeeper warning. Windows and Linux builds are **unsigned** (no Windows Authenticode yet), so Windows SmartScreen may warn before the app opens. Do not use preview builds against production hosts.
 
 When a release has a `SHA256SUMS` file it is linked above, and each file's SHA-256 is shown when GitHub provides it. The hash comes from the same GitHub API as the file, so it detects a corrupted download, not a compromised account. Check it with `shasum -a 256 <file>` (macOS), `sha256sum <file>` (Linux) or `Get-FileHash <file>` (PowerShell).
 
@@ -1669,7 +1669,7 @@ URL: https://myxterm.org/download-windows
 
 MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for Windows 10 and 11 on x64 PCs, with tabbed terminals and SFTP. Saved hosts, jump hosts, tunnels, serial consoles and file transfers sit in one keyboard-first app, and it imports MobaXterm and PuTTY sessions. No account, no telemetry, no paid edition.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · A preview build started on a clean Windows Server 2022; most features not yet checked by hand on Windows.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · A preview build started on a clean Windows Server 2022; most features not yet checked by hand on Windows.
 
 ### Check the download (SHA-256)
 
@@ -1811,7 +1811,7 @@ URL: https://myxterm.org/download-macos
 
 MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for the Mac, with tabbed terminals and SFTP. It is a native app, not a Windows tool under Wine: saved hosts, jump hosts, tunnels, serial consoles and file transfers in one keyboard-first window, with secrets in the macOS Keychain. It imports MobaXterm, PuTTY and `~/.ssh/config` sessions.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed and run on macOS 26, Apple silicon · Intel Macs not checked.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Developed and run on macOS 26, Apple silicon · Intel Macs not checked.
 
 ### Check the download (SHA-256)
 
@@ -1949,7 +1949,7 @@ URL: https://myxterm.org/download-linux
 
 MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for Linux desktops on Wayland or X11, with tabbed terminals and SFTP. Saved hosts, jump hosts, tunnels, serial consoles and file transfers sit in one keyboard-first app, with secrets in the Secret Service. It imports MobaXterm, PuTTY and `~/.ssh/config` sessions. Packages: .deb, .rpm, AppImage and .tar.gz.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · Linux packages install-tested in CI on 10 distributions, not by hand on a desktop.
 
 ### Check the download (SHA-256)
 
@@ -2111,7 +2111,7 @@ Docs menu
 
 Source: [docs/BUILD_GUIDE.md](https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md), the README and [CHANGELOG.md](https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md), rendered at commit `d3c5c87`.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. Windows and Linux builds compile in CI; a Windows build was started by hand on a clean Windows Server 2022 and passed its self-check; Linux packages are install-tested in CI on 10 distributions but have not been tested by hand on a desktop yet.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. Windows and Linux builds compile in CI; a Windows build was started by hand on a clean Windows Server 2022 and passed its self-check; Linux packages are install-tested in CI on 10 distributions but have not been tested by hand on a desktop yet.
 
 MyXterm builds from source with Rust 1.100 and Cargo on macOS, Linux and Windows: clone the repository and run `cargo run --release -p myxterm-desktop`.
 
@@ -2379,7 +2379,7 @@ Two patterns are worth noticing. Team tools (Royal TS, Remote Desktop Manager, T
 
 ### How MyXterm handles this
 
-MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. **Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.** What exists for the ideas above:
+MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. **Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.** What exists for the ideas above:
 
 - A session tree with folders, favourites and environment tags; bulk edit and folder defaults are not done yet [partial] `SESS-002`.
 - Import of `~/.ssh/config` (Host, HostName, User, Port, ProxyJump, IdentityFile, Include) [partial] `SSH-011`, and of MobaXterm, PuTTY and SecureCRT sessions [partial] `SESS-005` `SESS-006` `SESS-008`.
@@ -2545,7 +2545,7 @@ Termius, Royal TS, Remote Desktop Manager and Remmina are left out on purpose: t
 
 ### Checklist, and where MyXterm stands
 
-MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. **Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.** Its serial support has been tested on a virtual port pair, not yet on real USB hardware, and SCP has not met a real network device yet.
+MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. **Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.** Its serial support has been tested on a virtual port pair, not yet on real USB hardware, and SCP has not met a real network device yet.
 
 | Task | What you need from the tool | MyXterm today |
 |---|---|---|
@@ -2838,7 +2838,7 @@ If you do network work, add serial consoles, Telnet and running one command on m
 
 ### Where MyXterm fits
 
-MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. **Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.**
+MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. **Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.**
 
 - Saved sessions in a tree with folders, favourites and environment tags, built for 10,000+ entries [partial] `SESS-001` `SESS-002`.
 - Passwords in the OS keychain, never in the session file [partial] `VAULT-001`.
@@ -2986,7 +2986,7 @@ One more on Windows: Microsoft retired the Store "Remote Desktop" app on 27 May 
 
 ### Where MyXterm fits
 
-MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Windows and Linux, with no account and no telemetry. **Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.**
+MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for macOS, Windows and Linux, with no account and no telemetry. **Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.**
 
 It sits in the workstation corner, aimed at people with hundreds or thousands of hosts who also want a terminal that feels native. What works today, each item partial:
 
@@ -3111,7 +3111,7 @@ Three questions: what does it cost, does the cost come back every year, and do y
 
 Free tools die quietly, so look at the date of the last stable release before you move three hundred sessions. On 2 December 2026: PuTTY 0.85 is from August 2026 [7], Tabby v1.0.238 from October 2026 [10], Remmina 1.4.44 from November 2026 [14] and electerm 6.0.6 from 1 December 2026 [13]. The latest stable mRemoteNG is still 1.76.20 from April 2019, and newer work is only in nightly pre-releases [9]. KiTTY's last release is from September 2023 [8] and WindTerm's from March 2025 [12]. Ásbrú shipped 6.4.1 in April 2026, more than three years after 6.4.0 [15].
 
-**MyXterm** is the youngest tool here and has no stable release yet: a release candidate (v0.1.0-rc.4, signed and notarized on macOS) and preview builds after every merge. The [roadmap](https://myxterm.org/roadmap) says what is planned and roughly when.
+**MyXterm** is the youngest tool here and has no stable release yet: a release candidate (v0.1.0-rc.5, signed and notarized on macOS) and preview builds after every merge. The [roadmap](https://myxterm.org/roadmap) says what is planned and roughly when.
 
 #### 9. RDP and VNC, for the one Windows box
 
@@ -3523,7 +3523,7 @@ The older tools have one thing MyXterm doesn't: a stable release. PuTTY, MobaXte
 
 MyXterm is built for Windows 10 and 11 (x64) and comes as a portable .zip or an .msi installer, straight from GitHub Releases. It imports your PuTTY and MobaXterm sessions, puts SFTP next to each SSH tab and keeps passwords in Credential Manager. There is no account, no licence key and no telemetry, and no paid edition to upgrade to.
 
-Release candidate v0.1.0-rc.4, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · A preview build started on a clean Windows Server 2022; most features not yet checked by hand on Windows.
+Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet · A preview build started on a clean Windows Server 2022; most features not yet checked by hand on Windows.
 
 Being honest about Windows: MyXterm is developed on macOS, and on Windows it is built and tested in CI and run by hand on Windows Server 2022, where it starts and passes its self-check. SSH and RDP from the Windows build haven't been checked by hand yet. Because the files are not code-signed, SmartScreen warns on first start. MyXterm is not in the Microsoft Store yet. Try it on test hosts first.
 
@@ -3631,7 +3631,7 @@ If you are unsure, ask Mobatek through the contact page on its site before rolli
 
 MyXterm is our free, open-source SSH client and connection manager, licensed under Apache-2.0. It is free for commercial use, with no editions, no per-user licences, no session caps and no licence keys, so IT can deploy it to everyone. It runs on Windows, macOS and Linux and imports MobaXterm sessions with their folders [partial] `SESS-005`.
 
-It is not a drop-in replacement yet. MyXterm is a release candidate (v0.1.0-rc.4) with no stable release; its Windows and Linux builds are not code-signed; it has no bundled X server, macros or embedded network servers; and most of its features are marked partial. The [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative) sets out, feature by feature, where it matches and where it is behind.
+It is not a drop-in replacement yet. MyXterm is a release candidate (v0.1.0-rc.5) with no stable release; its Windows and Linux builds are not code-signed; it has no bundled X server, macros or embedded network servers; and most of its features are marked partial. The [MobaXterm comparison](https://myxterm.org/mobaxterm-alternative) sets out, feature by feature, where it matches and where it is behind.
 
 ### FAQ
 

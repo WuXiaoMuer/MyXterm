@@ -49,6 +49,10 @@ shows Confirm save (BUG-043, BUG-044, #127); session editor Tab order (BUG-042, 
 contrast, Reopen closed tab, import summary, idle-shell regression (BUG-030..038, #122). Landed after RC3 on 2026-12-04
 (in RC4, published 2026-12-04, tag 92d5acf): open-file limit raised at start, one descriptor fewer per PTY tab (BUG-045, #129); Open
 all holds four slots until each sign-in ends and pauses when attempts run out (BUG-046, #130; first part BUG-041 in #124).
+Landed after RC4 on 2026-12-04 (in RC5, published 2026-12-04, tag eb682bd): Shift+punctuation shortcuts on Windows and
+Linux (Ctrl+Shift+, Settings, Alt+Shift+=/- split; BUG-047, #133); plain logs keep wrapped command lines whole and have
+header and footer lines by default (BUG-049, BUG-050, #135); RC installs follow pre-releases by default, the highest signed
+release wins, tarball vs .deb detection on Linux (BUG-051, BUG-052, #136).
 
 **In review:** damage-tracked rendering (TERM-002, #72); resizable splits (#4).
 
@@ -61,9 +65,11 @@ integration (#66) comes with the plugin system (PLUG-001); Git works in a termin
 (#99); portable Linux packages crashing on start (#107); PROD dialogs by keyboard (#104). Fixed in RC2:
 Remember password (#101); a PROD paste-guard gap (#102); RDP redraw after a resize (#97). **Found in testing of
 RC1 to RC3:** fixed in RC3: one-press PROD reconnect (#124), New session Tab order (#128); fixed in RC4: Open
-all starting every connection at once (#124, #130), "Too many open files" after 47 tabs (#129).
+all starting every connection at once (#124, #130), "Too many open files" after 47 tabs (#129). **Found in testing of RC4
+(Linux):** fixed in RC5: Shift+punctuation shortcuts (#133), garbled wrapped lines in plain logs (#135), an RC not told
+about the next RC with default settings (#136); open: Alt+Shift chords where Alt+Shift switches the layout (BUG-048).
 
-**Planned (rough dates; dates may move):** done 2026-12-03: RC1; done 2026-12-04: RC2, RC3 and RC4. December 2026: a test of signed in-app update notifications (keys built in since RC1 by #94); first Microsoft Store submission (by
+**Planned (rough dates; dates may move):** done 2026-12-03: RC1; done 2026-12-04: RC2, RC3, RC4 and RC5. December 2026: a test of signed in-app update notifications (keys built in since RC1 by #94); first Microsoft Store submission (by
 hand in Partner Center; not in the Store yet); the Homebrew cask (adramelech/tap/myxterm@rc) is live; no Mac App
 Store (the sandbox blocks shells, ssh-agent, serial ports and ~/.ssh). 2027: the plugin system (PLUG-001) with Git, an encrypted
 vault UI, a built-in VNC client (PROTO-004).

@@ -4659,6 +4659,12 @@ fact = true
 src = '''<strong>After RC3, on 4 December (in RC4):</strong> a higher open-file limit at start, so dozens of tabs no longer run out of file descriptors, and one descriptor fewer per terminal tab (<a href="https://github.com/adramelech/MyXterm/pull/129">#129</a>); Open all keeps to four sign-ins at a time and pauses when a sign-in runs out of attempts (<a href="https://github.com/adramelech/MyXterm/pull/130">#130</a>) (<a href="/news/release-candidate-4">news</a>)'''
 tgt = '''<strong>Depois do RC3, em 4 de dezembro (no RC4):</strong> um limite de arquivos abertos mais alto na inicialização, para que dezenas de abas não esgotem mais os descritores de arquivo, e um descritor a menos por aba de terminal (<a href="https://github.com/adramelech/MyXterm/pull/129">#129</a>); o Open all se limita a quatro logins de cada vez e pausa quando um login esgota as tentativas (<a href="https://github.com/adramelech/MyXterm/pull/130">#130</a>) (<a href="/news/release-candidate-4">notícia</a>)'''
 
+[segments.cf2feb5c6d14]
+pages = ["roadmap"]
+fact = true
+src = '''<strong>After RC4, on 4 December (in RC5):</strong> on Windows and Linux, Ctrl+Shift+, opens Settings and Alt+Shift+= and Alt+Shift+- split the pane (<a href="https://github.com/adramelech/MyXterm/pull/133">#133</a>); plain-text session logs keep long, wrapped commands whole and have header and footer lines in every mode (<a href="https://github.com/adramelech/MyXterm/pull/135">#135</a>); a release candidate finds newer release candidates with default settings, and the highest signed version wins (<a href="https://github.com/adramelech/MyXterm/pull/136">#136</a>) (<a href="/news/release-candidate-5">news</a>)'''
+tgt = '''<strong>Depois do RC4, em 4 de dezembro (no RC5):</strong> no Windows e no Linux, Ctrl+Shift+, abre as configurações e Alt+Shift+= e Alt+Shift+- dividem o painel (<a href="https://github.com/adramelech/MyXterm/pull/133">#133</a>); os logs de sessão em texto mantêm inteiros os comandos longos quebrados em várias linhas e têm linhas de cabeçalho e rodapé em todos os modos (<a href="https://github.com/adramelech/MyXterm/pull/135">#135</a>); uma versão candidata encontra versões candidatas mais novas com as configurações padrão, e vence a versão assinada mais alta (<a href="https://github.com/adramelech/MyXterm/pull/136">#136</a>) (<a href="/news/release-candidate-5">notícia</a>)'''
+
 [segments.8b9d41912c4e]
 pages = ["roadmap"]
 fact = true
@@ -4851,11 +4857,11 @@ fact = true
 src = "4 December 2026 (done)"
 tgt = "4 de dezembro de 2026 (concluído)"
 
-[segments.c744a261a086]
+[segments.571ae24fbbde]
 pages = ["roadmap"]
 fact = true
-src = '''RC2, RC3 and RC4 are published (<a href="/news/release-candidate-2">RC2</a>, <a href="/news/release-candidate-3">RC3</a>, <a href="/news/release-candidate-4">RC4</a>)'''
-tgt = '''O RC2, o RC3 e o RC4 foram publicados (<a href="/news/release-candidate-2">RC2</a>, <a href="/news/release-candidate-3">RC3</a>, <a href="/news/release-candidate-4">RC4</a>)'''
+src = '''RC2, RC3, RC4 and RC5 are published (<a href="/news/release-candidate-2">RC2</a>, <a href="/news/release-candidate-3">RC3</a>, <a href="/news/release-candidate-4">RC4</a>, <a href="/news/release-candidate-5">RC5</a>)'''
+tgt = '''O RC2, o RC3, o RC4 e o RC5 foram publicados (<a href="/news/release-candidate-2">RC2</a>, <a href="/news/release-candidate-3">RC3</a>, <a href="/news/release-candidate-4">RC4</a>, <a href="/news/release-candidate-5">RC5</a>)'''
 
 [segments.7c05274264fb]
 pages = ["roadmap"]
