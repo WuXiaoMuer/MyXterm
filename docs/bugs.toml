@@ -2851,3 +2851,30 @@ status = "fixed"
 regression = "REG-105"
 # Deliberate (UI_SPEC §5: lowering a PROD session's environment is confirmed by a second Save), but the only sign was
 # a one-line footer note that ellipsized; the Save button didn't change.
+
+# ---------- Found in the RC3 QA run (v0.1.0-rc.3, c2e5344), S12.07 ----------
+
+[[regression]]
+id = "REG-107"
+title = "Open all keeps at most four new server connections until their sign-ins end, and used-up password attempts pause the rest"
+expected = "Open all on 12 profiles: four tabs connect and the server sees four connections; while their password prompts wait (any length of time) and while an answer is being checked, no further tab connects. A slot frees when that tab signs in, fails, is disconnected by the user or is closed. A profile that uses up its password attempts (or whose ssh ends before signing in) pauses the queue: no further connection, and the bar shows Resume / Cancel the rest even if it was closed. Resume goes on four at a time; Cancel the rest leaves the waiting tabs cold. PROD tabs never connect in bulk."
+status = "passing"
+test = "myxterm-desktop: cold::tests::open_all_keeps_four_connections_until_their_sign_ins_end, cold::tests::used_up_password_attempts_pause_open_all_until_resumed, cold::tests::the_workspace_keeps_the_slot_when_a_queued_tab_connects"
+
+[[bug]]
+id = "BUG-046"
+title = "Open all (12): all twelve profiles reached the SSH server before one password prompt was answered, and running out of password attempts didn't pause the queue"
+source = "RC3 QA S12.07 (macOS, v0.1.0-rc.3 c2e5344, SSH lab fixture counting TCP connections: 4 → 16)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.3 (c2e5344)"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-107"
+# Root cause (both halves): converting a queued cold tab (`connect_cold`) called `ConnectQueue::remove`, which also
+# dropped the slot the queue had just given the tab. Every 250 ms tick therefore started four more tabs (12 in under a
+# second, while the bar still said "four connecting"), and since no started tab stayed in a slot, a failed sign-in was
+# never looked at, so the queue never paused. Present since WS-001 (858c8eb); BUG-041 (#124) fixed the slot *rules*
+# (`pane_slot`) and tested them on the queue alone, never through the conversion. Fix: the conversion only takes the
+# tab off the waiting list (`ConnectQueue::connecting`); only a closed tab leaves with its slot. A paused queue with
+# nothing in flight also stops its timer.
