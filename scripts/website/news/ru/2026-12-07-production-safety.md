@@ -7,7 +7,7 @@ image: assets/crops/hosts-detail.png
 image_alt: Карточки хостов DC-East с метками PROD, одной меткой STG и цепочкой переходов.
 image_full: assets/shots1120/hosts-dark.png
 image_caption: Карточки хостов с метками PROD и STG. Демонстрационные данные.
-source: f9dcd024bb5e
+source: f1e25be5054f
 ---
 
 Большинство аварий в терминале вовсе не экзотические. Человек вводит правильную команду не в то окно. MyXterm считает вопрос «что это за хост и не продакшен ли он?» таким, на который интерфейс обязан отвечать везде и не только цветом. Большая часть описанного ниже появилась 27 и 28 ноября 2026 г.
@@ -31,7 +31,7 @@ source: f9dcd024bb5e
 - закрытия вкладок или панелей с активными сессиями ([258fce5](https://github.com/adramelech/MyXterm/commit/258fce5));
 - перезаписи, удаления и изменения прав в панели Files ([7ffb76b](https://github.com/adramelech/MyXterm/commit/7ffb76b));
 - копирования, перемещения и удаления в двухпанельном Commander ([f6e63d2](https://github.com/adramelech/MyXterm/commit/f6e63d2));
-- переподключения оборвавшейся боевой панели: Enter ничего не делает, переподключает нажатие R ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5), [#104](https://github.com/adramelech/MyXterm/pull/104));
+- переподключения оборвавшейся боевой панели: Enter ничего не делает, R или Reconnect нужно нажать дважды ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5), [#104](https://github.com/adramelech/MyXterm/pull/104), [#124](https://github.com/adramelech/MyXterm/pull/124));
 - доверия новому ключу хоста в боевой сессии ([fef3cb5](https://github.com/adramelech/MyXterm/commit/fef3cb5));
 - открытия сессии RDP или VNC с меткой PROD ([5c7f4b9](https://github.com/adramelech/MyXterm/commit/5c7f4b9));
 - вставки в боевую панель: любая вставка с переводом строки сначала требует подтверждения, потому что перевод строки запускает команду ([#102](https://github.com/adramelech/MyXterm/pull/102)).

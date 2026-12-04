@@ -58,6 +58,9 @@ import re
 import sys
 import tomllib
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import release  # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SITE = ROOT / "website"
 CATALOGS = SITE / "i18n"
@@ -722,10 +725,12 @@ class Source:
         self.templates = {}
         for pid, (_, file) in TEMPLATES.items():
             path = self.site / file
+            # release.apply: the version and plate of the newest release come from release.RELEASE, so the
+            # English pages (written back with their language blocks) and every translation follow that one line.
             if path in overrides:
-                self.templates[pid] = Template(pid, overrides[path], f"website/{file}")
+                self.templates[pid] = Template(pid, release.apply(overrides[path]), f"website/{file}")
             elif path.exists():
-                self.templates[pid] = Template(pid, path.read_text(encoding="utf-8"), f"website/{file}")
+                self.templates[pid] = Template(pid, release.apply(path.read_text(encoding="utf-8")), f"website/{file}")
         self.strings = {}  # script key -> canonical English
         for rel in SCRIPTS:
             path = self.site / rel

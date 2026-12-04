@@ -30,7 +30,7 @@ On production, confirmation cards have no Enter default, so a reflexive Enter do
 - closing tabs or panes with live sessions ([258fce5](https://github.com/adramelech/MyXterm/commit/258fce5));
 - overwrite, delete and permission changes in the Files panel ([7ffb76b](https://github.com/adramelech/MyXterm/commit/7ffb76b));
 - copy, move and delete in the two-panel Commander ([f6e63d2](https://github.com/adramelech/MyXterm/commit/f6e63d2));
-- reconnecting a dropped production pane: Enter does nothing, a press of R does it ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5), [#104](https://github.com/adramelech/MyXterm/pull/104));
+- reconnecting a dropped production pane: Enter does nothing, and R or Reconnect has to be pressed twice ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5), [#104](https://github.com/adramelech/MyXterm/pull/104), [#124](https://github.com/adramelech/MyXterm/pull/124));
 - trusting a new host key on a production session ([fef3cb5](https://github.com/adramelech/MyXterm/commit/fef3cb5));
 - opening an RDP or VNC session marked PROD ([5c7f4b9](https://github.com/adramelech/MyXterm/commit/5c7f4b9));
 - pasting into a production pane: any paste with a line break asks first, because a line break runs the command ([#102](https://github.com/adramelech/MyXterm/pull/102)).

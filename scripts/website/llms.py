@@ -25,6 +25,7 @@ import urllib.parse
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import i18n  # noqa: E402
+import release  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SITE = ROOT / "website"
@@ -340,7 +341,7 @@ def updated(wrap):
 def build_llms():
     t, wrap = load("index.html")
     lede = text(find(wrap, lambda n: "lede" in n.attrs.get("class", "").split()))
-    strip = text(find(wrap, lambda n: "hero-status" in n.attrs.get("class", "").split())).removeprefix("RC1 ")
+    strip = text(find(wrap, lambda n: "hero-status" in n.attrs.get("class", "").split())).removeprefix(release.plate() + " ")
     out = ["# MyXterm", "", "> " + lede, "",
            f"Status (as of {updated(t.root)}): release candidate · {strip} Developer: Pavel Stegnii. "
            "Source code: https://github.com/adramelech/MyXterm. MyXterm is an independent project and is not "
@@ -361,7 +362,8 @@ def build_llms():
         out.append("")
     out += ["## Source", "",
             "- [GitHub repository](https://github.com/adramelech/MyXterm): code, issues, discussions and releases",
-            "- [GitHub Releases](https://github.com/adramelech/MyXterm/releases): release candidate v0.1.0-rc.1 (macOS signed and notarized; Windows and Linux not code-signed yet) and preview builds; no stable release yet",
+            f"- [GitHub Releases](https://github.com/adramelech/MyXterm/releases): release candidate {release.RELEASE} "
+            "(macOS signed and notarized; Windows and Linux not code-signed yet) and preview builds; no stable release yet",
             ""]
     return "\n".join(out)
 

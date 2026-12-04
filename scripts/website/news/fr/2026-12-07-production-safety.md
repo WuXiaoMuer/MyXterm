@@ -7,7 +7,7 @@ image: assets/crops/hosts-detail.png
 image_alt: Cartes d’hôtes DC-East marquées PROD, une marquée STG, avec les rebonds.
 image_full: assets/shots1120/hosts-dark.png
 image_caption: Cartes d’hôtes marquées PROD et STG. Données de démonstration fictives.
-source: f9dcd024bb5e
+source: f1e25be5054f
 ---
 
 La plupart des accidents de terminal n’ont rien d’exotique. Quelqu’un tape la bonne commande dans la mauvaise fenêtre. MyXterm traite la question « quel est cet hôte, et est-ce la production ? » comme une question à laquelle l’interface doit répondre partout, sans compter sur la seule couleur. L’essentiel de ce qui suit est arrivé les 27 et 28 novembre 2026.
@@ -31,7 +31,7 @@ En production, les cartes de confirmation n’ont pas de choix par défaut sur E
 - la fermeture d’onglets ou de volets avec des sessions actives ([258fce5](https://github.com/adramelech/MyXterm/commit/258fce5)) ;
 - l’écrasement, la suppression et les changements de permissions dans le panneau Files ([7ffb76b](https://github.com/adramelech/MyXterm/commit/7ffb76b)) ;
 - la copie, le déplacement et la suppression dans le Commander à deux panneaux ([f6e63d2](https://github.com/adramelech/MyXterm/commit/f6e63d2)) ;
-- la reconnexion d’un volet de production interrompu : Entrée ne fait rien, c’est un appui sur R qui reconnecte ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5), [#104](https://github.com/adramelech/MyXterm/pull/104)) ;
+- la reconnexion d’un volet de production interrompu : Entrée ne fait rien, il faut appuyer deux fois sur R ou sur Reconnect ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5), [#104](https://github.com/adramelech/MyXterm/pull/104), [#124](https://github.com/adramelech/MyXterm/pull/124)) ;
 - l’approbation d’une nouvelle clé d’hôte sur une session de production ([fef3cb5](https://github.com/adramelech/MyXterm/commit/fef3cb5)) ;
 - l’ouverture d’une session RDP ou VNC marquée PROD ([5c7f4b9](https://github.com/adramelech/MyXterm/commit/5c7f4b9)) ;
 - le collage dans un volet de production : tout collage contenant un saut de ligne demande d’abord confirmation, car un saut de ligne exécute la commande ([#102](https://github.com/adramelech/MyXterm/pull/102)).

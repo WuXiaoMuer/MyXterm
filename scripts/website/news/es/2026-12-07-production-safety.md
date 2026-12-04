@@ -7,7 +7,7 @@ image: assets/crops/hosts-detail.png
 image_alt: Tarjetas de hosts de DC-East con etiquetas PROD, una etiqueta STG y detalles de saltos.
 image_full: assets/shots1120/hosts-dark.png
 image_caption: Tarjetas de hosts marcadas PROD y STG. Datos de demostración ficticios.
-source: f9dcd024bb5e
+source: f1e25be5054f
 ---
 
 La mayoría de los accidentes en un terminal no son exóticos. Alguien escribe el comando correcto en la ventana equivocada. MyXterm trata «¿qué host es este y es de producción?» como una pregunta que la interfaz debe responder en todas partes, sin depender solo del color. Casi todo lo que sigue llegó el 27 y el 28 de noviembre de 2026.
@@ -31,7 +31,7 @@ En producción, las tarjetas de confirmación no tienen Enter por defecto, así 
 - cerrar pestañas o paneles con sesiones activas ([258fce5](https://github.com/adramelech/MyXterm/commit/258fce5));
 - sobrescribir, borrar y cambiar permisos en el panel Files ([7ffb76b](https://github.com/adramelech/MyXterm/commit/7ffb76b));
 - copiar, mover y borrar en el Commander de dos paneles ([f6e63d2](https://github.com/adramelech/MyXterm/commit/f6e63d2));
-- volver a conectar un panel de producción caído: Enter no hace nada, una pulsación de R lo hace ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5), [#104](https://github.com/adramelech/MyXterm/pull/104));
+- volver a conectar un panel de producción caído: Enter no hace nada; hay que pulsar R o Reconnect dos veces ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5), [#104](https://github.com/adramelech/MyXterm/pull/104), [#124](https://github.com/adramelech/MyXterm/pull/124));
 - confiar en una clave de host nueva en una sesión de producción ([fef3cb5](https://github.com/adramelech/MyXterm/commit/fef3cb5));
 - abrir una sesión RDP o VNC marcada PROD ([5c7f4b9](https://github.com/adramelech/MyXterm/commit/5c7f4b9));
 - pegar en un panel de producción: cualquier pegado con un salto de línea pregunta antes, porque un salto de línea ejecuta el comando ([#102](https://github.com/adramelech/MyXterm/pull/102)).

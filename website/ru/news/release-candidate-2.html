@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>MyXterm 0.1.0-rc.2: свои метки окружений и смена паролей · Новости MyXterm</title>
+  <meta name="description" content="RC2: свои метки окружений, Change и Forget для сохранённых паролей, более строгая защита вставки на PROD и исправления RDP. Для macOS подписан и нотаризован.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="alternate" type="application/atom+xml" title="Новости MyXterm" href="/ru/news.xml">
+  <link rel="canonical" href="https://myxterm.org/ru/news/release-candidate-2">
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/news/release-candidate-2">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/news/release-candidate-2">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/news/release-candidate-2">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/news/release-candidate-2">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/news/release-candidate-2">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/news/release-candidate-2">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/news/release-candidate-2">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/news/release-candidate-2">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="MyXterm 0.1.0-rc.2: свои метки окружений и смена паролей">
+  <meta property="og:description" content="RC2: свои метки окружений, Change и Forget для сохранённых паролей, более строгая защита вставки на PROD и исправления RDP. Для macOS подписан и нотаризован.">
+  <meta property="og:url" content="https://myxterm.org/ru/news/release-candidate-2">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The MyXterm Hosts page with host cards tagged PROD, STG and LAB (synthetic demo data).">
+  <meta property="article:published_time" content="2026-12-04">
+  <meta property="article:author" content="https://github.com/adramelech">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MyXterm 0.1.0-rc.2: свои метки окружений и смена паролей">
+  <meta name="twitter:description" content="RC2: свои метки окружений, Change и Forget для сохранённых паролей, более строгая защита вставки на PROD и исправления RDP. Для macOS подписан и нотаризован.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "MyXterm 0.1.0-rc.2: свои метки окружений и смена паролей", "description": "RC2: свои метки окружений, Change и Forget для сохранённых паролей, более строгая защита вставки на PROD и исправления RDP. Для macOS подписан и нотаризован.", "datePublished": "2026-12-04", "dateModified": "2026-12-04", "url": "https://myxterm.org/ru/news/release-candidate-2", "mainEntityOfPage": "https://myxterm.org/ru/news/release-candidate-2", "inLanguage": "ru", "image": "https://myxterm.org/assets/og-card.png", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Новости", "item": "https://myxterm.org/ru/news"}, {"@type": "ListItem", "position": 2, "name": "MyXterm 0.1.0-rc.2: свои метки окружений и смена паролей", "item": "https://myxterm.org/ru/news/release-candidate-2"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержимому</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/ru/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="/ru/docs/">Документация</a></li>
+          <li><a href="/ru/articles/">Статьи</a></li>
+          <li><a href="/ru/alternatives">Сравнение</a></li>
+          <li><a href="/ru/faq">Вопросы</a></li>
+          <li><a href="/ru/roadmap">Дорожная карта</a></li>
+          <li><a href="/ru/news" aria-current="page">Новости</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский RU"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/news/release-candidate-2" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/news/release-candidate-2" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/news/release-candidate-2" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/news/release-candidate-2" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/news/release-candidate-2" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/news/release-candidate-2" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/ru/download">Скачать</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub — на английском. Задачи мы читаем на английском; можно писать и по-русски.</p>
+      <p class="breadcrumbs"><a href="/ru/news">Новости</a> / MyXterm 0.1.0-rc.2: свои метки окружений и смена паролей</p>
+      <article class="doc post">
+<h1>MyXterm 0.1.0-rc.2: свои метки окружений и смена паролей</h1>
+<p class="doc-meta">Опубликовано <time datetime="2026-12-04">4 декабря 2026 г.</time> · <a href="/ru/news.xml">Atom-лента</a></p>
+<p><a href="https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.2">MyXterm v0.1.0-rc.2</a> опубликован на GitHub 4 декабря 2026 г., за несколько секунд до RC3. Это RC1 (<a href="/ru/news/release-candidate-1">новость</a>) плюс всё, что было влито 3 декабря; подробно об этом рассказывает наша публикация <a href="/ru/news/since-rc1-labels-and-password-changes">После RC1</a>. Это всё ещё пре-релиз (pre-release): стабильной версии пока нет. Если вы устанавливаете MyXterm сегодня, берите <a href="/ru/news/release-candidate-3">RC3</a>: в нём исправлены известные проблемы, перечисленные ниже.</p>
+<h2 id="загрузка-и-проверка">Загрузка и проверка</h2>
+<p>На <a href="https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.2">странице релиза</a> есть <code>.dmg</code> и <code>.zip</code> для Mac с Apple silicon, <code>.msi</code> и портативный <code>.zip</code> для Windows x64, а также <code>.deb</code>, <code>.rpm</code>, AppImage и <code>.tar.gz</code> для Linux x64. Приложение для Mac подписано нашим Developer ID и нотаризовано Apple. Файлы для Windows и Linux пока не подписаны, поэтому перед первым запуском Windows SmartScreen показывает предупреждение. Сверяйте каждый файл с <code>SHA256SUMS</code>, например командой <code>shasum -a 256 -c SHA256SUMS --ignore-missing</code>; <a href="/ru/articles/is-myxterm-safe-to-install">как проверить загрузку</a>.</p>
+<h2 id="добавлено">Добавлено</h2>
+<h3 id="свои-метки-окружений">Свои метки окружений</h3>
+<p>Команды называют окружения по-разному: DEV, QA, UAT, имя заказчика. В <strong>Settings → Hosts → Environment labels</strong> теперь можно добавить свои метки, у каждой свой цвет и переключатель <strong>production-like</strong>. Метка «как продакшен» получает все защитные меры PROD: защиту вставки, отказ от автоматического переподключения и полосу PROD, так что боевая сеть заказчика защищена так же, как ваш собственный продакшен (<a href="https://github.com/adramelech/MyXterm/pull/105">#105</a>). Как работает пометка PROD, описано в <a href="/ru/docs/security">модели безопасности</a>.</p>
+<h3 id="change-и-forget-для-сохранённого-пароля">Change и Forget для сохранённого пароля</h3>
+<p>Пароли меняются. <strong>Change password…</strong> и <strong>Forget password</strong> в редакторе сессии обновляют или удаляют пароль в хранилище ключей ОС, не удаляя саму сессию (<a href="https://github.com/adramelech/MyXterm/pull/101">#101</a>).</p>
+<h3 id="option-as-meta-и-alt-as-meta">Option as Meta и Alt as Meta</h3>
+<p>Для Emacs и перемещения по словам в оболочке: левая, правая или обе клавиши Option в macOS, Alt в Windows и Linux; по умолчанию выключено (<a href="https://github.com/adramelech/MyXterm/pull/106">#106</a>).</p>
+<h2 id="исправлено">Исправлено</h2>
+<ul>
+<li><strong>Защита вставки на PROD:</strong> одна команда, заканчивающаяся переводом строки, на PROD выполнялась сразу. Теперь перед любой вставкой с переводом строки появляется вопрос (<a href="https://github.com/adramelech/MyXterm/pull/102">#102</a>).</li>
+<li><strong>Remember this password</strong> работает после опечатки (<a href="https://github.com/adramelech/MyXterm/pull/101">#101</a>).</li>
+<li><strong>RDP:</strong> рабочий стол больше не становится чёрным после изменения размера (<a href="https://github.com/adramelech/MyXterm/pull/97">#97</a>), большие файлы через буфер обмена доходят с индикатором прогресса (<a href="https://github.com/adramelech/MyXterm/pull/103">#103</a>), а имена пользователей с пробелами работают (<a href="https://github.com/adramelech/MyXterm/pull/117">#117</a>).</li>
+<li><strong>Shift+F10</strong> доходит до программы в терминале (<a href="https://github.com/adramelech/MyXterm/pull/106">#106</a>).</li>
+</ul>
+<h2 id="улучшено">Улучшено</h2>
+<ul>
+<li><strong>Cmd-щелчок</strong> по обычному веб-адресу сначала спрашивает, открывать ли его; <strong>Enter</strong> открывает единственный хост, оставшийся после фильтра, если только это не PROD; <strong>Move Tab Left</strong> и <strong>Right</strong> в меню Window в macOS (<a href="https://github.com/adramelech/MyXterm/pull/106">#106</a>).</li>
+<li>Окно About показывает новый значок (<a href="https://github.com/adramelech/MyXterm/pull/110">#110</a>).</li>
+</ul>
+<h2 id="известные-проблемы-исправленные-в-rc3">Известные проблемы, исправленные в RC3</h2>
+<ul>
+<li>В некоторых оболочках вкладка локальной оболочки могла закрыться без вопроса, хотя в ней работала программа (<a href="https://github.com/adramelech/MyXterm/pull/122">#122</a>).</li>
+<li>На PROD одно нажатие Reconnect снова подключало сессию после обрыва соединения (<a href="https://github.com/adramelech/MyXterm/pull/124">#124</a>).</li>
+<li>В новой сессии Tab пропускал поля имени пользователя и порта (<a href="https://github.com/adramelech/MyXterm/pull/128">#128</a>).</li>
+</ul>
+<h2 id="ещё-не-проверено">Ещё не проверено</h2>
+<ul>
+<li>RC1 и RC2 проверялись вручную на macOS; именно эти проверки нашли перечисленные выше проблемы. В Windows файлы устанавливает и запускает CI; вручную RC2 там никто не тестировал.</li>
+<li>Пакеты RC2 для Linux вручную на рабочем столе.</li>
+<li>Большие файлы через буфер обмена RDP с сервером Windows.</li>
+<li>Уведомление об обновлении с RC1 на RC2.</li>
+</ul>
+<p>Вопросы или проблемы? Расскажите нам в <a href="https://github.com/adramelech/MyXterm/discussions">GitHub Discussions</a>.</p>
+<nav class="post-nav" aria-label="Другие новости"><a href="/ru/news/since-rc1-labels-and-password-changes" rel="prev">Раньше: После RC1: свои метки окружений, смена паролей и новые исправления</a> <a href="/ru/news/release-candidate-3" rel="next">Позже: MyXterm 0.1.0-rc.3: более безопасное переподключение к PROD и редактор сессии без мыши</a> <a href="/ru/news">Все новости</a></nav>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Бесплатно и с открытым кодом навсегда. Без аккаунтов. Без телеметрии.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/ru/download">Скачать</a></li>
+            <li><a href="/ru/docs/">Документация</a></li>
+            <li><a href="/ru/alternatives">Сравнение</a></li>
+            <li><a href="/ru/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/ru/docs/guides/">Руководства</a></li>
+            <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
+            <li><a href="/ru/faq">Вопросы</a></li>
+            <li><a href="/ru/news">Новости</a></li>
+            <li><a href="/ru/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/docs/security">Безопасность</a></li>
+            <li><a href="/ru/privacy">Конфиденциальность</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторий</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релизы</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Язык">
+          <h2 class="footer-h">Язык</h2>
+          <ul><li><a href="/news/release-candidate-2" hreflang="en" lang="en">English</a></li><li><a href="/de/news/release-candidate-2" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/news/release-candidate-2" hreflang="es" lang="es">Español</a></li><li><a href="/fr/news/release-candidate-2" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/news/release-candidate-2" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/news/release-candidate-2" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="/uk/news/release-candidate-2" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Этот перевод ещё не проверен носителем языка&nbsp;— помогите улучшить его на GitHub: <a href="/ru/docs/contributing#translations">как помочь с переводом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
+      <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-12-04">04.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>
