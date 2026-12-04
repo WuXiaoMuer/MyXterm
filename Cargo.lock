@@ -3968,6 +3968,7 @@ dependencies = [
  "alacritty_terminal",
  "memchr",
  "myxterm-pty-tap",
+ "rustix",
 ]
 
 [[package]]

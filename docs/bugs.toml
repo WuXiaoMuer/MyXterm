@@ -2851,3 +2851,27 @@ status = "fixed"
 regression = "REG-105"
 # Deliberate (UI_SPEC §5: lowering a PROD session's environment is confirmed by a second Save), but the only sign was
 # a one-line footer note that ellipsized; the Save button didn't change.
+
+[[regression]]
+id = "REG-106"
+title = "Dozens of tabs never run out of file descriptors"
+expected = "Started with the soft open-file limit macOS gives a Finder-launched app (256), the app raises it at startup to min(hard limit, 10240) on macOS and Linux (never lowering it, never failing startup), and 70 local PTY sessions then open without \"Too many open files\". One local PTY session holds at most 4 descriptors on macOS (6 on Linux). If descriptors still run out, the banner says the system's open-file limit (with its value) was reached, how many terminals are open, and to close some tabs, instead of \"os error 24\"."
+status = "passing"
+platforms = ["macos", "linux"]
+test = "myxterm-terminal: tests/fd_limit.rs the_raised_limit_holds_seventy_local_pty_sessions, fd_limit::tests::*; myxterm-desktop: platform::tests::running_out_of_descriptors_is_explained"
+
+[[bug]]
+id = "BUG-045"
+title = "After 47 tabs a new local shell failed with \"Too many open files (os error 24)\""
+source = "RC3 QA (macOS arm64, signed app launched from Finder, commit c2e5344)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.3"
+verification = "confirmed"
+severity = "critical"
+status = "fixed"
+regression = "REG-106"
+# Nothing raised RLIMIT_NOFILE, so the app kept launchd's soft limit of 256 (hard unlimited). At 251 open descriptors
+# (30 system-ssh tabs + 17 local zsh) the next PTY failed. Each PTY tab held 5: the master, a dup of the master made
+# by the PTY tap, the event loop's kqueue and alacritty's SIGCHLD socket pair (2). Fixed: the limit is raised at
+# startup and the tap reads the master itself (4 per tab). Reproduced in a test: at 256, even at 4 per tab, the 63rd
+# local PTY failed with the same error.

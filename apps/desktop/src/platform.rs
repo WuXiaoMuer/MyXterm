@@ -82,6 +82,41 @@ pub fn local_shell() -> (String, Vec<String>, String) {
     }
 }
 
+/// Raises the process's open-file limit at startup (BUG-045): a macOS app started from Finder or the Dock gets a soft
+/// limit of 256, and every terminal tab holds ~4 descriptors (see `myxterm_terminal::fd_limit`). macOS and Linux
+/// raise the soft limit to min(hard, 10 240); Windows has no such limit. Never fails startup. `MYXTERM_DEBUG_FDS=1`
+/// prints the before/after values (opt-in diagnostics, like `MYXTERM_DEBUG_KEYS`).
+pub fn raise_open_file_limit() {
+    let limits = myxterm_terminal::fd_limit::raise();
+    if std::env::var_os("MYXTERM_DEBUG_FDS").is_some() {
+        let show = |v: Option<u64>| v.map_or_else(|| "unlimited".to_string(), |n| n.to_string());
+        eprintln!(
+            "myxterm: open-file limit: soft {} -> {} (hard {})",
+            show(limits.soft_before),
+            show(limits.soft_after),
+            show(limits.hard)
+        );
+    }
+}
+
+/// The banner for a session that couldn't start. Running out of file descriptors is explained (the system's limit,
+/// how many terminals are open, what to do) instead of a bare "Too many open files (os error 24)" (BUG-045).
+pub fn start_failed_message(e: &std::io::Error, open_terminals: usize) -> String {
+    if !myxterm_terminal::fd_limit::is_exhausted(e) {
+        return format!("Couldn't start the session: {e}");
+    }
+    let limit = myxterm_terminal::fd_limit::soft_limit()
+        .map_or_else(String::new, |n| format!(" ({n} open files)"));
+    let open = match open_terminals {
+        1 => "1 terminal".to_string(),
+        n => format!("{n} terminals"),
+    };
+    format!(
+        "Couldn't start the session: the system's open-file limit{limit} was reached with {open} open. \
+         Close some tabs and try again."
+    )
+}
+
 /// The user's home directory (`HOME`, or `USERPROFILE` on Windows).
 pub fn home_dir() -> Option<std::path::PathBuf> {
     myxterm_paths::home_dir()
@@ -282,6 +317,32 @@ mod tests {
         assert_eq!(find_in(&dirs, "mosh", false, &|_| false), None);
         // Relative PATH entries (".") are never searched.
         assert!(program_dirs().iter().all(|d| d.is_absolute()));
+    }
+
+    #[test]
+    fn running_out_of_descriptors_is_explained() {
+        let other = std::io::Error::other("No such file or directory (os error 2)");
+        assert_eq!(
+            start_failed_message(&other, 3),
+            "Couldn't start the session: No such file or directory (os error 2)"
+        );
+        #[cfg(unix)]
+        {
+            // EMFILE is 24 on macOS and Linux.
+            let emfile = std::io::Error::from_raw_os_error(24);
+            let text = start_failed_message(&emfile, 47);
+            assert!(
+                text.starts_with("Couldn't start the session: the system's open-file limit"),
+                "{text}"
+            );
+            assert!(
+                text.contains("was reached with 47 terminals open."),
+                "{text}"
+            );
+            assert!(text.ends_with("Close some tabs and try again."), "{text}");
+            assert!(!text.contains("os error"), "{text}");
+            assert!(start_failed_message(&emfile, 1).contains("with 1 terminal open."));
+        }
     }
 
     #[test]

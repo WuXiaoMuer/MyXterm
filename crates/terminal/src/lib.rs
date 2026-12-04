@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 pub mod export;
+pub mod fd_limit;
 mod feed;
 mod filter;
 pub mod links;
