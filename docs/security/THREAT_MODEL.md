@@ -287,7 +287,7 @@ Gap ids (G…) point to section 7.
 | # | STRIDE | Threat | Position |
 |---|---|---|---|
 | M1 | I | Reads stored secrets. | Windows Credential Manager and Linux Secret Service give items to any process of the user: **no protection, none claimed**. macOS Keychain prompts for a foreign binary, but every ad-hoc-signed build is a new identity, so users are trained to click "Always Allow" until builds are signed (readiness review, gate 9). |
-| M2 | I | Captures typed secrets. | In-pane sign-in cards use a wiped buffer (`apps/desktop/src/secure_input.rs`). **Not done**: macOS secure keyboard entry; the credentials editor and the key manager still use a plain masked text field (`credentials_view.rs:345`, `keys_view.rs:371`); "send saved password" passes through an unwiped buffer (review finding F-SEC-6). REG-029, REG-032 `not_implemented`. Gap G24. |
+| M2 | I | Captures typed secrets. | Every secret field (sign-in cards, RDP password, Credentials, Keys, the session editor's Change password) is a wiped fixed buffer with no input method (`apps/desktop/src/secure_input.rs`), and on macOS Secure Keyboard Entry is on while one has focus in the active window (`myxterm-kbd-probe` `SecureEntry`, paired enable/disable). **tested**: REG-128 (pairing through focus, window and unwind; no masked text field left). **Not done**: "send saved password" passes through an unwiped buffer (rest of review finding F-SEC-6); no equivalent of secure keyboard entry on Windows and Linux; the macOS switch was not verified against a real event tap. Malware that reads process memory or injects into the process still sees secrets (inherent). REG-029, REG-032 `not_implemented`. Gap G24. |
 | M3 | T | Edits the data folder, `known_hosts`, or the binary. | No defence; see I4. Signed builds and OS integrity features (hardened runtime, notarization) are the only partial answer and do not exist yet. |
 | M4 | T, E | Runs a fake password-manager CLI. | The CLI's identity (path, owner, device, inode, size, mtime) is pinned after one user confirmation and re-checked before every run; folders above it must not be group- or world-writable; the environment is rebuilt from an allow-list (`crates/vault/src/external.rs`). **code**, Unix only. This raises the cost for AT6 and for a casual AT7; it does not stop a determined same-user process. |
 | M5 | I | Reads secrets from swap, hibernation files or core dumps. | Secrets are wiped on drop where the type allows; nothing prevents paging or dumps. Crash reports are text files with scrubbed messages and no memory. |
@@ -333,8 +333,9 @@ Ordered by what I would lose sleep over, not by STRIDE letter.
    mid-operation is a safety event, and the pressure it creates ("use the system engine instead") leads to risk 2.
 8. **Parsers of hostile bytes without fuzzing: SCP records, FTP listings, telnet negotiation, known_hosts, the RDP
    pipe protocol, four importers (G3).**
-9. **Secrets typed into two management screens go through ordinary strings, and macOS secure keyboard entry is
-   never enabled (M2).**
+9. **"Send saved password" (Telnet, serial) copies the secret into a buffer that is not wiped (M2).** The other half
+   of this item, secrets typed into management screens as ordinary strings and no macOS secure keyboard entry, is
+   fixed (BUG-074).
 10. **Loopback tunnels are open to every local account on shared machines (L4)**, and nothing in the UI says so.
 
 ## 7. Gaps and proposed work
@@ -368,7 +369,7 @@ filed. "REG-TM" = a new permanent regression requirement; "BUG-TM" = a defect; "
 | G21 | U3 | REG-056 (existing) and REL-001 (existing): CycloneDX SBOM per release; a scheduled advisory scan of the lockfile of each **released** tag; Dependabot (or a weekly `cargo update --dry-run` report) for Cargo; a written note in ADR-0004 on the `ssh-key` release-candidate dependency and when it is replaced; a written update procedure for the GPUI pin. | existing | medium |
 | G22 | U4 | **REG-TM-15**: once russh is vendored, CI fails when the vendored tree differs from "upstream tarball + patch" and a weekly job fails when crates.io has a newer russh with a security advisory. | reg | medium |
 | G23 | U5 | **BUG-TM-08**: the download pages load Google Tag Manager. Remove third-party script from the pages that list downloads and checksums (keep analytics, if wanted, on the other pages), or drop the tag manager for a fixed first-party script. | bug | medium |
-| G24 | M2 | Review finding F-SEC-6 (no id in `bugs.toml` yet): **BUG-TM-09**: move the credentials editor and the key manager to `SecureInput`; wipe the "send saved password" buffer; enable macOS secure keyboard entry while a secret field has focus. REG-029 and REG-032 (existing) are the regression rows. | bug + existing | medium |
+| G24 | M2 | Review finding F-SEC-6. Done (BUG-074, REG-128): the credentials editor, the key manager and the session editor use `SecureInput`; macOS secure keyboard entry while a secret field has focus. Left: **BUG-TM-09**: wipe the "send saved password" buffer. REG-029 and REG-032 (existing) are the regression rows. | bug + existing | low |
 | G25 | P1–P9 | SAFE-001 (existing, P0): write the production-safety suite as one test module that walks every UI_SPEC §5 default (paste, broadcast, reconnect, restore, close, file operations, snippets, host-key card, OSC 52, RDP clipboard) for a PROD pane. **REG-TM-16**: an untagged session that matches no environment is offered a tag on first connect, and "unset counts as PROD" is applied to bulk actions outside Run-on-N as well (decision needed). | existing + reg | high |
 
 ## 8. Coverage: what is tested, what is only claimed

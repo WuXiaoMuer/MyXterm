@@ -3151,3 +3151,40 @@ status = "fixed"
 # High contrast dark, Light light) through the new myxterm-title-bar crate (one dwmapi call, the only unsafe), with the
 # HWND from GPUI via raw-window-handle; after a Windows mode change it is set again on the next frame, after GPUI's own
 # call. No-op on macOS and Linux. Not verified on a real Windows machine yet (CI compiles it).
+
+[[regression]]
+id = "REG-128"
+title = "Secrets are typed only into wiped secret fields, with macOS Secure Keyboard Entry while one has focus"
+expected = "Every field that takes a password, passphrase or other secret (sign-in cards, RDP password, Credentials: secret, confirmation and the KeePassXC test password, Keys: passphrase and confirmation, session editor: Change password and confirmation) is a SecureInput: a fixed buffer wiped on every removal, on clear, take and drop, never a String. The value leaves only as a zeroizing type; a 'type it again' field is compared in place. There is no masked text field. On macOS, Secure Keyboard Entry is on exactly while a secret field has the keyboard focus in the active window: one enable per field, one disable on blur, when the window or the app stops being active, when the field is dropped and when a panic unwinds; a refused enable owes no disable. Nothing is done on Windows and Linux."
+status = "passing"
+test = "myxterm-kbd-probe: tests::secure_entry_is_on_only_while_focused_in_the_active_window, tests::secure_entry_stays_balanced_through_any_sequence, tests::secure_entry_is_released_on_drop_and_on_unwind, tests::a_refused_enable_owes_no_disable, tests::two_fields_hold_one_count_each; apps/desktop: secure_input::tests::no_secret_is_typed_into_a_text_input, secure_input::tests::take_with_lends_the_value_once_and_wipes_the_buffer, secure_input::tests::type_it_again_is_compared_in_place, secure_input::tests::secure_keyboard_entry_follows_focus_and_the_window, secure_input::tests::wiped_on_drop"
+
+[[bug]]
+id = "BUG-074"
+title = "Passwords and passphrases typed in Credentials, Keys and the session editor went through ordinary strings; macOS Secure Keyboard Entry was never on"
+source = "Code review 2026-12-04 (finding P1-5; first noted as F-SEC-6 on 2026-12-02)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-128"
+# Root cause: seven fields (Credentials: secret, "type it again" and the KeePassXC test password; Keys: passphrase and
+# "again"; session editor: Change password and "type it again") were TextInput::masked(). Its text is a SharedString
+# rebuilt on every keystroke, so each prefix of the password stayed in freed heap memory unwiped, and take_text handed
+# the value out as a plain String (wrapped in a wiping type only afterwards, or compared as two Strings). The field
+# also registered with the input method. SecureInput, written for the sign-in cards, was not used there. And no secret
+# field turned on macOS Secure Keyboard Entry, so a process with event-tap rights could read the keys.
+# Fix: all seven fields are SecureInput. The value leaves through take_with / take_zeroizing straight into the vault's
+# Secret or the Zeroizing<String> key generation takes; the confirmation is compared inside the two buffers (same_as) and
+# the minimum length is counted there, so the second entry never leaves its field. TextInput lost masked(); a test
+# reads the app's sources so it doesn't come back (take_text stays for the one visible field, a keyboard-interactive
+# answer the server asked to echo). myxterm-kbd-probe gained SecureEntry: each
+# SecureInput owns one, fed by its frame, its focus and blur listeners and the window's activation; it holds at most
+# one EnableSecureEventInput and pairs it with one DisableSecureEventInput on blur, window or app deactivation, drop
+# and unwind (the OS drops the count if the process dies). No-op on Windows and Linux (no per-application equivalent).
+# Changes with it: these fields now take keys only (no input method or dead keys, no selection or caret movement,
+# Backspace deletes the last character), paste keeps the first line instead of turning line breaks into spaces, and
+# they show the keyboard-layout / Caps Lock hint like the sign-in cards.
+# Not part of this fix: "Send saved password" (Telnet, serial) still copies the secret into a buffer that is not wiped.
+# Not verified by hand: the forms on screen, and Secure Keyboard Entry with an event-tap tool running.

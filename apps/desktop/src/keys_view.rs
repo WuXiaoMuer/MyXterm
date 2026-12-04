@@ -11,6 +11,7 @@
 //!   links here from the changed-key card.
 
 use crate::assets::icon;
+use crate::secure_input::SecureInput;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::{c, color, size};
 use crate::workspace::{Workspace, plate};
@@ -48,8 +49,8 @@ struct GenForm {
     key_type: KeyType,
     name: Entity<TextInput>,
     comment: Entity<TextInput>,
-    pass: Entity<TextInput>,
-    again: Entity<TextInput>,
+    pass: Entity<SecureInput>,
+    again: Entity<SecureInput>,
     no_passphrase: bool,
     busy: bool,
     error: Option<String>,
@@ -59,7 +60,7 @@ struct GenForm {
 impl GenForm {
     fn wipe(&self, cx: &mut Context<KeysView>) {
         for f in [&self.pass, &self.again] {
-            f.update(cx, |t, cx| drop(Zeroizing::new(t.take_text(cx))));
+            f.update(cx, |t, cx| t.clear(cx));
         }
     }
 }
@@ -366,9 +367,9 @@ impl KeysView {
                     .max_len(max)
             })
         };
-        let secret = |placeholder: &str, cx: &mut Context<Self>| {
-            let p = placeholder.to_string();
-            cx.new(move |cx| TextInput::new(&p, "", cx).masked().max_len(1024))
+        // Passphrase fields: wiped fixed buffers, never a `String` (BUG-074).
+        let secret = |placeholder: &'static str, cx: &mut Context<Self>| {
+            cx.new(move |cx| SecureInput::new(placeholder, cx))
         };
         let name = field("file name in ~/.ssh", self.free_name(kt).as_str(), 64, cx);
         let form = GenForm {
@@ -450,8 +451,12 @@ impl KeysView {
         if f.busy {
             return;
         }
-        let pass = Zeroizing::new(f.pass.update(cx, |t, cx| t.take_text(cx)));
-        let again = Zeroizing::new(f.again.update(cx, |t, cx| t.take_text(cx)));
+        // The second entry is compared and counted inside the fields; the passphrase leaves only as the zeroizing
+        // string the generator takes.
+        let same = f.pass.read(cx).same_as(f.again.read(cx));
+        let pass_chars = f.pass.read(cx).char_count();
+        let pass: Zeroizing<String> = f.pass.update(cx, |t, cx| t.take_zeroizing(cx));
+        f.again.update(cx, |t, cx| t.clear(cx));
         let name = f.name.read(cx).text().trim().to_string();
         let comment = f.comment.read(cx).text();
         let fail = |f: &mut GenForm, msg: String, cx: &mut Context<Self>| {
@@ -476,7 +481,7 @@ impl KeysView {
                     cx,
                 );
             }
-            if *pass != *again {
+            if !same {
                 window.focus(&f.pass.focus_handle(cx), cx);
                 return fail(
                     f,
@@ -484,7 +489,7 @@ impl KeysView {
                     cx,
                 );
             }
-            if pass.chars().count() < keys::MIN_PASSPHRASE_CHARS {
+            if pass_chars < keys::MIN_PASSPHRASE_CHARS {
                 window.focus(&f.pass.focus_handle(cx), cx);
                 return fail(
                     f,
@@ -494,7 +499,6 @@ impl KeysView {
             }
             Some(pass)
         };
-        drop(again);
         let req = KeyGenRequest {
             key_type: f.key_type,
             dir,
@@ -552,9 +556,14 @@ impl KeysView {
         let Some(f) = self.form.as_ref() else { return };
         // Enter submits only from a text field: on a focused button GPUI clicks on key-up, and the key-down must not
         // also submit (KEY_MANAGER_R2 M2).
-        let in_field = [&f.name, &f.comment, &f.pass, &f.again]
-            .iter()
-            .any(|e| e.focus_handle(cx).is_focused(window));
+        let in_field = [
+            f.name.focus_handle(cx),
+            f.comment.focus_handle(cx),
+            f.pass.focus_handle(cx),
+            f.again.focus_handle(cx),
+        ]
+        .iter()
+        .any(|h| h.is_focused(window));
         match ev.keystroke.key.as_str() {
             // A running generation can't be stopped half-way; the form stays until it ends (R2 S1).
             "escape" if f.busy => {}
@@ -1557,10 +1566,8 @@ impl KeysView {
                 chip("pp-no", "No passphrase", no_pass).on_click(cx.listener(|this, _, _, cx| {
                     if let Some(f) = this.form.as_mut() {
                         f.no_passphrase = true;
-                        f.pass
-                            .update(cx, |t, cx| drop(Zeroizing::new(t.take_text(cx))));
-                        f.again
-                            .update(cx, |t, cx| drop(Zeroizing::new(t.take_text(cx))));
+                        f.pass.update(cx, |t, cx| t.clear(cx));
+                        f.again.update(cx, |t, cx| t.clear(cx));
                     }
                     cx.notify();
                 })),
@@ -1588,8 +1595,9 @@ impl KeysView {
             .child(row("Protection", pass_mode.into_any_element()));
         if !no_pass {
             d = d
-                .child(row("Passphrase", input(&f.pass, window, cx)))
-                .child(row("Again", input(&f.again, window, cx)));
+                // Secret fields draw their own box (and their keyboard-layout / Caps Lock hint under it).
+                .child(row("Passphrase", f.pass.clone().into_any_element()))
+                .child(row("Again", f.again.clone().into_any_element()));
         } else {
             d = d.child(Self::message(
                 "Anyone who gets a copy of the key file can use it. Prefer a passphrase, or keep the key in your agent.".into(),

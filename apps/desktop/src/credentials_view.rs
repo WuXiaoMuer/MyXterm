@@ -11,6 +11,7 @@
 //! reports only the length; the value is wiped at once.
 
 use crate::assets::icon;
+use crate::secure_input::SecureInput;
 use crate::text_input::TextInput;
 use crate::theme::{c, color, size};
 use crate::workspace::{Workspace, keycap, plate};
@@ -46,7 +47,7 @@ struct ExternalFields {
     kp_db: Entity<TextInput>,
     kp_entry: Entity<TextInput>,
     /// KeePassXC database password for Test only: handed to keepassxc-cli's stdin once, never stored.
-    kp_password: Entity<TextInput>,
+    kp_password: Entity<SecureInput>,
 }
 
 enum TestState {
@@ -105,8 +106,8 @@ struct Form {
     label: Entity<TextInput>,
     username: Entity<TextInput>,
     hosts: Entity<TextInput>,
-    secret: Entity<TextInput>,
-    confirm: Entity<TextInput>,
+    secret: Entity<SecureInput>,
+    confirm: Entity<SecureInput>,
     kind: Kind,
     presence: bool,
     /// "May be sent unencrypted" (plain FTP, Telnet, serial): an explicit choice, off by default.
@@ -129,7 +130,7 @@ impl Form {
             c.cancel();
         }
         for f in [&self.secret, &self.confirm, &self.ext.kp_password] {
-            f.update(cx, |t, cx| drop(t.take_text(cx)));
+            f.update(cx, |t, cx| t.clear(cx));
         }
     }
 
@@ -433,8 +434,9 @@ impl CredentialsView {
         })
     }
 
-    fn secret_field(placeholder: &str, cx: &mut Context<Self>) -> Entity<TextInput> {
-        cx.new(|cx| TextInput::new(placeholder, "", cx).masked().max_len(1024))
+    /// A password or passphrase field: a wiped fixed buffer, never a `String` (BUG-074).
+    fn secret_field(placeholder: &'static str, cx: &mut Context<Self>) -> Entity<SecureInput> {
+        cx.new(|cx| SecureInput::new(placeholder, cx))
     }
 
     fn external_fields(cx: &mut Context<Self>) -> ExternalFields {
@@ -639,7 +641,7 @@ impl CredentialsView {
                 return;
             }
         };
-        if r.kind() == ProviderKind::KeePassXc && form.ext.kp_password.read(cx).text().is_empty() {
+        if r.kind() == ProviderKind::KeePassXc && form.ext.kp_password.read(cx).is_empty() {
             form.test = TestState::Done(Err(TestError::plain(
                 "Enter the database password to test.",
             )));
@@ -789,11 +791,13 @@ impl CredentialsView {
         };
         let program = store.providers().get(r.kind()).confirmed();
         // The KeePassXC password is taken out of the field now: one use, then wiped.
-        let pw = form.ext.kp_password.update(cx, |t, cx| t.take_text(cx));
+        let pw = form.ext.kp_password.update(cx, |t, cx| {
+            t.take_with(cx, |s| Secret::from_slice(s.as_bytes()))
+        });
         let unlock: Option<OwnedUnlockPrompt> = (r.kind() == ProviderKind::KeePassXc
             && !pw.is_empty())
         .then(|| {
-            let once = std::sync::Mutex::new(Some(Secret::from(pw)));
+            let once = std::sync::Mutex::new(Some(pw));
             Box::new(move |_: ProviderKind, _: &str| once.lock().ok()?.take()) as OwnedUnlockPrompt
         });
         let cancel = Cancel::new();
@@ -864,21 +868,23 @@ impl CredentialsView {
             return;
         }
         // Read the two secret fields and clear them immediately, whatever happens next.
-        let secret = form.secret.update(cx, |t, cx| t.take_text(cx));
-        let again = form.confirm.update(cx, |t, cx| t.take_text(cx));
+        // "Type it again" is compared inside the fields; the value leaves only as the vault's zeroizing secret.
+        let same = form.secret.read(cx).same_as(form.confirm.read(cx));
+        let secret = form.secret.update(cx, |t, cx| {
+            t.take_with(cx, |s| Secret::from_slice(s.as_bytes()))
+        });
+        form.confirm.update(cx, |t, cx| t.clear(cx));
         if secret.is_empty() {
             form.error = Some("Enter the password or passphrase.".into());
             cx.notify();
             return;
         }
-        if secret != again {
+        if !same {
             form.error = Some("The two entries don't match. Type them again.".into());
             window.focus(&form.secret.focus_handle(cx), cx);
             cx.notify();
             return;
         }
-        let secret = Secret::from(secret);
-        drop(again);
         form.error = None;
         let store = store_name();
         match form.mode {
@@ -1304,7 +1310,7 @@ impl CredentialsView {
                             if let Some(c) = f.test_cancel.take() {
                                 c.cancel();
                             }
-                            f.ext.kp_password.update(cx, |t, cx| drop(t.take_text(cx)));
+                            f.ext.kp_password.update(cx, |t, cx| t.clear(cx));
                             f.source = src;
                             f.test = TestState::Idle;
                             f._test = None;
