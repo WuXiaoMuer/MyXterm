@@ -9,6 +9,56 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>MyXterm goes to the Microsoft Store, and RC5 meets Windows 11</title>
+    <id>tag:myxterm.org,2026-12-04:news/store-submission-and-windows-11</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news/store-submission-and-windows-11"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>MyXterm 0.1.0-rc.5 is submitted to the Microsoft Store and awaits review. We also tested RC5 by hand on Windows 11: what works and what we are fixing.</summary>
+    <content type="html">&lt;p&gt;On 4 December 2026 we submitted &lt;a href=&quot;https://myxterm.org/news/release-candidate-5&quot;&gt;MyXterm 0.1.0-rc.5&lt;/a&gt; to the Microsoft Store. Microsoft&#x27;s review (certification) usually takes one to three business days; we&#x27;ll post again when the listing is live. Until then, Windows users can use the &lt;code&gt;.msi&lt;/code&gt; or the portable &lt;code&gt;.zip&lt;/code&gt; from the &lt;a href=&quot;https://myxterm.org/download&quot;&gt;download page&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 id=&quot;why-a-store-version&quot;&gt;Why a Store version&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;No SmartScreen warning.&lt;/strong&gt; Our Windows files are not code-signed yet, so Windows warns about the &lt;code&gt;.msi&lt;/code&gt;; Microsoft signs Store packages on delivery.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Updates by Windows.&lt;/strong&gt; Windows installs and updates it like any other Store app; MyXterm&#x27;s own update check is off there. Like every MyXterm build, it is free and needs no account.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Same app.&lt;/strong&gt; Built by the same CI from the same commit as the GitHub release.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;The listing&#x27;s screenshots come from the real Windows build, with made-up hosts and documentation addresses:&lt;/p&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/hosts.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/hosts.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;The Hosts page on Windows&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/split.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/split.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;Two PowerShell panes side by side&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/palette.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/palette.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;The command palette&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/light.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/light.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;The Light theme&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;h2 id=&quot;rc5-on-windows-11-tested-by-hand&quot;&gt;RC5 on Windows 11, tested by hand&lt;/h2&gt;
+&lt;p&gt;RC5 went through two rounds of manual tests on our new test machine with Windows 11 Enterprise 24H2.&lt;/p&gt;
+&lt;h3 id=&quot;what-works&quot;&gt;What works&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Installing.&lt;/strong&gt; The &lt;code&gt;.msi&lt;/code&gt; downloaded in Edge matches &lt;code&gt;SHA256SUMS&lt;/code&gt;. Edge and SmartScreen warn that the file &quot;isn&#x27;t commonly downloaded&quot; and the publisher is unknown, as expected for an unsigned file; Smart App Control did not block it. &lt;strong&gt;About&lt;/strong&gt; shows 0.1.0-rc.5.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Local shells.&lt;/strong&gt; PowerShell and cmd in tabs, colours, search in the scrollback, Ctrl+Shift+C / Ctrl+Shift+V. Right-click paste works when you turn it on (&lt;strong&gt;Settings › Terminal › Paste with the mouse&lt;/strong&gt;; off by default).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Tabs and panes.&lt;/strong&gt; Rename, duplicate, reorder, split, &lt;strong&gt;Close other tabs&lt;/strong&gt;, Ctrl+Shift+T, and the command palette with Ctrl+Shift+P.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;SSH, SFTP and tunnels.&lt;/strong&gt; Key sign-in, the host-key check on first connect (no prompt after that), download, upload with the &quot;file already exists&quot; choices, a local port forward and a SOCKS proxy.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Clipboard over Remote Desktop.&lt;/strong&gt; Cyrillic text goes both ways between a Mac and Windows intact.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Themes.&lt;/strong&gt; Dark, Light and High contrast; maximise, restore and the Windows 11 snap layouts (Win+Z).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Export.&lt;/strong&gt; Terminal output saved as text and as HTML.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Memory.&lt;/strong&gt; MyXterm itself used about 15 MB with no tabs and 149 MB with 30 PowerShell tabs, at 0% CPU when idle; the quit dialog counted all 30 sessions.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Uninstalling.&lt;/strong&gt; &lt;strong&gt;Settings › Apps&lt;/strong&gt; removes the program and keeps your saved sessions.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;The built-in Remote Desktop client also signed in to Windows 11 with Network Level Authentication (NLA) for the first time.&lt;/p&gt;
+&lt;h3 id=&quot;what-we-found-and-are-fixing-for-rc6&quot;&gt;What we found and are fixing for RC6&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Remote Desktop sign-in card:&lt;/strong&gt; Tab didn&#x27;t move between the user name and password fields; when a server needs NLA and no password was typed, the fields disappeared; a saved credential could be named &quot;RDP RDP …&quot;. Fixed (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/138&quot;&gt;#138&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;SSH:&lt;/strong&gt; if a session&#x27;s key file doesn&#x27;t exist, MyXterm silently asks for a password instead of saying the file is missing.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Files panel:&lt;/strong&gt; when renaming a file, Ctrl+A doesn&#x27;t select the old name, so the new name is added to it.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Title bar:&lt;/strong&gt; on Windows it follows the Windows light or dark mode, not MyXterm&#x27;s theme.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;not-tested-yet&quot;&gt;Not tested yet&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Updating from inside the app on Windows, and the first start with an empty profile: running now.&lt;/li&gt;
+&lt;li&gt;125% and 150% display scaling: it can&#x27;t be changed over Remote Desktop.&lt;/li&gt;
+&lt;li&gt;Narrator beyond the basics, and 60 tabs (the test machine has 4 GB of memory).&lt;/li&gt;
+&lt;li&gt;X11 forwarding and Remote Desktop to another computer from inside Windows.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Found something? Tell us in &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>MyXterm 0.1.0-rc.5: Shift shortcuts on Windows and Linux, whole commands in session logs, and update checks that find the next RC</title>
     <id>tag:myxterm.org,2026-12-04:news/release-candidate-5</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/news/release-candidate-5"/>

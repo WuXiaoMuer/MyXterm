@@ -137,12 +137,13 @@ class NewsBuild(unittest.TestCase):
                 "release-candidate-5.html",
                 "since-rc1-labels-and-password-changes.html",
                 "ssh-proxies-run-on-many-hosts-and-scp.html",
+                "store-submission-and-windows-11.html",
                 "tab-menu-terminal-links-and-zmodem.html",
                 "x11-forwarding-and-ssh-keys.html",
             ],
         )
         index = (self.site / "news.html").read_text(encoding="utf-8")
-        self.assertEqual(index.count('<li><article><h3><a href="/news/'), 15)
+        self.assertEqual(index.count('<li><article><h3><a href="/news/'), 16)
         self.assertLess(index.index("/news/production-safety"), index.index("/news/hosts-page-and-sessions-tree"))
         self.assertIn("Full development log", index)
         feed = ET.parse(self.site / "news.xml").getroot()
@@ -150,6 +151,7 @@ class NewsBuild(unittest.TestCase):
         ids = [e.find("a:id", ns).text for e in feed.findall("a:entry", ns)]
         self.assertEqual([i for i in ids if ":news/" in i],
                          ["tag:myxterm.org,2026-12-07:news/production-safety",
+                          "tag:myxterm.org,2026-12-04:news/store-submission-and-windows-11",
                           "tag:myxterm.org,2026-12-04:news/release-candidate-5",
                           "tag:myxterm.org,2026-12-04:news/release-candidate-4",
                           "tag:myxterm.org,2026-12-04:news/release-candidate-3",
@@ -168,7 +170,7 @@ class NewsBuild(unittest.TestCase):
         self.assertTrue(any(i.endswith(":devlog") for i in ids), "devlog entries are kept")
         locs = [u.find("{http://www.sitemaps.org/schemas/sitemap/0.9}loc").text
                 for u in ET.parse(self.site / "sitemap.xml").getroot()]
-        posts = ["production-safety", "release-candidate-5", "release-candidate-4", "release-candidate-3", "release-candidate-2", "since-rc1-labels-and-password-changes", "release-candidate-1",
+        posts = ["production-safety", "store-submission-and-windows-11", "release-candidate-5", "release-candidate-4", "release-candidate-3", "release-candidate-2", "since-rc1-labels-and-password-changes", "release-candidate-1",
                  "mac-signed-and-notarized", "first-user-feedback-and-plans", "tab-menu-terminal-links-and-zmodem", "x11-forwarding-and-ssh-keys", "hosts-page-and-sessions-tree",
                  "ssh-proxies-run-on-many-hosts-and-scp",
                  "rdp-clipboard-and-linux-packages", "rdp-in-a-tab"]
@@ -189,14 +191,14 @@ class NewsBuild(unittest.TestCase):
             self.assertIn(a, en)
         self.assertIn('<link rel="alternate" hreflang="de" href="https://myxterm.org/de/news/production-safety">', en)
         self.assertIn('<time datetime="2026-12-07">7 декабря 2026 г.</time>', ru)
-        self.assertIn('href="/ru/news/release-candidate-5" rel="prev"', ru)
+        self.assertIn('href="/ru/news/store-submission-and-windows-11" rel="prev"', ru)
         self.assertIn('<a class="lang-link" href="/news/production-safety" hreflang="en" lang="en">English</a>', ru)
         self.assertIn('<a class="lang-link" href="/ru/news/production-safety" hreflang="ru" lang="ru">Русский</a>', en)
         self.assertNotIn('class="en-mark"', ru)
         index = (self.site / "ru/news.html").read_text(encoding="utf-8")
-        self.assertEqual(index.count('<li><article><h3><a href="/ru/news/'), 15)
+        self.assertEqual(index.count('<li><article><h3><a href="/ru/news/'), 16)
         feed = ET.parse(self.site / "ru/news.xml").getroot()
-        self.assertEqual(len(feed.findall("a:entry", ns)), 15)
+        self.assertEqual(len(feed.findall("a:entry", ns)), 16)
         self.assertIn("/ru/news/production-safety", ET.tostring(feed, encoding="unicode"))
         check_html(self, self.site / "ru/news/production-safety.html")
         self.assertEqual(len(locs), len(set(locs)))
@@ -291,6 +293,21 @@ class Drafts(unittest.TestCase):
         self.assertIn("<pre><code>&lt;raw&gt;</code></pre>", out)
         with self.assertRaises(news.NewsError):
             news.Renderer("t", {"a"}, {"a", "b"}).render("[x](/news/b)")
+
+    def test_inline_image(self):
+        out = news.Renderer("t", set(), set()).render("Text.\n\n![The Hosts <page>](/assets/og-card.png)\n")
+        w, h = news.png_size(news.SITE / "assets/og-card.png")
+        self.assertIn('<figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" '
+                      'href="/assets/og-card.png">', out)
+        self.assertIn(f'<img src="/assets/og-card.png" width="{w}" height="{h}" loading="lazy" decoding="async" '
+                      'alt="The Hosts &lt;page&gt;">', out)
+        feed = news.Renderer("t", set(), set(), absolute=True).render("![x](/assets/og-card.png)")
+        self.assertIn('src="https://myxterm.org/assets/og-card.png"', feed)
+        css = (news.SITE / "assets/site.css").read_text(encoding="utf-8")
+        self.assertIn(".post-shot .detail-frame img { width: 100%; max-width: 100%; height: auto; }", css)
+        for bad in ("Look: ![x](/assets/og-card.png)", "![x](/assets/missing.png)", "![x](https://example.com/a.png)"):
+            with self.assertRaises(news.NewsError, msg=bad):
+                news.Renderer("t", set(), set()).render(bad)
         with self.assertRaises(news.NewsError):
             news.Renderer("t", set(), set()).render("[x](javascript:alert(1))")
 

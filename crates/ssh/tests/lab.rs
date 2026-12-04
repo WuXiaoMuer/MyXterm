@@ -34,7 +34,7 @@ async fn lab_agent_exec_and_sftp_home() {
         password: false,
         keyboard_interactive: false,
     });
-    target.identity_files = default_identity_files();
+    target.default_identity_files = default_identity_files();
     let mut c = ConnectConfig::new(target, vec![kh]);
     c.agent = AgentSource::Env;
     c.timeout = Duration::from_secs(20);

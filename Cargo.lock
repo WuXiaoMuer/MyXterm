@@ -3787,12 +3787,14 @@ dependencies = [
  "myxterm-sshterm",
  "myxterm-telnet",
  "myxterm-terminal",
+ "myxterm-title-bar",
  "myxterm-tlstrust",
  "myxterm-tunnels",
  "myxterm-update",
  "myxterm-vault",
  "myxterm-zmodem",
  "proptest",
+ "raw-window-handle",
  "serde",
  "serde_json",
  "tokio",
@@ -3971,6 +3973,10 @@ dependencies = [
  "myxterm-pty-tap",
  "rustix",
 ]
+
+[[package]]
+name = "myxterm-title-bar"
+version = "0.1.0"
 
 [[package]]
 name = "myxterm-tlstrust"

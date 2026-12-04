@@ -494,6 +494,7 @@ fn apply_theme(choice: crate::app_settings::ThemeChoice, window: &Window) {
         },
     };
     crate::theme::set_theme(t);
+    crate::platform::match_title_bar(window, t.is_dark());
 }
 
 fn shell_name() -> String {
@@ -789,6 +790,13 @@ impl Workspace {
             if crate::app_settings::saved_theme() == crate::app_settings::ThemeChoice::System {
                 apply_theme(crate::app_settings::ThemeChoice::System, window);
                 window.refresh();
+            }
+            // Windows: GPUI sets the title bar from the OS mode right after this callback returns, so the app's
+            // own theme is put back on the next frame (BUG-058; a Dark app stays dark when Windows turns Light).
+            if crate::platform::IS_WINDOWS {
+                window.on_next_frame(|window, _| {
+                    crate::platform::match_title_bar(window, crate::theme::theme().is_dark());
+                });
             }
         });
         ws._subs.push(appearance);
