@@ -300,6 +300,18 @@ pub enum SheetAction {
     Nothing,
 }
 
+/// Whether "Restart now" must go through the restart sheet (DES-002 §5.4) instead of quitting at once: live
+/// sessions, an open session editor, or anything else a restart would stop: running tunnels, transfers and file
+/// operations (BUG-064: those were stopped without a question when no session was open). On the sheet Enter installs
+/// at quit and never restarts ([`sheet_key`]).
+pub fn restart_asks(
+    live_sessions: usize,
+    editor_open: bool,
+    work: &crate::close_sheet::Sharing,
+) -> bool {
+    live_sessions > 0 || editor_open || !work.is_empty()
+}
+
 /// The sheet's keyboard rules: Esc cancels; **Enter always means "Install when I quit"**, whatever has focus; the
 /// restart button is reached with Tab and pressed with Space (or a click). Unsaved work disables restart.
 pub fn sheet_key(key: &str, focus: SheetButton, restart_enabled: bool) -> SheetAction {
@@ -420,6 +432,11 @@ impl Updater {
             && schedule::show_consent_strip(u.state.consent, u.state.launches, preset);
         #[cfg(feature = "update-checker")]
         {
+            // BUG-061: the update found before is the version running now (or older): drop it and its "is
+            // available" line, before anything shows them.
+            if let Ok(installed) = version::parse(about::version()) {
+                myxterm_update::check::forget_installed_offer(&mut u.state, &installed);
+            }
             u.ctx = u.context();
             if let Some(ctx) = &u.ctx {
                 u.found = myxterm_update::check::restore(&u.state, ctx, now_secs()).map(Box::new);
@@ -732,7 +749,7 @@ impl Updater {
                 }
                 self.found = Some(f);
             }
-            Outcome::UpToDate { .. } => self.found = None,
+            Outcome::UpToDate { .. } | Outcome::NothingPublished { .. } => self.found = None,
             Outcome::Failed(_) => {}
         }
         self.save();
@@ -1222,6 +1239,40 @@ mod tests {
     use super::*;
 
     /// UPD-002 §3: with live sessions, pressing Enter any number of times, from any focus, never restarts.
+    /// BUG-064: a running tunnel or transfer alone sends "Restart now" to the sheet, where Enter never restarts.
+    #[test]
+    fn restart_with_tunnels_or_transfers_running_asks_first() {
+        use crate::close_sheet::Sharing;
+        let idle = Sharing::default();
+        assert!(
+            !restart_asks(0, false, &idle),
+            "nothing running: restart at once"
+        );
+        assert!(restart_asks(1, false, &idle));
+        assert!(restart_asks(0, true, &idle));
+        for work in [
+            Sharing {
+                tunnels: 1,
+                ..Sharing::default()
+            },
+            Sharing {
+                transfers: 1,
+                ..Sharing::default()
+            },
+            Sharing {
+                operations: 1,
+                ..Sharing::default()
+            },
+        ] {
+            assert!(restart_asks(0, false, &work), "{work:?}");
+        }
+        // On that sheet Enter never restarts (repeat_enter_on_the_restart_sheet_never_restarts covers every focus).
+        assert_eq!(
+            sheet_key("enter", SheetButton::RestartNow, true),
+            SheetAction::InstallOnQuit
+        );
+    }
+
     #[test]
     fn repeat_enter_on_the_restart_sheet_never_restarts() {
         for start in [

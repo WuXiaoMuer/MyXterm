@@ -702,6 +702,11 @@ impl Launcher {
         }
     }
 
+    /// "Via SSH" tunnels this launcher keeps for system RDP/VNC clients (they stop when the app quits; BUG-064).
+    pub fn tunnel_count(&self) -> usize {
+        self.runner.as_ref().map_or(0, |r| r.running_ids().len())
+    }
+
     fn notice(&self, text: String, cx: &mut Context<Self>) {
         cx.emit(Notice(text));
     }
