@@ -3660,6 +3660,435 @@ All read on Mobatek's site on 4 December 2026. Mobatek can change its editions, 
 3. MobaXterm home and features pages: [mobaxterm.mobatek.net](https://mobaxterm.mobatek.net/), [mobaxterm.mobatek.net/features.html](https://mobaxterm.mobatek.net/features.html)
 4. MobaXterm Pro licence general terms and conditions: [mobaxterm.mobatek.net/MobaXterm-Pro-General-Terms-and-Conditions.pdf](https://mobaxterm.mobatek.net/MobaXterm-Pro-General-Terms-and-Conditions.pdf)
 
+## Is there a MobaXterm for Mac? Free alternatives in 2026
+
+URL: https://myxterm.org/articles/mobaxterm-for-mac · Last updated: 2026-12-04
+
+By Pavel Stegnii · Published 2026-12-04 · [All articles](https://myxterm.org/articles/)
+
+**Short answer.** No, there is no MobaXterm for Mac. Mobatek describes MobaXterm as an enhanced terminal for Windows and offers no macOS download; its changelog mentions the Mac only as a place to run the Windows program under Wine. On a Mac you either combine several apps (Terminal with OpenSSH, XQuartz, Windows App, Screen Sharing) or pick one app that covers most of what MobaXterm does. The table below shows what each option covers. Checked on the vendors' pages on 4 December 2026.
+
+Every statement about another product here comes from that vendor's own page, listed under Sources with the date it was read. MobaXterm is a trademark of Mobatek. MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm, or with any other product named on this page.
+
+### Is there a MobaXterm for Mac?
+
+No. Mobatek's home page calls MobaXterm a single Windows application [1], and its download page lists an installer edition and a portable edition of that program [2]. The changelog does mention macOS, but only for running the Windows program through Wine: version 26.2 (3 April 2026) lists improved Wine compatibility for Mac and Linux, and version 26.1 (6 March 2026) lists better detection of macOS shell locations under Wine [3].
+
+We have not tested MobaXterm under Wine and can't say how well it works there. If you need MobaXterm itself, run it on Windows: a Windows PC, a virtual machine or a remote Windows desktop.
+
+### What MobaXterm users need to replace on a Mac
+
+People who look for a MobaXterm alternative for Mac usually miss seven things: a sidebar of saved sessions, an SFTP panel that opens next to the SSH tab, an SSH tunnel manager, an X server for remote graphical programs, RDP, VNC, and a serial console for network gear.
+
+macOS covers part of that list by itself, in separate places:
+
+- **SSH, SFTP and tunnels:** the OpenSSH commands `ssh`, `sftp` and `ssh -L` in Terminal. There is no saved-session sidebar and no file panel.
+- **X11:** XQuartz, the open-source X server for macOS, is a separate download; version 2.8.6 is for macOS 10.13 or later [4].
+- **RDP:** Microsoft's Windows App is free on the Mac App Store [5]. We compare free RDP clients in [Free RDP client for Mac](https://myxterm.org/articles/free-rdp-client-mac).
+- **Other Macs' screens:** the Screen Sharing app in Applications › Utilities [6].
+- **Serial:** Terminal has no serial console with saved line settings.
+
+### Mac options compared: sessions, SFTP, tunnels, X11, RDP, VNC, serial
+
+Each cell says what the vendor's own page lists, read on 4 December 2026. "Not listed" means we did not find it on the pages we read; it is not a claim that the feature is missing. Prices change, so check the source.
+
+| App | Saved sessions | SFTP | SSH tunnels | X11 | RDP | VNC | Serial | Price |
+|---|---|---|---|---|---|---|---|---|
+| Royal TSX [7] | Yes, with credential management | FTP, SFTP and SCP | SSH tunnelling (Secure Gateway) | Not listed | Yes, based on FreeRDP, with gateway support | Yes, also Apple Remote Desktop | Not listed | Free Lite mode: 10 connections, 10 credentials, 1 document. Single User €49 |
+| Termius [8] | Yes, local vault on the free plan | Yes | Port forwarding | Not listed | Not listed | Not listed | Not listed | Starter free; Pro $10 per month |
+| SecureCRT [9] | Yes, Session Manager | SFTP tab on an SSH2 session | Port forwarding | X11 forwarding | Windows only | Not listed | Yes | $119 with one year of updates |
+| Tabby [10] | Yes, connection manager | Zmodem file transfer; SFTP in its web app | Port forwarding | X11 forwarding | Not listed | Not listed | Yes | Free, MIT licence |
+| electerm [11] | Yes, bookmarks | Yes | Yes | Not listed | Yes | Yes | Yes | Free, MIT licence |
+| MyXterm [12] | Yes, sidebar with folders [partial] `SESS-001` | Files dock on the SSH tab's own connection [partial] `SFTP-003` | Local, remote and SOCKS [partial] `TUN-001` | X11 forwarding to XQuartz; no X server inside [partial] `SSH-018` | Built-in tab [partial] `PROTO-003` | Opens Screen Sharing [partial] `SESS-111`; in a tab [planned] `PROTO-004` | Yes [partial] `SER-001` | Free, Apache-2.0, one edition |
+
+Read the table by what you do most. Mostly RDP and VNC with some SSH: Royal TSX lists both, within 10 connections in its free mode. SSH on a phone as well as the Mac: Termius. Network gear with scripts and vendor support: SecureCRT. A free terminal with SSH and serial: Tabby. The longest free protocol list: electerm. MyXterm statuses come from the feature list in its repository: partial means it works in the app but does not meet its full acceptance criteria yet.
+
+### Where MyXterm fits on a Mac
+
+MyXterm is our free, open-source (Apache-2.0) SSH client and connection manager, built around the same workstation layout: sessions on the left, tabs in the middle, files next to the terminal. It is a release candidate (v0.1.0-rc.5) with no stable release yet; the macOS builds are signed and notarized. What it does on a Mac today:
+
+- **Sessions sidebar.** Folders, environment tags and favourites, and an importer for your MobaXterm sessions [partial] `SESS-005`. See [how to move your MobaXterm sessions to a Mac or Linux](https://myxterm.org/articles/move-mobaxterm-sessions-to-mac-linux).
+- **SFTP panel.** When an SSH tab's shell is up, the Files dock opens on that same connection with no second sign-in, and stays closed on devices that have no SFTP [13].
+- **Tunnels.** A Tunnels page runs saved local, remote and SOCKS forwards, bound to loopback by default, with no cap on their number; not everything in its specification is built yet.
+- **X11.** MyXterm forwards X11 to XQuartz and detects it by itself; untrusted forwarding is the default. Checked by hand on macOS 26 with XQuartz 2.8.6 against an Ubuntu 24.04 server [14].
+- **RDP.** A Windows desktop opens in a MyXterm tab, with Network Level Authentication and a shared clipboard. Checked by hand from macOS against Windows Server 2022 [14].
+- **VNC.** A saved VNC session opens macOS Screen Sharing at that address; MyXterm does not draw VNC itself yet.
+- **Serial.** Line settings, BREAK and presets for Cisco, Juniper, Arista and FortiGate consoles. Tested on a virtual serial pair only, not yet with a real USB adapter.
+- **Also:** Telnet [partial] `PROTO-001`, mosh through your own `mosh-client` [partial] `PROTO-002`, jump hosts [partial] `SSH-009` and split panes [partial] `TERM-004`.
+
+### What MyXterm lacks next to MobaXterm
+
+- **No X server inside.** MobaXterm embeds one [1]; MyXterm needs XQuartz installed.
+- **No VNC in a tab.** [planned] `PROTO-004`
+- **RDP is narrower.** No RD Gateway, no multiple monitors, no drive or sound redirection.
+- **No macros, plugins, text editor, remote monitoring or embedded servers.** All [planned] `AUTO-001` `PLUG-001` `EDIT-001` `MON-001` `SRV-001`.
+- **The import brings SSH sessions only.** Passwords and other session types stay behind.
+- **Maturity.** A release candidate; most features are partial; no third-party security audit has been done.
+
+The full, feature-by-feature comparison with Mobatek's own pages, including Windows and Linux, is on the [MobaXterm alternative](https://myxterm.org/mobaxterm-alternative) page.
+
+### FAQ
+
+#### Is there a MobaXterm version for macOS?
+
+No. Mobatek publishes MobaXterm for Windows only. Its changelog mentions macOS only for running the Windows program under Wine, which we have not tested.
+
+#### Is there a free MobaXterm alternative for Mac?
+
+Several free apps cover parts of it. Tabby and electerm are free and open source under the MIT licence; Royal TSX and Termius have free modes with limits. MyXterm is free under Apache-2.0 with one edition, and puts saved sessions, an SFTP panel, tunnels, an RDP tab and a serial console in one Mac app, but it is still a release candidate.
+
+#### Does MyXterm include an X server like MobaXterm?
+
+No. MyXterm forwards X11 to the X server on your Mac, which is XQuartz, a separate free download. It detects XQuartz and offers to start it.
+
+#### Can I bring my MobaXterm sessions to a Mac?
+
+Yes, the SSH ones. Export them in MobaXterm on Windows and import the file in MyXterm on the Mac. Folders come along; passwords are never read, and RDP, VNC and other session types are skipped and counted.
+
+### Sources
+
+Vendor pages read on 4 December 2026. Vendors change their pages, prices and licences; the pages linked here are what counts. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day.
+
+1. MobaXterm home and features pages: [mobaxterm.mobatek.net](https://mobaxterm.mobatek.net/), [mobaxterm.mobatek.net/features.html](https://mobaxterm.mobatek.net/features.html)
+2. MobaXterm download page: [mobaxterm.mobatek.net/download.html](https://mobaxterm.mobatek.net/download.html)
+3. MobaXterm changelog, versions 26.2 and 26.1: [mobaxterm.mobatek.net/download-home-edition.html](https://mobaxterm.mobatek.net/download-home-edition.html)
+4. XQuartz: [xquartz.org](https://www.xquartz.org/)
+5. Windows App on the Mac App Store: [apps.apple.com/us/app/windows-app/id1295203466](https://apps.apple.com/us/app/windows-app/id1295203466)
+6. Apple, Screen Sharing on Mac: [support.apple.com/guide/mac-help/mh14066](https://support.apple.com/guide/mac-help/share-the-screen-of-another-mac-mh14066/mac)
+7. Royal TSX for macOS, features and editions: [royalapps.com/ts/mac/features](https://www.royalapps.com/ts/mac/features)
+8. Termius home and pricing pages: [termius.com](https://termius.com/), [termius.com/pricing](https://termius.com/pricing)
+9. SecureCRT features and VanDyke pricing: [vandyke.com/products/securecrt/features.html](https://www.vandyke.com/products/securecrt/features.html), [vandyke.com/pricing](https://www.vandyke.com/pricing/)
+10. Tabby README: [github.com/Eugeny/tabby](https://github.com/Eugeny/tabby)
+11. electerm README: [github.com/electerm/electerm](https://github.com/electerm/electerm)
+12. MyXterm feature list with statuses: [docs/features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml)
+13. MyXterm changelog: [CHANGELOG.md](https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md)
+14. MyXterm lab log of 30 November 2026 (X11 from macOS, typing in the RDP tab): [docs/testing/LAB_2026-11-30.md](https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md)
+
+## How to move your MobaXterm sessions to a Mac or Linux
+
+URL: https://myxterm.org/articles/move-mobaxterm-sessions-to-mac-linux · Last updated: 2026-12-04
+
+By Pavel Stegnii · Published 2026-12-04 · [All articles](https://myxterm.org/articles/)
+
+**Short answer.** To export MobaXterm sessions, right-click a sessions folder in MobaXterm on Windows and choose "Export sessions from this folder", or take a copy of `MobaXterm.ini`. Copy that file to the Mac or Linux machine and open it in MyXterm with Session › Import from MobaXterm…. Your SSH sessions arrive with their folders, ports, user names and jump hosts. Passwords are never read, and RDP, VNC, Telnet, serial and other session types are skipped and counted in a summary you confirm first.
+
+MobaXterm is a Windows application, so its sessions can't follow you to macOS or Linux inside MobaXterm itself. This guide uses MyXterm, our free, open-source SSH client, as the destination; the first two sections are useful for any tool that reads MobaXterm files. MobaXterm is a trademark of Mobatek. MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm.
+
+### Where MobaXterm keeps the sessions file
+
+Mobatek's documentation says MobaXterm stores its configuration and sessions in one file, `MobaXterm.ini` [1]. Section 6.7 gives three places to look:
+
+- **Installed edition:** the `MobaXterm` folder inside your Documents folder.
+- **Portable edition:** the same folder as the MobaXterm program.
+- **Some versions:** `%AppData%\MobaXterm`.
+
+The same section says the `-i` command-line setting can point MobaXterm at a configuration file somewhere else, so on a managed PC the file may be on a network share. Mobatek's documentation does not describe a registry location for sessions, so this guide doesn't either: if you can't find `MobaXterm.ini`, use the export below.
+
+### Export MobaXterm sessions on Windows
+
+Mobatek documents two ways to get sessions out, and MyXterm reads the result of the first, or the ini file itself:
+
+1. **Export a sessions folder.** In the sidebar, right-click a sessions folder and choose "Export sessions from this folder" [1]. Right-click the top folder to take everything. MobaXterm writes a text file; MyXterm's importer expects the `.mxtsessions` format.
+2. **Copy `MobaXterm.ini`.** Close MobaXterm first, then copy the file. MyXterm reads its session sections the same way as an export.
+3. **Settings › Export configuration** writes a `.mobaconf` file [2], since version 25.2 optionally with a password [3]. That is for moving to another MobaXterm. MyXterm does not read `.mobaconf` files.
+
+Treat the file as sensitive: it lists your hosts and user names, and a whole `MobaXterm.ini` holds the rest of MobaXterm's configuration as well. Move it over a channel you trust, for example `scp` or a USB stick, and delete the copy once the import is done.
+
+### Import MobaXterm sessions into MyXterm
+
+1. Install MyXterm on the Mac or Linux machine from the [download page](https://myxterm.org/download). It is a release candidate (v0.1.0-rc.5); the macOS builds are signed and notarized, the Linux packages are not code-signed.
+2. Choose **Session › Import from MobaXterm…**, or press **Import** on the Hosts page and pick MobaXterm. The same command is in the command box (`⌘K` on macOS, `Ctrl+Shift+K` on Linux).
+3. Pick the `.mxtsessions` file or `MobaXterm.ini`.
+4. Read the summary. It lists how many new SSH sessions will be saved and in which folders, how many are already saved, what is skipped and why, and which settings are not applied. Nothing is saved until you press **Import**; Cancel is the default button.
+
+Importing the same file again does not create duplicates: sessions already saved are left as they are [partial] `SESS-005`. The importer only reads the file. It never writes to it and never connects anywhere.
+
+### What carries over
+
+For each SSH session, as read from the importer's source [4]:
+
+| In MobaXterm | In MyXterm |
+|---|---|
+| Session name | Session name |
+| Folder and subfolders | The same folder path in the sidebar |
+| Remote host and port | Host and port |
+| User name | User name; a session set to MobaXterm's default login arrives with no user name |
+| SSH gateways (jump hosts), with their users and ports | A jump-host chain in the same order |
+| Comments | Session notes |
+
+Names in other alphabets survive: the file is read as UTF-8 when it is valid UTF-8 and as Windows-1252 otherwise.
+
+### What does not carry over
+
+- **Passwords: never.** MyXterm reads only the session sections of the file and ignores every other section, whatever it holds. Nothing is decrypted. You type each password once in MyXterm, and if you tick "Remember this password" it goes into the macOS Keychain or the Linux Secret Service, not into a MyXterm file [partial] `VAULT-101`. An opt-in import of MobaXterm passwords with your master password is [planned] `VAULT-103`, not built.
+- **Private key paths.** A Windows path would be wrong on the new machine. The summary counts these sessions; copy your keys yourself and choose the key again in each session. MyXterm reads OpenSSH, PEM and PuTTY `.ppk` keys [partial] `SSH-004`.
+- **Command at login, gateway private keys and proxy settings.** Not applied, and counted in the summary under "Not applied".
+- **Other session types.** Telnet, RDP, VNC, SFTP, FTP, serial, Mosh, shell, WSL, browser and the rest are skipped and counted by type. MyXterm has Telnet, RDP, VNC, serial and mosh sessions, but you create those again by hand.
+- **Everything outside the session list.** Terminal colours and fonts, macros, saved tunnels and MobaXterm's own settings are not read.
+- **Sessions the importer can't trust.** A session with an empty or malformed host, a host or user name starting with `-`, an invalid port, or a gateway it can't read is skipped with the reason, instead of being imported without its gateway.
+
+Not tested: the importer's tests use synthetic session lines in the format MobaXterm 23.x writes, and the format itself is not documented by Mobatek. We have no recorded test with a file exported from MobaXterm 26. If the summary skips sessions it should have read, please [open an issue](https://github.com/adramelech/MyXterm/issues) with the skipped line, hosts and names removed.
+
+### After the import
+
+- Connect to one imported session and check the host key card before you accept it: the new machine has never seen these hosts.
+- Set the environment of production hosts to PROD, so their panes carry the PROD plate and get the extra confirmations.
+- Copy your private keys into `~/.ssh` with permissions `600`, or load them into your SSH agent.
+- Recreate the RDP, VNC, Telnet and serial sessions you still need.
+
+For what MyXterm does and does not do once your sessions are in, see [Is there a MobaXterm for Mac?](https://myxterm.org/articles/mobaxterm-for-mac) and the full [MobaXterm alternative](https://myxterm.org/mobaxterm-alternative) comparison.
+
+### FAQ
+
+#### Where does MobaXterm store its sessions?
+
+In a file called MobaXterm.ini, according to Mobatek's documentation: in the MobaXterm folder inside Documents for the installed edition, next to the program for the portable edition, or in %AppData%\MobaXterm with some versions.
+
+#### How do I export MobaXterm sessions?
+
+Right-click a sessions folder in the MobaXterm sidebar and choose "Export sessions from this folder". To move everything, export the top folder or copy MobaXterm.ini while MobaXterm is closed.
+
+#### Can MyXterm import MobaXterm passwords?
+
+No. MyXterm never reads or decrypts MobaXterm's saved passwords. You enter each password again, and a remembered password is stored in the operating system's keychain. An opt-in password import is planned, not built.
+
+#### Does the import include RDP, VNC and serial sessions?
+
+No. Only SSH sessions are imported today. Other session types are skipped and counted by type in the summary, so you know what to create again by hand.
+
+#### Can MyXterm open a .mobaconf file?
+
+No. MyXterm reads .mxtsessions exports and MobaXterm.ini. A .mobaconf file is MobaXterm's own configuration export for another MobaXterm installation.
+
+### Sources
+
+Mobatek's pages read on 4 December 2026; they can change. MyXterm behaviour is from the code and feature list on the main branch on the same day.
+
+1. MobaXterm documentation, sections 1.2 and 6.7: [mobaxterm.mobatek.net/documentation.html](https://mobaxterm.mobatek.net/documentation.html)
+2. Mobatek blog, exporting and importing the configuration (29 December 2023): [blog.mobatek.net/post/mobaxterm-restore-settings](https://blog.mobatek.net/post/mobaxterm-restore-settings/)
+3. MobaXterm changelog, version 25.2: [mobaxterm.mobatek.net/download-home-edition.html](https://mobaxterm.mobatek.net/download-home-edition.html)
+4. MyXterm's MobaXterm importer: [crates/sessions/src/mobaxterm.rs](https://github.com/adramelech/MyXterm/blob/main/crates/sessions/src/mobaxterm.rs)
+5. MyXterm feature list with statuses: [docs/features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml)
+6. MyXterm changelog, "Imports ask first": [CHANGELOG.md](https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md)
+
+## Termius without an account or subscription: local-first SSH on Mac, Windows and Linux
+
+URL: https://myxterm.org/articles/termius-without-account-or-subscription · Last updated: 2026-12-04
+
+By Pavel Stegnii · Published 2026-12-04 · [All articles](https://myxterm.org/articles/)
+
+**Short answer.** You can use Termius without an account, but not from the first screen: Termius's own FAQ says a new installation asks you to sign in or create an account, and that you can then log out and use the app locally. Its free Starter plan includes a local vault, SSH, SFTP and port forwarding; sync and the cloud vault start with Pro at $10 per month. If you want a free, open-source Termius alternative for the desktop with no account at any point, MyXterm is one, and it has no sync and no phone app. Checked on Termius's pages on 4 December 2026.
+
+This page reports what Termius publishes, with links, and is not a review of Termius. Termius is a trademark of its owner; MyXterm is an independent project and is not affiliated with Termius or with any other product named here.
+
+### Can you use Termius without an account?
+
+Termius answers this in its help centre [1]. In short:
+
+- Account creation has been part of Termius from the start; some versions let users skip it.
+- On a new installation you sign in with an existing account or create a new one.
+- A new account starts a trial of the Pro, Team and Business features. Not all of them are in the free plan.
+- You can use Termius without an account: log out, and the app works locally.
+- Encrypting and syncing your data with the cloud vault needs both an account and a subscription.
+
+So the route to Termius without an account is: install, sign up or sign in once, then log out. If your company forbids creating accounts with outside services for admin tools, that first step is the one to check with whoever owns the policy.
+
+### What is free in Termius, and what needs a subscription
+
+From Termius's pricing page [2]. Prices change; check the source.
+
+| Plan | Price | What the pricing page lists |
+|---|---|---|
+| Starter | Free, also for commercial use | Local vault, SSH and SFTP, autocomplete, port forwarding |
+| Pro | $10 per month | Starter plus a personal cloud vault, sync across mobile and desktop, session logs, snippets automation |
+| Team | $20 per seat per month, billed annually | Pro plus one team vault, real-time collaboration, shared session logs |
+| Business | $30 per seat per month, billed annually | Team plus several team vaults and access control for vaults |
+
+Termius runs on Mac, Windows, Linux, iOS and Android [3]. If the free Starter plan covers you and the one-time sign-in is not a problem, Termius without a subscription is a finished product that you can use today.
+
+### What "local-first" means for an SSH client
+
+The term is used loosely, so here is what to check in any client before you put your host list into it:
+
+- **Does it work with no sign-in at all?** Not only after logging out.
+- **Where is the host list?** A file on your disk that you can back up, or a vendor's server.
+- **Where are passwords and key passphrases?** The operating system's keychain, the app's own file, or a cloud vault.
+- **What does the app send home?** Telemetry, crash reports, update checks.
+- **Can you read the code?** Open source lets you check the answers above yourself.
+
+### MyXterm: SSH client without an account or paid tier
+
+MyXterm is our free, open-source (Apache-2.0) SSH client and connection manager for macOS, Windows and Linux. Against the list above:
+
+- **No account.** There is no sign-up, no login and no MyXterm server. You download it and connect.
+- **Host list on your disk.** Saved sessions are in a local file [partial] `SESS-001`.
+- **Secrets in the OS keychain.** macOS Keychain, Windows Credential Manager or the Linux Secret Service [partial] `VAULT-001`.
+- **No telemetry.** The app connects only where you tell it to. The check for new versions asks for your consent first, sends no identifiers and can be turned off [partial] `UPD-001`.
+- **No subscription and no feature gates.** One edition, free for companies too.
+
+What you get in that one edition: SSH in tabs and split panes, a Files dock over SFTP on the tab's own connection [partial] `SFTP-003`, saved tunnels [partial] `TUN-001`, jump hosts [partial] `SSH-009`, serial consoles [partial] `SER-001`, Telnet [partial] `PROTO-001` and RDP in a tab [partial] `PROTO-003`.
+
+What you do not get:
+
+- **Sync.** None, and no cloud vault. Each machine has its own session file.
+- **Mobile apps.** None, and none are planned.
+- **A shared team vault.** None.
+- **Autocomplete and snippets.** Termius lists both; in MyXterm snippets are [planned] `AUTO-001` and there is no autocomplete.
+- **A Termius importer.** None. MyXterm reads the hosts in `~/.ssh/config` [partial] `SSH-011`.
+- **A stable release.** MyXterm is a release candidate (v0.1.0-rc.5). The macOS builds are signed and notarized. The Windows and Linux downloads are not code-signed; a Microsoft Store package has been submitted and is still in certification [7].
+
+The side-by-side table with Termius, and how to move your hosts, is on the [Termius alternative](https://myxterm.org/termius-alternative) page.
+
+### If you need sync or SSH on your phone
+
+Then MyXterm is the wrong tool today. These have what it lacks, by their own descriptions:
+
+- **Termius Pro.** Sync across mobile and desktop and a personal cloud vault, with iOS and Android apps [2] [3].
+- **electerm.** Free and open source (MIT) for Linux, Mac, Windows, Android and iOS; its README lists bookmark sync to a secret GitHub or Gitee gist, WebDAV, a custom server or electerm cloud [4].
+- **Termix.** Open source (Apache-2.0) and self-hosted: you run the server yourself in Docker, and reach it from a browser, desktop apps or iOS and Android apps. Accounts live on your own server [5].
+- **Your own dotfiles.** Hosts kept in `~/.ssh/config` and synced by a tool you already trust work with OpenSSH, with MyXterm and with most other clients. The README of Tabby, another free client, describes a web app that you can host yourself [6].
+
+We have not tested electerm's or Termix's sync and can't compare how well they work.
+
+### FAQ
+
+#### Can I use Termius without an account?
+
+Yes, according to Termius's FAQ: you can log out and use Termius locally. A new installation first asks you to sign in or create an account.
+
+#### Is Termius free without a subscription?
+
+The Starter plan is free, also for commercial use, and lists a local vault, SSH, SFTP and port forwarding. Sync across devices and the cloud vault are in Pro, at $10 per month.
+
+#### Is there a free, open-source Termius alternative?
+
+Several. MyXterm (Apache-2.0) is a desktop SSH client with no account and no paid tier, still a release candidate. electerm and Tabby are MIT-licensed, and Termix (Apache-2.0) is self-hosted. Only electerm and Termix list phone apps.
+
+#### Does MyXterm sync hosts between my computers?
+
+No. MyXterm has no sync and no cloud. It reads ~/.ssh/config, so hosts you keep in that file and sync yourself appear on each computer.
+
+### Sources
+
+Vendor pages read on 4 December 2026. Vendors change their pages, prices and licences; the pages linked here are what counts. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day.
+
+1. Termius help centre, "Why am I required to create an account?": [docs.termius.com/help-center/faq/why-am-i-required-to-create-an-account](https://docs.termius.com/help-center/faq/why-am-i-required-to-create-an-account)
+2. Termius pricing: [termius.com/pricing](https://termius.com/pricing)
+3. Termius home page: [termius.com](https://termius.com/)
+4. electerm README: [github.com/electerm/electerm](https://github.com/electerm/electerm)
+5. Termix README: [github.com/Termix-SSH/Termix](https://github.com/Termix-SSH/Termix)
+6. Tabby README: [github.com/Eugeny/tabby](https://github.com/Eugeny/tabby)
+7. MyXterm news, Microsoft Store submission: [myxterm.org/news/store-submission-and-windows-11](https://myxterm.org/news/store-submission-and-windows-11)
+
+## Free RDP client for Mac next to your SSH sessions (Windows App alternative)
+
+URL: https://myxterm.org/articles/free-rdp-client-mac · Last updated: 2026-12-04
+
+By Pavel Stegnii · Published 2026-12-04 · [All articles](https://myxterm.org/articles/)
+
+**Short answer.** The free RDP client for Mac from Microsoft is Windows App, the new name of Microsoft Remote Desktop for Mac. It is on the Mac App Store and is the one to use for Azure Virtual Desktop, Windows 365, a Remote Desktop Gateway or several monitors. FreeRDP is the free, open-source command-line option. If you spend the day in SSH and only need a Windows server's desktop now and then, MyXterm opens RDP in a tab beside your terminals: Network Level Authentication, a pinned certificate, clipboard for text and files, and resizing work; gateways, Azure Virtual Desktop, several monitors and drive or sound redirection do not. Checked on 4 December 2026.
+
+Statements about other products come from their vendors' pages, listed under Sources. Windows is a trademark of Microsoft Corporation. MyXterm is an independent project and is not affiliated with Microsoft or with any other product named here.
+
+### What Microsoft's Windows App for Mac is
+
+Microsoft describes Windows App as the app that connects you to Azure Virtual Desktop, Windows 365 Cloud PCs, Microsoft Dev Box, Remote Desktop Services and remote PCs; on macOS it supports all five [1]. It replaced Microsoft Remote Desktop for Mac: Microsoft's release notes say that from version 11.0.0, published on 19 September 2024, the Remote Desktop app for macOS is named Windows App [2]. From the same pages and the App Store listing [3]:
+
+- **Price:** free on the Mac App Store.
+- **Sign-in:** not needed to connect to a remote PC. The cloud services need a work or school account; a personal Microsoft account can't sign in.
+- **Features Microsoft lists:** connecting through a Remote Desktop Gateway, several monitors, dynamic display resolution and scaling, and redirection of folders, the clipboard, audio, microphones, cameras, storage devices and printers.
+
+For most people who searched for a Microsoft Remote Desktop Mac alternative because the old app disappeared, the answer is simply the renamed app. The rest of this page is for those who want something else: open source, no App Store, or the desktop inside the tool they already use for SSH.
+
+### Free RDP clients for Mac
+
+- **Windows App.** Free, from Microsoft, closed source, the widest feature list above [1] [3].
+- **FreeRDP.** A free implementation of the Remote Desktop Protocol under the Apache licence [4]. On a Mac the usual way to get it is Homebrew: `brew install freerdp`, version 3.34.1 with ready-made builds for Apple silicon when we looked [5]. You start it from the command line.
+- **Royal TSX.** RDP based on FreeRDP, with gateway support, next to VNC, SSH and more. Its free Lite mode allows 10 connections, 10 credentials and 1 document; a Single User licence is €49 [6].
+- **electerm.** A free, open-source (MIT) terminal and file manager whose README lists RDP and VNC among its session types [7].
+- **MyXterm.** Free and open source (Apache-2.0); RDP opens in a tab of the SSH client [partial] `PROTO-003`. Details below.
+
+### MyXterm's RDP tab: what works
+
+MyXterm is our SSH client and connection manager. An RDP session is saved in the same sidebar as your SSH hosts and opens in a tab; no other app is needed. It is a release candidate (v0.1.0-rc.5); the macOS builds are signed and notarized. Each item below is in the changelog [9] or the feature record [8]:
+
+- **Network Level Authentication (NLA).** Used whenever the server offers it. A per-session option refuses servers without NLA. The first time a host signs you in over TLS without NLA, as xrdp does, the tab asks first. The old Standard RDP Security is never used.
+- **Certificate check.** The server's certificate is checked against the system's trust store or a pin kept per host and port. A changed certificate is a hard stop. Your password is asked for only after that check.
+- **Passwords.** Typed in the tab, or a saved credential. "Remember this password in the keychain" is off by default and stores the password in the macOS Keychain only after a successful NLA sign-in.
+- **Clipboard, text.** Both ways. `⌘C`, `⌘X` and `⌘V` act as Ctrl+C, Ctrl+X and Ctrl+V in the remote. Text the remote copies by itself does not replace your clipboard; the tab offers "Copy remote text" instead.
+- **Clipboard, files.** Both ways, except on hosts tagged PROD. Small copies from the remote land on your clipboard; for larger ones the tab offers "Save remote files".
+- **Display.** The remote desktop follows the size of the tab when the server supports it, and is scaled to fit otherwise.
+- **Keyboard.** A click gives the tab the keyboard and `⌘;` takes it back. Ctrl+Alt+Del and Disconnect are buttons in the strip above the desktop.
+- **Identity strip.** Host, environment and whether the session uses NLA are always on screen. A host tagged PROD needs a second press before it opens.
+
+How it was tested: by hand from a Mac against Windows Server 2022 over NLA (sign-in, certificate trust, desktop, mouse and keys, resize, Ctrl+Alt+Del, disconnect, clipboard text both ways and files both ways with equal SHA-256) [8] [10] [11], and automatically against xrdp on Linux in CI. Not tested: we have no recorded test with Windows 10 or Windows 11 as the remote PC, with the GNOME Remote Desktop session after sign-in, or with copies of folders or of thousands of files.
+
+### What MyXterm's RDP tab does not do
+
+- **Remote Desktop Gateway:** not built [planned] `PROTO-106`.
+- **Azure Virtual Desktop and Microsoft Entra sign-in:** not built [planned] `PROTO-103`. Windows 365 and Microsoft Dev Box are not on the feature list at all. Use Windows App for these.
+- **Several monitors, full screen per monitor, DPI scaling:** not built [planned] `PROTO-105`. The desktop lives in one tab.
+- **Drive and sound redirection:** not built [planned] `PROTO-107`. Printers, cameras, microphones and smart cards are not redirected either.
+- **H.264 graphics:** not built. The tab uses the RDP graphics pipeline without H.264, or the older bitmap updates.
+- **RDP through an SSH tunnel, in the tab:** not built. A session set to go through a saved SSH session opens in the system RDP app instead.
+- **Reconnecting by itself after a drop:** not built.
+
+If one of these is on your list, set Settings › Remote desktop › RDP client to "System app", or per session "Open in", and MyXterm hands the session to Windows App while keeping it in the same sidebar [partial] `SESS-111`. No password is written to the file it passes over.
+
+### Open an RDP session in MyXterm on a Mac
+
+1. Install MyXterm from the [Mac download page](https://myxterm.org/download-macos).
+2. Press `⌘K` and type an address such as `rdp://admin@192.0.2.10` for a one-off connection, or create a session of type RDP with host, port and user name to keep it in the sidebar.
+3. On first contact, read the certificate card and trust the certificate if it is the server you expect.
+4. Type the password in the tab. Click the desktop to work in it; `⌘;` returns the keyboard to MyXterm.
+
+### Which free RDP client for Mac to use
+
+- **Azure Virtual Desktop, Windows 365, Dev Box, a gateway, several monitors, sound or printers:** Windows App.
+- **Open source and scriptable from a shell:** FreeRDP.
+- **Mostly RDP and VNC, with documents shared in a team:** Royal TSX, free up to 10 connections.
+- **Mostly SSH, with a Windows server or an xrdp desktop now and then, in one window and one host list:** MyXterm.
+
+More on the SSH side: [SSH client for Mac and Linux](https://myxterm.org/ssh-client-mac-linux), and [Is there a MobaXterm for Mac?](https://myxterm.org/articles/mobaxterm-for-mac) for the other protocols.
+
+### FAQ
+
+#### What happened to Microsoft Remote Desktop for Mac?
+
+It was renamed. Microsoft's release notes say that from version 11.0.0, published on 19 September 2024, the Remote Desktop app for macOS is named Windows App.
+
+#### Is Windows App for Mac free?
+
+Yes, the App Store lists it as free. Connecting to a remote PC needs no sign-in; Azure Virtual Desktop, Windows 365 and Dev Box need a work or school account.
+
+#### Is there an open-source RDP client for Mac?
+
+FreeRDP, under the Apache licence, installed with Homebrew and run from the command line. MyXterm, under Apache-2.0, has a built-in RDP tab based on the open-source IronRDP library.
+
+#### Does MyXterm support Remote Desktop Gateway or Azure Virtual Desktop?
+
+No. Both are planned, not built. For those sessions MyXterm can open Windows App for you, or use Windows App directly.
+
+#### Does MyXterm's RDP tab support NLA and the clipboard?
+
+Yes. Network Level Authentication is used whenever the server offers it, and text and files can be copied both ways. Both were checked by hand from a Mac against Windows Server 2022.
+
+### Sources
+
+Vendor pages read on 4 December 2026. Vendors change their pages and prices; the pages linked here are what counts. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day.
+
+1. Microsoft Learn, "What is Windows App?": [learn.microsoft.com/en-us/windows-app/overview](https://learn.microsoft.com/en-us/windows-app/overview)
+2. Microsoft Learn, "What's new in Windows App", macOS: [learn.microsoft.com/en-us/windows-app/whats-new](https://learn.microsoft.com/en-us/windows-app/whats-new?tabs=macos)
+3. Windows App on the Mac App Store: [apps.apple.com/us/app/windows-app/id1295203466](https://apps.apple.com/us/app/windows-app/id1295203466)
+4. FreeRDP: [freerdp.com](https://www.freerdp.com/)
+5. Homebrew formula freerdp: [formulae.brew.sh/formula/freerdp](https://formulae.brew.sh/formula/freerdp)
+6. Royal TSX for macOS, features and editions: [royalapps.com/ts/mac/features](https://www.royalapps.com/ts/mac/features)
+7. electerm README: [github.com/electerm/electerm](https://github.com/electerm/electerm)
+8. MyXterm feature list, PROTO-003 and PROTO-103 to PROTO-107: [docs/features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml); design record: [ADR-0009](https://github.com/adramelech/MyXterm/blob/main/docs/architecture/adr/ADR-0009-rdp-engine.md)
+9. MyXterm changelog: [CHANGELOG.md](https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md)
+10. MyXterm RDP clipboard live test, 29 November 2026: [docs/testing/RDP_CLIPBOARD_LIVE_2026-11-29.md](https://github.com/adramelech/MyXterm/blob/main/docs/testing/RDP_CLIPBOARD_LIVE_2026-11-29.md)
+11. MyXterm lab log, 30 November 2026: [docs/testing/LAB_2026-11-30.md](https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md)
+
 ## Free SecureCRT alternatives for network engineers
 
 URL: https://myxterm.org/articles/securecrt-alternatives-network-engineers · Last updated: 2026-12-04
