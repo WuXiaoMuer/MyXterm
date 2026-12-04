@@ -13,8 +13,8 @@ use crate::assets::icon;
 use crate::connect::SshTarget;
 use crate::file_conn::{ConflictCard, Conn, ConnEvent, FileConn, Outcome, TransferModel};
 use crate::file_list::{
-    Columns, FileList, ListHost, MONO_CHAR_PX, Side, UI_CHAR_PX, crumbs, fit_crumbs, human_size,
-    middle_ellipsis, modified_label, now_secs, perms_label, tail_cols,
+    Columns, FileList, ListHost, MONO_CHAR_PX, Side, UI_CHAR_PX, crumbs, display_name, fit_crumbs,
+    human_size, middle_ellipsis, modified_label, now_secs, path_ellipsis, perms_label, tail_cols,
 };
 use crate::theme::{self, c, color, size};
 use crate::workspace::{keycap, plate};
@@ -350,6 +350,11 @@ fn card_actions(id: CardId) -> &'static [CardAction] {
     }
 }
 
+/// Esc pressed in the Files list: the card on screen (if any) gets its safe first button: Skip, Cancel (S8.05).
+fn list_escape(top: Option<CardId>) -> Option<CardAction> {
+    top.map(|id| card_actions(id)[0])
+}
+
 /// A conflict card's buttons in Tab order (the dock and the Commander show the same card).
 pub(crate) const CONFLICT_ACTIONS: &[CardAction] = &[
     CardAction::Skip,
@@ -396,6 +401,22 @@ pub(crate) fn nav_key(key: &str, shift: bool) -> NavKey {
     }
 }
 
+/// The key hint under a card. The keys work only while the keyboard is on the card or the Files list (a card never
+/// takes it from the terminal), so otherwise the hint says how to get them (S8.05).
+pub(crate) fn card_hint_text(prod: bool, keys_here: bool) -> &'static str {
+    match (keys_here, prod) {
+        (false, _) => {
+            "Click the card (or the file list) to answer from the keyboard; Esc is the safe choice."
+        }
+        (true, true) => {
+            "Tab to choose, Enter or Space to press; destructive buttons need a second press on PROD. Esc is the safe choice."
+        }
+        (true, false) => {
+            "Tab or arrows to choose, Enter or Space to press, Esc is the safe choice."
+        }
+    }
+}
+
 /// Moves a selection over `n` buttons, wrapping; from "nothing selected" forward lands on the first, back on the last.
 pub(crate) fn move_selection(selected: Option<usize>, delta: isize, n: usize) -> Option<usize> {
     if n == 0 {
@@ -437,6 +458,9 @@ struct CardNav {
     focus: FocusHandle,
     /// Move focus into the card at the next render, but only if the panel already has it (never steal focus).
     want_focus: bool,
+    /// At the last render the keyboard was on the card or the Files list, so Esc / Enter reach the card (its key
+    /// hint says so only then; otherwise it says to click the card).
+    keys_here: bool,
 }
 
 /// The permissions dialog: the bits as checkboxes plus an octal field, kept in sync.
@@ -594,6 +618,7 @@ impl FilesPanel {
                 armed: None,
                 focus: cx.focus_handle(),
                 want_focus: false,
+                keys_here: false,
             },
             width: Rc::new(Cell::new(DEFAULT_W)),
             _subs: subs,
@@ -890,6 +915,8 @@ impl FilesPanel {
                 window.focus(&self.nav.focus, cx);
             }
         }
+        self.nav.keys_here = self.nav.id.is_some()
+            && (self.nav.focus.is_focused(window) || self.list_focus.is_focused(window));
     }
 
     fn card_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -1334,8 +1361,6 @@ impl FilesPanel {
             k if k == keys::PERMISSIONS => self.begin_chmod(window, cx),
             k if k == keys::DELETE => self.begin_delete(cx),
             "f2" => self.begin_rename(window, cx),
-            // Escape closes a pending delete question first; Enter never confirms it.
-            "escape" if self.confirm_delete.is_some() => self.confirm_delete = None,
             "down" => self.list.select(cur.map_or(0, |i| i + 1)),
             "up" => self.list.select(cur.map_or(0, |i| i.saturating_sub(1))),
             "pagedown" => self.list.select(cur.map_or(0, |i| i + page)),
@@ -1343,7 +1368,14 @@ impl FilesPanel {
             "home" => self.list.select(0),
             "end" => self.list.select(usize::MAX),
             "backspace" => self.go_up(cx),
-            "escape" => self.list.selected = None,
+            // A pending card (delete, chmod, conflict) is answered first with its safe button, even though the
+            // keyboard is on the list and not on the card (S8.05); Enter never confirms it. Otherwise Esc clears the
+            // selection.
+            "escape" => match list_escape(self.nav.id) {
+                Some(safe) => self.press(safe, window, cx),
+                None if self.confirm_delete.is_some() => self.confirm_delete = None,
+                None => self.list.selected = None,
+            },
             _ => return,
         }
         cx.stop_propagation();
@@ -1391,19 +1423,34 @@ pub(crate) fn conflict_lines(card: &ConflictCard, host: &str, now: u64) -> Confl
         };
         format!("{label}: {} · {when}", human_size(size))
     };
+    // Remote names are data: control and bidi characters are shown, never interpreted (display_name).
+    let name = display_name(&card.name);
     if card.upload {
         ConflictLines {
-            headline: format!("“{}” already exists on {host}", card.name),
-            existing: side("On the server", card.remote),
-            incoming: side("Uploading", card.local),
+            headline: format!("“{name}” already exists on {host}"),
+            existing: side(&format!("On {host}"), card.remote),
+            incoming: side("Uploading from this computer", card.local),
         }
     } else {
+        // S8.05: a download names the host it comes from, not only "your computer".
         ConflictLines {
-            headline: format!("“{}” is already in this folder on your computer", card.name),
+            headline: format!("“{name}” from {host} already exists on your computer"),
             existing: side("On this computer", card.local),
-            incoming: side("Downloading", card.remote),
+            incoming: side(&format!("Downloading from {host}"), card.remote),
         }
     }
+}
+
+/// The conflict card's destination line: the full path when it fits in `cols`, otherwise its folder part shortened
+/// in the middle so the file name stays whole (S8.05: the user must see where the file goes). The full path is in
+/// the line's tooltip.
+pub(crate) fn conflict_target_line(card: &ConflictCard, cols: usize) -> String {
+    path_ellipsis(&display_name(&card.target), cols)
+}
+
+/// Columns of 11 px mono text on the dock's conflict card at dock width `w` (card margins and padding: 28 px).
+fn card_path_cols(w: f32) -> usize {
+    ((w - 28.0) / (MONO_CHAR_PX * 11.0 / 12.0)).max(16.0) as usize
 }
 
 // ---------- Shared chrome (mirrors workspace.rs: plate, band, env colour; one definition each per DES-004) ----------
@@ -1652,14 +1699,20 @@ impl FilesPanel {
                 tool_button("files-upload", "upload", ready, false)
                     .tooltip(tip("Upload files… (or drop them on the list)", &[]))
                     .when(ready, |d| {
-                        d.on_click(cx.listener(|p, _, _, cx| p.upload_dialog(cx)))
+                        d.on_click(cx.listener(|p, _, window, cx| {
+                            // A transfer started here may ask a question: the keyboard comes to this panel, like a
+                            // row click, so the question can take it (S8.05).
+                            window.focus(&p.list_focus, cx);
+                            p.upload_dialog(cx)
+                        }))
                     }),
             )
             .child(
                 tool_button("files-download", "download", can_download, false)
                     .tooltip(tip("Download to your Downloads folder", &["↵"]))
                     .when(can_download, |d| {
-                        d.on_click(cx.listener(|p, _, _, cx| {
+                        d.on_click(cx.listener(|p, _, window, cx| {
+                            window.focus(&p.list_focus, cx);
                             p.download_selected(cx);
                             cx.notify();
                         }))
@@ -2141,11 +2194,7 @@ impl FilesPanel {
         div()
             .text_size(px(11.0))
             .text_color(c(color::TEXT_TERTIARY))
-            .child(if self.is_prod() {
-                "Tab to choose, Enter or Space to press; destructive buttons need a second press on PROD. Esc cancels."
-            } else {
-                "Tab or arrows to choose, Enter or Space to press, Esc cancels."
-            })
+            .child(card_hint_text(self.is_prod(), self.nav.keys_here))
     }
 
     fn delete_row(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
@@ -2945,14 +2994,18 @@ impl FilesPanel {
                     ),
             )
             .child(
+                // Where it goes, whole or shortened in the folder part only (the name always shows; a name wider
+                // than the dock wraps rather than hides). The full path is in the tooltip.
                 div()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
+                    .id("conflict-target")
                     .font_family(theme::MONO_FONT)
                     .text_size(px(11.0))
                     .text_color(c(color::TEXT_TERTIARY))
-                    .child(card.target.clone()),
+                    .tooltip(tip(display_name(&card.target).into_owned(), &[]))
+                    .child(conflict_target_line(
+                        card,
+                        card_path_cols(self.width.get()),
+                    )),
             )
             .child(
                 div()
@@ -2989,7 +3042,7 @@ impl FilesPanel {
                     )
                     .child(
                         self.card_button(3, CardAction::Overwrite, "Overwrite".into(), owns, cx)
-                            .tooltip(tip(format!("Replace {} (only the version shown here)", card.target), &[])),
+                            .tooltip(tip(format!("Replace {} (only the version shown here)", display_name(&card.target)), &[])),
                     ),
             )
             .when(owns, |d| d.child(self.card_hint()));
@@ -3336,7 +3389,9 @@ impl Render for FilesPanel {
                                 .bg(c(color::SELECTED).opacity(0.35))
                         })
                         .on_drop(cx.listener(
-                            move |p, paths: &ExternalPaths, _, cx| {
+                            move |p, paths: &ExternalPaths, window, cx| {
+                                // A drop is the user's action here: its questions may take the keyboard (S8.05).
+                                window.focus(&p.list_focus, cx);
                                 p.upload_paths(paths.paths().to_vec(), current.clone(), cx);
                                 cx.notify();
                             },
@@ -3685,16 +3740,17 @@ mod tests {
             remote: (10, None),
             folder: None,
         };
-        let l = conflict_lines(&card, "root@web01", now);
-        assert_eq!(l.headline, "“app.conf” already exists on root@web01");
+        let l = conflict_lines(&card, "root@web01:22", now);
+        assert_eq!(l.headline, "“app.conf” already exists on root@web01:22");
         assert!(
-            l.existing.starts_with("On the server: 10 B"),
+            l.existing.starts_with("On root@web01:22: 10 B"),
             "{}",
             l.existing
         );
         assert!(l.existing.ends_with("date unknown"), "{}", l.existing);
         assert!(
-            l.incoming.starts_with("Uploading: 2.0 KB"),
+            l.incoming
+                .starts_with("Uploading from this computer: 2.0 KB"),
             "{}",
             l.incoming
         );
@@ -3702,17 +3758,110 @@ mod tests {
             upload: false,
             ..card
         };
-        let l = conflict_lines(&down, "root@web01", now);
-        assert!(l.headline.contains("on your computer"));
+        // S8.05 (BUG-043): a download names the host it comes from.
+        let l = conflict_lines(&down, "root@web01:22", now);
+        assert_eq!(
+            l.headline,
+            "“app.conf” from root@web01:22 already exists on your computer"
+        );
         assert!(
             l.existing.starts_with("On this computer: 2.0 KB"),
             "{}",
             l.existing
         );
         assert!(
-            l.incoming.starts_with("Downloading: 10 B"),
+            l.incoming
+                .starts_with("Downloading from root@web01:22: 10 B"),
             "{}",
             l.incoming
         );
+    }
+
+    /// Remote names are data: a bidi override in a file name can't reorder the card's question.
+    #[test]
+    fn conflict_cards_show_control_and_bidi_characters_in_names() {
+        let card = ConflictCard {
+            id: 1,
+            name: "invoice\u{202E}fdp.exe".into(),
+            upload: false,
+            target: "/Users/me/Downloads/invoice\u{202E}fdp.exe".into(),
+            local: (1, None),
+            remote: (1, None),
+            folder: None,
+        };
+        let l = conflict_lines(&card, "u@h:22", 0);
+        assert!(!l.headline.contains('\u{202E}'), "{}", l.headline);
+        assert!(!conflict_target_line(&card, 200).contains('\u{202E}'));
+    }
+
+    /// S8.05 (BUG-043): the destination keeps the file name whole and shortens only the folder part.
+    #[test]
+    fn the_conflict_destination_keeps_the_file_name_whole() {
+        let card = ConflictCard {
+            id: 1,
+            name: "small.txt".into(),
+            upload: false,
+            target: "/Users/someone/Library/Mobile Documents/Downloads/2026/small.txt".into(),
+            local: (1, None),
+            remote: (1, None),
+            folder: None,
+        };
+        // Fits: shown whole.
+        assert_eq!(conflict_target_line(&card, 200), card.target);
+        // A narrow dock: folder shortened in the middle, name whole, exactly the budget.
+        let short = conflict_target_line(&card, 30);
+        assert!(short.ends_with("/small.txt"), "{short}");
+        assert!(short.starts_with("/Users"), "{short}");
+        assert!(short.contains('…'), "{short}");
+        assert_eq!(short.width(), 30, "{short}");
+        // Narrower than the name plus a little folder: the name still shows whole.
+        assert_eq!(conflict_target_line(&card, 12), "…/small.txt");
+        assert_eq!(conflict_target_line(&card, 4), "…/small.txt");
+        // Windows local paths split at backslashes too.
+        let win = ConflictCard {
+            target: r"C:\Users\someone\Downloads\nested\folder\report-final.xlsx".into(),
+            ..card
+        };
+        let w = conflict_target_line(&win, 32);
+        assert!(
+            w.ends_with(r"\report-final.xlsx") && w.starts_with("C:"),
+            "{w}"
+        );
+        // The dock's column budget grows with its width and never collapses.
+        assert!(card_path_cols(600.0) > card_path_cols(300.0));
+        assert_eq!(card_path_cols(0.0), 16);
+    }
+
+    /// S8.05 (BUG-043): Esc is the safe choice for every card, also while the keyboard is on the list.
+    #[test]
+    fn escape_in_the_list_answers_the_card_with_its_safe_button() {
+        assert_eq!(list_escape(None), None, "no card: Esc clears the selection");
+        assert_eq!(
+            list_escape(Some(CardId::Conflict(7))),
+            Some(CardAction::Skip)
+        );
+        assert_eq!(
+            list_escape(Some(CardId::Delete(1))),
+            Some(CardAction::Cancel)
+        );
+        assert_eq!(list_escape(Some(CardId::Chmod)), Some(CardAction::Cancel));
+        for id in [CardId::Conflict(1), CardId::Delete(1), CardId::Chmod] {
+            let safe = list_escape(Some(id)).expect("a card");
+            assert!(!safe.destructive(), "{id:?}");
+            // On PROD too, Esc acts at once: it never arms.
+            assert_eq!(press_outcome(safe, true, None), PressOutcome::Execute);
+            assert_eq!(conflict_choice(safe), ConflictChoice::Skip);
+        }
+    }
+
+    /// The card's key hint promises Esc only where Esc reaches it; elsewhere it says how to get the keys.
+    #[test]
+    fn the_card_hint_says_where_the_keys_work() {
+        for prod in [false, true] {
+            assert!(card_hint_text(prod, true).contains("Esc is the safe choice"));
+            let away = card_hint_text(prod, false);
+            assert!(away.starts_with("Click the card"), "{away}");
+        }
+        assert!(card_hint_text(true, true).contains("second press on PROD"));
     }
 }

@@ -2809,3 +2809,45 @@ regression = "REG-099"
 # without job control runs its command in its own group, and for a shell that exec'd the command; both read as idle.
 # Reproduced with real PTYs (`set +m; sleep 30` and `sh -c 'sleep 30'`). A plain `zsh -l` with job control was busy in
 # the same test here, so the exact cause on the lead's machine is not confirmed; the stricter rule covers it.
+
+[[regression]]
+id = "REG-104"
+title = "The Files conflict card answers Esc with Skip, names the host and keeps the destination file name whole"
+expected = "Downloading a file that already exists locally shows a card naming the host it comes from (user@host:port; PROD plate on PROD) and the destination with the file name whole (only the folder part is shortened, full path in the tooltip). Esc answers Skip whether the keyboard is on the card or on the Files / Commander list; the toolbar Download / Upload buttons and a drop on the list bring the keyboard to the Files list so the card can take it; the hint says to click the card when the keys can't reach it. On PROD, Overwrite still needs a second press."
+status = "passing"
+test = "myxterm-desktop: files_panel::tests::escape_in_the_list_answers_the_card_with_its_safe_button, files_panel::tests::the_card_hint_says_where_the_keys_work, files_panel::tests::conflict_cards_name_both_sides_and_the_host, files_panel::tests::the_conflict_destination_keeps_the_file_name_whole, files_panel::tests::conflict_cards_show_control_and_bidi_characters_in_names, files_panel::tests::prod_needs_a_second_deliberate_press_for_destructive_actions"
+
+[[bug]]
+id = "BUG-043"
+title = "Files conflict card: Esc did nothing, the host wasn't named and the destination path was cut off"
+source = "RC2 lead test S8.05 (macOS 26)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.2"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-104"
+# Esc reached the card only while the card held the keyboard. The card takes the keyboard only when it appears while
+# the Files list has it (never from the terminal); in every other case Esc went to the list (which only cleared the
+# selection) or to the terminal, while the card still showed "Esc cancels". The exact focus path on the lead's machine
+# was not reproduced here; the fix covers the list, the Commander lists, the toolbar buttons and drops.
+
+[[regression]]
+id = "REG-105"
+title = "Removing PROD from a session shows that the second Save confirms it"
+expected = "Changing a saved PROD session's environment to none, staging, lab or a custom label: the first Save saves nothing and shows, wrapped, \"Removes the PROD mark: environment: prod → …. Nothing is saved yet: press Confirm save (or Confirm & connect) to apply.\", and the buttons read Confirm save / Confirm & connect; the second Save applies it. Choosing another environment in between asks again; non-PROD sessions save in one step."
+status = "passing"
+test = "myxterm-desktop: session_editor::tests::removing_prod_takes_a_visible_second_save, session_editor::tests::prod_edits_that_change_the_target_need_confirmation"
+
+[[bug]]
+id = "BUG-044"
+title = "Removing PROD from a session needed a second Save without saying so"
+source = "RC2 lead test S13.02 (macOS 26)"
+report_date = "2026-12-03"
+affected_version = "0.1.0-rc.2"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-105"
+# Deliberate (UI_SPEC §5: lowering a PROD session's environment is confirmed by a second Save), but the only sign was
+# a one-line footer note that ellipsized; the Save button didn't change.

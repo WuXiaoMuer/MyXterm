@@ -1048,6 +1048,27 @@ pub(crate) fn middle_ellipsis(s: &str, max: usize) -> Option<String> {
     Some(format!("{head}…{}", tail_cols(s, tail_w)))
 }
 
+/// Shortens a full path to `max` display columns by cutting the middle of its *folder* part, so the file name is
+/// always shown whole (`/Users/me/…/Downloads/small.txt`). A name wider than `max` on its own is kept whole after
+/// `…/` (the caller lets that line wrap rather than hide the name). Both `/` and `\` separate folders (local paths
+/// on Windows). Returns the path unchanged when it fits.
+pub(crate) fn path_ellipsis(path: &str, max: usize) -> String {
+    if path.width() <= max {
+        return path.to_string();
+    }
+    let Some(cut) = path.rfind(['/', '\\']) else {
+        return path.to_string();
+    };
+    let (dir, name) = path.split_at(cut);
+    // `name` keeps its leading separator, so `dir…/name` reads as a path.
+    let room = max.saturating_sub(name.width());
+    if room < 5 {
+        return format!("…{name}");
+    }
+    let dir = middle_ellipsis(dir, room).unwrap_or_else(|| dir.to_string());
+    format!("{dir}{name}")
+}
+
 /// Breadcrumb segments of a POSIX path: `("/", "/")`, then each folder with its full path.
 pub(crate) fn crumbs(path: &str) -> Vec<(String, String)> {
     let mut out = vec![("/".to_string(), "/".to_string())];
