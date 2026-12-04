@@ -16,6 +16,32 @@
 //! read from or written to the profile directories above. The marker's contents are ignored. A `data/` folder on its
 //! own does **not** turn portable mode on: a stray folder next to an installed binary must never redirect its data.
 //!
+//! **Portable on macOS** (BUG-071): the executable of an app is inside its bundle (`MyXterm.app/Contents/MacOS/`),
+//! and a file added to a signed bundle breaks its signature, so nothing of MyXterm's is ever looked for as a switch
+//! or written in there. For an executable inside a bundle the marker is looked for **next to the bundle** and the
+//! data folder is [`MAC_DATA`] (`MyXterm Data`) beside it, with the same `config/`, `logs/`, `cache/`, `ssh/` and
+//! `vault/` inside:
+//!
+//! ```text
+//! Some Folder/
+//!   MyXterm.app
+//!   MyXterm.portable
+//!   MyXterm Data/
+//! ```
+//!
+//! The folder is named, not plain `data`, because the folder a bundle sits in is not MyXterm's own. Three cases stay
+//! installed, each with a [`Layout::portable_note`] that says why (shown in About, Settings and `--paths`):
+//! - a marker inside the bundle (the old place) is ignored;
+//! - a bundle directly in `/Applications`, `~/Applications` or `~/Downloads` ignores a marker beside it: Applications
+//!   is where the `.dmg` and the Homebrew cask install, and those folders are shared with other programs (a browser
+//!   can drop a file named `MyXterm.portable` into Downloads), so a file there must not redirect an installed copy
+//!   to data someone else prepared;
+//! - a copy macOS runs from a randomised read-only path (App Translocation, a quarantined app opened where it was
+//!   unpacked) can't see what is next to the real bundle, so it can't be portable.
+//!
+//! A bundle on a read-only volume (a mounted `.dmg`, a write-protected stick) with a marker beside it is portable
+//! and read-only, as below. An executable that is not inside a bundle (a development build) follows the first rule.
+//!
 //! **Microsoft Store (MSIX)** (ADR-0012): [`Layout::is_store_build`] is the one answer to "is this the Store copy",
 //! used by every caller (portable marker, updater, About): Windows reports a package identity, or (should that
 //! answer ever be missing) the executable sits exactly at `%ProgramFiles%\WindowsApps\<package>\<exe>`, a folder only
@@ -49,6 +75,8 @@ use std::sync::OnceLock;
 pub const MARKER: &str = "MyXterm.portable";
 /// The portable data folder, next to the executable.
 pub const DATA: &str = "data";
+/// The portable data folder of a macOS app bundle, next to the bundle (never inside it).
+pub const MAC_DATA: &str = "MyXterm Data";
 
 /// The operating-system conventions to resolve for (a parameter, so every OS's layout is unit-tested on every OS).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,7 +103,7 @@ impl Os {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Mode {
     Installed,
-    /// `root` = `<exe dir>/data`.
+    /// `root` = `<exe dir>/data`; for a macOS app bundle `<folder of the bundle>/MyXterm Data`.
     Portable {
         root: PathBuf,
     },
@@ -108,6 +136,8 @@ impl Probe<'static> {
 pub struct Layout {
     mode: Mode,
     read_only: Option<String>,
+    note: Option<String>,
+    marker_ignored: bool,
     package: Option<String>,
     store: bool,
     home: Option<PathBuf>,
@@ -120,7 +150,7 @@ pub struct Layout {
 
 impl Layout {
     /// Resolves the layout for `p`. Touches the disk only to look for the marker and, in portable mode, to create
-    /// `data/` and check that it can be written.
+    /// the data folder and check that it can be written.
     pub fn resolve(p: &Probe) -> Layout {
         let var = |k: &str| (p.var)(k).filter(|v| !v.is_empty());
         let home = match p.os {
@@ -134,9 +164,11 @@ impl Layout {
                 && p.exe.as_deref().is_some_and(|exe| {
                     var("ProgramFiles").is_some_and(|pf| in_store_folder(exe, Path::new(&pf)))
                 }));
-        let exe_dir = p.exe.as_deref().and_then(Path::parent).filter(|_| !store);
-        if let Some(dir) = exe_dir.filter(|d| d.join(MARKER).is_file()) {
-            let root = dir.join(DATA);
+        let found = match p.exe.as_deref().filter(|_| !store) {
+            Some(exe) => find_portable(p.os, exe, home.as_deref()),
+            None => Found::default(),
+        };
+        if let Some(root) = found.root {
             let read_only = check_writable(&root).err().map(|e| {
                 format!(
                     "The portable data folder {} can't be written ({e}). MyXterm is running read-only: changes to settings, sessions and logs are not saved, and nothing is written to this computer's profile instead.",
@@ -145,6 +177,8 @@ impl Layout {
             });
             return Layout {
                 read_only,
+                note: None,
+                marker_ignored: false,
                 package: None,
                 store: false,
                 home,
@@ -182,6 +216,8 @@ impl Layout {
         Layout {
             mode: Mode::Installed,
             read_only: None,
+            note: found.note,
+            marker_ignored: found.marker_ignored,
             package: p.package.clone(),
             store,
             logs: config.as_ref().map(|c| c.join("logs")),
@@ -214,7 +250,7 @@ impl Layout {
         self.store
     }
 
-    /// `<exe dir>/data` in portable mode.
+    /// The portable data folder: `<exe dir>/data`, or `<folder of the bundle>/MyXterm Data` for a macOS app.
     pub fn portable_root(&self) -> Option<&Path> {
         match &self.mode {
             Mode::Portable { root } => Some(root),
@@ -222,9 +258,22 @@ impl Layout {
         }
     }
 
-    /// Why nothing may be written (portable `data/` not writable); `None` = writable.
+    /// Why nothing may be written (the portable data folder is not writable); `None` = writable.
     pub fn read_only(&self) -> Option<&str> {
         self.read_only.as_deref()
+    }
+
+    /// Why this copy is **not** portable although its user may expect it (macOS app bundles only): a marker in a
+    /// place that doesn't count, or a copy macOS runs from a translocated path. `None` when portable, and for every
+    /// ordinary installed copy. Shown next to the data location; it changes nothing by itself.
+    pub fn portable_note(&self) -> Option<&str> {
+        self.note.as_deref()
+    }
+
+    /// A marker file was found and not honoured (see [`Layout::portable_note`] for the reason): the user asked for
+    /// portable mode and didn't get it, so the app says so at start instead of quietly using the profile.
+    pub fn marker_ignored(&self) -> bool {
+        self.marker_ignored
     }
 
     /// `Err(reason)` when the layout is read-only: call before every write.
@@ -279,6 +328,117 @@ impl Layout {
                 format!("Portable, read-only: {}", root.display())
             }
         }
+    }
+}
+
+/// What [`find_portable`] found: the data folder when portable, otherwise why not (when there is something to say).
+#[derive(Default)]
+struct Found {
+    root: Option<PathBuf>,
+    note: Option<String>,
+    marker_ignored: bool,
+}
+
+/// Looks for the marker that belongs to `exe` (never called for the Store copy). Reads the disk only to test for
+/// the marker and, when one is beside a macOS bundle, to compare its folder with the shared ones.
+fn find_portable(os: Os, exe: &Path, home: Option<&Path>) -> Found {
+    let Some(dir) = exe.parent() else {
+        return Found::default();
+    };
+    let Some(bundle) = (os == Os::Mac).then_some(exe).and_then(mac_bundle) else {
+        // Windows, Linux and a bare macOS executable: the marker and `data/` are next to the program.
+        return Found {
+            root: dir.join(MARKER).is_file().then(|| dir.join(DATA)),
+            ..Found::default()
+        };
+    };
+    let app = bundle
+        .file_name()
+        .map_or_else(|| "the app".into(), |n| n.to_string_lossy().into_owned());
+    let ignored = |note: String| Found {
+        root: None,
+        note: Some(note),
+        marker_ignored: true,
+    };
+    // Looked at only to tell the user it doesn't count; a signed bundle is never a place for a switch or for data.
+    let inside = dir.join(MARKER).is_file();
+    if is_translocated(bundle) {
+        return Found {
+            root: None,
+            note: Some(format!(
+                "macOS is running this copy from a temporary read-only place (App Translocation), where a {MARKER} file next to {app} can't be seen, so portable mode is off and this computer's profile is used. For portable mode: quit, move {app} to another folder in Finder, and open it from there."
+            )),
+            marker_ignored: inside,
+        };
+    }
+    match bundle.parent().filter(|d| d.join(MARKER).is_file()) {
+        Some(folder) => match shared_folder(folder, home) {
+            Some(name) => ignored(format!(
+                "The {MARKER} file in {} is ignored: a copy of MyXterm in {name} always uses this computer's profile. For portable mode put {app} and {MARKER} together in a folder of their own.",
+                folder.display()
+            )),
+            None => Found {
+                root: Some(folder.join(MAC_DATA)),
+                ..Found::default()
+            },
+        },
+        None if inside => ignored(format!(
+            "The {MARKER} file inside {app} is ignored: a file added to an app breaks its signature, and macOS may then refuse to open it. Delete it and put {MARKER} next to {app} instead{}. Until then this copy uses this computer's profile.",
+            bundle
+                .parent()
+                .map(|d| format!(" (in {})", d.display()))
+                .unwrap_or_default()
+        )),
+        None => Found::default(),
+    }
+}
+
+/// The macOS app bundle `exe` runs from: the outermost folder named `*.app` that has `exe` somewhere under its
+/// `Contents` folder (`X.app/Contents/MacOS/x`, a helper under `Contents/Helpers`, a bundle nested in another one:
+/// always the outer one, so "next to the bundle" is never inside a bundle). `None` for a bare executable. A test on
+/// the path only, so every OS runs it.
+pub fn mac_bundle(exe: &Path) -> Option<&Path> {
+    let mut bundle = None;
+    let mut below: Option<&Path> = None;
+    for dir in exe.ancestors().skip(1) {
+        let is_app = dir
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("app"));
+        if is_app
+            && below
+                .and_then(Path::file_name)
+                .is_some_and(|n| n == "Contents")
+        {
+            bundle = Some(dir);
+        }
+        below = Some(dir);
+    }
+    bundle
+}
+
+/// macOS App Translocation (Gatekeeper path randomisation): a quarantined app opened from where it was downloaded
+/// or unpacked runs from a read-only copy at `/private/var/folders/…/AppTranslocation/<id>/d/X.app`.
+fn is_translocated(bundle: &Path) -> bool {
+    bundle
+        .components()
+        .any(|c| c.as_os_str() == "AppTranslocation")
+}
+
+/// `folder` is one of the folders where a bundle is an installed copy whatever is beside it: `/Applications`,
+/// `~/Applications` or `~/Downloads`. Returns its name for the message. Compared as written and, when both exist,
+/// with links resolved; without case, as the usual macOS volume is.
+fn shared_folder(folder: &Path, home: Option<&Path>) -> Option<&'static str> {
+    let same = |other: &Path| {
+        let eq = |a: &Path, b: &Path| a.as_os_str().eq_ignore_ascii_case(b.as_os_str());
+        eq(folder, other)
+            || matches!((folder.canonicalize(), other.canonicalize()), (Ok(a), Ok(b)) if eq(&a, &b))
+    };
+    if same(Path::new("/Applications")) || home.is_some_and(|h| same(&h.join("Applications"))) {
+        Some("Applications")
+    } else if home.is_some_and(|h| same(&h.join("Downloads"))) {
+        Some("Downloads")
+    } else {
+        None
     }
 }
 
@@ -713,6 +873,331 @@ mod tests {
         assert_eq!(s.package(), None, "no identity: the path alone decided");
         // Not on other OSes.
         assert!(!resolve(Os::Linux, Some(&exe2), &vars2).is_store_build());
+    }
+
+    /// `<tmp>/<folder>/MyXterm.app/Contents/MacOS/MyXterm`, as a signed app is laid out. Returns the executable.
+    fn bundle(root: &Path, folder: &str) -> PathBuf {
+        let macos = root.join(folder).join("MyXterm.app/Contents/MacOS");
+        std::fs::create_dir_all(&macos).expect("mkdir");
+        let exe = macos.join("MyXterm");
+        std::fs::write(&exe, b"").expect("exe");
+        exe
+    }
+
+    /// Every file and folder under `dir`, relative, sorted.
+    fn tree(dir: &Path) -> Vec<PathBuf> {
+        fn walk(dir: &Path, base: &Path, out: &mut Vec<PathBuf>) {
+            for e in std::fs::read_dir(dir).expect("read_dir").flatten() {
+                let p = e.path();
+                out.push(p.strip_prefix(base).expect("prefix").to_path_buf());
+                if p.is_dir() {
+                    walk(&p, base, out);
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(dir, dir, &mut out);
+        out.sort();
+        out
+    }
+
+    #[test]
+    fn mac_bundle_is_found_from_the_path() {
+        let b = |s: &str| mac_bundle(Path::new(s)).map(|p| p.to_string_lossy().into_owned());
+        assert_eq!(
+            b("/Applications/MyXterm.app/Contents/MacOS/MyXterm").as_deref(),
+            Some("/Applications/MyXterm.app")
+        );
+        assert_eq!(
+            b("/Volumes/Stick/My Tools/Renamed ü.APP/Contents/MacOS/myxterm-rdp-engine").as_deref(),
+            Some("/Volumes/Stick/My Tools/Renamed ü.APP")
+        );
+        // A helper elsewhere under Contents, and a bundle nested in another: always the outer bundle.
+        assert_eq!(
+            b("/a/MyXterm.app/Contents/Helpers/helper").as_deref(),
+            Some("/a/MyXterm.app")
+        );
+        assert_eq!(
+            b("/a/Outer.app/Contents/Helpers/Inner.app/Contents/MacOS/x").as_deref(),
+            Some("/a/Outer.app")
+        );
+        for bare in [
+            "/Users/u/MyXterm/target/fast/myxterm",
+            "/usr/local/bin/myxterm",
+            "/a/MyXterm.app/MyXterm",
+            "/a/MyXterm.app/Resources/MacOS/MyXterm",
+            "/a/.app/Contents/MacOS/MyXterm",
+            "/a/Contents/MacOS/MyXterm",
+            "myxterm",
+        ] {
+            assert_eq!(b(bare), None, "{bare}");
+        }
+    }
+
+    /// BUG-071 / REG-125: for a macOS app the marker and the data are next to the bundle, and the bundle itself is
+    /// left exactly as it was (a file added to it breaks the code signature).
+    #[test]
+    fn mac_bundle_is_portable_by_a_marker_next_to_it_and_never_written_into() {
+        let t = tempfile::tempdir().expect("tempdir");
+        let exe = bundle(t.path(), "USB Stick ü/tools");
+        let folder = t.path().join("USB Stick ü/tools");
+        let app = folder.join("MyXterm.app");
+        std::fs::write(folder.join(MARKER), b"").expect("marker");
+        let before = tree(&app);
+        let vars = env(&[("HOME", "/Users/u")]);
+        let l = resolve(Os::Mac, Some(&exe), &vars);
+        let root = folder.join(MAC_DATA);
+        assert_eq!(l.mode(), &Mode::Portable { root: root.clone() });
+        assert_eq!(l.read_only(), None);
+        assert_eq!(l.portable_note(), None);
+        assert!(!l.marker_ignored());
+        assert!(root.is_dir(), "MyXterm Data is created next to the bundle");
+        for (got, want) in [
+            (l.config_dir(), root.join("config")),
+            (l.logs_dir(), root.join("logs")),
+            (l.cache_dir(), root.join("cache")),
+            (l.known_hosts(), root.join("ssh").join("known_hosts")),
+            (l.vault_dir(), root.join("vault")),
+        ] {
+            assert_eq!(got, Some(want.as_path()));
+        }
+        assert_eq!(l.summary(), format!("Portable: {}", root.display()));
+        assert_eq!(tree(&app), before, "nothing is added to the bundle");
+        assert!(!exe.parent().expect("dir").join(DATA).exists());
+        assert!(!folder.join(DATA).exists(), "not the plain data/ name");
+
+        // A helper executable of the same bundle resolves the same folders.
+        let helper = exe.with_file_name("myxterm-rdp-engine");
+        std::fs::write(&helper, b"").expect("helper");
+        assert_eq!(
+            resolve(Os::Mac, Some(&helper), &vars).portable_root(),
+            Some(root.as_path())
+        );
+
+        // The bundle rule is macOS's: the same path on the other OSes is an ordinary folder without a marker.
+        for os in [Os::Windows, Os::Linux] {
+            let other = resolve(os, Some(&exe), &vars);
+            assert_eq!(other.mode(), &Mode::Installed, "{os:?}");
+            assert_eq!(other.portable_note(), None, "{os:?}");
+        }
+    }
+
+    /// No marker next to the bundle: installed, nothing to say, nothing created. A `MyXterm Data` folder alone is
+    /// not a switch either.
+    #[test]
+    fn mac_bundle_without_a_marker_is_installed() {
+        let t = tempfile::tempdir().expect("tempdir");
+        let exe = bundle(t.path(), "apps");
+        std::fs::create_dir_all(t.path().join("apps").join(MAC_DATA)).expect("data");
+        let l = resolve(Os::Mac, Some(&exe), &env(&[("HOME", "/Users/u")]));
+        assert_eq!(l.mode(), &Mode::Installed);
+        assert_eq!(l.portable_note(), None);
+        assert!(!l.marker_ignored());
+        assert_eq!(
+            l.config_dir(),
+            Some(Path::new("/Users/u/Library/Application Support/MyXterm"))
+        );
+        assert_eq!(l.summary(), "Installed");
+    }
+
+    /// The old place (`Contents/MacOS/MyXterm.portable`) no longer switches anything: it is reported, the profile is
+    /// used and nothing is created in the bundle. With a marker next to the bundle as well, that one counts.
+    #[test]
+    fn a_marker_inside_the_mac_bundle_is_ignored_and_said_so() {
+        let t = tempfile::tempdir().expect("tempdir");
+        let exe = bundle(t.path(), "apps");
+        let folder = t.path().join("apps");
+        let app = folder.join("MyXterm.app");
+        std::fs::write(exe.with_file_name(MARKER), b"").expect("inner marker");
+        let before = tree(&app);
+        let vars = env(&[("HOME", "/Users/u")]);
+        let l = resolve(Os::Mac, Some(&exe), &vars);
+        assert_eq!(l.mode(), &Mode::Installed);
+        assert!(l.marker_ignored());
+        let note = l.portable_note().expect("note");
+        assert!(note.contains("inside MyXterm.app is ignored"), "{note}");
+        assert!(note.contains("next to MyXterm.app"), "{note}");
+        assert!(note.contains(&folder.display().to_string()), "{note}");
+        assert_eq!(l.read_only(), None, "installed copies are never read-only");
+        assert_eq!(
+            l.config_dir(),
+            Some(Path::new("/Users/u/Library/Application Support/MyXterm"))
+        );
+        assert_eq!(tree(&app), before, "no data/ in the bundle");
+        assert!(!folder.join(MAC_DATA).exists());
+
+        std::fs::write(folder.join(MARKER), b"").expect("outer marker");
+        let l = resolve(Os::Mac, Some(&exe), &vars);
+        assert_eq!(l.portable_root(), Some(folder.join(MAC_DATA).as_path()));
+        assert_eq!(l.portable_note(), None);
+        assert_eq!(tree(&app), before);
+    }
+
+    /// App Translocation: macOS runs a quarantined app from a randomised read-only copy, so what is next to the real
+    /// bundle can't be seen. Installed, with the reason; a marker that happens to be visible there changes nothing.
+    #[test]
+    fn a_translocated_mac_app_is_not_portable_and_says_why() {
+        let t = tempfile::tempdir().expect("tempdir");
+        let d =
+            "private/var/folders/zz/abc/T/AppTranslocation/6B1C0C1E-0000-4000-8000-000000000000/d";
+        let exe = bundle(t.path(), d);
+        let vars = env(&[("HOME", "/Users/u")]);
+        let l = resolve(Os::Mac, Some(&exe), &vars);
+        assert_eq!(l.mode(), &Mode::Installed);
+        let note = l.portable_note().expect("note");
+        assert!(note.contains("App Translocation"), "{note}");
+        assert!(note.contains("move MyXterm.app"), "{note}");
+        assert!(!l.marker_ignored(), "no marker was seen");
+        assert_eq!(
+            l.config_dir(),
+            Some(Path::new("/Users/u/Library/Application Support/MyXterm"))
+        );
+
+        std::fs::write(t.path().join(d).join(MARKER), b"").expect("marker");
+        let l = resolve(Os::Mac, Some(&exe), &vars);
+        assert_eq!(l.mode(), &Mode::Installed);
+        assert!(
+            l.portable_note()
+                .is_some_and(|n| n.contains("App Translocation"))
+        );
+        assert!(
+            !t.path().join(d).join(MAC_DATA).exists(),
+            "nothing is created"
+        );
+
+        // The old in-bundle marker is visible in the translocated copy: the user asked for portable mode.
+        std::fs::write(exe.with_file_name(MARKER), b"").expect("inner marker");
+        let l = resolve(Os::Mac, Some(&exe), &vars);
+        assert_eq!(l.mode(), &Mode::Installed);
+        assert!(l.marker_ignored());
+
+        // An ordinary folder that merely has "AppTranslocation" in a longer name is not translocated.
+        let exe = bundle(t.path(), "AppTranslocation notes");
+        std::fs::write(t.path().join("AppTranslocation notes").join(MARKER), b"").expect("marker");
+        assert!(resolve(Os::Mac, Some(&exe), &vars).is_portable());
+    }
+
+    /// Applications (the .dmg, the Homebrew cask) and Downloads are shared folders: a marker there never redirects
+    /// the copy to a `MyXterm Data` folder that something else may have put there.
+    #[test]
+    fn a_mac_app_in_applications_or_downloads_ignores_the_marker() {
+        let t = tempfile::tempdir().expect("tempdir");
+        let home = t.path().join("Users/u");
+        let home_s = home.to_string_lossy().into_owned();
+        let vars = env(&[("HOME", home_s.as_str())]);
+        for (folder, name) in [("Applications", "Applications"), ("Downloads", "Downloads")] {
+            let exe = bundle(&home, folder);
+            let dir = home.join(folder);
+            std::fs::write(dir.join(MARKER), b"").expect("marker");
+            // Data someone else prepared must not be picked up.
+            std::fs::create_dir_all(dir.join(MAC_DATA).join("ssh")).expect("planted");
+            let l = resolve(Os::Mac, Some(&exe), &vars);
+            assert_eq!(l.mode(), &Mode::Installed, "{folder}");
+            assert!(l.marker_ignored(), "{folder}");
+            let note = l.portable_note().expect("note");
+            assert!(note.contains(&format!("in {name} always uses")), "{note}");
+            assert!(note.contains("a folder of their own"), "{note}");
+            assert_eq!(
+                l.known_hosts(),
+                None,
+                "{folder}: not the planted known_hosts"
+            );
+            assert_eq!(
+                l.config_dir(),
+                Some(home.join("Library/Application Support/MyXterm").as_path())
+            );
+            // A folder of its own inside is fine.
+            let exe = bundle(&dir, "MyXterm Portable");
+            std::fs::write(dir.join("MyXterm Portable").join(MARKER), b"").expect("marker");
+            assert!(
+                resolve(Os::Mac, Some(&exe), &vars).is_portable(),
+                "{folder}/sub"
+            );
+        }
+        // The pure rule, including the system folder (which a test can't create).
+        let h = Some(Path::new("/Users/u"));
+        assert_eq!(
+            shared_folder(Path::new("/Applications"), h),
+            Some("Applications")
+        );
+        assert_eq!(
+            shared_folder(Path::new("/applications"), h),
+            Some("Applications")
+        );
+        assert_eq!(
+            shared_folder(Path::new("/Applications"), None),
+            Some("Applications")
+        );
+        assert_eq!(
+            shared_folder(Path::new("/Users/u/Applications"), h),
+            Some("Applications")
+        );
+        assert_eq!(
+            shared_folder(Path::new("/Users/u/Downloads"), h),
+            Some("Downloads")
+        );
+        assert_eq!(shared_folder(Path::new("/Users/u/Downloads"), None), None);
+        for own in [
+            "/Applications/MyXterm Portable",
+            "/Users/u/Downloads/myxterm-macos-arm64",
+            "/Users/other/Downloads",
+            "/Volumes/Stick",
+            "/Volumes/Stick/Applications",
+            "/Users/u",
+        ] {
+            assert_eq!(shared_folder(Path::new(own), h), None, "{own}");
+        }
+    }
+
+    /// A bundle on a read-only volume (still in the mounted .dmg, a write-protected stick) with a marker beside it:
+    /// portable and read-only with the reason, never the profile. (`MyXterm Data` blocked by a file: every OS.)
+    #[test]
+    fn mac_bundle_whose_data_folder_cant_be_written_is_read_only() {
+        let t = tempfile::tempdir().expect("tempdir");
+        let exe = bundle(t.path(), "Volumes/MyXterm");
+        let folder = t.path().join("Volumes/MyXterm");
+        std::fs::write(folder.join(MARKER), b"").expect("marker");
+        std::fs::write(folder.join(MAC_DATA), b"not a folder").expect("block");
+        let l = resolve(Os::Mac, Some(&exe), &env(&[("HOME", "/Users/u")]));
+        assert!(l.is_portable());
+        let why = l.read_only().expect("read-only");
+        assert!(why.contains("can't be written"), "{why}");
+        assert!(why.contains(MAC_DATA), "{why}");
+        assert!(l.ensure_writable().is_err());
+        assert_eq!(
+            l.config_dir(),
+            Some(folder.join(MAC_DATA).join("config").as_path())
+        );
+        assert!(l.summary().starts_with("Portable, read-only: "));
+    }
+
+    /// A bare macOS executable (a development build, not in a bundle) keeps the rule of the other OSes.
+    #[test]
+    fn a_bare_mac_executable_uses_the_marker_next_to_it() {
+        let (_t, exe) = folder("target/fast", true);
+        let l = resolve(Os::Mac, Some(&exe), &env(&[("HOME", "/Users/u")]));
+        assert_eq!(
+            l.portable_root(),
+            Some(exe.parent().expect("dir").join(DATA).as_path())
+        );
+        assert_eq!(l.portable_note(), None);
+    }
+
+    /// A package identity wins over everything, a bundle-shaped path included.
+    #[test]
+    fn a_package_ignores_a_marker_next_to_a_bundle_too() {
+        let t = tempfile::tempdir().expect("tempdir");
+        let exe = bundle(t.path(), "apps");
+        std::fs::write(t.path().join("apps").join(MARKER), b"").expect("marker");
+        let l = resolve_in(
+            Os::Mac,
+            Some(&exe),
+            &env(&[("HOME", "/Users/u")]),
+            Some("Pkg_1"),
+        );
+        assert_eq!(l.mode(), &Mode::Installed);
+        assert_eq!(l.portable_note(), None);
+        assert!(!t.path().join("apps").join(MAC_DATA).exists());
     }
 
     #[test]

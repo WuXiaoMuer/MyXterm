@@ -3100,3 +3100,29 @@ severity = "low"
 status = "fixed"
 # Root cause: the label was always "RDP " + the session name, and quick-connect sessions are already named "RDP <host>".
 # Fix: credential_label keeps a name that already starts with the word RDP as it is.
+
+[[regression]]
+id = "REG-125"
+title = "macOS: portable mode never needs a file inside the app bundle"
+expected = "For an executable inside X.app the marker is <folder of X.app>/MyXterm.portable and the data is in <folder of X.app>/MyXterm Data; the bundle's contents are unchanged after resolving; a marker inside the bundle, or beside a bundle in Applications or Downloads, is ignored with a message; a translocated copy is installed with a message; an unwritable data folder is read-only, never the profile."
+status = "passing"
+test = "myxterm-paths: tests::mac_bundle_is_portable_by_a_marker_next_to_it_and_never_written_into, a_marker_inside_the_mac_bundle_is_ignored_and_said_so, a_translocated_mac_app_is_not_portable_and_says_why, a_mac_app_in_applications_or_downloads_ignores_the_marker, mac_bundle_whose_data_folder_cant_be_written_is_read_only, mac_bundle_is_found_from_the_path"
+platforms = ["macos"]
+
+[[bug]]
+id = "BUG-071"
+title = "macOS: portable mode needed a file inside the signed app, which broke its signature"
+source = "Owner, manual QA of v0.1.0-rc.4 and v0.1.0-rc.5 on macOS 26 (signed, notarized MyXterm.app)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-125"
+# Root cause: the resolver looked for MyXterm.portable (and wrote data/) next to the executable, which for a Mac app
+# is MyXterm.app/Contents/MacOS/. A file added there invalidates the code signature (codesign: "a sealed resource is
+# missing or invalid"), and the copy no longer opened a usable window. Fix (ADR-0010 amendment): for an executable
+# inside an app bundle the marker is next to the bundle and the data is in "MyXterm Data" beside it; the in-bundle
+# marker is ignored and reported; a bundle directly in /Applications, ~/Applications or ~/Downloads never switches
+# (shared folders; the .dmg and the cask install there); a translocated copy stays installed and says why.
+# Not verified by hand: the signed app in portable mode on a real Mac.

@@ -437,6 +437,10 @@ fn main() {
         if let Some(why) = l.read_only() {
             println!("read-only: {why}");
         }
+        // macOS (BUG-071): why a copy its user may expect to be portable is not.
+        if let Some(note) = l.portable_note() {
+            println!("note: {note}");
+        }
         println!("package: {}", l.package().unwrap_or("-"));
         println!("store: {}", if l.is_store_build() { "yes" } else { "no" });
         println!(
