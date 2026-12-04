@@ -143,9 +143,13 @@ pub fn dpkg_lists(list: &str, exe: &Path, canon: impl Fn(&Path) -> Option<PathBu
     let Some(name) = exe.file_name() else {
         return false;
     };
+    // dpkg paths start with '/' (checked as text: `Path::is_absolute` wants a drive letter on Windows, where the tests
+    // also run).
     list.lines()
-        .map(|l| Path::new(l.trim_end_matches('\r')))
-        .filter(|p| p.is_absolute() && p.file_name() == Some(name))
+        .map(|l| l.trim_end_matches('\r'))
+        .filter(|l| l.starts_with('/'))
+        .map(Path::new)
+        .filter(|p| p.file_name() == Some(name))
         .any(|p| p == exe || canon(p).as_deref() == Some(exe))
 }
 
