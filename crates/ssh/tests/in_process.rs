@@ -5,7 +5,8 @@ mod support;
 
 use myxterm_ssh::{
     AgentSource, Answer, AuthMethods, ChannelEvent, ConnectConfig, Error, HopConfig, HostKeyStatus,
-    KnownHosts, LocalForward, PromptKind, PromptKindTag, Pty, Secret, connect,
+    KeyFileProblem, KnownHosts, LocalForward, Notice, PromptKind, PromptKindTag, Pty, Secret,
+    connect,
 };
 use russh::MethodKind;
 use std::path::{Path, PathBuf};
@@ -338,6 +339,120 @@ async fn auth_order_key_file_before_password_and_only_offered_methods() {
     assert!(matches!(err, Error::AuthFailed { .. }), "{err}");
     assert!(broker.seen().is_empty());
     assert_eq!(pw_server.count("auth:publickey"), 0);
+}
+
+fn key_and_password_server(seed: u8) -> TestServer {
+    TestServer::start(
+        seed,
+        ServerOpts {
+            methods: vec![MethodKind::PublicKey, MethodKind::Password],
+            password: Some("pw".into()),
+            accepted_key: Some(ed25519(99).public_key().clone()),
+            ..Default::default()
+        },
+    )
+}
+
+fn key_file_notices(broker: &ScriptBroker) -> Vec<(String, KeyFileProblem)> {
+    broker
+        .notices()
+        .into_iter()
+        .filter_map(|(_, n)| match n {
+            Notice::KeyFileUnavailable { name, problem } => Some((name, problem)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// BUG-056: a configured key file that is missing or unreadable is reported (notice before the password prompt, and
+/// in the attempted-methods list), by file name only.
+#[tokio::test]
+async fn missing_configured_key_file_is_reported_before_the_password() {
+    let server = key_and_password_server(4);
+    let (d, kh) = tmp();
+    trust(&kh, &server);
+    let missing = d.path().join("mxqa_ed25519");
+    let unreadable = d.path().join("a_folder_key");
+    std::fs::create_dir(&unreadable).unwrap();
+    let mut c = cfg(&server, &kh);
+    c.target = c
+        .target
+        .with_identity_file(&missing)
+        .with_identity_file(&unreadable);
+    let broker = ScriptBroker::new(vec![password("pw")]);
+    connect(c, broker.clone()).await.unwrap();
+    assert_eq!(
+        key_file_notices(&broker),
+        vec![
+            ("mxqa_ed25519".to_string(), KeyFileProblem::NotFound),
+            ("a_folder_key".to_string(), KeyFileProblem::Unreadable),
+        ]
+    );
+    for (_, n) in broker.notices() {
+        let text = format!("{n:?}");
+        assert!(
+            !text.contains(&*d.path().to_string_lossy()),
+            "no full path in notices: {text}"
+        );
+    }
+    assert_eq!(broker.kinds(), vec![(0, PromptKindTag::Password)]);
+
+    // Nothing else to try: the failure lists the key and why.
+    let mut c = cfg(&server, &kh);
+    c.target = c
+        .target
+        .with_identity_file(&missing)
+        .with_methods(AuthMethods {
+            password: false,
+            keyboard_interactive: false,
+            ..AuthMethods::default()
+        });
+    match connect(c, ScriptBroker::new(vec![])).await.unwrap_err() {
+        Error::AuthFailed { tried, .. } => {
+            assert!(
+                tried.contains("key mxqa_ed25519 (file not found)"),
+                "{tried}"
+            );
+        }
+        other => panic!("{other}"),
+    }
+}
+
+/// BUG-056: OpenSSH's default identities stay silent when missing, and one configured explicitly is not offered twice.
+#[tokio::test]
+async fn missing_default_identity_stays_silent() {
+    let server = key_and_password_server(5);
+    let (d, kh) = tmp();
+    trust(&kh, &server);
+    let mut c = cfg(&server, &kh);
+    c.target.default_identity_files = vec![d.path().join("id_ed25519"), d.path().join("id_rsa")];
+    let broker = ScriptBroker::new(vec![password("pw")]);
+    connect(c, broker.clone()).await.unwrap();
+    assert!(
+        key_file_notices(&broker).is_empty(),
+        "{:?}",
+        broker.notices()
+    );
+    assert_eq!(broker.kinds(), vec![(0, PromptKindTag::Password)]);
+
+    let mut c = cfg(&server, &kh);
+    c.target.default_identity_files = vec![d.path().join("id_ed25519")];
+    c.target = c
+        .target
+        .with_identity_file(d.path().join("id_ed25519"))
+        .with_methods(AuthMethods {
+            password: false,
+            keyboard_interactive: false,
+            ..AuthMethods::default()
+        });
+    let broker = ScriptBroker::new(vec![]);
+    match connect(c, broker.clone()).await.unwrap_err() {
+        Error::AuthFailed { tried, .. } => {
+            assert_eq!(tried, "key id_ed25519 (file not found)", "reported once");
+        }
+        other => panic!("{other}"),
+    }
+    assert_eq!(key_file_notices(&broker).len(), 1);
 }
 
 #[tokio::test]
