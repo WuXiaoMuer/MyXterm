@@ -1,19 +1,20 @@
 //! Where update metadata comes from, in order (UPDATE_SYSTEM.md "Source"):
 //! 1. policy mirror(s): if any is configured, **only** mirrors are used, never the public internet;
-//! 2. GitHub: `releases/latest/download/latest.json` (stable), or, with "Include preview builds" on, the newest
-//!    release's `latest.json` found through the releases API (pre-releases included);
+//! 2. GitHub: `releases/latest/download/latest.json` (stable), or, with "Include preview builds" in effect, the
+//!    `latest.json` of the highest-version release found through the releases API (pre-releases included);
 //! 3. `https://myxterm.org/latest.json`.
 //!
 //! Each source serves `latest.json` and `latest.json.minisig`. Redirects are followed only to the allow-list below.
 
 use crate::url::HttpsUrl;
+use crate::version::{self, Version};
 use serde::Deserialize;
 
 pub const REPO: &str = "adramelech/MyXterm";
 pub const GITHUB_STABLE: &str =
     "https://github.com/adramelech/MyXterm/releases/latest/download/latest.json";
-/// The releases list (newest first; drafts are not visible without a token). No query string: the same request for
-/// everyone.
+/// The releases list (by date, not by version; drafts are not visible without a token). No query string: the same
+/// request for everyone.
 pub const GITHUB_RELEASES_API: &str = "https://api.github.com/repos/adramelech/MyXterm/releases";
 pub const WEBSITE: &str = "https://myxterm.org/latest.json";
 /// Hosts GitHub release downloads redirect to (named for firewall admins in docs/release/UPDATE_KEYS.md).
@@ -143,19 +144,33 @@ struct ApiAsset {
 #[derive(Deserialize)]
 struct ApiRelease {
     #[serde(default)]
+    tag_name: String,
+    #[serde(default)]
     draft: bool,
     #[serde(default)]
     assets: Vec<ApiAsset>,
 }
 
-/// From the releases API listing: the `latest.json` and `latest.json.minisig` download URLs of the newest
-/// non-draft release that has both. Only GitHub download URLs are accepted.
+/// The version a release tag names: `v1.2.3` or `v1.4.0-rc.1` (strict SemVer after the `v`); anything else (the
+/// `preview-<sha>` builds) is no version.
+fn tag_version(tag: &str) -> Option<Version> {
+    version::parse(tag.strip_prefix('v')?).ok()
+}
+
+/// From the releases API listing: the `latest.json` and `latest.json.minisig` download URLs of the highest-version
+/// non-draft release that has both (BUG-051: the API's order is by date, not by version). The version comes from the
+/// tag and only picks the release; what is offered is the version inside the signed file, checked as usual. Releases
+/// whose tag is not a version are ignored. Only GitHub download URLs are accepted.
 pub fn newest_from_api(json: &[u8]) -> Result<Option<(HttpsUrl, HttpsUrl)>, String> {
     if json.len() > RELEASES_API_MAX {
         return Err("release list is too large".into());
     }
     let list: Vec<ApiRelease> = serde_json::from_slice(json).map_err(|e| e.to_string())?;
+    let mut best: Option<(Version, HttpsUrl, HttpsUrl)> = None;
     for r in list.iter().filter(|r| !r.draft) {
+        let Some(v) = tag_version(&r.tag_name) else {
+            continue;
+        };
         let find = |name: &str| {
             r.assets
                 .iter()
@@ -163,11 +178,15 @@ pub fn newest_from_api(json: &[u8]) -> Result<Option<(HttpsUrl, HttpsUrl)>, Stri
                 .and_then(|a| HttpsUrl::parse(&a.browser_download_url).ok())
                 .filter(|u| u.host() == "github.com" && !u.has_query())
         };
-        if let (Some(m), Some(s)) = (find("latest.json"), find("latest.json.minisig")) {
-            return Ok(Some((m, s)));
+        if let (Some(m), Some(s)) = (find("latest.json"), find("latest.json.minisig"))
+            && best
+                .as_ref()
+                .is_none_or(|(b, ..)| v.cmp_precedence(b) == std::cmp::Ordering::Greater)
+        {
+            best = Some((v, m, s));
         }
     }
-    Ok(None)
+    Ok(best.map(|(_, m, s)| (m, s)))
 }
 
 #[cfg(test)]
@@ -240,12 +259,12 @@ mod tests {
     #[test]
     fn the_newest_release_with_signed_metadata_is_picked_from_the_api() {
         let json = br#"[
-          {"draft": false, "prerelease": true, "assets": [{"name": "myxterm.zip", "browser_download_url": "https://github.com/a/b/releases/download/v0.5.0/myxterm.zip"}]},
-          {"draft": false, "prerelease": true, "assets": [
+          {"tag_name": "v0.5.0", "draft": false, "prerelease": true, "assets": [{"name": "myxterm.zip", "browser_download_url": "https://github.com/a/b/releases/download/v0.5.0/myxterm.zip"}]},
+          {"tag_name": "v0.4.0", "draft": false, "prerelease": true, "assets": [
             {"name": "latest.json", "browser_download_url": "https://github.com/adramelech/MyXterm/releases/download/v0.4.0/latest.json"},
             {"name": "latest.json.minisig", "browser_download_url": "https://github.com/adramelech/MyXterm/releases/download/v0.4.0/latest.json.minisig"}
           ]},
-          {"draft": false, "assets": [
+          {"tag_name": "v0.3.0", "draft": false, "assets": [
             {"name": "latest.json", "browser_download_url": "https://github.com/x/releases/download/v0.3.0/latest.json"},
             {"name": "latest.json.minisig", "browser_download_url": "https://github.com/x/releases/download/v0.3.0/latest.json.minisig"}
           ]}
@@ -253,11 +272,90 @@ mod tests {
         let (m, s) = newest_from_api(json).expect("ok").expect("found");
         assert!(m.target().contains("v0.4.0/latest.json"));
         assert!(s.target().ends_with("v0.4.0/latest.json.minisig"));
-        let foreign = br#"[{"assets": [
+        let foreign = br#"[{"tag_name": "v9.0.0", "assets": [
             {"name": "latest.json", "browser_download_url": "https://evil.example/latest.json"},
             {"name": "latest.json.minisig", "browser_download_url": "https://evil.example/latest.json.minisig"}]}]"#;
         assert_eq!(newest_from_api(foreign), Ok(None));
         assert_eq!(newest_from_api(b"[]"), Ok(None));
         assert!(newest_from_api(b"<html>").is_err());
+    }
+
+    /// One API entry; `signed` adds both metadata files on github.com.
+    fn release(tag: &str, draft: bool, signed: bool) -> String {
+        let base = format!("https://github.com/adramelech/MyXterm/releases/download/{tag}");
+        let mut assets = vec![format!(
+            r#"{{"name":"myxterm-linux-x86_64-{tag}.tar.gz","browser_download_url":"{base}/myxterm-linux-x86_64-{tag}.tar.gz"}}"#
+        )];
+        if signed {
+            for n in ["latest.json", "latest.json.minisig"] {
+                assets.push(format!(
+                    r#"{{"name":"{n}","browser_download_url":"{base}/{n}"}}"#
+                ));
+            }
+        }
+        format!(
+            r#"{{"tag_name":"{tag}","draft":{draft},"prerelease":true,"assets":[{}]}}"#,
+            assets.join(",")
+        )
+    }
+
+    fn picked(entries: &[String]) -> Option<String> {
+        let json = format!("[{}]", entries.join(","));
+        newest_from_api(json.as_bytes())
+            .expect("ok")
+            .map(|(m, _)| m.target().to_string())
+    }
+
+    #[test]
+    fn the_highest_signed_version_wins_whatever_the_list_order() {
+        // The list as GitHub served it on 2026-12-04 (by date, preview builds between the RCs), then shuffled.
+        let mut list = vec![
+            release("v0.1.0-rc.4", false, true),
+            release("v0.1.0-rc.3", false, true),
+            release("preview-c2e5344", false, false),
+            release("preview-1773c83", false, false),
+            release("v0.1.0-rc.2", false, true),
+            release("v0.1.0-rc.1", false, true),
+        ];
+        let want = "/adramelech/MyXterm/releases/download/v0.1.0-rc.4/latest.json";
+        assert_eq!(picked(&list).as_deref(), Some(want));
+        list.reverse();
+        assert_eq!(picked(&list).as_deref(), Some(want), "oldest first");
+        list.rotate_left(3);
+        assert_eq!(picked(&list).as_deref(), Some(want), "rotated");
+        // Higher, but not usable: a draft, a release without the signature file, a tag that is no version (even
+        // with signed metadata), a release whose files are not on github.com.
+        list.insert(0, release("v0.2.0", true, true));
+        list.insert(1, release("preview-ffffff0", false, true));
+        let mut half = release("v0.1.0-rc.9", false, false);
+        half = half.replace(
+            r#""assets":["#,
+            r#""assets":[{"name":"latest.json","browser_download_url":"https://github.com/adramelech/MyXterm/releases/download/v0.1.0-rc.9/latest.json"},"#,
+        );
+        list.insert(2, half);
+        list.push(
+            release("v0.1.0", false, true).replace("https://github.com/", "https://evil.example/"),
+        );
+        assert_eq!(picked(&list).as_deref(), Some(want));
+        // A stable release outranks its own release candidates; a later stable wins over them all.
+        list.push(release("v0.1.0", false, true));
+        assert_eq!(
+            picked(&list).as_deref(),
+            Some("/adramelech/MyXterm/releases/download/v0.1.0/latest.json")
+        );
+        list.insert(0, release("v0.1.1", false, true));
+        assert_eq!(
+            picked(&list).as_deref(),
+            Some("/adramelech/MyXterm/releases/download/v0.1.1/latest.json")
+        );
+        // Only unusable entries: nothing.
+        assert_eq!(
+            picked(&[
+                release("preview-c2e5344", false, true),
+                release("v1.0.0", true, true),
+                release("v1.0", false, true)
+            ]),
+            None
+        );
     }
 }

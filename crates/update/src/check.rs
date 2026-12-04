@@ -684,7 +684,7 @@ mod tests {
         let w = world();
         let meta = sample("1.4.0-rc.1", "preview");
         let sig = w.release.sign(meta.as_bytes());
-        let api = r#"[{"draft":false,"prerelease":true,"assets":[
+        let api = r#"[{"tag_name":"v1.4.0-rc.1","draft":false,"prerelease":true,"assets":[
             {"name":"latest.json","browser_download_url":"https://github.com/adramelech/MyXterm/releases/download/v1.4.0-rc.1/latest.json"},
             {"name":"latest.json.minisig","browser_download_url":"https://github.com/adramelech/MyXterm/releases/download/v1.4.0-rc.1/latest.json.minisig"}]}]"#;
         let s = Server::start(move |r| match r.path.as_str() {
@@ -711,6 +711,141 @@ mod tests {
             s.requests()
                 .iter()
                 .any(|r| r.starts_with("GET /repos/adramelech/MyXterm/releases HTTP/1.1"))
+        );
+    }
+
+    /// Today's situation (BUG-051): only release candidates are published, each with signed `preview` metadata; the
+    /// stable URLs answer 404; GitHub lists the releases by date with test builds in between.
+    fn rc_only_server(w: &World) -> Server {
+        let mut files = std::collections::HashMap::new();
+        for rc in ["0.1.0-rc.2", "0.1.0-rc.3", "0.1.0-rc.4"] {
+            let meta = sample(rc, "preview");
+            let sig = w.release.sign(meta.as_bytes());
+            files.insert(format!("v{rc}/latest.json"), meta.into_bytes());
+            files.insert(format!("v{rc}/latest.json.minisig"), sig.into_bytes());
+        }
+        let entry = |tag: &str, signed: bool| {
+            let base = format!("https://github.com/adramelech/MyXterm/releases/download/{tag}");
+            let files = if signed {
+                format!(
+                    r#"{{"name":"latest.json","browser_download_url":"{base}/latest.json"}},{{"name":"latest.json.minisig","browser_download_url":"{base}/latest.json.minisig"}}"#
+                )
+            } else {
+                format!(r#"{{"name":"x.tar.gz","browser_download_url":"{base}/x.tar.gz"}}"#)
+            };
+            format!(r#"{{"tag_name":"{tag}","draft":false,"prerelease":true,"assets":[{files}]}}"#)
+        };
+        // Deliberately not by version: rc.3 first, rc.4 after a test build.
+        let api = format!(
+            "[{},{},{},{}]",
+            entry("v0.1.0-rc.3", true),
+            entry("preview-1773c83", false),
+            entry("v0.1.0-rc.4", true),
+            entry("v0.1.0-rc.2", true)
+        );
+        Server::start(move |r| {
+            if r.path == "/repos/adramelech/MyXterm/releases" {
+                return Reply::chunked(api.clone().into_bytes());
+            }
+            match r.path.rsplit_once("/download/") {
+                Some((_, file)) if files.contains_key(file) => Reply::ok(files[file].clone()),
+                _ => Reply::status(404),
+            }
+        })
+    }
+
+    /// The context the app builds: "Include preview builds" in effect as the state and the policy decide.
+    fn app_ctx(w: &World, installed: &str, policy: Policy, state: &State) -> Context {
+        let v = version::parse(installed).expect("v");
+        let previews = state.previews(&policy, &v);
+        ctx(w, installed, policy, previews)
+    }
+
+    #[test]
+    fn an_rc_install_with_default_settings_is_offered_the_next_rc() {
+        let w = world();
+        let s = rc_only_server(&w);
+        let c = client(&s, ProxyMode::Direct);
+        let st = State {
+            consent: Consent::On,
+            ..State::default()
+        };
+        let cx = app_ctx(&w, "0.1.0-rc.3", Policy::default(), &st);
+        assert!(cx.previews, "untouched switch on an RC install");
+        let out = check(&c, &Permit::test(), &cx, &st, NOW);
+        let Outcome::Available(f) = &out else {
+            panic!("{out:?}")
+        };
+        assert_eq!(
+            f.version().to_string(),
+            "0.1.0-rc.4",
+            "the highest, not the first listed"
+        );
+        assert_eq!(f.source, "github.com");
+        // Restored at the next launch, with no network.
+        let mut after = st.clone();
+        finish(&mut after, &out, NOW);
+        let n = s.requests().len();
+        assert!(restore(&after, &cx, NOW + 60).is_some());
+        assert_eq!(s.requests().len(), n);
+
+        // Never the installed version or an older one.
+        for installed in ["0.1.0-rc.4", "0.1.0-rc.4+rebuild", "0.1.0"] {
+            let out = check(
+                &c,
+                &Permit::test(),
+                &app_ctx(&w, installed, Policy::default(), &st),
+                &st,
+                NOW,
+            );
+            assert!(
+                !matches!(out, Outcome::Available(_)),
+                "{installed}: {out:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn explicit_off_the_policy_lock_and_stable_installs_get_no_pre_release() {
+        let w = world();
+        let s = rc_only_server(&w);
+        let c = client(&s, ProxyMode::Direct);
+        let mut off = State {
+            consent: Consent::On,
+            ..State::default()
+        };
+        off.set_previews(false);
+        let locked = Policy {
+            allow_previews: Some(false),
+            ..Policy::default()
+        };
+        let mut on = off.clone();
+        on.set_previews(true);
+        let cases = [
+            (
+                "explicit off",
+                app_ctx(&w, "0.1.0-rc.3", Policy::default(), &off),
+                &off,
+            ),
+            (
+                "policy lock",
+                app_ctx(&w, "0.1.0-rc.3", locked.clone(), &on),
+                &on,
+            ),
+            (
+                "stable install, default",
+                app_ctx(&w, "0.0.9", Policy::default(), &State::default()),
+                &off,
+            ),
+        ];
+        for (name, cx, st) in cases {
+            assert!(!cx.previews, "{name}");
+            let out = check(&c, &Permit::test(), &cx, st, NOW);
+            assert!(!matches!(out, Outcome::Available(_)), "{name}: {out:?}");
+        }
+        assert!(
+            !s.requests().iter().any(|r| r.contains("/releases HTTP")),
+            "the release list is never read with previews off"
         );
     }
 

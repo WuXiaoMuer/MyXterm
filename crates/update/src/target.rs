@@ -120,7 +120,8 @@ pub struct Probe {
     /// This is the Microsoft Store copy: `myxterm_paths::is_store_build()`, the one predicate every caller uses
     /// (package identity, or the exe exactly under `%ProgramFiles%\WindowsApps\<package>\`; ADR-0012).
     pub store_build: bool,
-    /// dpkg's database lists the `myxterm` package (`/var/lib/dpkg/info/myxterm.list`).
+    /// The `myxterm` package's file list in dpkg's database (`/var/lib/dpkg/info/myxterm.list`) names this
+    /// executable ([`dpkg_lists`]). The package merely being installed is not enough (BUG-052).
     pub dpkg_owns: bool,
     /// `%ProgramFiles%` and friends.
     pub program_files: Vec<PathBuf>,
@@ -128,6 +129,28 @@ pub struct Probe {
     pub portable_marker: bool,
     /// The folder that would be replaced (bundle parent, AppImage folder, Windows install folder) is writable.
     pub writable: bool,
+}
+
+/// Where dpkg keeps the file list of the `myxterm` package.
+pub const DPKG_LIST: &str = "/var/lib/dpkg/info/myxterm.list";
+/// Largest dpkg file list read.
+pub const DPKG_LIST_MAX: u64 = 1024 * 1024;
+
+/// Whether a dpkg file list (one absolute path per line) names `exe` (already canonical): exactly, or through a
+/// symlink (`canon` resolves a listed path; only lines with the same file name are resolved). A tarball copy on a
+/// computer that also has the .deb installed is not listed, so it is not treated as the .deb (BUG-052).
+pub fn dpkg_lists(list: &str, exe: &Path, canon: impl Fn(&Path) -> Option<PathBuf>) -> bool {
+    let Some(name) = exe.file_name() else {
+        return false;
+    };
+    // dpkg paths start with '/' (checked as text: `Path::is_absolute` wants a drive letter on Windows, where the tests
+    // also run).
+    list.lines()
+        .map(|l| l.trim_end_matches('\r'))
+        .filter(|l| l.starts_with('/'))
+        .map(Path::new)
+        .filter(|p| p.file_name() == Some(name))
+        .any(|p| p == exe || canon(p).as_deref() == Some(exe))
 }
 
 /// The install kind from the marker (when set) or the probe.
@@ -505,6 +528,35 @@ mod tests {
             None
         );
         assert_eq!(trusted_appimage(None, Some(mount), ours, true), None);
+    }
+
+    #[test]
+    fn only_the_executable_the_deb_installed_counts_as_the_deb() {
+        let list = "/.\n/usr\n/usr/bin\n/usr/lib/myxterm/myxterm\n/usr/lib/myxterm/myxterm-rdp-engine\n/usr/bin/myxterm\n/usr/share/doc/myxterm/copyright\n";
+        let none = |_: &Path| None;
+        assert!(dpkg_lists(
+            list,
+            Path::new("/usr/lib/myxterm/myxterm"),
+            none
+        ));
+        // The tarball unpacked anywhere else, with the .deb installed on the same computer (RC QA B4).
+        for other in [
+            "/tmp/qa/myxterm-linux-x86_64-v0.1.0-rc.3/myxterm",
+            "/home/me/apps/myxterm",
+            "/usr/local/bin/myxterm",
+        ] {
+            assert!(!dpkg_lists(list, Path::new(other), none), "{other}");
+        }
+        // A listed symlink that resolves to this executable.
+        let link = |p: &Path| {
+            (p == Path::new("/usr/bin/myxterm")).then(|| PathBuf::from("/opt/myxterm/myxterm"))
+        };
+        assert!(dpkg_lists(list, Path::new("/opt/myxterm/myxterm"), link));
+        assert!(!dpkg_lists("", Path::new("/usr/bin/myxterm"), none));
+        assert!(
+            !dpkg_lists("myxterm\n", Path::new("myxterm"), none),
+            "relative lines never match"
+        );
     }
 
     #[test]

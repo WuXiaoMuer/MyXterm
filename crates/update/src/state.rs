@@ -7,7 +7,9 @@
 use crate::Secs;
 use crate::decision::Decisions;
 use crate::schedule::{Consent, Frequency, Schedule};
+use crate::source::Policy;
 use crate::verify::{KeyRecord, KeyState};
+use crate::version::{self, Version};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -42,8 +44,12 @@ pub struct SavedOffer {
 pub struct State {
     pub consent: Consent,
     pub frequency: Frequency,
-    /// "Include preview builds" (owner decision 3). Off by default.
+    /// "Include preview builds" as last set by the user (owner decision 3). Read it through [`State::previews`]:
+    /// until the user sets the switch ([`State::previews_set`]), a pre-release install follows pre-releases.
     pub include_previews: bool,
+    /// The user has set "Include preview builds" themselves. Every state file written before this field existed holds
+    /// `include_previews: false` (all fields are saved), which nobody chose, so a missing field means "not set".
+    pub previews_set: bool,
     /// "When an update is found: download it, install when I quit". Off by default ("Tell me").
     pub auto_download: bool,
     /// Launch counter for the first-run question (stops counting at 1000).
@@ -64,6 +70,26 @@ pub struct State {
 }
 
 impl State {
+    /// "Include preview builds" in effect for this copy (BUG-051): a policy lock (`allow_previews = false`) wins; then
+    /// the user's own choice once they have set the switch; left untouched, a pre-release install (`0.1.0-rc.3`) gets
+    /// pre-releases, since it is on that channel already, and a stable install gets stable releases only.
+    pub fn previews(&self, policy: &Policy, installed: &Version) -> bool {
+        if policy.allow_previews == Some(false) {
+            return false;
+        }
+        if self.previews_set {
+            self.include_previews
+        } else {
+            self.include_previews || version::is_prerelease(installed)
+        }
+    }
+
+    /// The user turns "Include preview builds" on or off: from now on that choice is kept, whatever the version.
+    pub fn set_previews(&mut self, on: bool) {
+        self.include_previews = on;
+        self.previews_set = true;
+    }
+
     /// One more launch (call once per process start).
     pub fn count_launch(&mut self) {
         self.launches = self.launches.saturating_add(1).min(1000);
@@ -170,6 +196,52 @@ mod tests {
         assert_eq!(load_keys(&keys), KeyRecord::Damaged);
         std::fs::write(&keys, vec![b' '; 20 * 1024]).expect("w");
         assert_eq!(load_keys(&keys), KeyRecord::Damaged);
+    }
+
+    fn v(s: &str) -> Version {
+        version::parse(s).expect(s)
+    }
+
+    #[test]
+    fn a_pre_release_install_follows_pre_releases_until_the_user_says_otherwise() {
+        let open = Policy::default();
+        let locked = Policy {
+            allow_previews: Some(false),
+            ..Policy::default()
+        };
+        let (rc, stable) = (v("0.1.0-rc.3"), v("1.2.0"));
+        let untouched = State::default();
+        assert!(
+            untouched.previews(&open, &rc),
+            "an RC install is on the RC channel"
+        );
+        assert!(
+            !untouched.previews(&open, &stable),
+            "stable installs stay stable"
+        );
+        assert!(!untouched.previews(&locked, &rc), "the policy lock wins");
+        let mut off = State::default();
+        off.set_previews(false);
+        assert!(!off.previews(&open, &rc), "an explicit off wins");
+        let mut on = State::default();
+        on.set_previews(true);
+        assert!(on.previews(&open, &stable));
+        assert!(
+            !on.previews(&locked, &stable),
+            "the policy lock wins over an explicit on"
+        );
+        // Files from earlier versions: `include_previews: false` was always written and never chosen.
+        let dir = tempfile::tempdir().expect("d");
+        let p = dir.path().join("state.json");
+        std::fs::write(&p, r#"{"consent":"on","include_previews":false}"#).expect("w");
+        let old = load(&p);
+        assert!(!old.previews_set);
+        assert!(old.previews(&open, &rc) && !old.previews(&open, &stable));
+        std::fs::write(&p, r#"{"consent":"on","include_previews":true}"#).expect("w");
+        assert!(load(&p).previews(&open, &stable), "an earlier on stays on");
+        // The explicit choice survives a save and a load.
+        save(&p, &off).expect("save");
+        assert!(!load(&p).previews(&open, &rc));
     }
 
     #[test]

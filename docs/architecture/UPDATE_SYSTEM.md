@@ -81,6 +81,11 @@ mirror configured + unreachable → no public fallback · redirect outside allow
    through an unelevated swap helper after exit.
 3. **Previews**: pre-release builds do check, against the pre-release channel only if the user turns on "Include preview
    builds" (default off: stable only). While only previews exist, the switch says so.
+   *Amended 2026-12-04 (BUG-051, owner request "an old version shows that a new one is out"):* the default follows the
+   installed version: a copy that is itself a pre-release (`0.1.0-rc.3`) includes pre-releases until the user sets the
+   switch; a stable copy stays stable-only. An explicit user choice (`previews_set` in `state.json`) and the policy lock
+   `allow_previews = false` win. The releases-API lookup takes the highest SemVer tag with signed metadata, not the
+   first release in GitHub's list order.
    The automatic `preview-<short sha>` pre-releases that every push to `main` publishes (release-build.yml, job
    `publish-preview`) carry no `latest.json` and no signature, so no client is ever offered one, previews switch on
    or off: stable clients read only `releases/latest` (never a pre-release), the preview lookup takes only a release
