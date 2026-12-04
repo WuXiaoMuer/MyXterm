@@ -7,7 +7,7 @@ image: assets/crops/hosts-detail.png
 image_alt: Картки хостів DC-East з мітками PROD, однією міткою STG і ланцюжками переходів.
 image_full: assets/shots1120/hosts-dark.png
 image_caption: Картки хостів з мітками PROD і STG. Вигадані демонстраційні дані.
-source: f9dcd024bb5e
+source: f1e25be5054f
 ---
 
 Більшість аварій у терміналі зовсім не екзотичні. Людина вводить правильну команду не в те вікно. MyXterm вважає запитання «що це за хост і чи це продакшн?» таким, на яке інтерфейс мусить відповідати всюди й не покладатися лише на колір. Більша частина описаного нижче з’явилася 27 і 28 листопада 2026 р.
@@ -31,7 +31,7 @@ source: f9dcd024bb5e
 - закриття вкладок або панелей з активними сесіями ([258fce5](https://github.com/adramelech/MyXterm/commit/258fce5));
 - перезапис, видалення та зміну прав у панелі Files ([7ffb76b](https://github.com/adramelech/MyXterm/commit/7ffb76b));
 - копіювання, переміщення й видалення у двопанельному Commander ([f6e63d2](https://github.com/adramelech/MyXterm/commit/f6e63d2));
-- повторне підключення продакшн-панелі, що втратила з’єднання: Enter нічого не робить, перепідключає натискання R ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5), [#104](https://github.com/adramelech/MyXterm/pull/104));
+- повторне підключення продакшн-панелі, що втратила з’єднання: Enter нічого не робить, R або Reconnect треба натиснути двічі ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5), [#104](https://github.com/adramelech/MyXterm/pull/104), [#124](https://github.com/adramelech/MyXterm/pull/124));
 - довіру новому ключу хоста в продакшн-сесії ([fef3cb5](https://github.com/adramelech/MyXterm/commit/fef3cb5));
 - відкриття сесії RDP або VNC з міткою PROD ([5c7f4b9](https://github.com/adramelech/MyXterm/commit/5c7f4b9));
 - вставлення в продакшн-панель: будь-яке вставлення з розривом рядка спершу потребує підтвердження, бо розрив рядка запускає команду ([#102](https://github.com/adramelech/MyXterm/pull/102)).

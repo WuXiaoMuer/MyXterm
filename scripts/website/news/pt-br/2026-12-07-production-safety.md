@@ -7,7 +7,7 @@ image: assets/crops/hosts-detail.png
 image_alt: Cartões de hosts DC-East com marcas PROD, uma marca STG e detalhes dos saltos.
 image_full: assets/shots1120/hosts-dark.png
 image_caption: Cartões de hosts marcados PROD e STG. Dados de demonstração sintéticos.
-source: f9dcd024bb5e
+source: f1e25be5054f
 ---
 
 A maioria dos acidentes no terminal não tem nada de exótico. Alguém digita o comando certo na janela errada. O MyXterm trata "que host é este, e ele é de produção?" como uma pergunta que a interface precisa responder em todo lugar, sem depender só da cor. Quase tudo o que segue chegou em 27 e 28 de novembro de 2026.
@@ -31,7 +31,7 @@ Em produção, os cartões de confirmação não têm Enter como padrão, então
 - fechar abas ou painéis com sessões ativas ([258fce5](https://github.com/adramelech/MyXterm/commit/258fce5));
 - sobrescrever, excluir e alterar permissões no painel Files ([7ffb76b](https://github.com/adramelech/MyXterm/commit/7ffb76b));
 - copiar, mover e excluir no Commander de dois painéis ([f6e63d2](https://github.com/adramelech/MyXterm/commit/f6e63d2));
-- reconectar um painel de produção que caiu: o Enter não faz nada, apertar R faz ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5), [#104](https://github.com/adramelech/MyXterm/pull/104));
+- reconectar um painel de produção que caiu: o Enter não faz nada, é preciso apertar R ou Reconnect duas vezes ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5), [#104](https://github.com/adramelech/MyXterm/pull/104), [#124](https://github.com/adramelech/MyXterm/pull/124));
 - confiar em uma nova chave de host em uma sessão de produção ([fef3cb5](https://github.com/adramelech/MyXterm/commit/fef3cb5));
 - abrir uma sessão RDP ou VNC marcada PROD ([5c7f4b9](https://github.com/adramelech/MyXterm/commit/5c7f4b9));
 - colar em um painel de produção: qualquer colagem com quebra de linha pergunta antes, porque uma quebra de linha executa o comando ([#102](https://github.com/adramelech/MyXterm/pull/102)).

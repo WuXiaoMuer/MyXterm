@@ -32,6 +32,14 @@
     <summary>Free SSH clients for Windows compared: tabs, saved sessions, SFTP panel, keys, serial, Telnet and RDP, and which are free for work. MyXterm included.</summary>
   </entry>
   <entry>
+    <title>Is MyXterm safe to install? Signed and notarized on macOS, Microsoft Store on Windows</title>
+    <id>tag:myxterm.org,2026-12-03:articles/is-myxterm-safe-to-install</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/articles/is-myxterm-safe-to-install"/>
+    <published>2026-12-03T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>How MyXterm is signed and notarized on macOS, why SmartScreen warns on Windows, the Store and Homebrew, and how to check a download yourself.</summary>
+  </entry>
+  <entry>
     <title>Why our SSH engine cut off servers that did nothing wrong</title>
     <id>tag:myxterm.org,2026-12-03:articles/ssh-flow-control</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/articles/ssh-flow-control"/>
@@ -40,19 +48,11 @@
     <summary>Our SSH engine closed channels on honest fast servers: russh re-opened the window on arrival. The patch, its supply-chain cost, the tests and the numbers.</summary>
   </entry>
   <entry>
-    <title>Is MyXterm safe to install? Signed and notarized on macOS, Microsoft Store on Windows</title>
-    <id>tag:myxterm.org,2026-12-03:articles/is-myxterm-safe-to-install</id>
-    <link rel="alternate" type="text/html" href="https://myxterm.org/articles/is-myxterm-safe-to-install"/>
-    <published>2026-12-03T00:00:00Z</published>
-    <updated>2026-12-03T00:00:00Z</updated>
-    <summary>How MyXterm is signed and notarized on macOS, why SmartScreen warns on Windows, the Store and Homebrew with RC1, and how to check a download yourself.</summary>
-  </entry>
-  <entry>
     <title>Terminals and SSH clients in late 2026: who is good at what</title>
     <id>tag:myxterm.org,2026-12-02:articles/terminals-and-ssh-clients-2026</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/articles/terminals-and-ssh-clients-2026"/>
     <published>2026-12-02T00:00:00Z</published>
-    <updated>2026-12-02T00:00:00Z</updated>
+    <updated>2026-12-04T00:00:00Z</updated>
     <summary>Fast GPU terminals, SSH clients, all-in-one workstations and AI terminals in late 2026: strengths, weak spots, the key events, and where MyXterm fits.</summary>
   </entry>
   <entry>
@@ -60,7 +60,7 @@
     <id>tag:myxterm.org,2026-12-02:articles/free-ssh-connection-manager</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/articles/free-ssh-connection-manager"/>
     <published>2026-12-02T00:00:00Z</published>
-    <updated>2026-12-02T00:00:00Z</updated>
+    <updated>2026-12-04T00:00:00Z</updated>
     <summary>What to look for in a free SSH connection manager, and an honest table of 12 tools: price, platforms, open source, SFTP, RDP/VNC, sync and accounts.</summary>
   </entry>
   <entry>
@@ -68,7 +68,7 @@
     <id>tag:myxterm.org,2026-12-01:articles/what-is-a-connection-manager</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/articles/what-is-a-connection-manager"/>
     <published>2026-12-01T00:00:00Z</published>
-    <updated>2026-12-02T00:00:00Z</updated>
+    <updated>2026-12-04T00:00:00Z</updated>
     <summary>A connection manager keeps servers, switches and Windows hosts in one inventory and opens each with the right protocol, user, jump host and credential.</summary>
   </entry>
   <entry>

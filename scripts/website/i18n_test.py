@@ -21,6 +21,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import i18n  # noqa: E402
 import news  # noqa: E402
+import release  # noqa: E402
 from news_test import check_html  # noqa: E402
 
 TODAY = datetime.datetime.now(datetime.timezone.utc).date()
@@ -537,6 +538,32 @@ class RealSite(unittest.TestCase):
         text = (i18n.CATALOGS / "ru.toml").read_text(encoding="utf-8")
         for m in re.finditer(r"^tgt = (.*)$", text, re.M):
             self.assertIsNone(i18n.banned_match(m.group(1)), m.group(1))
+
+
+class ReleaseTest(unittest.TestCase):
+    """The release named on the site comes from release.RELEASE only (scripts/website/release.py)."""
+
+    def test_plate_and_version(self):
+        self.assertEqual(release.plate("v0.1.0-rc.4"), "RC4")
+        self.assertEqual(release.plate("v0.1.0"), "0.1.0")
+        page = ('<p><data class="plate plate-warn rel-plate" value="v0.1.0-rc.1">RC1</data> Release candidate '
+                '<data class="rel" value="v0.1.0-rc.1">v0.1.0-rc.1</data>.</p>')
+        self.assertEqual(release.apply(page, "v0.1.0-rc.4"),
+                         '<p><data class="plate plate-warn rel-plate" value="v0.1.0-rc.4">RC4</data> Release candidate '
+                         '<data class="rel" value="v0.1.0-rc.4">v0.1.0-rc.4</data>.</p>')
+
+    def test_a_new_release_needs_no_retranslation(self):
+        body = ('<p data-i18n="fact">Release candidate <data class="rel" value="v0.1.0-rc.3">v0.1.0-rc.3</data>, '
+                'no stable release yet.</p>')
+        before = template(release.apply(body, "v0.1.0-rc.3"))
+        after = template(release.apply(body, "v0.1.0-rc.9"))
+        self.assertTrue(before.segments)
+        self.assertEqual([s.key for s in before.segments], [s.key for s in after.segments])
+
+    def test_the_pages_carry_the_current_release(self):
+        for pid, (_, file) in i18n.TEMPLATES.items():
+            src = (i18n.SITE / file).read_text(encoding="utf-8")
+            self.assertEqual(src, release.apply(src), f"{file}: run python3 scripts/website/news.py build")
 
 
 if __name__ == "__main__":

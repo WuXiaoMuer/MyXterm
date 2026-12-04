@@ -7,7 +7,7 @@ image: assets/crops/hosts-detail.png
 image_alt: Host-Karten von DC-East mit PROD-Markierungen, einer STG-Markierung und Hop-Angaben.
 image_full: assets/shots1120/hosts-dark.png
 image_caption: Host-Karten mit den Markierungen PROD und STG. Fiktive Demodaten.
-source: f9dcd024bb5e
+source: f1e25be5054f
 ---
 
 Die meisten Unfälle im Terminal sind nicht exotisch. Jemand tippt den richtigen Befehl ins falsche Fenster. MyXterm behandelt „Welcher Host ist das, und ist das Produktion?“ als Frage, die die Oberfläche überall beantworten muss, ohne sich allein auf Farbe zu verlassen. Das meiste davon kam am 27. und 28. November 2026 hinzu.
@@ -31,7 +31,7 @@ In der Produktion haben Bestätigungskarten keine Enter-Vorgabe, ein reflexhafte
 - das Schließen von Tabs oder Bereichen mit laufenden Sessions ([258fce5](https://github.com/adramelech/MyXterm/commit/258fce5));
 - Überschreiben, Löschen und Rechteänderungen im Files-Panel ([7ffb76b](https://github.com/adramelech/MyXterm/commit/7ffb76b));
 - Kopieren, Verschieben und Löschen im zweispaltigen Commander ([f6e63d2](https://github.com/adramelech/MyXterm/commit/f6e63d2));
-- das erneute Verbinden eines abgebrochenen Produktivbereichs: Enter bewirkt nichts, erst ein Druck auf R verbindet neu ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5), [#104](https://github.com/adramelech/MyXterm/pull/104));
+- das erneute Verbinden eines abgebrochenen Produktivbereichs: Enter bewirkt nichts, R oder Reconnect muss zweimal gedrückt werden ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5), [#104](https://github.com/adramelech/MyXterm/pull/104), [#124](https://github.com/adramelech/MyXterm/pull/124));
 - das Vertrauen in einen neuen Host-Key bei einer Produktiv-Session ([fef3cb5](https://github.com/adramelech/MyXterm/commit/fef3cb5));
 - das Öffnen einer als PROD markierten RDP- oder VNC-Session ([5c7f4b9](https://github.com/adramelech/MyXterm/commit/5c7f4b9));
 - das Einfügen in einen Produktivbereich: Jedes Einfügen mit Zeilenumbruch fragt zuerst nach, weil ein Zeilenumbruch den Befehl ausführt ([#102](https://github.com/adramelech/MyXterm/pull/102)).

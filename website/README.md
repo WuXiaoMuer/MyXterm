@@ -48,11 +48,14 @@ Nothing here is live yet. These are the owner's calls:
    update `privacy.html` first.
 4. **HSTS preload**: `_headers` sends `max-age=31536000` only. Add `includeSubDomains; preload` only if every
    subdomain will be HTTPS-only for good.
-5. **Release state sentence.** Since 2026-12-03 the hero, FAQ, comparison, download and docs pages say: "Release
-   candidate v0.1.0-rc.1, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are
-   not code-signed yet." (plate `RC1`). Check it against `gh release list` whenever a release ships. If it no longer
-   matches, change it in every page that carries it (`grep -rl "Release candidate v0.1.0-rc.1" website`), then run `scripts/website/i18n.py extract`, update the translated text
-   it marks stale in `website/i18n/<lang>.toml` (a stale fact fails the build) and run `scripts/website/news.py build`.
+5. **Release state sentence.** The hero, FAQ, comparison, download and docs pages say: "Release candidate
+   v0.1.0-rc.N, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not
+   code-signed yet." (plate `RCN`). The version and the plate come from one line, `RELEASE` in
+   `scripts/website/release.py`: the pages mark them as `<data class="rel" …>` and `<data class="… rel-plate" …>`, and
+   the catalogs hold `<data/>` there, so a new release needs no retranslation. When a release is published (check
+   `gh release view <tag> --json isDraft`), set `RELEASE` and run `scripts/website/news.py build`. Write new release
+   text with the markers, never the version as plain text; JSON-LD and meta descriptions can't carry them, so keep the
+   version out of those. What is in which release (roadmap, news) is still written by hand.
 6. **Crawler access:** Keep the existing crawler allow rules and check Cloudflare bot settings before launch.
 7. **Screenshots of a remote session** (SSH pane with identity strip, Files dock or Commander) would sell the product
    better than the current local-terminal captures; they need a demo or lab host the owner is happy to show.

@@ -5,9 +5,97 @@
   <id>tag:myxterm.org,2026:news-pt-BR</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/pt-br/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/pt-br/news"/>
-  <updated>2026-12-03T00:00:00Z</updated>
+  <updated>2026-12-04T00:00:00Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>MyXterm 0.1.0-rc.3: reconexões mais seguras em PROD e um editor de sessões só com o teclado</title>
+    <id>tag:myxterm.org,2026-12-04:pt-br/news/release-candidate-3</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/pt-br/news/release-candidate-3"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>RC3: reconectar em PROD exige dois toques, o Tab chega a todo campo do editor de sessões, cartões de conflito mais claros e cores com mais contraste.</summary>
+    <content type="html">&lt;p&gt;O &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.3&quot;&gt;MyXterm v0.1.0-rc.3&lt;/a&gt; foi publicado no GitHub em 4 de dezembro de 2026, logo depois do &lt;a href=&quot;https://myxterm.org/pt-br/news/release-candidate-2&quot;&gt;RC2&lt;/a&gt;. Ele corrige o que os testes manuais do RC1 e do RC2 no macOS encontraram, a maior parte nos lugares onde um deslize custa mais caro: sessões de produção e o teclado. Ainda é um pre-release, e é o release candidate mais recente.&lt;/p&gt;
+&lt;h2 id=&quot;download-e-verificação&quot;&gt;Download e verificação&lt;/h2&gt;
+&lt;p&gt;Na &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.3&quot;&gt;página do release&lt;/a&gt;: &lt;code&gt;.dmg&lt;/code&gt; e &lt;code&gt;.zip&lt;/code&gt; para Macs com Apple silicon, &lt;code&gt;.msi&lt;/code&gt; e &lt;code&gt;.zip&lt;/code&gt; portátil para Windows x64, &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage e &lt;code&gt;.tar.gz&lt;/code&gt; para Linux x64. O app para Mac é assinado e notarizado pela Apple; os arquivos para Windows e Linux ainda não têm assinatura de código. Confira cada arquivo com o &lt;code&gt;SHA256SUMS&lt;/code&gt; (&lt;a href=&quot;https://myxterm.org/pt-br/articles/is-myxterm-safe-to-install&quot;&gt;como&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;corrigido&quot;&gt;Corrigido&lt;/h2&gt;
+&lt;h3 id=&quot;reconectar-em-prod-exige-dois-toques&quot;&gt;Reconectar em PROD exige dois toques&lt;/h3&gt;
+&lt;p&gt;Depois de uma queda da conexão, pressionar &lt;strong&gt;R&lt;/strong&gt; uma vez ou clicar uma vez em &lt;strong&gt;Reconnect&lt;/strong&gt; reconectava uma sessão PROD. Agora o primeiro toque arma a reconexão e a barra mostra &quot;PROD: press R again or click Reconnect&quot;. O &lt;strong&gt;Enter&lt;/strong&gt; sozinho nunca reconecta PROD, e o &lt;strong&gt;Esc&lt;/strong&gt; desarma. As outras sessões continuam reconectando com um toque só (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/124&quot;&gt;#124&lt;/a&gt;). Uma aba PROD fria de um workspace agora alterna com &lt;strong&gt;Tab&lt;/strong&gt; apenas entre o seu cartão e o &lt;strong&gt;Connect&lt;/strong&gt;.&lt;/p&gt;
+&lt;h3 id=&quot;o-tab-chega-a-todo-campo-do-editor-de-sessões&quot;&gt;O Tab chega a todo campo do editor de sessões&lt;/h3&gt;
+&lt;p&gt;Em &lt;strong&gt;New session&lt;/strong&gt;, o Tab pulava o nome de usuário e a porta e depois ficava rodando entre os chips de ambiente, então não dava para criar uma sessão sem o mouse. Agora o Tab segue a ordem da tela, e as setas escolhem dentro de um grupo de chips (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/128&quot;&gt;#128&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;cartões-de-conflito-de-arquivos-dizem-onde-e-o-esc-funciona&quot;&gt;Cartões de conflito de arquivos dizem onde, e o Esc funciona&lt;/h3&gt;
+&lt;p&gt;Quando um download ou upload encontra um arquivo existente, o cartão mostra &lt;code&gt;user@host:port&lt;/code&gt;, mantém o nome do arquivo inteiro e encurta só a pasta. O &lt;strong&gt;Esc&lt;/strong&gt; responde com o botão seguro (Skip, ou Cancel em exclusões). Caracteres de controle e bidirecionais em nomes remotos são exibidos, não interpretados, então um nome forjado não consegue se disfarçar (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/127&quot;&gt;#127&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;remover-a-marcação-prod-pede-uma-confirmação-visível&quot;&gt;Remover a marcação PROD pede uma confirmação visível&lt;/h3&gt;
+&lt;p&gt;O segundo Save era intencional, mas fácil de passar despercebido. Os botões agora dizem &lt;strong&gt;Confirm save&lt;/strong&gt; e &lt;strong&gt;Confirm &amp;amp; connect&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/127&quot;&gt;#127&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;fechar-um-shell-local-ocupado-volta-a-perguntar&quot;&gt;Fechar um shell local ocupado volta a perguntar&lt;/h3&gt;
+&lt;p&gt;O RC2 podia fechar sem perguntar um shell que estava rodando um programa. Corrigido (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/122&quot;&gt;#122&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;novidades&quot;&gt;Novidades&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Reopen closed tab&lt;/strong&gt; no menu da aba, para as dez últimas abas, e um resumo antes que uma importação grave qualquer coisa (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/122&quot;&gt;#122&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;melhorado&quot;&gt;Melhorado&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Alto contraste:&lt;/strong&gt; todas as cores do terminal chegam a pelo menos 7:1; &lt;strong&gt;renomear com F2&lt;/strong&gt; pode ser desfeito (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/122&quot;&gt;#122&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;As verificações de release dos pacotes não podem mais passar por acidente (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/121&quot;&gt;#121&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;problemas-conhecidos-no-rc3&quot;&gt;Problemas conhecidos no RC3&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Open all&lt;/strong&gt; em uma pasta iniciava todas as conexões de uma vez, em vez de quatro por vez, e uma senha esgotada não pausava as demais (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/130&quot;&gt;#130&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Com cerca de 47 abas abertas no macOS, uma nova aba podia falhar com &quot;Too many open files&quot; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/129&quot;&gt;#129&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;As duas correções já foram mescladas e estão nos &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases&quot;&gt;builds de prévia&lt;/a&gt;, e vão estar no próximo release candidate.&lt;/p&gt;
+&lt;h2 id=&quot;testado-e-ainda-não-testado&quot;&gt;Testado e ainda não testado&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Testado à mão: o RC3 no macOS (esse teste encontrou os problemas conhecidos) e o &lt;code&gt;.deb&lt;/code&gt; do RC3 no Ubuntu 26.04 com X11: terminal, área de transferência, digitação em cirílico, escala 2×, tema escuro.&lt;/li&gt;
+&lt;li&gt;As correções acima têm testes automatizados; o cartão de conflito ainda não foi testado com um servidor SFTP real.&lt;/li&gt;
+&lt;li&gt;Não testado à mão: Windows (só CI), Wayland, Macs Intel.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Gerencia muitas sessões SSH? O nosso &lt;a href=&quot;https://myxterm.org/pt-br/docs/guides/manage-many-ssh-sessions&quot;&gt;guia&lt;/a&gt; trata de pastas e ambientes. Conte o que você encontrar no &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>MyXterm 0.1.0-rc.2: rótulos de ambiente próprios e troca de senhas</title>
+    <id>tag:myxterm.org,2026-12-04:pt-br/news/release-candidate-2</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/pt-br/news/release-candidate-2"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>O RC2 traz rótulos de ambiente próprios, Change e Forget para senhas salvas, colagem mais rígida em PROD e correções no RDP. Assinado e notarizado no macOS.</summary>
+    <content type="html">&lt;p&gt;O &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.2&quot;&gt;MyXterm v0.1.0-rc.2&lt;/a&gt; foi publicado no GitHub em 4 de dezembro de 2026, poucos segundos antes do RC3. Ele é o RC1 (&lt;a href=&quot;https://myxterm.org/pt-br/news/release-candidate-1&quot;&gt;notícia&lt;/a&gt;) mais tudo o que foi mesclado em 3 de dezembro, descrito em detalhes no nosso post &lt;a href=&quot;https://myxterm.org/pt-br/news/since-rc1-labels-and-password-changes&quot;&gt;Desde o RC1&lt;/a&gt;. Ainda é um pre-release: não existe versão estável. Se você vai instalar hoje, pegue o &lt;a href=&quot;https://myxterm.org/pt-br/news/release-candidate-3&quot;&gt;RC3&lt;/a&gt;, que corrige os problemas conhecidos listados abaixo.&lt;/p&gt;
+&lt;h2 id=&quot;download-e-verificação&quot;&gt;Download e verificação&lt;/h2&gt;
+&lt;p&gt;A &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.2&quot;&gt;página do release&lt;/a&gt; tem um &lt;code&gt;.dmg&lt;/code&gt; e um &lt;code&gt;.zip&lt;/code&gt; para Macs com Apple silicon, um &lt;code&gt;.msi&lt;/code&gt; e um &lt;code&gt;.zip&lt;/code&gt; portátil para Windows x64, e &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage e &lt;code&gt;.tar.gz&lt;/code&gt; para Linux x64. O app para Mac é assinado com o nosso Developer ID e notarizado pela Apple. Os arquivos para Windows e Linux ainda não têm assinatura de código, então o Windows SmartScreen exibe um aviso antes da primeira execução. Confira cada arquivo com o &lt;code&gt;SHA256SUMS&lt;/code&gt;, por exemplo com &lt;code&gt;shasum -a 256 -c SHA256SUMS --ignore-missing&lt;/code&gt;; veja &lt;a href=&quot;https://myxterm.org/pt-br/articles/is-myxterm-safe-to-install&quot;&gt;como verificar um download&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 id=&quot;novidades&quot;&gt;Novidades&lt;/h2&gt;
+&lt;h3 id=&quot;os-seus-próprios-rótulos-de-ambiente&quot;&gt;Os seus próprios rótulos de ambiente&lt;/h3&gt;
+&lt;p&gt;Cada time dá nomes diferentes aos seus ambientes: DEV, QA, UAT, o nome de um cliente. &lt;strong&gt;Settings → Hosts → Environment labels&lt;/strong&gt; agora aceita os seus, cada um com uma cor e uma opção &lt;strong&gt;production-like&lt;/strong&gt;. Um rótulo tipo produção recebe todas as proteções de PROD: a proteção de colagem, nada de reconexão automática e a faixa de PROD; assim, a rede em produção de um cliente fica protegida como a sua própria produção (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/105&quot;&gt;#105&lt;/a&gt;). O &lt;a href=&quot;https://myxterm.org/pt-br/docs/security&quot;&gt;modelo de segurança&lt;/a&gt; explica como funciona a marcação de PROD.&lt;/p&gt;
+&lt;h3 id=&quot;change-e-forget-para-uma-senha-salva&quot;&gt;Change e Forget para uma senha salva&lt;/h3&gt;
+&lt;p&gt;Senhas são trocadas de tempos em tempos. &lt;strong&gt;Change password…&lt;/strong&gt; e &lt;strong&gt;Forget password&lt;/strong&gt;, no editor de sessões, atualizam ou removem a senha no chaveiro do sistema sem apagar a sessão (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/101&quot;&gt;#101&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;option-as-meta-e-alt-as-meta&quot;&gt;Option as Meta e Alt as Meta&lt;/h3&gt;
+&lt;p&gt;Para o Emacs e para navegar por palavras no shell: a tecla Option esquerda, a direita ou as duas no macOS, e Alt no Windows e no Linux; desativado por padrão (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/106&quot;&gt;#106&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;corrigido&quot;&gt;Corrigido&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Proteção de colagem em PROD:&lt;/strong&gt; um único comando terminado em quebra de linha rodava na hora em PROD. Agora qualquer colagem com quebra de linha pergunta antes (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/102&quot;&gt;#102&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Remember this password&lt;/strong&gt; funciona depois de um erro de digitação (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/101&quot;&gt;#101&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;RDP:&lt;/strong&gt; a área de trabalho não fica mais preta depois de um redimensionamento (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/97&quot;&gt;#97&lt;/a&gt;), arquivos grandes da área de transferência chegam com indicação de progresso (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/103&quot;&gt;#103&lt;/a&gt;) e nomes de usuário com espaços funcionam (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/117&quot;&gt;#117&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Shift+F10&lt;/strong&gt; chega ao programa do terminal (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/106&quot;&gt;#106&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;melhorado&quot;&gt;Melhorado&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Cmd-clique&lt;/strong&gt; em um endereço web simples pergunta antes de abrir; &lt;strong&gt;Enter&lt;/strong&gt; abre o único host que sobra em um filtro, a menos que seja PROD; &lt;strong&gt;Move Tab Left&lt;/strong&gt; e &lt;strong&gt;Right&lt;/strong&gt; no menu Window do macOS (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/106&quot;&gt;#106&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;A janela About mostra o novo ícone (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/110&quot;&gt;#110&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;problemas-conhecidos-corrigidos-no-rc3&quot;&gt;Problemas conhecidos, corrigidos no RC3&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Em alguns shells, fechar uma aba de shell local podia pular a pergunta enquanto um programa estava rodando (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/122&quot;&gt;#122&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Em PROD, pressionar Reconnect uma única vez reconectava depois de uma queda da conexão (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/124&quot;&gt;#124&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Em uma nova sessão, o Tab pulava os campos de nome de usuário e porta (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/128&quot;&gt;#128&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;ainda-não-testado&quot;&gt;Ainda não testado&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;O RC1 e o RC2 foram testados à mão no macOS; esses testes encontraram os problemas acima. No Windows, a CI instala e inicia os arquivos; ninguém testou o RC2 à mão lá.&lt;/li&gt;
+&lt;li&gt;Os pacotes do RC2 para Linux, à mão, em um desktop.&lt;/li&gt;
+&lt;li&gt;Arquivos grandes pela área de transferência do RDP com um servidor Windows.&lt;/li&gt;
+&lt;li&gt;Um aviso de atualização do RC1 para o RC2.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Dúvidas ou problemas? Conte para nós no &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>Desde o RC1: rótulos de ambiente próprios, troca de senha e mais correções</title>
     <id>tag:myxterm.org,2026-12-03:pt-br/news/since-rc1-labels-and-password-changes</id>

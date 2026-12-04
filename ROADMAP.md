@@ -38,26 +38,34 @@ notices (UPD-001, #94); application-wide threat model (#92); release checks (#84
 portable packages start again (BUG-018, #107); new app icon (#96, #108); Developer ID signing and notarization (#98), checked on build 0bbbf8d
 (spctl: Notarized Developer ID, ticket stapled to app and .dmg). **v0.1.0-rc.1 published 2026-12-03** (tag 98805c1; Mac
 signed and notarized, Windows/Linux unsigned, signed latest.json, Homebrew cask adramelech/tap/myxterm@rc). Landed after
-RC1 on 2026-12-03 (preview builds; in RC2, which is a draft): custom environment labels with a production-like flag
+RC1 on 2026-12-03 (in RC2): custom environment labels with a production-like flag
 (#105); change/forget stored passwords and Remember after a mistyped password (BUG-020, #101 via #116); PROD paste
 guard on any line break (BUG-021, #102); RDP redraw after a resize (BUG-014, #97), large RDP clipboard files (BUG-016,
 #103), RDP user names with spaces (BUG-028, #117); Shift+F10, Option as Meta, one-host palette Enter, Window-menu tab
-moves, plain-link card, idle-shell close (BUG-023, #106); Trail icon in About (#110).
+moves, plain-link card, idle-shell close (BUG-023, #106); Trail icon in About (#110). **v0.1.0-rc.2 and v0.1.0-rc.3
+published 2026-12-04** (tags e694199 and c2e5344). In RC3: on PROD, Reconnect needs a second press and a cold PROD tab
+reaches Connect with Tab (BUG-039, BUG-040, #124); files conflict card names the host and answers Esc, removing PROD
+shows Confirm save (BUG-043, BUG-044, #127); session editor Tab order (BUG-042, #128); RC1 re-test UI batch: high
+contrast, Reopen closed tab, import summary, idle-shell regression (BUG-030..038, #122). Landed after RC3 on 2026-12-04
+(preview builds, next in RC4): open-file limit raised at start, one descriptor fewer per PTY tab (BUG-045, #129); Open
+all holds four slots until each sign-in ends and pauses when attempts run out (BUG-046, #130; first part BUG-041 in #124).
 
 **In review:** damage-tracked rendering (TERM-002, #72); resizable splits (#4).
 
 **From user feedback (Discussions #86-#90, #66; state on 2026-12-03):** fixed: copy on select (#90, PR #95); saved RDP sessions open in the
-built-in RDP tab by default, so Microsoft's app is not needed on a Mac (Discussion #89, PR #93). Fixed: Dock icon on the newest macOS (#88, PRs #96, #108). Fixed after
-RC1: change or forget a stored password (#87, PR #101); custom environment labels with a production-like flag (#86, PR #105). Git
+built-in RDP tab by default, so Microsoft's app is not needed on a Mac (Discussion #89, PR #93). Fixed: Dock icon on the newest macOS (#88, PRs #96, #108). Fixed in
+RC2: change or forget a stored password (#87, PR #101); custom environment labels with a production-like flag (#86, PR #105). Git
 integration (#66) comes with the plugin system (PLUG-001); Git works in a terminal tab today.
 
 **Found in independent manual testing of the build before RC1:** fixed in RC1: a credential-save freeze on macOS
-(#99); portable Linux packages crashing on start (#107); PROD dialogs by keyboard (#104). Fixed after RC1 (RC2):
-Remember password (#101); a PROD paste-guard gap (#102); RDP redraw after a resize (#97).
+(#99); portable Linux packages crashing on start (#107); PROD dialogs by keyboard (#104). Fixed in RC2:
+Remember password (#101); a PROD paste-guard gap (#102); RDP redraw after a resize (#97). **Found in testing of
+RC1 to RC3:** fixed in RC3: one-press PROD reconnect (#124), New session Tab order (#128); fixed in preview builds, next
+in RC4: Open all starting every connection at once (#124, #130), "Too many open files" after 47 tabs (#129).
 
-**Planned (rough dates; dates may move):** done 2026-12-03: RC1. December 2026: RC2 with the post-RC1 fixes, to test
-signed in-app update notifications from RC1 (keys built in by #94). With RC1: first Microsoft Store submission (not in
-the Store yet); the Homebrew cask (adramelech/tap/myxterm@rc) is live; no Mac App
+**Planned (rough dates; dates may move):** done 2026-12-03: RC1; done 2026-12-04: RC2 and RC3. December 2026: RC4 with the post-RC3
+fixes, and a test of signed in-app update notifications (keys built in since RC1 by #94); first Microsoft Store submission (by
+hand in Partner Center; not in the Store yet); the Homebrew cask (adramelech/tap/myxterm@rc) is live; no Mac App
 Store (the sandbox blocks shells, ssh-agent, serial ports and ~/.ssh). 2027: the plugin system (PLUG-001) with Git, an encrypted
 vault UI, a built-in VNC client (PROTO-004).
 

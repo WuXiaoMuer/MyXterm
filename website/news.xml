@@ -5,9 +5,97 @@
   <id>tag:myxterm.org,2026:devlog</id>
   <link rel="self" type="application/atom+xml" href="https://myxterm.org/news.xml"/>
   <link rel="alternate" type="text/html" href="https://myxterm.org/news"/>
-  <updated>2026-12-03T07:35:40Z</updated>
+  <updated>2026-12-04T08:01:16Z</updated>
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
+  <entry>
+    <title>MyXterm 0.1.0-rc.3: safer PROD reconnects and a keyboard-only session editor</title>
+    <id>tag:myxterm.org,2026-12-04:news/release-candidate-3</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news/release-candidate-3"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>RC3: PROD reconnects take two presses, Tab reaches every field of the session editor, clearer file conflict cards and higher-contrast colours.</summary>
+    <content type="html">&lt;p&gt;&lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.3&quot;&gt;MyXterm v0.1.0-rc.3&lt;/a&gt; was published on GitHub on 4 December 2026, right after &lt;a href=&quot;https://myxterm.org/news/release-candidate-2&quot;&gt;RC2&lt;/a&gt;. It fixes what hand testing of RC1 and RC2 on macOS found, most of it in the places where a slip costs the most: production sessions and the keyboard. It is still a pre-release, and the newest release candidate.&lt;/p&gt;
+&lt;h2 id=&quot;download-and-check&quot;&gt;Download and check&lt;/h2&gt;
+&lt;p&gt;On the &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.3&quot;&gt;release page&lt;/a&gt;: &lt;code&gt;.dmg&lt;/code&gt; and &lt;code&gt;.zip&lt;/code&gt; for Apple silicon Macs, &lt;code&gt;.msi&lt;/code&gt; and portable &lt;code&gt;.zip&lt;/code&gt; for Windows x64, &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage and &lt;code&gt;.tar.gz&lt;/code&gt; for Linux x64. The Mac app is signed and notarized by Apple; the Windows and Linux files are not code-signed yet. Check each file against &lt;code&gt;SHA256SUMS&lt;/code&gt; (&lt;a href=&quot;https://myxterm.org/articles/is-myxterm-safe-to-install&quot;&gt;how&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;fixed&quot;&gt;Fixed&lt;/h2&gt;
+&lt;h3 id=&quot;prod-reconnect-takes-two-presses&quot;&gt;PROD reconnect takes two presses&lt;/h3&gt;
+&lt;p&gt;After a dropped connection, one press of &lt;strong&gt;R&lt;/strong&gt; or one click on &lt;strong&gt;Reconnect&lt;/strong&gt; connected a PROD session again. Now the first press arms and the bar says &quot;PROD: press R again or click Reconnect&quot;. &lt;strong&gt;Enter&lt;/strong&gt; alone never reconnects PROD, and &lt;strong&gt;Esc&lt;/strong&gt; disarms. Other sessions still reconnect with one press (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/124&quot;&gt;#124&lt;/a&gt;). A cold PROD tab from a workspace now moves with &lt;strong&gt;Tab&lt;/strong&gt; between its card and &lt;strong&gt;Connect&lt;/strong&gt; only.&lt;/p&gt;
+&lt;h3 id=&quot;tab-reaches-every-field-of-the-session-editor&quot;&gt;Tab reaches every field of the session editor&lt;/h3&gt;
+&lt;p&gt;In &lt;strong&gt;New session&lt;/strong&gt;, Tab skipped the user name and port and then circled the environment chips, so you could not create a session without the mouse. Tab now follows the order on screen, and the arrow keys choose inside a group of chips (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/128&quot;&gt;#128&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;file-conflict-cards-say-where-and-esc-works&quot;&gt;File conflict cards say where, and Esc works&lt;/h3&gt;
+&lt;p&gt;When a download or upload meets an existing file, the card names &lt;code&gt;user@host:port&lt;/code&gt;, keeps the file name whole and shortens only the folder. &lt;strong&gt;Esc&lt;/strong&gt; answers with the safe button (Skip, or Cancel for delete). Control and bidirectional characters in remote names are shown, not interpreted, so a crafted name can&#x27;t disguise itself (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/127&quot;&gt;#127&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;removing-the-prod-mark-asks-visibly&quot;&gt;Removing the PROD mark asks visibly&lt;/h3&gt;
+&lt;p&gt;The second Save was deliberate but easy to miss. The buttons now read &lt;strong&gt;Confirm save&lt;/strong&gt; and &lt;strong&gt;Confirm &amp;amp; connect&lt;/strong&gt; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/127&quot;&gt;#127&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;closing-a-busy-local-shell-asks-again&quot;&gt;Closing a busy local shell asks again&lt;/h3&gt;
+&lt;p&gt;RC2 could close a shell running a program without asking. Fixed (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/122&quot;&gt;#122&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;added&quot;&gt;Added&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Reopen closed tab&lt;/strong&gt; in the tab menu, for the last ten tabs, and a summary before an import writes anything (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/122&quot;&gt;#122&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;improved&quot;&gt;Improved&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;High contrast:&lt;/strong&gt; every terminal colour reaches at least 7:1; &lt;strong&gt;F2 rename&lt;/strong&gt; can be undone (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/122&quot;&gt;#122&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;Release checks on the packages can no longer pass by accident (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/121&quot;&gt;#121&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;known-issues-in-rc3&quot;&gt;Known issues in RC3&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Open all&lt;/strong&gt; on a folder started every connection at once instead of four at a time, and a used-up password did not pause the rest (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/130&quot;&gt;#130&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;With about 47 tabs open on macOS, a new tab could fail with &quot;Too many open files&quot; (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/129&quot;&gt;#129&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Both fixes are merged and in the &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases&quot;&gt;preview builds&lt;/a&gt;, and will be in the next release candidate.&lt;/p&gt;
+&lt;h2 id=&quot;tested-and-not-tested-yet&quot;&gt;Tested and not tested yet&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Tested by hand: RC3 on macOS (that run found the known issues), and the RC3 &lt;code&gt;.deb&lt;/code&gt; on Ubuntu 26.04 under X11: terminal, clipboard, Cyrillic input, 2× scaling, dark theme.&lt;/li&gt;
+&lt;li&gt;The fixes above have automated tests; the conflict card has not been tried against a real SFTP server yet.&lt;/li&gt;
+&lt;li&gt;Not tested by hand: Windows (CI only), Wayland, Intel Macs.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Managing many SSH sessions? Our &lt;a href=&quot;https://myxterm.org/docs/guides/manage-many-ssh-sessions&quot;&gt;guide&lt;/a&gt; covers folders and environments. Tell us what you find in &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>MyXterm 0.1.0-rc.2: your own environment labels and password changes</title>
+    <id>tag:myxterm.org,2026-12-04:news/release-candidate-2</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news/release-candidate-2"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>RC2 adds custom environment labels, Change and Forget for stored passwords, a stricter PROD paste guard and RDP fixes. Signed and notarized on macOS.</summary>
+    <content type="html">&lt;p&gt;&lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.2&quot;&gt;MyXterm v0.1.0-rc.2&lt;/a&gt; was published on GitHub on 4 December 2026, a few seconds before RC3. It is RC1 (&lt;a href=&quot;https://myxterm.org/news/release-candidate-1&quot;&gt;news&lt;/a&gt;) plus everything merged on 3 December, which our post &lt;a href=&quot;https://myxterm.org/news/since-rc1-labels-and-password-changes&quot;&gt;Since RC1&lt;/a&gt; describes in detail. It is still a pre-release: there is no stable version yet. If you are installing today, take &lt;a href=&quot;https://myxterm.org/news/release-candidate-3&quot;&gt;RC3&lt;/a&gt;, which fixes the known issues below.&lt;/p&gt;
+&lt;h2 id=&quot;download-and-check&quot;&gt;Download and check&lt;/h2&gt;
+&lt;p&gt;The &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.2&quot;&gt;release page&lt;/a&gt; has a &lt;code&gt;.dmg&lt;/code&gt; and &lt;code&gt;.zip&lt;/code&gt; for Apple silicon Macs, an &lt;code&gt;.msi&lt;/code&gt; and a portable &lt;code&gt;.zip&lt;/code&gt; for Windows x64, and &lt;code&gt;.deb&lt;/code&gt;, &lt;code&gt;.rpm&lt;/code&gt;, AppImage and &lt;code&gt;.tar.gz&lt;/code&gt; for Linux x64. The Mac app is signed with our Developer ID and notarized by Apple. The Windows and Linux files are not code-signed yet, so Windows SmartScreen warns before the first start. Check every file against &lt;code&gt;SHA256SUMS&lt;/code&gt;, for example with &lt;code&gt;shasum -a 256 -c SHA256SUMS --ignore-missing&lt;/code&gt;; &lt;a href=&quot;https://myxterm.org/articles/is-myxterm-safe-to-install&quot;&gt;how to check a download&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 id=&quot;added&quot;&gt;Added&lt;/h2&gt;
+&lt;h3 id=&quot;your-own-environment-labels&quot;&gt;Your own environment labels&lt;/h3&gt;
+&lt;p&gt;Teams name their environments in different ways: DEV, QA, UAT, a customer&#x27;s name. &lt;strong&gt;Settings → Hosts → Environment labels&lt;/strong&gt; now takes your own, each with a colour and a &lt;strong&gt;production-like&lt;/strong&gt; switch. A production-like label gets every PROD safeguard: the paste guard, no automatic reconnect and the PROD strip, so a customer&#x27;s live network is protected like your own production (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/105&quot;&gt;#105&lt;/a&gt;). How PROD marking works is in the &lt;a href=&quot;https://myxterm.org/docs/security&quot;&gt;security model&lt;/a&gt;.&lt;/p&gt;
+&lt;h3 id=&quot;change-and-forget-for-a-stored-password&quot;&gt;Change and Forget for a stored password&lt;/h3&gt;
+&lt;p&gt;Passwords rotate. &lt;strong&gt;Change password…&lt;/strong&gt; and &lt;strong&gt;Forget password&lt;/strong&gt; in the session editor update or remove the password in the OS keychain without deleting the session (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/101&quot;&gt;#101&lt;/a&gt;).&lt;/p&gt;
+&lt;h3 id=&quot;option-as-meta-and-alt-as-meta&quot;&gt;Option as Meta and Alt as Meta&lt;/h3&gt;
+&lt;p&gt;For Emacs and shell word movement: the left, right or both Option keys on macOS, Alt on Windows and Linux; off by default (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/106&quot;&gt;#106&lt;/a&gt;).&lt;/p&gt;
+&lt;h2 id=&quot;fixed&quot;&gt;Fixed&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;PROD paste guard:&lt;/strong&gt; one command ending in a line break ran at once on PROD. Now any paste with a line break asks first (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/102&quot;&gt;#102&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Remember this password&lt;/strong&gt; works after a typo (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/101&quot;&gt;#101&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;RDP:&lt;/strong&gt; no black desktop after a resize (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/97&quot;&gt;#97&lt;/a&gt;), large clipboard files arrive with progress (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/103&quot;&gt;#103&lt;/a&gt;), and user names with spaces work (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/117&quot;&gt;#117&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Shift+F10&lt;/strong&gt; reaches the terminal program (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/106&quot;&gt;#106&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;improved&quot;&gt;Improved&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Cmd-click&lt;/strong&gt; on a plain web address asks before it opens; &lt;strong&gt;Enter&lt;/strong&gt; opens the only host left in a filter, unless it is PROD; &lt;strong&gt;Move Tab Left&lt;/strong&gt; and &lt;strong&gt;Right&lt;/strong&gt; in the macOS Window menu (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/106&quot;&gt;#106&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;The About window shows the new icon (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/110&quot;&gt;#110&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;known-issues-fixed-in-rc3&quot;&gt;Known issues, fixed in RC3&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Closing a local shell tab could skip the question while a program was running in some shells (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/122&quot;&gt;#122&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;On PROD, one press of Reconnect connected again after a dropped connection (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/124&quot;&gt;#124&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;In a new session, Tab skipped the user name and port fields (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/128&quot;&gt;#128&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;not-tested-yet&quot;&gt;Not tested yet&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;RC1 and RC2 were tested by hand on macOS; those runs found the issues above. On Windows, CI installs and starts the files; nobody has tested RC2 by hand there.&lt;/li&gt;
+&lt;li&gt;The RC2 Linux packages by hand on a desktop.&lt;/li&gt;
+&lt;li&gt;Large RDP clipboard files against a Windows server.&lt;/li&gt;
+&lt;li&gt;An update notice from RC1 to RC2.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Questions or problems? Tell us in &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>Since RC1: your own environment labels, password changes and more fixes</title>
     <id>tag:myxterm.org,2026-12-03:news/since-rc1-labels-and-password-changes</id>
@@ -418,18 +506,25 @@
   <!-- news:end -->
   <!-- devlog:begin (days, written by scripts/website/devlog.py) -->
   <entry>
+    <title>MyXterm devlog, 2026-12-04</title>
+    <id>tag:myxterm.org,2026-12-04:devlog</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/news#d-2026-12-04"/>
+    <updated>2026-12-04T08:01:16Z</updated>
+    <summary>5 commits landed on 2026-12-04. (5 commits)</summary>
+  </entry>
+  <entry>
     <title>MyXterm devlog, 2026-12-03</title>
     <id>tag:myxterm.org,2026-12-03:devlog</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/news#d-2026-12-03"/>
-    <updated>2026-12-03T07:35:40Z</updated>
-    <summary>10 commits landed on 2026-12-03. (10 commits)</summary>
+    <updated>2026-12-03T21:53:00Z</updated>
+    <summary>44 commits landed on 2026-12-03. (44 commits)</summary>
   </entry>
   <entry>
     <title>MyXterm devlog, 2026-12-02</title>
     <id>tag:myxterm.org,2026-12-02:devlog</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/news#d-2026-12-02"/>
     <updated>2026-12-02T21:58:40Z</updated>
-    <summary>RDP in a tab with TLS without NLA, a graphics pipeline and copy and paste of text and files; named workspaces whose tabs connect only when you ask; settings and session files that survive a crash in the middle of a save; crash reports that stay on your computer; fixes for the scrollback view and for find after a resize; fuzz tests for the terminal and ZMODEM parsers, now on every CI run; SSH flow control, so fast output can&#x27;t flood a tab; the keys that sign update notices; a threat model for the whole application; Linux packages that build again; and two new articles on the website. (51 commits)</summary>
+    <summary>RDP in a tab with TLS without NLA, a graphics pipeline and copy and paste of text and files; named workspaces whose tabs connect only when you ask; settings and session files that survive a crash in the middle of a save; crash reports that stay on your computer; fixes for the scrollback view and for find after a resize; fuzz tests for the terminal and ZMODEM parsers, now on every CI run; SSH flow control, so fast output can&#x27;t flood a tab; the keys that sign update notices; a threat model for the whole application; Linux packages that build again; and two new articles on the website. (57 commits)</summary>
   </entry>
   <entry>
     <title>MyXterm devlog, 2026-12-01</title>

@@ -11,15 +11,15 @@ alternative that also runs natively on Mac and Linux.
 [![CI](https://github.com/adramelech/MyXterm/actions/workflows/ci.yml/badge.svg)](https://github.com/adramelech/MyXterm/actions/workflows/ci.yml)
 [![Security](https://github.com/adramelech/MyXterm/actions/workflows/security.yml/badge.svg)](https://github.com/adramelech/MyXterm/actions/workflows/security.yml)
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to/)
-![Status: release candidate (v0.1.0-rc.1)](https://img.shields.io/badge/status-release%20candidate%20v0.1.0--rc.1-orange.svg)
+![Status: release candidate (v0.1.0-rc.3)](https://img.shields.io/badge/status-release%20candidate%20v0.1.0--rc.3-orange.svg)
 ![Rust 1.100](https://img.shields.io/badge/rust-1.100-dea584.svg)
 
 ![MyXterm connection manager: the Hosts page with saved SSH hosts tagged PROD, STG and LAB, dark theme](docs/screenshots/hosts-dark.png)
 
 </div>
 
-> **Status: release candidate [v0.1.0-rc.1](https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.1)
-> (2026-12-03); no stable release yet.** MyXterm runs day to day on macOS (Apple Silicon). Builds for Windows, macOS
+> **Status: release candidate [v0.1.0-rc.3](https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.3)
+> (2026-12-04); no stable release yet.** MyXterm runs day to day on macOS (Apple Silicon). Builds for Windows, macOS
 > and Linux are on [GitHub Releases](https://github.com/adramelech/MyXterm/releases) and the
 > [download page](https://myxterm.org/download), or build from source. **macOS builds are signed with Developer ID and
 > notarized by Apple**, so they open without the "Open Anyway" step; on a Mac, `brew install --cask

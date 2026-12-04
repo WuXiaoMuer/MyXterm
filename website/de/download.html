@@ -69,7 +69,7 @@
       <p class="i18n-note" role="note">Die Oberfläche der App und der Issue-Tracker auf GitHub sind auf Englisch. Issues lesen wir auf Englisch (auf Russisch geht es auch).</p>
       <h1>MyXterm für Windows, macOS und Linux herunterladen</h1>
       
-      <p data-i18n="fact" class="lede">Release Candidate v0.1.0-rc.1, noch kein stabiles Release. macOS-Builds sind signiert und notarisiert; Windows- und Linux-Builds sind noch nicht codesigniert.</p>
+      <p data-i18n="fact" class="lede">Release Candidate <data class="rel" value="v0.1.0-rc.3">v0.1.0-rc.3</data>, noch kein stabiles Release. macOS-Builds sind signiert und notarisiert; Windows- und Linux-Builds sind noch nicht codesigniert.</p>
       <p id="release-status" class="strip" role="status" aria-live="polite"><span>GitHub Releases wird abgefragt …</span></p>
       <noscript><p class="callout">Diese Seite liest die Release-Liste per JavaScript. Ohne JavaScript finden Sie alle Dateien auf <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a>, oder Sie <a href="#build">bauen aus dem Quellcode</a>.</p></noscript>
 
@@ -104,10 +104,10 @@
           <p class="small all-files"><a href="/de/download-linux">Details zu Linux: Voraussetzungen, Installation, erster Start</a> · <a href="https://github.com/adramelech/MyXterm/releases">Alle Dateien auf GitHub Releases</a></p>
         </section>
       </div>
-      <p data-i18n="fact" class="lede">MyXterm ist kostenlos (Apache-2.0) für Windows, Mac und Linux und beim ersten Release Candidate, v0.1.0-rc.1: Ein stabiles Release gibt es noch nicht. Die Schaltflächen unten lesen beim Laden dieser Seite die <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a> des Projekts und verlinken direkt auf die Dateien dort. Von dieser Website wird nichts heruntergeladen.</p>
+      <p data-i18n="fact" class="lede">MyXterm ist kostenlos (Apache-2.0) für Windows, Mac und Linux und beim Release Candidate <data class="rel" value="v0.1.0-rc.3">v0.1.0-rc.3</data>: Ein stabiles Release gibt es noch nicht. Die Schaltflächen unten lesen beim Laden dieser Seite die <a href="https://github.com/adramelech/MyXterm/releases">GitHub Releases</a> des Projekts und verlinken direkt auf die Dateien dort. Von dieser Website wird nichts heruntergeladen.</p>
       <h2 id="before-run">Bevor Sie es starten</h2>
       <div data-i18n="fact" class="callout" role="note">
-        <p><strong>Release Candidate v0.1.0-rc.1, noch kein stabiles Release.</strong> Eine Schaltfläche wird aktiv, sobald das neueste stabile Release auf GitHub eine passende Datei enthält; solange es kein stabiles Release gibt, bietet sie stattdessen das neueste Pre-Release an (den Release Candidate oder einen neueren Vorschau-Build), beschriftet mit <q>Vorschau herunterladen</q>. <strong>macOS-Builds sind mit einer Apple Developer ID signiert und von Apple notarisiert</strong> (seit dem 3. Dezember 2026) und öffnen sich daher ohne Gatekeeper-Warnung. Windows- und Linux-Builds sind <strong>unsigniert</strong> (noch kein Windows Authenticode), daher warnt Windows SmartScreen möglicherweise, bevor die App startet. Verwenden Sie Vorschau-Builds nicht mit Produktiv-Hosts.</p>
+        <p><strong>Release Candidate <data class="rel" value="v0.1.0-rc.3">v0.1.0-rc.3</data>, noch kein stabiles Release.</strong> Eine Schaltfläche wird aktiv, sobald das neueste stabile Release auf GitHub eine passende Datei enthält; solange es kein stabiles Release gibt, bietet sie stattdessen das neueste Pre-Release an (den Release Candidate oder einen neueren Vorschau-Build), beschriftet mit <q>Vorschau herunterladen</q>. <strong>macOS-Builds sind mit einer Apple Developer ID signiert und von Apple notarisiert</strong> (seit dem 3. Dezember 2026) und öffnen sich daher ohne Gatekeeper-Warnung. Windows- und Linux-Builds sind <strong>unsigniert</strong> (noch kein Windows Authenticode), daher warnt Windows SmartScreen möglicherweise, bevor die App startet. Verwenden Sie Vorschau-Builds nicht mit Produktiv-Hosts.</p>
       </div>
 
       <p data-i18n="fact" class="small muted" id="checksums">Hat ein Release eine Datei <code>SHA256SUMS</code>, ist sie oben verlinkt, und die SHA-256 jeder Datei wird angezeigt, wenn GitHub sie liefert. Der Hash kommt aus derselben GitHub-API wie die Datei; er erkennt also einen beschädigten Download, aber kein kompromittiertes Konto. Prüfen Sie ihn mit <code>shasum -a 256 &lt;file&gt;</code> (macOS), <code>sha256sum &lt;file&gt;</code> (Linux) oder <code>Get-FileHash &lt;file&gt;</code> (PowerShell).</p>
@@ -186,7 +186,7 @@ cargo run --release -p myxterm-desktop</code></pre>
       <p>© 2026 Pavel Stegnii und die Mitwirkenden von MyXterm · Lizenziert unter <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Entwickelt von Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
       <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
-      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-03">03.12.2026</time></p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-04">04.12.2026</time></p>
     </div>
   </footer>
 </body>
