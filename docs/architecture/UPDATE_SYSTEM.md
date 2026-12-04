@@ -41,9 +41,9 @@ The signature proves who published the hashes, not that the binary is benign: we
 - macOS: detect App Translocation / read-only path → "Move MyXterm to Applications to enable updates". Test unsigned self-replacement against Gatekeeper and endpoint protection on a clean machine.
 - Windows: a small unelevated swap helper runs from the install dir after the main process exits. **Never elevation, services, scheduled tasks, launch agents or auto-start entries.** The updater exists only while the app runs.
 - Flow: download (resumable, rate shown, one-click limit) → verify SHA-256 + signature chain → stage → swap at quit. The indicator reads "1.3.0 ready, installs when you quit" until then.
-- **Restart sheet**: the default button is "Install when I quit"; plain Enter can never restart; live sessions are listed (PROD flagged); unsaved editor buffers block the restart; sessions come back as cold tabs.
+- **Restart sheet**: the default button is "Install when I quit"; plain Enter can never restart; live sessions are listed (PROD flagged), and running tunnels, transfers and file operations make "Restart now" ask too (BUG-064); unsaved editor buffers block the restart; sessions come back as cold tabs.
 - **Auto-rollback only together with a session-store snapshot** taken before the new version first opens the database. "Started" = first frame + 10 s alive; after two failed starts, roll back and restore the snapshot (the notice says changes from the failed seconds are lost). The snapshot is taken by the quit-time helper if it's slow at 10k sessions.
-- **User revert**: the previous version is kept for 14 days ("Revert to 1.2.4" in the Updates page; floor of 2 steps).
+- **User revert**: the previous version is kept for 14 days ("Revert to 1.2.4" in the Updates page; floor of 2 steps). Not for per-machine MSI installs, which Windows Installer updates (see "MSI" below).
 - "Skip this version" can't skip a security release below `min_safe_version`; muting is limited to 7 days. "Remind me later" (1 day / 1 week) exists as a non-modal snooze (Decision 1).
 - Beta: no channel selector in 1.0. Pre-release builds check the preview channel only when the user opts in (Decision 3).
 
@@ -107,6 +107,19 @@ mirror configured + unreachable → no public fallback · redirect outside allow
 - **Policy** fails closed: unreadable, oversized, not TOML, an unknown `[updates]` key or an invalid value → updates off, with the
   reason. macOS/Linux: the file and its folder must be root-owned and not group/world-writable, else ignored with a notice.
   Windows: `HKLM\SOFTWARE\Policies\MyXterm\Updates` only; a `%ProgramData%` file is ignored with a notice.
+- **Check results (2026-12-04, BUG-059/060/061/065)**: when every public source answers 404, nothing is published on
+  that channel: "No stable release yet. Release candidates come with Include preview builds." (pre-release copy, previews
+  off) or "You have the newest stable release (x)", an answer with no backoff, never "not found". In mirror mode a 404
+  stays an error naming the mirror. Otherwise a failed check reports the first failure that is not a 404 (for example a
+  rate-limited release list on `api.github.com`), not the 404 of a fallback tried after it. Up to date reads
+  "MyXterm x is up to date. Verified." At start, a saved offer of the version now running (or older) is dropped with its
+  "is available" line. A build whose version is `0.0.0[-…]` (the per-commit `0.0.0-dev+<commit>` previews of `main`)
+  is never offered a release: it usually holds changes newer than every release, and SemVer can't tell; the page
+  names the newest release instead.
+- **Release notes in `latest.json` (BUG-063)**: `cargo xtask update-metadata --changelog CHANGELOG.md` takes the
+  version's own `## [x]` section, else a multi-line annotated-tag message, else the `## [Unreleased]` section, as plain
+  text (an entry's bold title or first sentence, ≤ 200 characters; ≤ 60 lines and 8 KB; markup and invisible characters
+  removed). For notes that describe exactly one release, cut a `## [x] - date` section before tagging.
 - **Replay**: the newest signing date seen is remembered; an older signed file from any source is refused ("older information"),
   never offered.
 - **Package kind**: the compile-time marker `MYXTERM_PACKAGE` wins when a build sets it (distro and Flatpak builds); the
@@ -123,6 +136,12 @@ mirror configured + unreachable → no public fallback · redirect outside allow
 - **MSI**: a checked helper copy (`--install-msi`) waits for the app to exit, opens the MSI write- and delete-locked, checks
   size and SHA-256 (passed on the command line from the verified metadata) through that handle, and runs
   `%SystemRoot%\System32\msiexec.exe /i` while holding it. A read-only folder outside Program Files is not an MSI install.
+  *Clarified 2026-12-04 (BUG-062):* an MSI update is a Windows Installer major upgrade, not a MyXterm swap, so **an MSI
+  install has no user revert, no kept previous version, no session-store snapshot and no automatic rollback**; Windows
+  Installer undoes a failed install itself. The Updates page says so in place of "Revert to x": go back by installing
+  the older `.msi` from the releases page (Windows refuses a lower MSI version until MyXterm is uninstalled; sessions
+  and settings are kept). Revert and rollback exist for the self-replacing kinds (macOS `.app`, Windows zip/portable,
+  AppImage).
 - **Snapshot** = copies of `sessions.toml` and `settings.toml`, taken by the old version at quit before the swap; restored on
   rollback and on user revert (14 days); the files a restore replaces are kept as `snapshot/<version>-replaced` for 14 days.
 - **Failed start** = a start of the new version that neither reached "started" (first frame + 10 s) nor quit cleanly; only the

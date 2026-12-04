@@ -9,6 +9,56 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>MyXterm llega a Microsoft Store y RC5 se estrena en Windows 11</title>
+    <id>tag:myxterm.org,2026-12-04:es/news/store-submission-and-windows-11</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/es/news/store-submission-and-windows-11"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>MyXterm 0.1.0-rc.5 se envió a Microsoft Store y espera la revisión. Además probamos RC5 a mano en Windows 11: qué funciona y qué estamos corrigiendo.</summary>
+    <content type="html">&lt;p&gt;El 4 de diciembre de 2026 enviamos &lt;a href=&quot;https://myxterm.org/es/news/release-candidate-5&quot;&gt;MyXterm 0.1.0-rc.5&lt;/a&gt; a Microsoft Store. La revisión de Microsoft (certificación) suele tardar de uno a tres días hábiles; avisaremos cuando la ficha esté publicada. Hasta entonces, use el &lt;code&gt;.msi&lt;/code&gt; o el &lt;code&gt;.zip&lt;/code&gt; portable de la &lt;a href=&quot;https://myxterm.org/es/download&quot;&gt;página de descarga&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 id=&quot;por-qué-una-versión-de-store&quot;&gt;Por qué una versión de Store&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Sin aviso de SmartScreen.&lt;/strong&gt; Nuestros archivos para Windows aún no están firmados y Windows advierte sobre el &lt;code&gt;.msi&lt;/code&gt;; Microsoft firma los paquetes de Store al entregarlos.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Actualizaciones por Windows.&lt;/strong&gt; Windows instala y actualiza MyXterm como cualquier otra aplicación de Store, y la comprobación de actualizaciones de MyXterm está desactivada. Como toda compilación de MyXterm, es gratuita y no requiere cuenta.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;La misma aplicación.&lt;/strong&gt; La compila la misma CI desde el mismo commit que la versión de GitHub.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Las capturas de la ficha salen de la compilación real para Windows, con hosts inventados y direcciones de documentación:&lt;/p&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/hosts.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/hosts.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;La página Hosts en Windows&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/split.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/split.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;Dos paneles de PowerShell lado a lado&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/palette.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/palette.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;La paleta de comandos&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;figure class=&quot;detail-figure post-figure post-shot&quot;&gt;&lt;a class=&quot;zoom detail-frame&quot; href=&quot;https://myxterm.org/assets/news/store-windows/light.png&quot;&gt;&lt;img src=&quot;https://myxterm.org/assets/news/store-windows/light.png&quot; width=&quot;1588&quot; height=&quot;893&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; alt=&quot;El tema Light&quot;&gt;&lt;/a&gt;&lt;/figure&gt;
+&lt;h2 id=&quot;rc5-en-windows-11-probada-a-mano&quot;&gt;RC5 en Windows 11, probada a mano&lt;/h2&gt;
+&lt;p&gt;RC5 pasó dos rondas de pruebas manuales en nuestro nuevo equipo con Windows 11 Enterprise 24H2.&lt;/p&gt;
+&lt;h3 id=&quot;qué-funciona&quot;&gt;Qué funciona&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Instalación.&lt;/strong&gt; El &lt;code&gt;.msi&lt;/code&gt; descargado en Edge coincide con &lt;code&gt;SHA256SUMS&lt;/code&gt;. Edge y SmartScreen avisan de que el archivo «isn&#x27;t commonly downloaded» (se descarga poco) y el editor es desconocido, lo esperable en un archivo sin firmar; Smart App Control no lo bloqueó. &lt;strong&gt;About&lt;/strong&gt; muestra 0.1.0-rc.5.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Shells locales.&lt;/strong&gt; PowerShell y cmd en pestañas, colores, búsqueda en el historial de desplazamiento, Ctrl+Shift+C / Ctrl+Shift+V. Pegar con el botón derecho funciona si lo activa (&lt;strong&gt;Settings › Terminal › Paste with the mouse&lt;/strong&gt;; desactivado por defecto).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Pestañas y paneles.&lt;/strong&gt; Renombrar, duplicar, reordenar, dividir, &lt;strong&gt;Close other tabs&lt;/strong&gt;, Ctrl+Shift+T y la paleta de comandos con Ctrl+Shift+P.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;SSH, SFTP y túneles.&lt;/strong&gt; Inicio de sesión con clave, comprobación de la clave de host en la primera conexión (sin más preguntas después), descarga, subida con las opciones de «el archivo ya existe», reenvío de puerto local y proxy SOCKS.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Portapapeles por Escritorio remoto.&lt;/strong&gt; El texto en cirílico va intacto en ambos sentidos entre Mac y Windows.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Temas.&lt;/strong&gt; Dark, Light y High contrast; maximizar, restaurar y los diseños de acoplamiento de Windows 11 (Win+Z).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Exportación.&lt;/strong&gt; La salida del terminal se guarda como texto y como HTML.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Memoria.&lt;/strong&gt; MyXterm en sí usó unos 15 MB sin pestañas y 149 MB con 30 pestañas de PowerShell, con 0 % de CPU en reposo; el diálogo de salida contó las 30 sesiones.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Desinstalación.&lt;/strong&gt; &lt;strong&gt;Settings › Apps&lt;/strong&gt; quita el programa y conserva sus sesiones guardadas.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;El cliente RDP integrado también inició sesión por primera vez en Windows 11 con autenticación a nivel de red (NLA).&lt;/p&gt;
+&lt;h3 id=&quot;lo-que-encontramos-y-corregimos-para-rc6&quot;&gt;Lo que encontramos y corregimos para RC6&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Tarjeta de acceso RDP:&lt;/strong&gt; Tab no pasaba del campo de usuario al de contraseña; si un servidor exige NLA y no se había escrito contraseña, los campos desaparecían; una credencial guardada podía llamarse «RDP RDP …». Corregido (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/138&quot;&gt;#138&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;SSH:&lt;/strong&gt; si el archivo de clave de una sesión no existe, MyXterm pide una contraseña sin avisar, en vez de decir que falta el archivo.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Panel de archivos:&lt;/strong&gt; al renombrar un archivo, Ctrl+A no selecciona el nombre anterior, así que el nuevo se le añade.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Barra de título:&lt;/strong&gt; en Windows sigue el modo claro u oscuro de Windows, no el tema de MyXterm.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;aún-sin-probar&quot;&gt;Aún sin probar&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Actualizar desde la propia aplicación en Windows y el primer inicio con un perfil vacío: en curso.&lt;/li&gt;
+&lt;li&gt;Escalado de pantalla al 125 % y al 150 %: no se puede cambiar por Escritorio remoto.&lt;/li&gt;
+&lt;li&gt;Narrador más allá de lo básico, y 60 pestañas (el equipo de pruebas tiene 4 GB de memoria).&lt;/li&gt;
+&lt;li&gt;Reenvío X11 y Escritorio remoto a otro equipo desde Windows.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;¿Ha encontrado algo? Cuéntenoslo en &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>MyXterm 0.1.0-rc.5: atajos con Shift en Windows y Linux, comandos enteros en los registros de sesión y una comprobación de actualizaciones que encuentra el siguiente RC</title>
     <id>tag:myxterm.org,2026-12-04:es/news/release-candidate-5</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/es/news/release-candidate-5"/>

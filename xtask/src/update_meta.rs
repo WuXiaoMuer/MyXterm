@@ -126,6 +126,23 @@ pub fn build(rel: &Release, artifacts: &[Artifact]) -> Result<String, String> {
     Ok(text)
 }
 
+/// The release notes signed into `latest.json` (BUG-063: they were the tag message, "MyXterm 0.1.0-rc.5", alone):
+/// the version's own CHANGELOG section; else a real annotated-tag message (more than one line); else the CHANGELOG's
+/// Unreleased section; else whatever the notes file says; else a pointer to the release page.
+pub fn choose_notes(version: &str, changelog: Option<&str>, notes_file: Option<&str>) -> String {
+    let file = notes_file.map(str::trim).filter(|t| !t.is_empty());
+    let from_log = changelog.and_then(|c| crate::release_notes::from_changelog(c, version));
+    let (own, unreleased) = match from_log {
+        Some(n) if n.starts_with(crate::release_notes::UNRELEASED_INTRO) => (None, Some(n)),
+        other => (other, None),
+    };
+    let substantial = file.filter(|t| t.lines().filter(|l| !l.trim().is_empty()).count() > 1);
+    own.or(substantial.map(str::to_string))
+        .or(unreleased)
+        .or(file.map(str::to_string))
+        .unwrap_or_else(|| format!("MyXterm {version}. The release page lists the changes."))
+}
+
 /// `cargo xtask update-metadata --dist <dir> --version <v> --tag <t> --channel <c> [--notes-file <f>] [--date <unix>]
 /// [--severity <s>] [--advisory <text>]… [--min-safe <version>] --out <file>`
 pub fn run(args: &[&str]) -> Result<String, String> {
@@ -140,10 +157,15 @@ pub fn run(args: &[&str]) -> Result<String, String> {
     let tag = get("--tag").ok_or("--tag is required")?;
     let channel = get("--channel").unwrap_or("preview");
     let out = get("--out").ok_or("--out <file> is required")?;
-    let notes = match get("--notes-file") {
-        Some(f) => std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?,
-        None => format!("MyXterm {version}. The release page lists the changes."),
+    let notes_file = match get("--notes-file") {
+        Some(f) => Some(std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?),
+        None => None,
     };
+    let changelog = match get("--changelog") {
+        Some(f) => Some(std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?),
+        None => None,
+    };
+    let notes = choose_notes(version, changelog.as_deref(), notes_file.as_deref());
     let date = match get("--date") {
         Some(d) => d.parse::<i64>().map_err(|_| "--date is Unix seconds")?,
         None => myxterm_update::now_secs(),
@@ -237,6 +259,36 @@ pub fn flatpak_symbols(root: &Path) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// BUG-063: the notes come from CHANGELOG.md, not the one-line tag message.
+    #[test]
+    fn notes_prefer_the_changelog_over_a_one_line_tag_message() {
+        let log = "## [Unreleased]\n### Fixed\n- **New fix**: x.\n\n## [1.2.0] - 2026-12-01\n### Added\n- **Old feature**: y.\n";
+        let tag = "MyXterm 1.3.0-rc.1\n";
+        let n = choose_notes("1.3.0-rc.1", Some(log), Some(tag));
+        assert!(
+            n.contains("New fix") && n.starts_with(crate::release_notes::UNRELEASED_INTRO),
+            "{n}"
+        );
+        assert_eq!(
+            choose_notes("1.2.0", Some(log), Some(tag)),
+            "Added:\n- Old feature"
+        );
+        let written = "MyXterm 1.3.0-rc.1\n\nFaster SFTP.\n";
+        assert_eq!(
+            choose_notes("1.3.0-rc.1", Some(log), Some(written)),
+            written.trim(),
+            "a real tag message wins over Unreleased"
+        );
+        assert_eq!(
+            choose_notes("1.3.0-rc.1", None, Some(tag)),
+            "MyXterm 1.3.0-rc.1"
+        );
+        assert_eq!(
+            choose_notes("1.3.0-rc.1", None, None),
+            "MyXterm 1.3.0-rc.1. The release page lists the changes."
+        );
+    }
 
     fn rel_clone<'a>(r: &Release<'a>) -> Release<'a> {
         Release {

@@ -1150,7 +1150,7 @@ impl CommanderView {
         let Some(edit) = self.edit.as_mut() else {
             return;
         };
-        match edit.field().key(ev) {
+        match edit.field().edit_key(ev, cx) {
             FieldKey::Ignored => return,
             FieldKey::Edited => {}
             FieldKey::Cancel => {
@@ -1787,7 +1787,7 @@ impl CommanderView {
             .overflow_hidden()
             .whitespace_nowrap()
             .text_color(c(color::TEXT))
-            .child(f.display(focused, (((width - 60.0) / MONO_CHAR_PX).max(8.0)) as usize))
+            .child(f.text_element(focused, (((width - 60.0) / MONO_CHAR_PX).max(8.0)) as usize))
     }
 
     fn edit_row(

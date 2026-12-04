@@ -71,6 +71,12 @@ gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "46375fbf
 [build-dependencies]
 embed-resource = "3"
 
+# Windows: the native title bar follows the app's theme, not only the Windows app mode (BUG-058). The OS call and its
+# unsafe live in myxterm-title-bar; the window's HWND comes from GPUI through raw-window-handle (already in the graph).
+[target.'cfg(windows)'.dependencies]
+myxterm-title-bar = { path = "../../crates/title-bar" }
+raw-window-handle = "0.6"
+
 # Linux needs a display backend: without these GPUI's Linux platform is headless-only (Zed itself enables both).
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
