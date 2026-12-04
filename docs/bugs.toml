@@ -2902,3 +2902,49 @@ regression = "REG-107"
 # (`pane_slot`) and tested them on the queue alone, never through the conversion. Fix: the conversion only takes the
 # tab off the waiting list (`ConnectQueue::connecting`); only a closed tab leaves with its slot. A paused queue with
 # nothing in flight also stops its timer.
+
+# ---------- Found in the RC4 QA run (v0.1.0-rc.4, 92d5acf, Linux X11), S14.01 / S5.06 / S5.02 ----------
+
+[[regression]]
+id = "REG-108"
+title = "Shift+punctuation shortcuts match on Windows and Linux and never reach the terminal"
+expected = "On Windows and Linux, Ctrl+Shift+, opens Settings and Alt+Shift+= / Alt+Shift+- split the pane, in a terminal and outside it, matched in the form the platform reports (the shifted character without Shift: ctrl-<, alt-+, alt-_); the shell never receives \"<\", \"+\" or \"_\" for them. Every off-mac Shift+punctuation binding has that form next to it with the same action and context. Ctrl+Shift+Alt+PgUp/PgDn still move the tab and Ctrl+Shift+PgUp stays the prompt jump in a terminal. macOS bindings are unchanged."
+status = "passing"
+platforms = ["windows", "linux"]
+test = "myxterm-desktop (bin myxterm): tests::off_mac_shift_punctuation_has_the_form_windows_and_linux_report, tests::off_mac_reported_chords_reach_their_actions, tests::mac_keymap_has_no_shifted_punctuation_aliases"
+
+[[bug]]
+id = "BUG-047"
+title = "Linux/Windows: Ctrl+Shift+, typed \"<\" into the shell instead of opening Settings; Alt+Shift+= / Alt+Shift+- (split) did nothing"
+source = "RC4 QA S14.01, S5.06 (Ubuntu 26.04 X11, Xvfb + openbox, xdotool, v0.1.0-rc.4 92d5acf)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.4 (92d5acf)"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-108"
+# Root cause: the off-mac bindings were written `ctrl-shift-,`, `alt-shift-=` and `alt-shift--`, but GPUI on Linux
+# (`keystroke_from_xkb`, X11 and Wayland) and on Windows (`get_keystroke_key`) reports Shift+punctuation as the shifted
+# character with Shift dropped. Logged on rc.4 with MYXTERM_DEBUG_KEYS on X11: key="<" ctrl, key="+" alt, key="_" alt.
+# No binding matched, so the key fell through to the terminal, which sent the character to the shell. macOS reports
+# the unshifted key with Shift, so ⌘, was never affected. The keymap test parsed the binding's own spelling
+# (`ctrl-shift-,`) as the typed key, so it could not fail. Fix: off-mac aliases ctrl-< / alt-+ / alt-_ (US-layout
+# characters) next to the documented chords, and a test that every off-mac Shift+punctuation binding has its reported
+# form. Still layout-dependent: on a layout whose Shift+, is not "<" (German: ";") the chord does not match.
+
+[[bug]]
+id = "BUG-048"
+title = "Linux: shortcuts with Alt+Shift (Move tab Ctrl+Shift+Alt+PgUp/PgDn, split Alt+Shift+= / -) cannot be typed when Alt+Shift switches the keyboard layout"
+source = "RC4 QA S5.02 (Ubuntu 26.04 X11, Xvfb with layouts us,ru and option grp:alt_shift_toggle, v0.1.0-rc.4 92d5acf)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.4 (92d5acf)"
+verification = "user_config"
+severity = "medium"
+status = "open"
+# With grp:alt_shift_toggle the second of Alt and Shift to go down becomes ISO_Next_Group: it switches the layout and
+# sets no modifier. Ctrl, Shift, Alt, PgUp therefore arrives as Ctrl+Shift+PgUp (the prompt jump: "No earlier
+# prompt"), and Ctrl, Alt, Shift, PgUp as Ctrl+Alt+PgUp, which the terminal sends as ESC[5;7~ (the "7~" at the
+# prompt). The app never sees the chord. On a fresh Xvfb without that option the same rc.4 build and the same xdotool
+# keys moved the tab (checked 2026-12-04). The tab menu, the Pane menu and the palette work. Follow-up: give each
+# Alt+Shift command a second chord without Alt+Shift (needs a UI_SPEC §6 decision). Windows switches the input
+# language only when Alt+Shift is released alone, so it is not expected there (not verified).

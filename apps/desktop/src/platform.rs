@@ -12,6 +12,41 @@ pub const fn key(mac: &'static str, other: &'static str) -> &'static str {
     if IS_MAC { mac } else { other }
 }
 
+/// The character Shift gives on a US key, for the punctuation and digit keys that have one.
+///
+/// Windows and Linux report Shift+punctuation as the shifted character with Shift dropped: Ctrl+Shift+, arrives as
+/// `ctrl-<`, Alt+Shift+= as `alt-+` (GPUI `keystroke_from_xkb` on X11/Wayland, `get_keystroke_key` on Windows). A
+/// binding written `ctrl-shift-,` therefore never matches there and the key falls through to the terminal as text
+/// (RC4 S14.01). macOS reports the unshifted key with Shift, so its bindings keep the `shift-` form. The keymap test
+/// uses this table to require the reported form next to every off-mac Shift+punctuation binding.
+#[cfg(test)]
+pub const fn us_shifted(c: char) -> Option<char> {
+    Some(match c {
+        '`' => '~',
+        '1' => '!',
+        '2' => '@',
+        '3' => '#',
+        '4' => '$',
+        '5' => '%',
+        '6' => '^',
+        '7' => '&',
+        '8' => '*',
+        '9' => '(',
+        '0' => ')',
+        '-' => '_',
+        '=' => '+',
+        '[' => '{',
+        ']' => '}',
+        '\\' => '|',
+        ';' => ':',
+        '\'' => '"',
+        ',' => '<',
+        '.' => '>',
+        '/' => '?',
+        _ => return None,
+    })
+}
+
 /// Keycap labels for a shortcut hint: `mac` on macOS, `other` on Windows/Linux.
 pub const fn keys(
     mac: &'static [&'static str],

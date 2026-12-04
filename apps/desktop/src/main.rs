@@ -156,7 +156,12 @@ fn bindings(cx: &mut App) {
 
 /// Every app shortcut for this platform (separate from `bindings` so a test can parse them all).
 fn key_bindings() -> Vec<KeyBinding> {
-    use platform::key as k;
+    key_bindings_for(platform::IS_MAC)
+}
+
+/// The shortcuts of macOS (`mac`) or of Windows/Linux, so the tests check both on any host.
+fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
+    let k = |mac_keys: &'static str, other: &'static str| if mac { mac_keys } else { other };
     // macOS: ⌘ shortcuts. Windows/Linux: Ctrl+Shift (plain Ctrl+letter belongs to the shell), like Windows Terminal.
     let mut b = vec![
         KeyBinding::new(k("cmd-q", "ctrl-shift-q"), Quit, None),
@@ -260,12 +265,20 @@ fn key_bindings() -> Vec<KeyBinding> {
             Some("Terminal"),
         ),
     ];
-    if platform::IS_MAC {
+    if mac {
         b.push(KeyBinding::new("cmd-m", Minimize, None));
     } else {
         // Linux/Windows terminal conventions for the clipboard.
         b.push(KeyBinding::new("shift-insert", Paste, None));
         b.push(KeyBinding::new("ctrl-insert", Copy, None));
+        // Shift+punctuation as Windows and Linux report it: the shifted character without Shift (Ctrl+Shift+,
+        // arrives as `ctrl-<`, see `platform::us_shifted`). Without these the chords above never match there and the
+        // key reaches the shell as text (RC4 S14.01, S5.06). US-layout characters; the test requires one per chord.
+        b.extend([
+            KeyBinding::new("ctrl-<", OpenSettings, None),
+            KeyBinding::new("alt-+", SplitRight, None),
+            KeyBinding::new("alt-_", SplitDown, None),
+        ]);
     }
     // ⌘1…⌘9 on macOS; Alt+1…Alt+9 on Windows/Linux (GNOME Terminal, Konsole).
     b.extend([
@@ -650,9 +663,139 @@ mod tests {
         );
     }
 
+    /// RC4 S14.01 / S5.06: Windows and Linux report Shift+punctuation as the shifted character without Shift
+    /// (Ctrl+Shift+, → `ctrl-<`), so every off-mac `shift-<punctuation>` binding needs that form next to it, with the
+    /// same action and context. Fails while Settings and the split chords exist only as `ctrl-shift-,` / `alt-shift-=`.
+    #[test]
+    fn off_mac_shift_punctuation_has_the_form_windows_and_linux_report() {
+        let b = super::key_bindings_for(false);
+        let mut checked = 0;
+        for kb in &b {
+            let [ks] = kb.keystrokes() else { continue };
+            let ks = ks.inner();
+            let mut chars = ks.key.chars();
+            let (Some(c), None) = (chars.next(), chars.next()) else {
+                continue;
+            };
+            let Some(shifted) = super::platform::us_shifted(c) else {
+                continue;
+            };
+            if !ks.modifiers.shift {
+                continue;
+            }
+            checked += 1;
+            let want = gpui::Modifiers {
+                shift: false,
+                ..ks.modifiers
+            };
+            let found = b.iter().any(|other| {
+                matches!(other.keystrokes(), [o] if o.inner().key == shifted.to_string()
+                    && o.inner().modifiers == want)
+                    && other.action().name() == kb.action().name()
+                    && other.predicate() == kb.predicate()
+            });
+            assert!(
+                found,
+                "{} ({}) has no `{}` form",
+                ks.unparse(gpui::OperatingSystem::Linux),
+                kb.action().name(),
+                shifted
+            );
+        }
+        assert!(checked >= 3, "Settings and both split chords are checked");
+    }
+
+    /// The chords of S14.01, S5.06 and S5.02 exactly as Linux (X11, logged with MYXTERM_DEBUG_KEYS on rc.4) and Windows
+    /// report them reach their app action, in a terminal too, so the terminal never sees them as keys. Fails while
+    /// `ctrl-<`, `alt-+` and `alt-_` match nothing (the key then falls through to the shell as "<", "+", "_").
+    #[test]
+    fn off_mac_reported_chords_reach_their_actions() {
+        use gpui::{KeyContext, Keymap, Keystroke, Modifiers};
+        let mut keymap = Keymap::new(super::key_bindings_for(false));
+        keymap.add_bindings(super::text_input::key_bindings());
+        let stack = |names: &[&str]| -> Vec<KeyContext> {
+            names
+                .iter()
+                .map(|n| KeyContext::parse(n).unwrap())
+                .collect()
+        };
+        let in_terminal = stack(&["Workspace", "Terminal"]);
+        let on_tab = stack(&["Workspace"]);
+        let ctrl = Modifiers::control();
+        let alt = Modifiers::alt();
+        let ctrl_shift_alt = Modifiers {
+            control: true,
+            shift: true,
+            alt: true,
+            ..Modifiers::default()
+        };
+        let typed = |modifiers: Modifiers, key: &str, key_char: Option<&str>| Keystroke {
+            modifiers,
+            key: key.into(),
+            key_char: key_char.map(Into::into),
+        };
+        let cases = [
+            // X11 / Wayland: the shifted character, Shift dropped, key_char set.
+            (typed(ctrl, "<", Some("<")), "OpenSettings"),
+            (typed(alt, "+", Some("+")), "SplitRight"),
+            (typed(alt, "_", Some("_")), "SplitDown"),
+            // Windows: the same key; a Ctrl/Alt chord may carry no typed character.
+            (typed(ctrl, "<", None), "OpenSettings"),
+            (typed(alt, "+", None), "SplitRight"),
+            (typed(alt, "_", None), "SplitDown"),
+            // PgUp/PgDn are named keys: Shift stays a modifier on every platform.
+            (typed(ctrl_shift_alt, "pageup", None), "MoveTabLeft"),
+            (typed(ctrl_shift_alt, "pagedown", None), "MoveTabRight"),
+        ];
+        for (ks, want) in cases {
+            for at in [&in_terminal, &on_tab] {
+                let got = keymap
+                    .bindings_for_input(std::slice::from_ref(&ks), at)
+                    .0
+                    .first()
+                    .map(|b| b.action().name().to_string());
+                assert!(
+                    got.as_deref().is_some_and(|n| n.ends_with(want)),
+                    "{ks:?} at {at:?}: {got:?}, want {want}"
+                );
+            }
+        }
+        // The prompt jump keeps Ctrl+Shift+PgUp in a terminal (TERM-010); Move tab needs Alt as well.
+        let got = keymap
+            .bindings_for_input(
+                &[typed(Modifiers::control_shift(), "pageup", None)],
+                &in_terminal,
+            )
+            .0
+            .first()
+            .map(|b| b.action().name().to_string());
+        assert!(got.is_some_and(|n| n.ends_with("PrevPrompt")));
+    }
+
+    /// macOS reports ⌘, with the unshifted key: its keymap is unchanged and gets no off-mac alias.
+    #[test]
+    fn mac_keymap_has_no_shifted_punctuation_aliases() {
+        let b = super::key_bindings_for(true);
+        for kb in &b {
+            for ks in kb.keystrokes() {
+                let key = &ks.inner().key;
+                assert!(
+                    !["<", "+", "_"].contains(&key.as_str()) || ks.inner().modifiers.platform,
+                    "{key} ({})",
+                    kb.action().name()
+                );
+            }
+        }
+        assert!(b.iter().any(|kb| {
+            matches!(kb.keystrokes(), [k] if k.inner().key == "," && k.inner().modifiers.platform)
+                && kb.action().name().ends_with("OpenSettings")
+        }));
+    }
+
     #[test]
     fn every_shortcut_parses_on_this_platform() {
         assert!(super::key_bindings().len() > 20);
+        assert!(super::key_bindings_for(!super::platform::IS_MAC).len() > 20);
         assert!(super::text_input::key_bindings().len() > 10);
     }
 
