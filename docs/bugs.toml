@@ -3310,3 +3310,31 @@ regression = "REG-119"
 # Include preview builds defaults to on (BUG-051), and by SemVer every release is newer than 0.0.0-dev, so a build
 # from main made after rc.5 was offered rc.5: an update backwards. Fix: version::is_update refuses offers to a 0.0.0
 # version (version::is_unversioned); the check reports up to date and names the newest release instead.
+
+
+[[regression]]
+id = "REG-120"
+title = "Keys typed for the terminal never answer a sign-in card (host key, send stored password)"
+expected = "Keys typed while a host-key card appears and is focused (a command with \"s\" / \"o\", Tab, Enter, auto-repeat) trust nothing, PROD or not, and reach neither the card nor the shell; the card says typing was paused. No card has a single-key shortcut, trust cards have no default button, nothing acts on a card in its first 500 ms, and on a trust card the Tab to a button and the Enter that presses it each need 500 ms without typing. A click after the first 500 ms answers the card."
+status = "passing"
+test = "myxterm-desktop: auth_card::ui_tests::* (GPUI test platform), auth_card::tests::{no_key_passes_in_a_cards_first_half_second, a_trust_card_takes_no_letter_and_has_no_default, a_trust_decision_key_needs_a_pause_in_typing, typing_dropped_by_the_terminal_counts_for_the_card, a_field_card_types_normally_after_its_first_moment, no_card_has_a_letter_shortcut}"
+
+[[bug]]
+id = "BUG-066"
+title = "SSH: a first-use host key could be trusted and saved by one letter typed for the terminal (type-ahead)"
+source = "Independent code review of main 00d19e5 (security), confirmed in the code"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-120"
+# Root cause: the host-key card took S (trust and save) and O (trust once) as single-key shortcuts, and Enter as
+# "trust and save" on non-PROD hosts, and the terminal view moves focus into the card as soon as it appears. A command
+# still being typed (anything with an "s", "o" or Enter) answered the card and saved an unverified host key, PROD
+# included. "Send stored password?" took Enter as Send the same way. Fix (auth_card.rs KeyGuard): no card has a
+# single-key shortcut; trust cards (host key, send stored password) have no default button; for 500 ms after any card
+# appears no key or click acts on it and auto-repeat never does; on a trust card the Tab that reaches a button and the
+# Enter / Space that presses it each need 500 ms without typing before them (keys the terminal dropped under the card
+# count); Tab into a trust card lands on its safe button first. Held-back keys reach nothing (not the card, not the
+# shell, never replayed) and the card says typing was paused. Behavioural tests on GPUI's test platform (ui_tests).
