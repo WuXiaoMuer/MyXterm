@@ -1062,7 +1062,9 @@ impl Workspace {
                             )),
                         );
                 }
-                if let Ok((url, _)) = f.download_url(&u.policy) {
+                if myxterm_update::target::offers_browser_download(&u.kind)
+                    && let Ok((url, _)) = f.download_url(&u.policy)
+                {
                     let s = url.to_string();
                     actions = actions.child(
                         Self::button_kind(

@@ -68,3 +68,32 @@ MyXterm\
 - A log folder you type yourself in Settings › Logging is used as typed, even in portable mode.
 - Windows may still note that a program ran (Explorer's recent-programs lists, Prefetch); no program can prevent that.
   MyXterm itself writes nothing to the registry.
+
+### Installed with Scoop (Windows)
+
+`scoop install myxterm/myxterm-rc` (bucket: <https://github.com/adramelech/scoop-bucket>) unpacks the same portable
+.zip, marker included, so it is a portable copy and everything above applies. Scoop keeps the program and the data
+apart:
+
+```
+%USERPROFILE%\scoop\
+  apps\myxterm-rc\
+    0.1.0-rc.5\           the program (one folder per installed version)
+      myxterm.exe
+      MyXterm.portable
+      data\               a link to persist\myxterm-rc\data
+    current\              a link to the version in use
+  persist\myxterm-rc\
+    data\                 config\, logs\, cache\, ssh\known_hosts: your data, kept across updates
+```
+
+- Back up or copy `%USERPROFILE%\scoop\persist\myxterm-rc\data`. With a custom Scoop folder (`%SCOOP%`) or a global
+  install (`scoop install -g`, `%ProgramData%\scoop`) it is under that folder instead.
+- `scoop update myxterm-rc` installs a new version and links the same `data` into it. A Scoop copy never replaces its
+  own files: its update check only says that a new version is out and shows this command (see
+  `docs/architecture/UPDATE_SYSTEM.md`).
+- `scoop uninstall myxterm-rc` removes the program and keeps `persist\myxterm-rc\data`;
+  `scoop uninstall --purge myxterm-rc` removes the data too. Saved passwords are in Windows Credential Manager either
+  way (entries starting with `org.myxterm.MyXterm/`).
+- Release candidates are not code-signed yet; Scoop checks the download against the SHA-256 published with the
+  release.
