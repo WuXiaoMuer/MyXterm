@@ -153,7 +153,7 @@ extern "system" {
 ///
 /// This is the source of truth. A translation catalogue holds the same keys; `scripts/i18n/check.py` compares
 /// them and fails when they drift apart.
-pub const EN: &[( &str, &str)] = &[
+pub const EN: &[(&str, &str)] = &[
     // --- Settings page: the section headings -------------------------------------
     ("settings.section.appearance", "Appearance"),
     ("settings.section.terminal", "Terminal"),
@@ -164,7 +164,6 @@ pub const EN: &[( &str, &str)] = &[
     ("settings.section.remote_desktop", "Remote desktop"),
     ("settings.section.security", "Security"),
     ("settings.section.updates", "Updates"),
-
     // --- Settings page: the rows -------------------------------------------------
     ("settings.theme.label", "Theme"),
     (
@@ -176,16 +175,16 @@ pub const EN: &[( &str, &str)] = &[
         "settings.command_bar_pinned.help",
         "Unpinned, it takes no space; a pin in the tab bar shows it.",
     ),
-    ("settings.command_bar_labels.label", "Labels on command bar buttons"),
+    (
+        "settings.command_bar_labels.label",
+        "Labels on command bar buttons",
+    ),
     (
         "settings.command_bar_labels.help",
         "Words beside the icons. Narrow windows drop them by themselves.",
     ),
     ("settings.ui_font.label", "Interface font"),
-    (
-        "settings.ui_font.help",
-        "The system font of this computer.",
-    ),
+    ("settings.ui_font.help", "The system font of this computer."),
     ("settings.terminal_font.label", "Terminal font"),
     (
         "settings.terminal_font.help",
@@ -212,13 +211,15 @@ pub const EN: &[( &str, &str)] = &[
         "Plain: the text as shown, colours and control codes removed. Raw: every byte as received (replay with cat).",
     ),
     ("settings.log_timestamps.label", "Timestamp each line"),
-    ("settings.log_timestamps.help", "Add the time of arrival to every logged line."),
+    (
+        "settings.log_timestamps.help",
+        "Add the time of arrival to every logged line.",
+    ),
     ("settings.log_format.plain", "Plain"),
     ("settings.log_format.raw", "Raw"),
     ("settings.log_timestamps.off", "Off"),
     ("settings.log_timestamps.local", "Local time"),
     ("settings.log_timestamps.utc", "UTC"),
-
     // --- Menu bar and application ------------------------------------------------
     ("menu.app", "MyXterm"),
     ("menu.about", "About MyXterm"),
@@ -230,7 +231,6 @@ pub const EN: &[( &str, &str)] = &[
     ("menu.minimize", "Minimize"),
     ("menu.move_tab_left", "Move Tab Left"),
     ("menu.move_tab_right", "Move Tab Right"),
-
     // --- Command palette sections ------------------------------------------------
     ("palette.section.session", "Session"),
     ("palette.section.edit", "Edit"),
@@ -238,7 +238,6 @@ pub const EN: &[( &str, &str)] = &[
     ("palette.section.pane", "Pane"),
     ("palette.section.tools", "Tools"),
     ("palette.section.help", "Help"),
-
     // --- Common actions ----------------------------------------------------------
     ("action.new_session", "New session\u{2026}"),
     ("action.connect", "Connect\u{2026}"),
@@ -266,7 +265,6 @@ pub const EN: &[( &str, &str)] = &[
     ("action.import_securecrt", "Import from SecureCRT"),
     ("action.toggle_sidebar", "Toggle sidebar"),
     ("action.toggle_theme", "Toggle theme"),
-
     // --- Command bar buttons (their own short labels) ----------------------------
     ("action.bar.new_session", "New session"),
     ("action.bar.connect", "Connect"),
@@ -438,7 +436,9 @@ pub fn translated_count(lang: Lang) -> usize {
     if lang == Lang::En {
         return EN.len();
     }
-    translated_catalogue(lang).map(|c| c.strings.len()).unwrap_or(0)
+    translated_catalogue(lang)
+        .map(|c| c.strings.len())
+        .unwrap_or(0)
 }
 
 /// The number of keys the English catalogue holds.
@@ -459,7 +459,10 @@ mod tests {
     fn english_has_every_key() {
         let mut seen = std::collections::HashSet::new();
         for (k, _) in EN {
-            assert!(seen.insert(*k), "duplicate key in the English catalogue: {k}");
+            assert!(
+                seen.insert(*k),
+                "duplicate key in the English catalogue: {k}"
+            );
         }
     }
 

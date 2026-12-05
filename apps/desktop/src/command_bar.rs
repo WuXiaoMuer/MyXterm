@@ -46,70 +46,70 @@ const BUTTONS: [Btn; 10] = [
         cmd: "a-new",
         id: "cb-new",
         label: "New session",
-        key, "action.bar.new_session",
+        key: "action.bar.new_session",
         group: 0,
     },
     Btn {
         cmd: "a-connect",
         id: "cb-connect",
         label: "Connect",
-        key, "action.bar.connect",
+        key: "action.bar.connect",
         group: 0,
     },
     Btn {
         cmd: "a-local",
         id: "cb-local",
         label: "Local",
-        key, "action.bar.local",
+        key: "action.bar.local",
         group: 0,
     },
     Btn {
         cmd: "a-split-r",
         id: "cb-split",
         label: "Split",
-        key, "action.bar.split",
+        key: "action.bar.split",
         group: 1,
     },
     Btn {
         cmd: "a-multi",
         id: "cb-multi",
         label: "Multi-input",
-        key, "action.bar.multi_input",
+        key: "action.bar.multi_input",
         group: 1,
     },
     Btn {
         cmd: "a-files",
         id: "cb-files",
         label: "Files",
-        key, "action.bar.files",
+        key: "action.bar.files",
         group: 2,
     },
     Btn {
         cmd: "a-find",
         id: "cb-find",
         label: "Find",
-        key, "action.bar.find",
+        key: "action.bar.find",
         group: 2,
     },
     Btn {
         cmd: "a-tunnels",
         id: "cb-tunnels",
         label: "Tunnels",
-        key, "action.bar.tunnels",
+        key: "action.bar.tunnels",
         group: 3,
     },
     Btn {
         cmd: "a-nettools",
         id: "cb-network",
         label: "Network",
-        key, "action.bar.network",
+        key: "action.bar.network",
         group: 3,
     },
     Btn {
         cmd: "a-creds",
         id: "cb-creds",
         label: "Credentials",
-        key, "action.bar.credentials",
+        key: "action.bar.credentials",
         group: 3,
     },
 ];
@@ -325,7 +325,9 @@ impl Workspace {
                         measure(BUTTONS[i].text().as_str())
                     }
                 }),
-                menus: std::array::from_fn(|i| measure(crate::palette::tr_section(crate::palette::MENUS[i]).as_str())),
+                menus: std::array::from_fn(|i| {
+                    measure(crate::palette::tr_section(crate::palette::MENUS[i]).as_str())
+                }),
                 search: measure(SEARCH_LABEL),
             }
         })
@@ -933,7 +935,10 @@ mod tests {
     use super::*;
 
     fn input(avail: f32, menus: Option<f32>) -> (Vec<f32>, Vec<usize>, f32, Option<f32>) {
-        let labels: Vec<f32> = BUTTONS.iter().map(|b| b.text().len() as f32 * 7.0).collect();
+        let labels: Vec<f32> = BUTTONS
+            .iter()
+            .map(|b| b.text().len() as f32 * 7.0)
+            .collect();
         let groups: Vec<usize> = BUTTONS.iter().map(|b| b.group).collect();
         (labels, groups, avail, menus)
     }

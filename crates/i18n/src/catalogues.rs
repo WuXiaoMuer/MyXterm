@@ -33,25 +33,39 @@ mod zh_cn {
         ("settings.section.remote_desktop", "远程桌面"),
         ("settings.section.security", "安全"),
         ("settings.section.updates", "更新"),
-
         // --- Settings page: the rows ---------------------------------------------
         ("settings.theme.label", "主题"),
-        ("settings.theme.help", "跟随系统，或始终使用深色、浅色或高对比度。"),
+        (
+            "settings.theme.help",
+            "跟随系统，或始终使用深色、浅色或高对比度。",
+        ),
         ("settings.command_bar_pinned.label", "固定命令栏"),
-        ("settings.command_bar_pinned.help", "不固定时不占空间；标签栏上的图钉按钮可以呼出它。"),
+        (
+            "settings.command_bar_pinned.help",
+            "不固定时不占空间；标签栏上的图钉按钮可以呼出它。",
+        ),
         ("settings.command_bar_labels.label", "命令栏按钮显示文字"),
-        ("settings.command_bar_labels.help", "在图标旁显示文字。窗口变窄时会自动隐藏。"),
+        (
+            "settings.command_bar_labels.help",
+            "在图标旁显示文字。窗口变窄时会自动隐藏。",
+        ),
         ("settings.ui_font.label", "界面字体"),
         ("settings.ui_font.help", "使用本机的系统字体。"),
         ("settings.terminal_font.label", "终端字体"),
-        ("settings.terminal_font.help", "内置 JetBrains Mono，关闭连字。可用快捷键缩放。"),
+        (
+            "settings.terminal_font.help",
+            "内置 JetBrains Mono，关闭连字。可用快捷键缩放。",
+        ),
         ("settings.log_sessions.label", "记录会话日志"),
         (
             "settings.log_sessions.help",
             "把每个新终端窗格收到的内容写入文件。「窗格 > 开始/停止记录」任何时候都可用。",
         ),
         ("settings.log_folder.label", "日志文件夹"),
-        ("settings.log_folder.help", "完整路径，或 ~/ 表示主目录。留空则使用 MyXterm 数据目录。"),
+        (
+            "settings.log_folder.help",
+            "完整路径，或 ~/ 表示主目录。留空则使用 MyXterm 数据目录。",
+        ),
         ("settings.log_template.label", "日志文件名"),
         (
             "settings.log_template.help",
@@ -69,7 +83,6 @@ mod zh_cn {
         ("settings.log_timestamps.off", "关闭"),
         ("settings.log_timestamps.local", "本地时间"),
         ("settings.log_timestamps.utc", "UTC"),
-
         // --- Menu bar and application ---------------------------------------------
         ("menu.app", "MyXterm"),
         ("menu.about", "关于 MyXterm"),
@@ -81,7 +94,6 @@ mod zh_cn {
         ("menu.minimize", "最小化"),
         ("menu.move_tab_left", "标签页左移"),
         ("menu.move_tab_right", "标签页右移"),
-
         // --- Command palette sections ---------------------------------------------
         ("palette.section.session", "会话"),
         ("palette.section.edit", "编辑"),
@@ -89,7 +101,6 @@ mod zh_cn {
         ("palette.section.pane", "窗格"),
         ("palette.section.tools", "工具"),
         ("palette.section.help", "帮助"),
-
         // --- Common actions --------------------------------------------------------
         ("action.new_session", "新建会话\u{2026}"),
         ("action.connect", "连接\u{2026}"),
@@ -117,7 +128,6 @@ mod zh_cn {
         ("action.import_securecrt", "从 SecureCRT 导入"),
         ("action.toggle_sidebar", "显示/隐藏侧边栏"),
         ("action.toggle_theme", "切换主题"),
-
         // --- Command bar buttons (their own short labels) -------------------------
         ("action.bar.new_session", "新建会话"),
         ("action.bar.connect", "连接"),
@@ -149,7 +159,10 @@ mod de {
             "settings.theme.help",
             "Dem System folgen oder immer dunkel, hell oder kontrastreich.",
         ),
-        ("settings.command_bar_pinned.label", "Befehlsleiste anheften"),
+        (
+            "settings.command_bar_pinned.label",
+            "Befehlsleiste anheften",
+        ),
         ("menu.settings", "Einstellungen\u{2026}"),
         ("menu.about", "Über MyXterm"),
         ("menu.check_updates", "Nach Updates suchen\u{2026}"),
@@ -192,7 +205,10 @@ mod fr {
             "settings.theme.help",
             "Suivre le système, ou toujours sombre, clair ou à contraste élevé.",
         ),
-        ("settings.command_bar_pinned.label", "Épingler la barre de commandes"),
+        (
+            "settings.command_bar_pinned.label",
+            "Épingler la barre de commandes",
+        ),
         ("menu.settings", "Réglages\u{2026}"),
         ("menu.about", "À propos de MyXterm"),
         ("menu.check_updates", "Rechercher des mises à jour\u{2026}"),
@@ -235,7 +251,10 @@ mod ru {
             "settings.theme.help",
             "Как в системе, или всегда тёмная, светлая или с высокой контрастностью.",
         ),
-        ("settings.command_bar_pinned.label", "Закрепить панель команд"),
+        (
+            "settings.command_bar_pinned.label",
+            "Закрепить панель команд",
+        ),
         ("menu.settings", "Настройки\u{2026}"),
         ("menu.about", "О MyXterm"),
         ("menu.check_updates", "Проверить обновления\u{2026}"),
@@ -278,7 +297,10 @@ mod uk {
             "settings.theme.help",
             "Як у системі, або завжди темна, світла або з високою контрастністю.",
         ),
-        ("settings.command_bar_pinned.label", "Закріпити панель команд"),
+        (
+            "settings.command_bar_pinned.label",
+            "Закріпити панель команд",
+        ),
         ("menu.settings", "Налаштування\u{2026}"),
         ("menu.about", "Про MyXterm"),
         ("menu.check_updates", "Перевірити оновлення\u{2026}"),
@@ -321,7 +343,10 @@ mod pt_br {
             "settings.theme.help",
             "Seguir o sistema, ou sempre escuro, claro ou alto contraste.",
         ),
-        ("settings.command_bar_pinned.label", "Fixar a barra de comandos"),
+        (
+            "settings.command_bar_pinned.label",
+            "Fixar a barra de comandos",
+        ),
         ("menu.settings", "Configurações\u{2026}"),
         ("menu.about", "Sobre o MyXterm"),
         ("menu.check_updates", "Verificar atualizações\u{2026}"),
@@ -364,7 +389,10 @@ mod es {
             "settings.theme.help",
             "Seguir al sistema, o siempre oscuro, claro o de alto contraste.",
         ),
-        ("settings.command_bar_pinned.label", "Fijar la barra de comandos"),
+        (
+            "settings.command_bar_pinned.label",
+            "Fijar la barra de comandos",
+        ),
         ("menu.settings", "Ajustes\u{2026}"),
         ("menu.about", "Acerca de MyXterm"),
         ("menu.check_updates", "Buscar actualizaciones\u{2026}"),
