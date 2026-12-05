@@ -3654,3 +3654,36 @@ regression = "REG-130"
 # yields None: no timer at all. Workspace::queue_run arms at most one one-shot (the previous one is dropped), and render
 # picks up a place freed outside a pane event (two comparisons per frame). Not measured with a profiler; the model test
 # counts looks and timers (ten idle minutes with four cards: one look, no timer).
+
+[[regression]]
+id = "REG-132"
+title = "Opening a session from the tree puts the keyboard in its tab"
+expected = "A double-click on a saved session in the sidebar tree (or Enter on it) opens or focuses its tab, and the next keys typed go to that tab's pane, never into the tree's filter. The session list's focus-on-mouse-down doesn't take the keyboard back. A single click still selects in the tree and keeps the keyboard there; a printable key typed in the tree with nothing being opened still goes to the filter. While a sign-in or host-key card is up, typed keys still never reach the remote (built-in engine: dropped until the shell is open; KeyGuard, BUG-066). Open all / several selected focus one tab once; the connect queue never moves focus (BUG-073)."
+status = "passing"
+test = "myxterm-desktop: sidebar_tree::tests::opening_a_session_row_by_double_click_keeps_focus_on_the_opened_tab, sidebar_tree::focus_tests::after_a_double_click_open_typing_goes_to_the_opened_pane, sidebar_tree::focus_tests::the_list_takes_focus_back_unless_the_open_path_stops_it"
+
+[[bug]]
+id = "BUG-078"
+title = "Double-clicking a saved session opened its tab but left the keyboard in the session tree"
+source = "Manual QA on macOS, build of main e0866e4"
+report_date = "2026-12-05"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-132"
+# Root cause: the session row's left mouse-down handler opened the session (open_selected → activate() focused the new
+# tab's pane), but the row sits inside the virtualized list, which has track_focus(&tree.focus). GPUI dispatches
+# bubble-phase mouse listeners child first, and a focus-tracking element focuses itself on mouse-down unless the event's
+# default was prevented. So the list took the keyboard back right after the pane got it, and the tree's "a printable
+# key returns to the filter" rule typed the user's next command into "Filter this tree" (observed: "as ussoos"). The
+# end state looked fine once a host-key card was answered, because the card's answer refocuses the pane. Enter on a
+# session, the Hosts page (on_click, after mouse-up) and the palette (Enter / on_click) were not affected. Fix: the
+# row's double-click open path calls window.prevent_default() after opening, so the list's focus-on-mouse-down doesn't
+# run; when no tab is made synchronously (keychain read first, system RDP client) focus stays on the tree, where the
+# handler put it. Type-ahead before a card: built-in engine panes drop typed input until the shell is open
+# (AuthPane::blocks_input), and a card's KeyGuard ignores keys for 500 ms after it appears (BUG-066). A system-OpenSSH
+# pane, as before and as with Enter, passes keys typed before any card to ssh's terminal; with askpass forced they
+# can't answer a card and arrive at the remote shell after sign-in, like type-ahead in any terminal. Open all /
+# several selected: unchanged, one activation in add_cold_tabs; the connect queue never focuses (BUG-073).
+# Not checked by hand in the app yet; not checked on Windows or Linux.
