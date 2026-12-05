@@ -2141,10 +2141,13 @@ impl TerminalView {
 
     fn identity_strip(&self, focused: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let mut warn_text: Option<&'static str> = None;
-        let (kind, text) = match &self.identity {
+        // `text` (who and where) is never cut; `detail` (how: engine, confidence) gives way first when the pane is
+        // narrow, so a note at the strip's end stays inside the pane (BUG-081).
+        let (kind, text, detail) = match &self.identity {
             Identity::Local { shell } => (
                 "LOCAL",
                 format!("{shell} on {}", crate::platform::local_label()),
+                String::new(),
             ),
             Identity::Ssh(t) => {
                 let via = t
@@ -2167,13 +2170,20 @@ impl TerminalView {
                 } else {
                     "system OpenSSH (reported)"
                 };
-                ("SSH", format!("{}{via}  ·  {engine}", t.label()))
+                (
+                    "SSH",
+                    format!("{}{via}", t.label()),
+                    format!("  ·  {engine}"),
+                )
             }
             Identity::Mosh { label, .. } => (
                 "MOSH",
-                format!("{label}  ·  mosh over SSH + UDP (reported)"),
+                label.clone(),
+                "  ·  mosh over SSH + UDP (reported)".to_string(),
             ),
-            Identity::Serial { port, settings, .. } => ("SERIAL", format!("{port}  {settings}")),
+            Identity::Serial { port, settings, .. } => {
+                ("SERIAL", format!("{port}  {settings}"), String::new())
+            }
             Identity::Telnet { host, port } => {
                 const { assert!(myxterm_telnet::CLEARTEXT) };
                 warn_text = Some("unencrypted");
@@ -2184,6 +2194,7 @@ impl TerminalView {
                     } else {
                         format!("{host}:{port}")
                     },
+                    String::new(),
                 )
             }
         };
@@ -2245,6 +2256,7 @@ impl TerminalView {
             .flex_none()
             .child(
                 div()
+                    .debug_selector(|| "strip-row".into())
                     .h(px(size::IDENTITY_STRIP))
                     .px_2()
                     .flex()
@@ -2271,6 +2283,7 @@ impl TerminalView {
                     })
                     .child(
                         div()
+                            .debug_selector(|| "strip-text".into())
                             .flex_none()
                             .whitespace_nowrap()
                             .font_family(theme::MONO_FONT)
@@ -2281,6 +2294,28 @@ impl TerminalView {
                             }))
                             .child(text),
                     )
+                    // The only part of the strip that shrinks (cut with an ellipsis; the whole of it on hover). The
+                    // strip's gap is between parts, so the detail starts right after the text.
+                    .when(!detail.is_empty(), |d| {
+                        d.child(
+                            div()
+                                .id("strip-detail")
+                                .debug_selector(|| "strip-detail".into())
+                                .ml(px(-8.0))
+                                .min_w_0()
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_ellipsis()
+                                .font_family(theme::MONO_FONT)
+                                .text_color(c(if focused {
+                                    color::TEXT
+                                } else {
+                                    color::TEXT_TERTIARY
+                                }))
+                                .tooltip(crate::files_panel::tip(detail.trim_start().to_string(), &[]))
+                                .child(detail),
+                        )
+                    })
                     .when(kind != "LOCAL" && kind != "TELNET", |d| {
                         d.child(
                             div()
@@ -2349,6 +2384,10 @@ impl TerminalView {
                     .when_some(note, |d, (n, err)| {
                         d.child(
                             div()
+                                .debug_selector(|| "strip-note".into())
+                                // Said in full: the strip's text gives way first (BUG-081).
+                                .flex_none()
+                                .whitespace_nowrap()
                                 .text_color(c(if err {
                                     color::ERROR
                                 } else {
@@ -4550,5 +4589,100 @@ mod pane_tests {
         assert!(body.contains("self.pad.0") && body.contains("+ 1e-3).floor().clamp(2.0, 1000.0)"));
         let fit = src.find("fn grid_dims(").expect("grid_dims");
         assert!(src[fit..fit + 600].contains("+ 1e-3).floor().clamp(2.0, 1000.0)"));
+    }
+}
+
+/// The pane as it is drawn: a real terminal view over an idle stream in GPUI's test window.
+#[cfg(test)]
+mod strip_ui_tests {
+    use super::*;
+    use gpui::{Bounds, Modifiers, Pixels, TestAppContext, VisualTestContext, point, size};
+
+    /// The remote end of the test stream: nothing arrives until the test ends.
+    struct Idle(std::sync::Mutex<Option<std::io::PipeWriter>>);
+    impl myxterm_terminal::StreamControl for Idle {
+        fn close(&self) {
+            self.0.lock().map(|mut w| w.take()).ok();
+        }
+    }
+
+    /// The window: a fixed-width column on the left (sidebar plus Files dock, as on a 1280 px screen) and the pane.
+    struct Host {
+        term: Entity<TerminalView>,
+        left: f32,
+    }
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .flex()
+                .child(div().w(px(self.left)).flex_none())
+                .child(div().flex_1().min_w_0().child(self.term.clone()))
+        }
+    }
+
+    fn prod_ssh_pane(cx: &mut TestAppContext, left: f32) -> &mut VisualTestContext {
+        let (r, w) = std::io::pipe().expect("pipe");
+        let control: std::sync::Arc<dyn myxterm_terminal::StreamControl> =
+            std::sync::Arc::new(Idle(std::sync::Mutex::new(Some(w))));
+        let spec = StreamSpec {
+            connecting: None,
+            connect: Box::new(move || {
+                Ok(myxterm_terminal::Stream {
+                    reader: Box::new(r),
+                    writer: Box::new(std::io::sink()),
+                    control,
+                    banner: None,
+                })
+            }),
+        };
+        let target = crate::connect::parse("ops@127.0.0.1").expect("target");
+        let (_, cx) = cx.add_window_view(|_, cx| {
+            let term = TerminalView::open_stream(spec, Identity::Ssh(target), cx).expect("view");
+            term.update(cx, |t, cx| t.rebind_safety(true, Some("PROD".into()), cx));
+            Host { term, left }
+        });
+        cx.simulate_resize(size(px(1280.0), px(720.0)));
+        cx.run_until_parked();
+        cx
+    }
+
+    fn inside(inner: Bounds<Pixels>, outer: Bounds<Pixels>) -> bool {
+        inner.left() >= outer.left()
+            && inner.right() <= outer.right()
+            && inner.top() >= outer.top()
+            && inner.bottom() <= outer.bottom()
+    }
+
+    /// REG-135 (BUG-081), B14: right- or middle-click in a PROD pane pastes nothing and says why in the identity
+    /// strip. In a pane about half a 1280 px window wide (sidebar and Files dock open) the strip's text didn't give
+    /// way, so the note ran past the pane's edge, under the Files dock: QA saw no hint. Now the engine detail is cut
+    /// first and the whole note, with the key to use, is inside the strip; who and where (`ops@127.0.0.1`) is never
+    /// cut.
+    #[gpui::test]
+    fn the_prod_mouse_paste_note_is_inside_a_narrow_pane(cx: &mut TestAppContext) {
+        set_mouse_paste(crate::app_settings::MousePaste::Both);
+        let cx = prod_ssh_pane(cx, 640.0);
+        for button in [MouseButton::Right, MouseButton::Middle] {
+            let at = point(px(900.0), px(300.0));
+            cx.simulate_mouse_move(at, None, Modifiers::none());
+            cx.simulate_mouse_down(at, button, Modifiers::none());
+            cx.simulate_mouse_up(at, button, Modifiers::none());
+            cx.run_until_parked();
+            // Any input draws the window first: then the bounds are this frame's.
+            cx.simulate_mouse_move(point(px(901.0), px(300.0)), None, Modifiers::none());
+            let strip = cx.debug_bounds("strip-row").expect("strip");
+            let note = cx.debug_bounds("strip-note").expect("the note is drawn");
+            let text = cx.debug_bounds("strip-text").expect("who and where");
+            assert!(
+                inside(note, strip),
+                "{button:?}: note {note:?} strip {strip:?}"
+            );
+            assert!(
+                inside(text, strip),
+                "{button:?}: text {text:?} strip {strip:?}"
+            );
+            assert!(note.left() >= text.right(), "{button:?}: nothing overlaps");
+        }
     }
 }
