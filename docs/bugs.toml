@@ -3714,3 +3714,31 @@ title = "Open all connects every eligible tab of the sessions asked for, and not
 expected = "Open all on four sessions, one of which already has a tab that is not connected: four tabs, all four start signing in at once (the existing tab is connected in place, no second tab); a session in a connected tab is counted and not opened again. A pause on a failed sign-in ends when none of the tabs it held back waits any more, so the next Open all starts at once. Closing a pane of a split tab, or a remote desktop that turns out not to start, lets the next waiting tab start without any other event."
 status = "passing"
 test = "myxterm-desktop: cold::tests::open_all_connects_a_waiting_tab_of_the_same_sessions, cold::tests::a_pause_ends_when_nothing_it_held_back_waits, cold::tests::places_freed_outside_pane_events_look_at_the_queue"
+
+[[bug]]
+id = "BUG-080"
+title = "Hosts page: PageDown / PageUp did nothing in Cards view (or in the list)"
+source = "Windows 11 QA, build 0.0.0-dev+4bbdea4 (B14): 300 imported sessions, Cards view, two runs"
+report_date = "2026-12-05"
+affected_version = "0.1.0-rc.1 .. 0.0.0-dev+4bbdea4"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-134"
+# QA: neither the mouse wheel nor End / Page Down moved the card grid (the last visible card stayed 006); list view and
+# search worked. Keyboard, root cause: on the Hosts page the keyboard is in the search box. Its key handler
+# (Workspace::filter_key) knew Escape, Enter and Down only, and nothing else on the page handles keys, so PageDown and
+# PageUp did nothing in either view; End and Home are the search box's caret keys (bound by TextInput, they run before
+# key listeners). Fix: PageDown / PageUp in the search box move the cards (the column's ScrollHandle) or the list (its
+# UniformListScrollHandle) by a page less one row, never past either end; End / Home stay with the caret. Wheel: not
+# reproduced. The card column is a bounded overflow_y_scroll container, and a test that draws the real workspace with
+# 300 saved sessions in Cards view (a throw-away profile in a child process) scrolls it with the wheel; QA drove the
+# app over RDP with part of the viewport clipped. Not checked by hand on Windows; if the wheel still doesn't move the
+# cards there, the cause is outside this layout (wheel delivery over RDP) and needs a trace.
+
+[[regression]]
+id = "REG-134"
+title = "The Hosts page's cards and list scroll with the wheel and with PageDown / PageUp"
+expected = "With 300 saved sessions, Cards view: the wheel over the cards moves them. With the keyboard in the search box, PageDown moves the cards (or, in List view, the list) by a page less one row, PageUp back; repeated PageDown stops at the end; nothing is typed into the search; End and Home still move the caret."
+status = "passing"
+test = "myxterm-desktop: workspace::hosts_ui_tests::the_hosts_cards_scroll_with_the_wheel, workspace::hosts_ui_tests::the_hosts_page_keys_page_the_cards_and_the_list, workspace::hosts_ui_tests::page_offsets_stay_within_the_column"
