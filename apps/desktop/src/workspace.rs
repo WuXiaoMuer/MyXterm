@@ -449,6 +449,14 @@ pub struct Workspace {
     menu_cursor: Option<usize>,
     /// The tab menu shows its "Close other tabs" section (all others / left / right) instead of its rows.
     menu_section: crate::tab_menu::Section,
+    /// The open menu's saved session signs in with a stored login password (session id): "Change saved password…"
+    /// is offered. Read from the credential index once when the menu opens, never per frame.
+    menu_password: Option<String>,
+    /// "Change saved password…" without the editor (tab menu, session tree), and what had focus before it.
+    pw_sheet: Option<(
+        Entity<crate::password_change::PasswordSheet>,
+        Option<FocusHandle>,
+    )>,
     /// The close sheet is a Disconnect confirmation for the one tab in `pending_close` (the tab stays).
     pending_disconnect: bool,
     /// Where each drawn tab pill is (for the keyboard route: the menu opens under the tab).
@@ -769,6 +777,8 @@ impl Workspace {
             menu_return: None,
             menu_cursor: None,
             menu_section: crate::tab_menu::Section::Main,
+            menu_password: None,
+            pw_sheet: None,
             pending_disconnect: false,
             tab_bounds: Default::default(),
             tab_names: std::collections::HashMap::new(),
@@ -1174,6 +1184,10 @@ impl Workspace {
             .as_ref()
             .and_then(|e| e.environment.as_deref())
             .is_some_and(myxterm_sessions::is_prod_env);
+        if entry.as_ref().is_some_and(|e| e.credential.is_some()) {
+            // For "used by N sessions" when the card offers to update a refused saved password.
+            self.credential_usage();
+        }
         if !target.is_builtin() {
             // System OpenSSH: ssh's password prompt comes to the pane's card (saved password, "Remember this
             // password"); everything else is asked in the terminal as before (VAULT-101).
@@ -1309,6 +1323,10 @@ impl Workspace {
             .store
             .as_ref()
             .is_some_and(|s| s.get(&entry.id).is_some());
+        if entry.credential.is_some() {
+            // For "used by N sessions" when the card offers to update a refused saved password.
+            self.credential_usage();
+        }
         let view = cx.new(|cx| crate::rdp_view::RdpView::new(entry, saved, window, cx));
         let sub = cx.subscribe_in(
             &view,
@@ -2829,6 +2847,8 @@ impl Workspace {
     }
 
     /// credential id → number of saved sessions using it (shown in the Credentials tab).
+    /// Saved sessions per credential id. Also published for the sign-in cards' "used by N sessions"
+    /// ([`crate::vault_io::sessions_using`]).
     fn credential_usage(&self) -> std::collections::HashMap<String, usize> {
         let mut m = std::collections::HashMap::new();
         for e in self.store.iter().flat_map(|s| s.entries()) {
@@ -2836,6 +2856,7 @@ impl Workspace {
                 *m.entry(id.clone()).or_insert(0) += 1;
             }
         }
+        crate::vault_io::set_usage(m.clone());
         m
     }
 
@@ -3125,21 +3146,82 @@ impl Workspace {
         })
     }
 
-    /// Where saved session `id` is open, for Open all: a live tab wins over a tab that waits for Connect.
-    fn already_open(&self, id: &str) -> crate::cold::AlreadyOpen {
+    /// Where saved session `id` is open, for Open all: a live tab wins over one whose panes of it have ended, which
+    /// wins over a tab that waits for Connect. A terminal tab is live while any pane of the session is running or
+    /// connecting; once all of them ended (refused, sign-in cancelled or failed, disconnected) Open all connects
+    /// them again in that tab (BUG-085: it said "already open" and left the failed tab as it was).
+    fn already_open(&self, id: &str, cx: &App) -> crate::cold::AlreadyOpen {
         use crate::cold::AlreadyOpen;
-        let mut cold = None;
+        let (mut ended, mut cold) = (None, None);
         for t in &self.tabs {
             match t {
-                Tab::Terminal(tt) if tt.panes.iter().any(|p| p.session.as_deref() == Some(id)) => {
-                    return AlreadyOpen::Live;
+                Tab::Terminal(tt) => {
+                    let mut mine = tt
+                        .panes
+                        .iter()
+                        .filter(|p| p.session.as_deref() == Some(id))
+                        .peekable();
+                    if mine.peek().is_none() {
+                        continue;
+                    }
+                    if mine.any(|p| !p.view.read(cx).link().is_down()) {
+                        return AlreadyOpen::Live;
+                    }
+                    ended.get_or_insert(tt.uid);
                 }
                 Tab::Rdp(v) if self.rdp_session_is(v, id) => return AlreadyOpen::Live,
                 Tab::Cold(c) if cold.is_none() && c.has_session(id) => cold = Some(c.uid),
                 _ => {}
             }
         }
-        cold.map_or(AlreadyOpen::No, AlreadyOpen::Cold)
+        match (ended, cold) {
+            (Some(k), _) => AlreadyOpen::Ended(k),
+            (None, Some(k)) => AlreadyOpen::Cold(k),
+            (None, None) => AlreadyOpen::No,
+        }
+    }
+
+    /// Open all: the ended panes of session `id` in tab `key` connect again in place, as their reconnect bar's
+    /// Reconnect would (BUG-085). Never a PROD pane: Open all never connects PROD by itself (R1 S3, S7.06); it is
+    /// counted and its bar stays.
+    fn reconnect_ended(
+        &mut self,
+        key: u64,
+        id: &str,
+        cx: &mut Context<Self>,
+    ) -> crate::cold::Retried {
+        let mut done = crate::cold::Retried::default();
+        let Some(Tab::Terminal(tt)) = self.tab_index(key).and_then(|i| self.tabs.get(i)) else {
+            return done;
+        };
+        let views: Vec<Entity<TerminalView>> = tt
+            .panes
+            .iter()
+            .filter(|p| p.session.as_deref() == Some(id))
+            .map(|p| p.view.clone())
+            .collect();
+        let prod = self.session_is_prod(Some(id));
+        for view in views {
+            if !view.read(cx).link().is_down() {
+                continue;
+            }
+            if prod || view.read(cx).link().prod() {
+                done.prod += 1;
+                continue;
+            }
+            let req = view.update(cx, |v, cx| v.begin_reconnect(cx));
+            if let Some(req) = req {
+                self.reconnect_pane(&view, &req, cx);
+                // A reconnect that couldn't start (the saved session is gone or points elsewhere) says why on the
+                // pane's bar, as after its own Reconnect.
+                if view.read(cx).link().is_down() {
+                    done.failed += 1;
+                } else {
+                    done.started += 1;
+                }
+            }
+        }
+        done
     }
 
     /// "Remember this password" saved `credential` (already in the OS store): the saved session `session` now signs
@@ -3995,9 +4077,12 @@ impl Workspace {
                 if let Some(env) = self.cold_env(t) {
                     left = left.child(env_plate(&env, true));
                 }
-                left = left
-                    .child(mono_fact(self.cold_hosts(t)))
-                    .child("Not connected");
+                // A tab Open all queued says so, not "Not connected" (B15: QA read a queued tab as stuck).
+                let state = match self.wsp.queue.position(t.uid) {
+                    Some((n, of)) => format!("Queued: {n} of {of}"),
+                    None => "Not connected".into(),
+                };
+                left = left.child(mono_fact(self.cold_hosts(t))).child(state);
             }
             Some(Tab::Home) => {
                 // DES-007 R2 S1: the selected host's identity, drawn like an identity strip.
@@ -4469,6 +4554,9 @@ impl Render for Workspace {
             .children(peek)
             .children(edges)
             .when_some(self.editor.clone(), |d, e| d.child(e))
+            .when_some(self.pw_sheet.as_ref().map(|s| s.0.clone()), |d, s| {
+                d.child(s)
+            })
             .when_some(self.close_box(cx), |d, b| d.child(b))
             .children(self.updates_sheet(cx))
             .children(self.tree_confirm_box(cx))
@@ -4632,8 +4720,12 @@ pub(crate) fn env_label(env: &str) -> String {
     if let Some(l) = myxterm_sessions::env_labels::installed().get(env) {
         return l.name.clone();
     }
-    match env.to_lowercase().as_str() {
-        "production" => "PROD".into(),
+    // Every other name of production is PROD on the tag too ("live", "prd"): one word for one meaning.
+    if myxterm_sessions::is_prod_alias(env) {
+        return "PROD".into();
+    }
+    // Anything else (a custom environment typed in the editor, an imported "qa") in capitals, as typed.
+    match env.trim().to_lowercase().as_str() {
         "staging" | "stage" => "STG".into(),
         other => other.to_uppercase(),
     }
@@ -5984,6 +6076,10 @@ impl Workspace {
                     match result {
                         Ok(id) => {
                             ws.selected = Some(id.clone());
+                            if entry.credential.is_some() {
+                                // "used by N sessions" on the sign-in cards stays right.
+                                ws.credential_usage();
+                            }
                             ws.close_editor(window, cx);
                             if *connect && let Some(e) = ws.entry_by_id(&id).cloned() {
                                 ws.open_entry(&e, false, window, cx);
@@ -6370,7 +6466,71 @@ impl Workspace {
         at: gpui::Point<gpui::Pixels>,
         cx: &mut Context<Self>,
     ) {
+        self.menu_password = match &target {
+            MenuTarget::Session(id) => self.session_password(id).map(|_| id.clone()),
+            _ => None,
+        };
         self.menu = Some(ContextMenu { target, at });
+        cx.notify();
+    }
+
+    /// The stored login password saved session `id` signs in with: (credential id, label). Reads the credential
+    /// index only (no secret, no keychain).
+    pub(super) fn session_password(&self, id: &str) -> Option<(String, String)> {
+        let e = self
+            .entry_by_id(id)
+            .filter(|e| e.origin == myxterm_sessions::Origin::Saved)?;
+        let cred = e.credential.clone()?;
+        let label = crate::password_change::stored_password(&cred)?;
+        Some((cred, label))
+    }
+
+    /// "Change saved password…" for saved session `id`: the editor's two masked fields in a small sheet, for the
+    /// session's own credential (the same id, so every session using it gets the new password).
+    pub(super) fn open_password_sheet(
+        &mut self,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.menu = None;
+        let Some((cred, label)) = self.session_password(id) else {
+            self.banner = Some(
+                "This session has no saved password to change (or it lives in a password manager)."
+                    .into(),
+            );
+            cx.notify();
+            return;
+        };
+        let name = self
+            .entry_by_id(id)
+            .map(|e| e.name.clone())
+            .unwrap_or_default();
+        let shared = self.credential_usage().get(&cred).copied().unwrap_or(0);
+        let ret = window.focused(cx).filter(|h| *h != self.menu_focus);
+        let sheet = cx.new(|cx| {
+            crate::password_change::PasswordSheet::new(cred, label, name, shared, window, cx)
+        });
+        let sub = cx.subscribe_in(
+            &sheet,
+            window,
+            |ws, _, ev: &crate::password_change::SheetEvent, window, cx| {
+                if let crate::password_change::SheetEvent::Saved { info } = ev {
+                    ws.info = Some(info.clone());
+                    // The Credentials tab (REJECTED plate) and the pickers re-read the index.
+                    ws.credentials_changed(cx);
+                }
+                if let Some((_, ret)) = ws.pw_sheet.take() {
+                    match ret {
+                        Some(f) => window.focus(&f, cx),
+                        None => ws.refocus_active(window, cx),
+                    }
+                }
+                cx.notify();
+            },
+        );
+        self._subs.push(sub);
+        self.pw_sheet = Some((sheet, ret));
         cx.notify();
     }
 
@@ -6558,6 +6718,26 @@ impl Workspace {
                             })
                         }),
                     );
+                // Only for a saved session with a stored login password (read when the menu opened).
+                if !read_only && self.menu_password.as_deref() == Some(id.as_str()) {
+                    items = items.child(
+                        sidebar_tree::with_access_key(
+                            Self::menu_item(
+                                "m-change-password",
+                                "",
+                                "Change saved password\u{2026}".into(),
+                                false,
+                            ),
+                            "p",
+                        )
+                        .on_click({
+                            let id = id.clone();
+                            cx.listener(move |ws, _, window, cx| {
+                                ws.open_password_sheet(&id, window, cx)
+                            })
+                        }),
+                    );
+                }
                 if e.kind == Kind::Ssh {
                     items = items.child(
                         Self::menu_item("m-copy", "", "Copy as ssh command".into(), false)

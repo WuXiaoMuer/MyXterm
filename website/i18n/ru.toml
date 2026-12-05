@@ -1956,11 +1956,11 @@ pages = ["download-windows"]
 src = "What's different on Windows"
 tgt = "Чем отличается Windows"
 
-[segments.592a5e6d2ad9]
+[segments.3f9702be282a]
 pages = ["download-windows"]
 fact = true
-src = "<strong>Shortcuts:</strong> plain <kbd>Ctrl</kbd>+letter belongs to the shell, so app shortcuts use <kbd>Ctrl+Shift</kbd>, as in Windows Terminal: <kbd>Ctrl+Shift+T</kbd> new tab, <kbd>Ctrl+Shift+W</kbd> close tab, <kbd>Ctrl+Shift+K</kbd> command palette, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> copy and paste (also <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Alt+Shift+=</kbd> split, <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd> switch tabs."
-tgt = "<strong>Сочетания клавиш:</strong> обычные <kbd>Ctrl</kbd>+буква принадлежат оболочке, поэтому сочетания приложения используют <kbd>Ctrl+Shift</kbd>, как в Windows Terminal: <kbd>Ctrl+Shift+T</kbd>&nbsp;— новая вкладка, <kbd>Ctrl+Shift+W</kbd>&nbsp;— закрыть вкладку, <kbd>Ctrl+Shift+K</kbd>&nbsp;— палитра команд, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd>&nbsp;— копировать и вставить (а также <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Alt+Shift+=</kbd>&nbsp;— разделить панель, <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd>&nbsp;— переключить вкладку."
+src = "<strong>Shortcuts:</strong> plain <kbd>Ctrl</kbd>+letter belongs to the shell, so app shortcuts use <kbd>Ctrl+Shift</kbd>, as in Windows Terminal: <kbd>Ctrl+Shift+T</kbd> new tab, <kbd>Ctrl+Shift+W</kbd> close tab, <kbd>Ctrl+Shift+K</kbd> command palette, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> copy and paste (also <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Ctrl+Shift+D</kbd> / <kbd>Ctrl+Shift+S</kbd> split right / down, <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd> switch tabs."
+tgt = "<strong>Сочетания клавиш:</strong> обычные <kbd>Ctrl</kbd>+буква принадлежат оболочке, поэтому сочетания приложения используют <kbd>Ctrl+Shift</kbd>, как в Windows Terminal: <kbd>Ctrl+Shift+T</kbd>&nbsp;— новая вкладка, <kbd>Ctrl+Shift+W</kbd>&nbsp;— закрыть вкладку, <kbd>Ctrl+Shift+K</kbd>&nbsp;— палитра команд, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd>&nbsp;— копировать и вставить (а также <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Ctrl+Shift+D</kbd> / <kbd>Ctrl+Shift+S</kbd>&nbsp;— разделить панель вправо / вниз, <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd>&nbsp;— переключить вкладку."
 
 [segments.ebdab063879b]
 pages = ["download-windows"]
@@ -10235,11 +10235,11 @@ fact = true
 src = "Tabs: menu, rename, reorder"
 tgt = "Вкладки: меню, переименование, перестановка"
 
-[segments.896346f552a3]
+[segments.2f04e6f41f22]
 pages = ["docs/getting-started"]
 fact = true
-src = '''Right-click a tab, or press <kbd>Shift+F10</kbd> on a focused tab, for what applies to it: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect and the close commands <span class="st st-partial">partial</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> ends the remote session but keeps the tab and its output; only <kbd>R</kbd> or the Reconnect button connects again. Drag a tab along the strip to reorder it, or use <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Shift+Alt+PgUp</kbd> / <kbd>PgDn</kbd> on Windows and Linux). A renamed tab keeps its PROD tag and real host name.'''
-tgt = '''Щёлкните вкладку правой кнопкой или нажмите <kbd>Shift+F10</kbd> на вкладке в фокусе, чтобы увидеть применимые к ней команды: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect и команды закрытия <span class="st st-partial">частично</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> завершает удалённую сессию, но сохраняет вкладку и её вывод; снова подключает только <kbd>R</kbd> или кнопка Reconnect. Перетащите вкладку вдоль полосы, чтобы переставить её, или используйте <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Shift+Alt+PgUp</kbd> / <kbd>PgDn</kbd> в Windows и Linux). Переименованная вкладка сохраняет метку PROD и настоящее имя хоста.'''
+src = '''Right-click a tab, or press <kbd>Shift+F10</kbd> on a focused tab, for what applies to it: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect and the close commands <span class="st st-partial">partial</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> ends the remote session but keeps the tab and its output; only <kbd>R</kbd> or the Reconnect button connects again. Drag a tab along the strip to reorder it, or use <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Alt+PgUp</kbd> / <kbd>PgDn</kbd> on Windows and Linux). A renamed tab keeps its PROD tag and real host name.'''
+tgt = '''Щёлкните вкладку правой кнопкой или нажмите <kbd>Shift+F10</kbd> на вкладке в фокусе, чтобы увидеть применимые к ней команды: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect и команды закрытия <span class="st st-partial">частично</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> завершает удалённую сессию, но сохраняет вкладку и её вывод; снова подключает только <kbd>R</kbd> или кнопка Reconnect. Перетащите вкладку вдоль полосы, чтобы переставить её, или используйте <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Alt+PgUp</kbd> / <kbd>PgDn</kbd> в Windows и Linux). Переименованная вкладка сохраняет метку PROD и настоящее имя хоста.'''
 
 [segments.b2f932e1bc90]
 pages = ["docs/getting-started"]
