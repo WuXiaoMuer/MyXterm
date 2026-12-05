@@ -106,7 +106,7 @@ Then delete `cert.p12` (the key stays in the login keychain) and keep `AuthKey_<
 delete it (a lost key is revoked and replaced in App Store Connect).
 
 **3.6 Verify.** Start the workflow by hand on `main`: `gh workflow run release-build.yml --ref main --repo
-adramelech/MyXterm` (or Actions → release-build → Run workflow → main). In the `macos-15` job, "Sign and notarize
+adramelech/MyXterm` (or Actions → release-build → Run workflow → main). In the `sign-macos` job, "Sign and notarize
 MyXterm.app (Developer ID)" and "Sign and notarize the .dmg (Developer ID)" must show `Accepted` from the notary
 service, `The validate action worked!` from the stapler and `source=Notarized Developer ID` from `spctl`; the archives
 carry `SIGNED.txt`. Then download the `.dmg` artifact on a Mac and open it: no Gatekeeper prompt.
@@ -146,7 +146,12 @@ and can be revoked on its own):
 With the certificate but neither notarization set, the app is signed and **not** notarized; the run says so in a
 warning, and Gatekeeper still warns users.
 
-**Windows (Authenticode), only if a certificate is bought**
+**Windows (Authenticode), only if a certificate is bought**: in the **`windows-signing` environment**, never as
+repository secrets. The environment does not exist yet; create it with the same branch rule as `macos-signing`
+(only `main` and `v*` tags) **before** adding any secret: the commands of section 3.5 with `windows-signing` in place
+of `macos-signing`, then `gh secret set WINDOWS_CERT_PFX_BASE64 --env windows-signing …`. (GitHub creates an
+environment that a workflow names on the first run that asks for it, empty and with no branch rule: if
+`windows-signing` already shows up under Settings → Environments, add the rule to it.)
 
 | Secret / variable | Value |
 |---|---|
@@ -164,27 +169,55 @@ route is not chosen. The `.pfx` path is what exists and is tested (with a throw-
 
 ## What CI does
 
-All of it is in `.github/workflows/release-build.yml`; the scripts are `scripts/release/macos-sign.sh` and
-`scripts/release/windows-sign.ps1`.
+All of it is in `.github/workflows/release-build.yml`; the scripts are `scripts/release/macos-sign.sh`,
+`scripts/release/macos-dmg.sh`, `scripts/release/windows-sign.ps1` and `scripts/release/windows-msi.sh`.
+
+**No job that compiles sees a signing secret** (since 2026-12-04). `cargo build` runs every dependency's `build.rs`
+and procedural macros, and `cargo install` / `cargo xtask` compile more; any of them could read the environment, the
+runner's files or a later step's scripts. So the work is split:
+
+| Job | Runs | Can see |
+|---|---|---|
+| `build` (Linux, macOS, Windows) | `cargo build`, `cargo xtask bundle-macos`, `cargo install cargo-deb …`, packaging, every test that starts the programs | no environment, no secret, a read-only token |
+| `sign-macos` (macos-15) | sparse checkout of `scripts/release` + `packaging/macos`; unpacks the unsigned zip, `codesign`, `notarytool`, `stapler`, `hdiutil`; never starts the app | environment `macos-signing` (on `main` and `v*` only): `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` (or `APPLE_ID` + `APPLE_APP_PASSWORD`), variable `APPLE_TEAM_ID` |
+| `sign-windows` (windows-latest) | sparse checkout of `scripts/release` + `packaging/windows`; unpacks the unsigned zip, `signtool`, WiX (`candle`, `light`, `smoke`), administrative extraction of the `.msi`; never starts a program | environment `windows-signing` (on `main` and `v*` only): `WINDOWS_CERT_PFX_BASE64`, `WINDOWS_CERT_PASSWORD`, variable `WINDOWS_TIMESTAMP_URL` |
+
+`build` uploads the macOS and Windows packages as `unsigned-<file name>`; the signing jobs upload the final names
+(`myxterm-macos-arm64-<tag>.zip`/`.dmg`, `myxterm-windows-x86_64-<tag>.zip`/`.msi`), and only those are what
+`SHA256SUMS`, the preview and draft releases, `latest.json` and the Store package (`msix`, from the signing job's zip)
+are made from. On a pull request, another branch or a fork the signing jobs get no environment and no secret and
+still run: they repack the unsigned files (macOS: around the ad-hoc signed app; Windows: a rehearsal of the repack and
+the `.msi` rebuild on scratch copies, then the tested files unchanged), so every run takes the same path and the
+names never change. The trade-off: the signed programs are no longer started in CI (the signing jobs must not run what
+they sign); `build` starts the same programs unsigned, and the signing jobs check the signed files statically
+(`codesign --verify`, `spctl`, `stapler validate`, `Get-AuthenticodeSignature`, the notices file, the package layout).
+What a signing job signs is still what `build` produced: the split keeps the keys away from build code, it does not
+make a compromised dependency's output trustworthy (`cargo deny`, pinned and reviewed dependencies do that part).
 
 - **macOS, every run:** a rehearsal signs a *copy* of `MyXterm.app` ad hoc with the same options a Developer ID build
   gets (hardened runtime, `packaging/macos/entitlements.plist`) and starts it (`--version`, `--self-check`). This proves
   the options and the entitlements file; it does not prove that the window and a shell work under the hardened
   runtime (that needs a person: manual checklist).
-- **macOS, with the secrets:** import the `.p12` into a temporary keychain with a random password; sign the RDP
-  helper, then the app, with `codesign --options runtime --timestamp` (no `--deep`); `notarytool submit --wait`;
-  `stapler staple`; the step fails unless `spctl` reports `Notarized Developer ID`. The `.zip` and the `.dmg` are
-  made from the stapled app; the `.dmg` is then signed, notarized and stapled itself. The keychain is deleted at the
-  end, also after a failure. The note inside the archives becomes `SIGNED.txt`.
+- **macOS, with the secrets (job `sign-macos`):** import the `.p12` into a temporary keychain with a random
+  password; sign the RDP helper, then the app, with `codesign --options runtime --timestamp` (no `--deep`);
+  `notarytool submit --wait`; `stapler staple`; the step fails unless `spctl` reports `Notarized Developer ID`. The
+  `.zip` and the `.dmg` are made from the stapled app; the `.dmg` is then signed, notarized and stapled itself. The
+  keychain is deleted at the end, also after a failure. The note inside the archives becomes `SIGNED.txt` (same first
+  sentence as the build's `UNSIGNED.txt`: version, commit, platform).
 - **Entitlements:** one, `com.apple.security.automation.apple-events`, so that a program started in a tab
   (`osascript`, for example) can ask to control another app; macOS asks the user per app. No JIT, no unsigned
   executable memory, no disabled library validation, no camera or microphone. The file explains each choice.
 - **Windows, every run:** both programs are linked with Control Flow Guard (`/guard:cf`), ASLR, high-entropy VA and
   NX, and the build checks the PE header for them. A self-test signs copies of both programs with a throw-away
   self-signed certificate and checks the signature, so the hook is known to work before a real certificate exists.
-- **Windows, with the secrets:** `myxterm.exe` and `myxterm-rdp-engine.exe` are signed (SHA-256, RFC 3161 timestamp)
-  before anything packs them, so the `.zip`, the `.msi` and the Store `.msix` carry signed programs; then the `.msi`
-  is signed. Every file must verify as `Valid` with a timestamp (`Get-AuthenticodeSignature`) or the build fails.
+- **Windows, with the secrets (job `sign-windows`):** `myxterm.exe` and `myxterm-rdp-engine.exe` from the build's
+  unsigned zip are signed (SHA-256, RFC 3161 timestamp), the zip is made again with `SIGNED.txt`, the `.msi` is
+  rebuilt around the signed programs from the same WiX source with the same MSI version
+  (`scripts/release/windows-msi.sh`) and signed; the Store `.msix` is packed from that zip. Every file must verify as
+  `Valid` with a timestamp (`Get-AuthenticodeSignature`) or the job fails. The rebuilt `.msi` must carry exactly the
+  files of the `.msi` that `build` installed, upgraded, repaired and uninstalled, with only the two programs changed
+  (administrative extraction and SHA-256 per file), and pass ICE validation; it is not installed again (that would
+  run the program in the job that holds the certificate).
 - **Store**: done (ADR-0012): the release workflow's `msix` job packs the release `myxterm.exe` into an unsigned
   MSIX for Store upload and tests a test-signed copy on the runner; the publisher comes from
   `packaging/msix/store-identity.json` (step 2.3). The first submission is manual; later `v*` tags submit
@@ -193,9 +226,12 @@ All of it is in `.github/workflows/release-build.yml`; the scripts are `scripts/
   `microsoft/winget-pkgs` after each real release.
 
 The Developer ID path (import, signing, notarization, stapling) has run and was verified on 2026-12-03 (Status
-above). The release title and notes follow the build: `publish-preview.sh` and the draft-release step say "macOS signed
-and notarized" only when the macOS archive carries `SIGNED.txt`. Not verified, because no certificate exists: the real
-Authenticode path (timestamp server, `Valid` status).
+above). Since the job split (2026-12-04) it runs in job `sign-macos`; that job **is not verified with the real
+secrets yet**: pull requests never get them, so the first push to `main` after the split is its first real run (check
+it as in section 3.6). The release title and notes follow the build: `publish-preview.sh` and the draft-release step
+say "macOS signed and notarized" only when the macOS archive carries `SIGNED.txt`. Not verified, because no
+certificate exists: the real Authenticode path of job `sign-windows` (signing, timestamp server, `Valid` status, the
+rebuilt `.msi`); its unsigned rehearsal runs on every build.
 
 ## SignPath application text (ready to paste)
 
