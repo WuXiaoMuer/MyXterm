@@ -225,6 +225,21 @@ pages = ["index", "download", "download-windows", "download-macos", "download-li
 src = '''<a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm">GitHub</a>'''
 
+[segments.98a8dd2cfad6]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control", "articles/free-ssh-client-windows", "articles/is-mobaxterm-free-for-work", "articles/mobaxterm-for-mac", "articles/move-mobaxterm-sessions-to-mac-linux", "articles/termius-without-account-or-subscription", "articles/free-rdp-client-mac", "articles/securecrt-alternatives-network-engineers", "articles/cisco-console-mac-usb-serial", "articles/run-command-on-multiple-servers", "articles/move-putty-sessions-to-mac-linux", "articles/ssh-tunnel-port-forwarding-mac"]
+src = "Theme: system"
+tgt = "Thème&nbsp;: système"
+
+[segments.72a842db521c]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control", "articles/free-ssh-client-windows", "articles/is-mobaxterm-free-for-work", "articles/mobaxterm-for-mac", "articles/move-mobaxterm-sessions-to-mac-linux", "articles/termius-without-account-or-subscription", "articles/free-rdp-client-mac", "articles/securecrt-alternatives-network-engineers", "articles/cisco-console-mac-usb-serial", "articles/run-command-on-multiple-servers", "articles/move-putty-sessions-to-mac-linux", "articles/ssh-tunnel-port-forwarding-mac"]
+src = "Theme: light"
+tgt = "Thème&nbsp;: clair"
+
+[segments.43908c595419]
+pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control", "articles/free-ssh-client-windows", "articles/is-mobaxterm-free-for-work", "articles/mobaxterm-for-mac", "articles/move-mobaxterm-sessions-to-mac-linux", "articles/termius-without-account-or-subscription", "articles/free-rdp-client-mac", "articles/securecrt-alternatives-network-engineers", "articles/cisco-console-mac-usb-serial", "articles/run-command-on-multiple-servers", "articles/move-putty-sessions-to-mac-linux", "articles/ssh-tunnel-port-forwarding-mac"]
+src = "Theme: dark"
+tgt = "Thème&nbsp;: sombre"
+
 [segments.7dcffa8ee0dc]
 pages = ["index", "download", "download-windows", "download-macos", "download-linux", "mobaxterm-alternative", "termius-securecrt-alternative", "ssh-client-mac-linux", "faq", "roadmap", "privacy", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative", "news", "releases", "docs/index", "docs/getting-started", "docs/features", "docs/roadmap", "docs/security", "docs/contributing", "docs/changelog", "404", "docs/guides/index", "docs/guides/manage-many-ssh-sessions", "docs/guides/network-engineer-ssh-serial-telnet", "articles/index", "articles/macos-app-is-damaged", "articles/windows-build-did-not-start", "articles/what-is-a-connection-manager", "articles/terminals-and-ssh-clients-2026", "articles/free-ssh-connection-manager", "articles/is-myxterm-safe-to-install", "articles/ssh-flow-control", "articles/free-ssh-client-windows", "articles/is-mobaxterm-free-for-work", "articles/mobaxterm-for-mac", "articles/move-mobaxterm-sessions-to-mac-linux", "articles/termius-without-account-or-subscription", "articles/free-rdp-client-mac", "articles/securecrt-alternatives-network-engineers", "articles/cisco-console-mac-usb-serial", "articles/run-command-on-multiple-servers", "articles/move-putty-sessions-to-mac-linux", "articles/ssh-tunnel-port-forwarding-mac"]
 src = '''<a href="/download" class="header-download">Download</a>'''
@@ -1759,6 +1774,28 @@ tgt = '''Double-cliquez dessus et acceptez la demande d’élévation administra
 pages = ["download-windows"]
 src = '''For a silent install from an administrator PowerShell: <code>msiexec /i .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>.'''
 tgt = '''Pour une installation silencieuse depuis un PowerShell administrateur : <code>msiexec /i .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>.'''
+
+[segments.f1a13c3ad5f1]
+pages = ["download-windows"]
+src = "Scoop"
+tgt = "Scoop"
+
+[segments.2b98f5837f30]
+pages = ["download-windows"]
+src = '''If you use the <a href="https://scoop.sh/">Scoop</a> package manager, it downloads, checks and unpacks the portable .zip for you. In PowerShell:'''
+tgt = '''Si vous utilisez le gestionnaire de paquets <a href="https://scoop.sh/">Scoop</a>, il télécharge, vérifie et décompresse le .zip portable pour vous. Dans PowerShell&nbsp;:'''
+
+[segments.c50846645d35]
+pages = ["download-windows"]
+fact = true
+src = '''<code>myxterm-rc</code> follows the release candidates, which are not code-signed yet; Scoop checks the download against the SHA-256 published with the release. Sessions, settings, logs and trusted SSH hosts are in <code>%USERPROFILE%\scoop\persist\myxterm-rc\data</code> and stay there across updates; saved passwords are in Credential Manager. Update with <code>scoop update myxterm-rc</code>. <code>scoop uninstall --purge myxterm-rc</code> removes the program and that data folder; without <code>--purge</code> the data stays.'''
+tgt = '''<code>myxterm-rc</code> suit les versions candidates, qui ne sont pas encore signées&nbsp;; Scoop vérifie le téléchargement avec le SHA-256 publié avec la version. Les sessions, les réglages, les journaux et les hôtes SSH de confiance se trouvent dans <code>%USERPROFILE%\scoop\persist\myxterm-rc\data</code> et y restent d’une mise à jour à l’autre&nbsp;; les mots de passe enregistrés sont dans le Gestionnaire d'identification. Mettez à jour avec <code>scoop update myxterm-rc</code>. <code>scoop uninstall --purge myxterm-rc</code> supprime le programme et ce dossier de données&nbsp;; sans <code>--purge</code>, les données sont conservées.'''
+
+[segments.9293a7612343]
+pages = ["download-windows"]
+fact = true
+src = '''In releases after 0.1.0-rc.5, a copy installed with Scoop never replaces its own files: when its update check finds a new version, it shows the <code>scoop update</code> command instead. The bucket is at <a href="https://github.com/adramelech/scoop-bucket">github.com/adramelech/scoop-bucket</a> and picks up a new release within a few hours.'''
+tgt = '''Dans les versions postérieures à 0.1.0-rc.5, une copie installée avec Scoop ne remplace jamais ses propres fichiers&nbsp;: quand sa vérification des mises à jour trouve une nouvelle version, elle affiche à la place la commande <code>scoop update</code>. Le bucket se trouve sur <a href="https://github.com/adramelech/scoop-bucket">github.com/adramelech/scoop-bucket</a> et reprend une nouvelle version en quelques heures.'''
 
 [segments.cb409ff8ed56]
 pages = ["download-windows"]
@@ -5077,6 +5114,12 @@ pages = ["privacy"]
 fact = true
 src = "Those pages keep the release list in your browser's <code>sessionStorage</code> for 10 minutes, so reloading doesn't ask GitHub again. It never leaves your browser and is gone when you close the tab."
 tgt = "Ces pages conservent la liste des versions dans le <code>sessionStorage</code> de votre navigateur pendant 10 minutes, pour qu’un rechargement n’interroge pas GitHub à nouveau. Elle ne quitte jamais votre navigateur et disparaît à la fermeture de l’onglet."
+
+[segments.8683e3536ff5]
+pages = ["privacy"]
+fact = true
+src = "The theme button in the header keeps your choice (system, light or dark) in your browser's <code>localStorage</code>. It never leaves your browser."
+tgt = "Le bouton de thème de l’en-tête conserve votre choix (système, clair ou sombre) dans le <code>localStorage</code> de votre navigateur. Il ne quitte jamais votre navigateur."
 
 [segments.8a7c01a4dddc]
 pages = ["privacy"]
@@ -20206,11 +20249,12 @@ fact = true
 src = '''RDP opens in a built-in tab by default <span class="st st-partial">partial</span> <span class="id">PROTO-003</span>; VNC in the system client <span class="st st-partial">partial</span> <span class="id">SESS-111</span>.'''
 tgt = '''RDP s’ouvre par défaut dans un onglet intégré <span class="st st-partial">partiel</span> <span class="id">PROTO-003</span> ; VNC, dans le client du système <span class="st st-partial">partiel</span> <span class="id">SESS-111</span>.'''
 
-[segments.301ee14db0fa]
+[segments.0d4c97f41eb0]
 pages = ["articles/terminals-and-ssh-clients-2026"]
 fact = true
-src = '''Where it's behind: the GPU renderer with damage tracking is still <span class="st st-planned">planned</span> <span class="id">TERM-002</span>, so the fast terminals above are ahead on raw drawing. There is no mobile app, no team sharing and no plugin system. Export and backup are <span class="st st-planned">planned</span> <span class="id">SESS-007</span>. An optional local AI assistant, off by default, is <span class="st st-planned">planned</span> <span class="id">AI-001</span>. No feature is verified on every platform yet, and Windows and Linux are mostly checked in CI.'''
-tgt = '''Là où il est en retard : le moteur de rendu GPU avec suivi des zones modifiées est encore <span class="st st-planned">prévu</span> <span class="id">TERM-002</span>, si bien que les terminaux rapides cités plus haut ont l’avantage pour l’affichage brut. Il n’y a ni application mobile, ni partage en équipe, ni système de plugins. L’export et la sauvegarde ont le statut <span class="st st-planned">prévu</span> <span class="id">SESS-007</span>. Un assistant d’intelligence artificielle local et optionnel, désactivé par défaut, a le statut <span class="st st-planned">prévu</span> <span class="id">AI-001</span>. Aucune fonction n’est encore vérifiée sur toutes les plateformes, et Windows et Linux sont surtout contrôlés en CI.'''
+src = '''Where it's behind: the GPU renderer with damage tracking is still <span class="st st-partial">partial</span> <span class="id">TERM-002</span>, so the fast terminals above are ahead on raw drawing. There is no mobile app, no team sharing and no plugin system. Export and backup are <span class="st st-planned">planned</span> <span class="id">SESS-007</span>. An optional local AI assistant, off by default, is <span class="st st-planned">planned</span> <span class="id">AI-001</span>. No feature is verified on every platform yet, and Windows and Linux are mostly checked in CI.'''
+tgt = '''Là où il est en retard : le moteur de rendu GPU avec suivi des zones modifiées n'est encore que <span class="st st-partial">partiel</span> <span class="id">TERM-002</span>, si bien que les terminaux rapides cités plus haut ont l’avantage pour l’affichage brut. Il n’y a ni application mobile, ni partage en équipe, ni système de plugins. L’export et la sauvegarde ont le statut <span class="st st-planned">prévu</span> <span class="id">SESS-007</span>. Un assistant d’intelligence artificielle local et optionnel, désactivé par défaut, a le statut <span class="st st-planned">prévu</span> <span class="id">AI-001</span>. Aucune fonction n’est encore vérifiée sur toutes les plateformes, et Windows et Linux sont surtout contrôlés en CI.'''
+old_src = '''Where it's behind: the GPU renderer with damage tracking is still <span class="st st-planned">planned</span> <span class="id">TERM-002</span>, so the fast terminals above are ahead on raw drawing. There is no mobile app, no team sharing and no plugin system. Export and backup are <span class="st st-planned">planned</span> <span class="id">SESS-007</span>. An optional local AI assistant, off by default, is <span class="st st-planned">planned</span> <span class="id">AI-001</span>. No feature is verified on every platform yet, and Windows and Linux are mostly checked in CI.'''
 
 [segments.dfd4404a73be]
 pages = ["articles/terminals-and-ssh-clients-2026"]

@@ -406,6 +406,7 @@ impl Workspace {
                             .is_some_and(|c| !c.trim().is_empty())
                     }),
                     unsaved: false,
+                    system_client: e.is_some_and(|e| self.desktop_leaves_app(e)),
                 }
             }
         }
@@ -840,6 +841,10 @@ impl Workspace {
                 .cloned()
             && matches!(e.kind, Kind::Rdp | Kind::Vnc)
         {
+            if why == Why::Queue {
+                // In the background: the tab takes the cold tab's place without being shown or focused.
+                return self.queue_desktop(uid, e, window, cx);
+            }
             let before = self.tabs.len();
             self.tabs.remove(i);
             self.forget_tab(uid);
@@ -929,11 +934,94 @@ impl Workspace {
         });
         // The keyboard follows only if it was on this tab's card (or the user asked for this tab): a queued
         // conversion in the background never moves it (R1 Q9).
-        if i == self.active && (had_focus || why != Why::Queue) {
+        if cold::keyboard_follows(trigger, i == self.active, had_focus) {
             window.focus(&focus, cx);
             if self.dock_visible(cx) {
                 self.ensure_files(window, cx);
             }
+        }
+        if !self.tabs.iter().any(|t| matches!(t, Tab::Cold(_))) {
+            self.wsp.bar = false;
+        }
+        self.tabs_changed(cx);
+        cx.notify();
+        true
+    }
+
+    /// The queue connects cold remote-desktop tab `uid` (session `e`): its RDP tab takes the cold tab's place, in the
+    /// background. The credential's keychain record is read off the UI thread first, as for every open (BUG-019);
+    /// the cold tab stays until that is done. Returns whether it started.
+    fn queue_desktop(
+        &mut self,
+        uid: u64,
+        e: Entry,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let jumps = self.jump_sessions(e.jump.as_deref());
+        let unread = crate::vault_io::uncached_for(&e, &jumps);
+        if unread.is_empty() {
+            return self.desktop_into_cold(uid, &e.id, window, cx);
+        }
+        self.read_credentials_then(e, unread, window, cx, move |ws, e, window, cx| {
+            if !ws.desktop_into_cold(uid, &e.id, window, cx) {
+                ws.wsp.queue.release(uid);
+            }
+        });
+        true
+    }
+
+    /// Puts the built-in RDP tab of saved session `id` where cold tab `uid` is, for the queue: the active tab stays
+    /// the active tab, and the keyboard moves only if it was on this cold tab's card (BUG-073). Everything is
+    /// checked again now, with the session as it is now: the tab may have been closed, connected by hand, or its
+    /// session edited (to PROD, to the system client) while the queue or the keychain took their time.
+    fn desktop_into_cold(
+        &mut self,
+        uid: u64,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(i) = self.tab_index(uid) else {
+            return false;
+        };
+        let Some(Tab::Cold(t)) = self.tabs.get(i) else {
+            return false;
+        };
+        if !cold::may_start(cold::Trigger::Queue, t.local_only, self.cold_exclusion(t)) {
+            return false;
+        }
+        let had_focus = t.connect_focus.is_focused(window) || t.body_focus.is_focused(window);
+        let Some(e) = self.entry_by_id(id).cloned() else {
+            return false;
+        };
+        let view = match self.new_rdp_view(&e, window, cx) {
+            Ok(v) => v,
+            Err(m) => {
+                if let Some(Tab::Cold(t)) = self.tabs.get_mut(i) {
+                    t.errors = vec![Some(m)];
+                }
+                cx.notify();
+                return false;
+            }
+        };
+        crate::app_settings::push_recent(&mut self.recent, &e.id);
+        self.save_settings();
+        let active = i == self.active;
+        if !active {
+            // Hidden RDP tabs draw nothing and ask their server to stop sending (RDP_EMBED_R1 Q4, P-10).
+            view.update(cx, |v, cx| v.set_visible(false, window, cx));
+        }
+        let focus = view.focus_handle(cx);
+        let key = view.entity_id().as_u64();
+        self.forget_tab(uid);
+        self.tabs[i] = Tab::Rdp(view);
+        // The tab keeps its place in the most-recently-used order under its new key.
+        for k in self.tab_mru.iter_mut().filter(|k| **k == uid) {
+            *k = key;
+        }
+        if cold::keyboard_follows(cold::Trigger::Queue, active, had_focus) {
+            window.focus(&focus, cx);
         }
         if !self.tabs.iter().any(|t| matches!(t, Tab::Cold(_))) {
             self.wsp.bar = false;
@@ -1973,6 +2061,9 @@ impl Workspace {
             None if missing => "Can't connect as saved: see below.".into(),
             None if prod => {
                 "PROD: Tab to Connect, then \u{21a9}. Nothing connects by itself.".into()
+            }
+            None if excl == Some(Exclusion::SystemClient) => {
+                "Opens in another app, so it never opens by itself. \u{21a9} opens it.".into()
             }
             None => "Not connected. \u{21a9} connects.".into(),
         };

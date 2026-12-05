@@ -9,6 +9,34 @@
   <author><name>Pavel Stegnii</name></author>
   <!-- news:begin (posts, written by scripts/website/news.py) -->
   <entry>
+    <title>MyXterm unter Windows mit Scoop installieren</title>
+    <id>tag:myxterm.org,2026-12-04:de/news/windows-scoop-install</id>
+    <link rel="alternate" type="text/html" href="https://myxterm.org/de/news/windows-scoop-install"/>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>MyXterm hat einen eigenen Scoop-Bucket: Zwei Befehle installieren den Release Candidate unter Windows, der Download wird geprüft, Ihre Daten bleiben erhalten.</summary>
+    <content type="html">&lt;p&gt;Seit dem 4. Dezember 2026 hat MyXterm einen eigenen &lt;a href=&quot;https://scoop.sh/&quot;&gt;Scoop&lt;/a&gt;-Bucket, &lt;a href=&quot;https://github.com/adramelech/scoop-bucket&quot;&gt;adramelech/scoop-bucket&lt;/a&gt;. Wenn Sie Scoop unter Windows schon nutzen, installieren zwei Befehle in PowerShell den aktuellen Release Candidate:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;scoop bucket add myxterm https://github.com/adramelech/scoop-bucket
+scoop install myxterm/myxterm-rc&lt;/code&gt;&lt;/pre&gt;
+&lt;h2 id=&quot;neu&quot;&gt;Neu&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Das Paket &lt;code&gt;myxterm-rc&lt;/code&gt;.&lt;/strong&gt; Es ist das portable &lt;code&gt;.zip&lt;/code&gt; von &lt;a href=&quot;https://github.com/adramelech/MyXterm/releases&quot;&gt;GitHub Releases&lt;/a&gt;, von Scoop entpackt, mit einer Verknüpfung im Startmenü. Administratorrechte sind nicht nötig. Release Candidates sind noch nicht codesigniert.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Ein geprüfter Download.&lt;/strong&gt; Scoop vergleicht die Datei mit dem SHA-256-Wert, der mit dem Release veröffentlicht wird, und lehnt sie ab, wenn beide nicht übereinstimmen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Daten, die Updates überstehen.&lt;/strong&gt; Einstellungen, Sessions, Logs und vertrauenswürdige SSH-Hosts liegen in Scoops persist-Ordner, &lt;code&gt;~\scoop\persist\myxterm-rc\data&lt;/code&gt;, und bleiben deshalb bei Updates und Neuinstallationen erhalten. &lt;code&gt;scoop uninstall --purge myxterm-rc&lt;/code&gt; entfernt auch sie. Gespeicherte Passwörter liegen wie immer in der Windows-Anmeldeinformationsverwaltung.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Neue Releases von selbst.&lt;/strong&gt; Der Bucket fragt GitHub Releases alle vier Stunden ab und übernimmt einen neuen Release Candidate, ohne dass jemand eingreifen muss.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;MyXterm weiß, dass es von Scoop kommt.&lt;/strong&gt; Ab dem nächsten Release Candidate ersetzt eine so installierte Kopie ihre eigenen Dateien nicht mehr, wenn ihre Updateprüfung eine neue Version findet. Die Seite Updates zeigt stattdessen den Befehl: &lt;code&gt;scoop update myxterm-rc&lt;/code&gt;. So stimmt die Version, die Scoop sich gemerkt hat. Bis dahin, in 0.1.0-rc.5, aktualisieren Sie bitte mit diesem Befehl und nicht aus der App heraus.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Die Einzelheiten stehen auf der &lt;a href=&quot;https://myxterm.org/de/download-windows&quot;&gt;Download-Seite für Windows&lt;/a&gt; und in &lt;a href=&quot;https://github.com/adramelech/MyXterm/blob/main/docs/user/DATA_LOCATIONS.md&quot;&gt;Wo MyXterm Ihre Daten ablegt&lt;/a&gt; (auf Englisch).&lt;/p&gt;
+&lt;h2 id=&quot;behoben&quot;&gt;Behoben&lt;/h2&gt;
+&lt;p&gt;In diesem Beitrag nichts.&lt;/p&gt;
+&lt;h2 id=&quot;nicht-getestet&quot;&gt;Nicht getestet&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Die Installation läuft auf einem &lt;code&gt;windows-latest&lt;/code&gt;-Runner von GitHub Actions durch, in den &lt;a href=&quot;https://github.com/adramelech/scoop-bucket/actions&quot;&gt;Prüfungen&lt;/a&gt; des Buckets. Von Hand hat sie noch niemand auf einem Desktop mit Windows 10 oder 11 ausprobiert.&lt;/li&gt;
+&lt;li&gt;Wie MyXterm eine Scoop-Installation erkennt, decken automatische Tests der Ordnerstruktur ab, aber noch kein Lauf in einer echten Scoop-Installation.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Wenn Sie es ausprobieren, schreiben Sie uns in den &lt;a href=&quot;https://github.com/adramelech/MyXterm/discussions&quot;&gt;GitHub Discussions&lt;/a&gt;, wie es gelaufen ist.&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>MyXterm geht in den Microsoft Store, und RC5 trifft auf Windows 11</title>
     <id>tag:myxterm.org,2026-12-04:de/news/store-submission-and-windows-11</id>
     <link rel="alternate" type="text/html" href="https://myxterm.org/de/news/store-submission-and-windows-11"/>

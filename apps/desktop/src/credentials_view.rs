@@ -11,6 +11,7 @@
 //! reports only the length; the value is wiped at once.
 
 use crate::assets::icon;
+use crate::secure_input::SecureInput;
 use crate::text_input::TextInput;
 use crate::theme::{c, color, size};
 use crate::workspace::{Workspace, keycap, plate};
@@ -24,6 +25,7 @@ use myxterm_vault::external::{
     ProviderKind, TrustProblem,
 };
 use myxterm_vault::{Error as VaultError, Secret, SecretStore};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -46,7 +48,7 @@ struct ExternalFields {
     kp_db: Entity<TextInput>,
     kp_entry: Entity<TextInput>,
     /// KeePassXC database password for Test only: handed to keepassxc-cli's stdin once, never stored.
-    kp_password: Entity<TextInput>,
+    kp_password: Entity<SecureInput>,
 }
 
 enum TestState {
@@ -105,8 +107,8 @@ struct Form {
     label: Entity<TextInput>,
     username: Entity<TextInput>,
     hosts: Entity<TextInput>,
-    secret: Entity<TextInput>,
-    confirm: Entity<TextInput>,
+    secret: Entity<SecureInput>,
+    confirm: Entity<SecureInput>,
     kind: Kind,
     presence: bool,
     /// "May be sent unencrypted" (plain FTP, Telnet, serial): an explicit choice, off by default.
@@ -120,16 +122,173 @@ struct Form {
     test_cancel: Option<Cancel>,
     _test: Option<Task<()>>,
     error: Option<String>,
+    /// Focus handles of the form's chips, checkboxes and buttons (its text fields have their own), made on first use.
+    stops: RefCell<Vec<(CredStop, FocusHandle)>>,
+}
+
+/// One Tab stop of the credential form. The order is explicit ([`cred_tab_order`]): text and secret fields are not
+/// GPUI tab stops, so GPUI's window-wide `focus_next` skipped them and Tab never reached Secret, Again or a
+/// password manager's fields (BUG-077).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum CredStop {
+    Name,
+    Kind(Kind),
+    Source(Option<ProviderKind>),
+    LoginName,
+    Hosts,
+    Secret,
+    Again,
+    OpRef,
+    BwId,
+    KpDb,
+    KpEntry,
+    KpPassword,
+    Test,
+    CancelTest,
+    Trust,
+    DontRun,
+    CliText,
+    Presence,
+    Unencrypted,
+    Cancel,
+    Save,
+}
+
+/// Which controls the Test row shows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum TestShape {
+    /// Test (before a test, or after one ended).
+    Ready,
+    /// Cancel test.
+    Running,
+    /// Trust and test, Don't run it.
+    Confirm,
+}
+
+/// What [`cred_tab_order`] needs to know about the form as it is now.
+#[derive(Clone, Copy, Debug)]
+struct CredShape {
+    adding: bool,
+    kind: Kind,
+    source: Option<ProviderKind>,
+    test: TestShape,
+    /// A failed Test left "What the CLI printed" to open.
+    cli_text: bool,
+}
+
+/// The credential form's Tab order: every control it draws, in visual order (name, type, source, login name, allowed
+/// hosts, the secret or the password manager's fields and Test, the two checkboxes, Cancel, Save). Changing a secret
+/// shows only Secret, Again, Cancel and Save. Tab wraps from the last stop to the first.
+fn cred_tab_order(s: &CredShape) -> Vec<CredStop> {
+    let mut v = Vec::new();
+    if s.adding {
+        v.extend([
+            CredStop::Name,
+            CredStop::Kind(Kind::Password),
+            CredStop::Kind(Kind::KeyPassphrase),
+            CredStop::Source(None),
+            CredStop::Source(Some(ProviderKind::OnePassword)),
+            CredStop::Source(Some(ProviderKind::Bitwarden)),
+            CredStop::Source(Some(ProviderKind::KeePassXc)),
+            CredStop::LoginName,
+            CredStop::Hosts,
+        ]);
+    }
+    match s.source.filter(|_| s.adding) {
+        None => v.extend([CredStop::Secret, CredStop::Again]),
+        Some(k) => {
+            match k {
+                ProviderKind::OnePassword => v.push(CredStop::OpRef),
+                ProviderKind::Bitwarden => v.push(CredStop::BwId),
+                ProviderKind::KeePassXc => {
+                    v.extend([CredStop::KpDb, CredStop::KpEntry, CredStop::KpPassword])
+                }
+            }
+            match s.test {
+                TestShape::Ready => v.push(CredStop::Test),
+                TestShape::Running => v.push(CredStop::CancelTest),
+                TestShape::Confirm => v.extend([CredStop::Trust, CredStop::DontRun]),
+            }
+            if s.cli_text {
+                v.push(CredStop::CliText);
+            }
+        }
+    }
+    if s.adding {
+        v.push(CredStop::Presence);
+        if s.source.is_none() && s.kind == Kind::Password {
+            v.push(CredStop::Unencrypted);
+        }
+    }
+    v.extend([CredStop::Cancel, CredStop::Save]);
+    v
 }
 
 impl Form {
+    fn shape(&self) -> CredShape {
+        CredShape {
+            adding: matches!(self.mode, FormMode::Add),
+            kind: self.kind,
+            source: self.source,
+            test: match self.test {
+                TestState::Running => TestShape::Running,
+                TestState::Confirm { .. } => TestShape::Confirm,
+                TestState::Idle | TestState::Done(_) => TestShape::Ready,
+            },
+            cli_text: matches!(&self.test, TestState::Done(Err(e)) if e.cli_text.is_some()),
+        }
+    }
+
+    /// The focus handle of `stop`: a field's own, or one the form keeps for a chip, checkbox or button.
+    fn stop_handle(&self, stop: CredStop, cx: &App) -> FocusHandle {
+        match stop {
+            CredStop::Name => self.label.focus_handle(cx),
+            CredStop::LoginName => self.username.focus_handle(cx),
+            CredStop::Hosts => self.hosts.focus_handle(cx),
+            CredStop::Secret => self.secret.focus_handle(cx),
+            CredStop::Again => self.confirm.focus_handle(cx),
+            CredStop::OpRef => self.ext.op_ref.focus_handle(cx),
+            CredStop::BwId => self.ext.bw_id.focus_handle(cx),
+            CredStop::KpDb => self.ext.kp_db.focus_handle(cx),
+            CredStop::KpEntry => self.ext.kp_entry.focus_handle(cx),
+            CredStop::KpPassword => self.ext.kp_password.focus_handle(cx),
+            _ => {
+                let mut stops = self.stops.borrow_mut();
+                if let Some((_, h)) = stops.iter().find(|(s, _)| *s == stop) {
+                    return h.clone();
+                }
+                let h = cx.focus_handle().tab_stop(true);
+                stops.push((stop, h.clone()));
+                h
+            }
+        }
+    }
+
+    /// Whether the keyboard is in one of the form's text or secret fields.
+    fn field_focused(&self, window: &Window, cx: &App) -> bool {
+        [
+            &self.label.focus_handle(cx),
+            &self.username.focus_handle(cx),
+            &self.hosts.focus_handle(cx),
+            &self.ext.op_ref.focus_handle(cx),
+            &self.ext.bw_id.focus_handle(cx),
+            &self.ext.kp_db.focus_handle(cx),
+            &self.ext.kp_entry.focus_handle(cx),
+        ]
+        .iter()
+        .any(|h| h.is_focused(window))
+            || [&self.secret, &self.confirm, &self.ext.kp_password]
+                .iter()
+                .any(|e| e.focus_handle(cx).is_focused(window))
+    }
+
     /// Stops a running Test and wipes every secret field.
     fn discard(self, cx: &mut Context<CredentialsView>) {
         if let Some(c) = &self.test_cancel {
             c.cancel();
         }
         for f in [&self.secret, &self.confirm, &self.ext.kp_password] {
-            f.update(cx, |t, cx| drop(t.take_text(cx)));
+            f.update(cx, |t, cx| t.clear(cx));
         }
     }
 
@@ -433,8 +592,9 @@ impl CredentialsView {
         })
     }
 
-    fn secret_field(placeholder: &str, cx: &mut Context<Self>) -> Entity<TextInput> {
-        cx.new(|cx| TextInput::new(placeholder, "", cx).masked().max_len(1024))
+    /// A password or passphrase field: a wiped fixed buffer, never a `String` (BUG-074).
+    fn secret_field(placeholder: &'static str, cx: &mut Context<Self>) -> Entity<SecureInput> {
+        cx.new(|cx| SecureInput::new(placeholder, cx))
     }
 
     fn external_fields(cx: &mut Context<Self>) -> ExternalFields {
@@ -486,6 +646,7 @@ impl CredentialsView {
             test_cancel: None,
             _test: None,
             error: None,
+            stops: RefCell::default(),
         };
         if let Some(old) = self.form.take() {
             old.discard(cx);
@@ -520,6 +681,7 @@ impl CredentialsView {
             test_cancel: None,
             _test: None,
             error: None,
+            stops: RefCell::default(),
         };
         if let Some(old) = self.form.take() {
             old.discard(cx);
@@ -639,7 +801,7 @@ impl CredentialsView {
                 return;
             }
         };
-        if r.kind() == ProviderKind::KeePassXc && form.ext.kp_password.read(cx).text().is_empty() {
+        if r.kind() == ProviderKind::KeePassXc && form.ext.kp_password.read(cx).is_empty() {
             form.test = TestState::Done(Err(TestError::plain(
                 "Enter the database password to test.",
             )));
@@ -789,11 +951,13 @@ impl CredentialsView {
         };
         let program = store.providers().get(r.kind()).confirmed();
         // The KeePassXC password is taken out of the field now: one use, then wiped.
-        let pw = form.ext.kp_password.update(cx, |t, cx| t.take_text(cx));
+        let pw = form.ext.kp_password.update(cx, |t, cx| {
+            t.take_with(cx, |s| Secret::from_slice(s.as_bytes()))
+        });
         let unlock: Option<OwnedUnlockPrompt> = (r.kind() == ProviderKind::KeePassXc
             && !pw.is_empty())
         .then(|| {
-            let once = std::sync::Mutex::new(Some(Secret::from(pw)));
+            let once = std::sync::Mutex::new(Some(pw));
             Box::new(move |_: ProviderKind, _: &str| once.lock().ok()?.take()) as OwnedUnlockPrompt
         });
         let cancel = Cancel::new();
@@ -864,21 +1028,23 @@ impl CredentialsView {
             return;
         }
         // Read the two secret fields and clear them immediately, whatever happens next.
-        let secret = form.secret.update(cx, |t, cx| t.take_text(cx));
-        let again = form.confirm.update(cx, |t, cx| t.take_text(cx));
+        // "Type it again" is compared inside the fields; the value leaves only as the vault's zeroizing secret.
+        let same = form.secret.read(cx).same_as(form.confirm.read(cx));
+        let secret = form.secret.update(cx, |t, cx| {
+            t.take_with(cx, |s| Secret::from_slice(s.as_bytes()))
+        });
+        form.confirm.update(cx, |t, cx| t.clear(cx));
         if secret.is_empty() {
             form.error = Some("Enter the password or passphrase.".into());
             cx.notify();
             return;
         }
-        if secret != again {
+        if !same {
             form.error = Some("The two entries don't match. Type them again.".into());
             window.focus(&form.secret.focus_handle(cx), cx);
             cx.notify();
             return;
         }
-        let secret = Secret::from(secret);
-        drop(again);
         form.error = None;
         let store = store_name();
         match form.mode {
@@ -1019,9 +1185,15 @@ impl CredentialsView {
     }
 
     fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.form.is_none() {
+        let Some(form) = self.form.as_ref() else {
             return;
-        }
+        };
+        // On a focused chip, checkbox or button GPUI clicks it on key-up; the key-down must not also submit.
+        let on_control = !form.field_focused(window, cx)
+            && cred_tab_order(&form.shape())
+                .into_iter()
+                .any(|s| form.stop_handle(s, cx).is_focused(window));
+        let m = &ev.keystroke.modifiers;
         match ev.keystroke.key.as_str() {
             "escape" => {
                 if let Some(f) = self.form.take() {
@@ -1029,13 +1201,31 @@ impl CredentialsView {
                 }
                 window.focus(&self.focus, cx);
             }
-            "enter" => self.submit(window, cx),
-            "tab" if ev.keystroke.modifiers.shift => window.focus_prev(cx),
-            "tab" => window.focus_next(cx),
+            "enter" if !on_control => self.submit(window, cx),
+            // Inside a field the app's Tab binding is off, so the key arrives here (BUG-077).
+            "tab" if !(m.control || m.alt || m.platform) => {
+                self.move_form_focus(!m.shift, window, cx)
+            }
             _ => return,
         }
         cx.stop_propagation();
         cx.notify();
+    }
+
+    /// Tab (`forward`) / Shift+Tab: the next stop of [`cred_tab_order`], wrapping within the form (BUG-077).
+    fn move_form_focus(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(form) = self.form.as_ref() else {
+            return;
+        };
+        let order = cred_tab_order(&form.shape());
+        let at = order
+            .iter()
+            .position(|s| form.stop_handle(*s, cx).is_focused(window));
+        let Some(next) = crate::session_editor::step(order.len(), at, forward).map(|i| order[i])
+        else {
+            return;
+        };
+        window.focus(&form.stop_handle(next, cx), cx);
     }
 
     /// The Test row: button, status, the confirmation card and the separate CLI text.
@@ -1052,12 +1242,14 @@ impl CredentialsView {
         line = if running {
             line.child(
                 Workspace::button("cred-test-cancel", "close", "Cancel test", false)
+                    .track_focus(&form.stop_handle(CredStop::CancelTest, cx))
                     .h(px(28.0))
                     .on_click(cx.listener(|this, _, _, cx| this.cancel_test(cx))),
             )
         } else if !matches!(form.test, TestState::Confirm { .. }) {
             line.child(
                 Workspace::button("cred-test", "bolt", "Test", false)
+                    .track_focus(&form.stop_handle(CredStop::Test, cx))
                     .h(px(28.0))
                     .on_click(cx.listener(|this, _, _, cx| this.run_test(cx))),
             )
@@ -1168,11 +1360,13 @@ impl CredentialsView {
                             .pt_1()
                             .child(
                                 Workspace::button("cred-trust", "check", "Trust and test", true)
+                                    .track_focus(&form.stop_handle(CredStop::Trust, cx))
                                     .h(px(28.0))
                                     .on_click(cx.listener(|this, _, _, cx| this.confirm_and_test(cx))),
                             )
                             .child(
                                 Workspace::button("cred-trust-cancel", "close", "Don't run it", false)
+                                    .track_focus(&form.stop_handle(CredStop::DontRun, cx))
                                     .h(px(28.0))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Some(f) = this.form.as_mut() {
@@ -1191,8 +1385,8 @@ impl CredentialsView {
                 if let Some(t) = &e.cli_text {
                     let open = form.show_cli;
                     col = col.child(
-                        div()
-                            .id("cred-cli-text")
+                        crate::workspace::focusable(div().id("cred-cli-text"))
+                            .track_focus(&form.stop_handle(CredStop::CliText, cx))
                             .cursor_pointer()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Some(f) = this.form.as_mut() {
@@ -1251,10 +1445,11 @@ impl CredentialsView {
                 false,
             ),
         };
+        // Every chip, checkbox and button has the form's own stop handle, so Tab follows `cred_tab_order` (BUG-077).
         let kind_chip = |k: Kind, text: &'static str, cx: &mut Context<Self>| {
             let on = form.kind == k;
-            div()
-                .id(text)
+            crate::workspace::focusable(div().id(text))
+                .track_focus(&form.stop_handle(CredStop::Kind(k), cx))
                 .h(px(26.0))
                 .px_2()
                 .flex()
@@ -1280,8 +1475,8 @@ impl CredentialsView {
         let source_chip =
             |src: Option<ProviderKind>, text: &'static str, cx: &mut Context<Self>| {
                 let on = form.source == src;
-                div()
-                    .id(text)
+                crate::workspace::focusable(div().id(text))
+                    .track_focus(&form.stop_handle(CredStop::Source(src), cx))
                     .h(px(26.0))
                     .px_2()
                     .flex()
@@ -1304,7 +1499,7 @@ impl CredentialsView {
                             if let Some(c) = f.test_cancel.take() {
                                 c.cancel();
                             }
-                            f.ext.kp_password.update(cx, |t, cx| drop(t.take_text(cx)));
+                            f.ext.kp_password.update(cx, |t, cx| t.clear(cx));
                             f.source = src;
                             f.test = TestState::Idle;
                             f._test = None;
@@ -1325,6 +1520,18 @@ impl CredentialsView {
             };
         let mut d = div()
             .on_key_down(cx.listener(Self::on_key))
+            // Tab / Shift+Tab on a chip, checkbox or button arrive as the workspace's FocusNextControl /
+            // FocusPrevControl, which would walk the whole window: the form takes them and keeps its own order.
+            .on_action(
+                cx.listener(|this, _: &crate::FocusNextControl, window, cx| {
+                    this.move_form_focus(true, window, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &crate::FocusPrevControl, window, cx| {
+                    this.move_form_focus(false, window, cx)
+                }),
+            )
             .p_4()
             .rounded(px(8.0))
             .bg(c(color::RAISED))
@@ -1411,8 +1618,8 @@ impl CredentialsView {
             let on = form.presence;
             d = d.child(row(
                 "",
-                div()
-                    .id("presence")
+                crate::workspace::focusable(div().id("presence"))
+                    .track_focus(&form.stop_handle(CredStop::Presence, cx))
                     .flex()
                     .items_center()
                     .gap_2()
@@ -1438,7 +1645,14 @@ impl CredentialsView {
                     .into_any_element(),
             ));
             if form.source.is_none() && form.kind == Kind::Password {
-                d = d.child(row("", Self::unencrypted_checkbox(form.unencrypted, cx)));
+                d = d.child(row(
+                    "",
+                    Self::unencrypted_checkbox(
+                        form.unencrypted,
+                        &form.stop_handle(CredStop::Unencrypted, cx),
+                        cx,
+                    ),
+                ));
             }
         }
         d.when_some(form.error.clone(), |d, e| {
@@ -1468,15 +1682,15 @@ impl CredentialsView {
                         }),
                 )
                 .child(
-                    Workspace::button("cred-cancel", "close", "Cancel", false).on_click(
-                        cx.listener(|this, _, window, cx| {
+                    Workspace::button("cred-cancel", "close", "Cancel", false)
+                        .track_focus(&form.stop_handle(CredStop::Cancel, cx))
+                        .on_click(cx.listener(|this, _, window, cx| {
                             if let Some(f) = this.form.take() {
                                 f.discard(cx);
                             }
                             window.focus(&this.focus, cx);
                             cx.notify();
-                        }),
-                    ),
+                        })),
                 )
                 .child(
                     Workspace::button(
@@ -1491,6 +1705,7 @@ impl CredentialsView {
                         },
                         true,
                     )
+                    .track_focus(&form.stop_handle(CredStop::Save, cx))
                     .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx))),
                 ),
         )
@@ -1500,8 +1715,13 @@ impl CredentialsView {
 
 impl CredentialsView {
     /// "May be sent unencrypted": a real checkbox (DES-007 §5.7), off by default, with what it means.
-    fn unencrypted_checkbox(on: bool, cx: &mut Context<Self>) -> gpui::AnyElement {
+    fn unencrypted_checkbox(
+        on: bool,
+        stop: &FocusHandle,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
         crate::workspace::focusable(div().id("unencrypted"))
+            .track_focus(stop)
             .role(gpui::Role::CheckBox)
             .aria_label("May be sent unencrypted (plain FTP, Telnet, serial consoles)")
             .aria_toggled(if on {
@@ -1873,5 +2093,145 @@ impl Render for CredentialsView {
                     .child(header)
                     .child(body),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn adding(source: Option<ProviderKind>) -> CredShape {
+        CredShape {
+            adding: true,
+            kind: Kind::Password,
+            source,
+            test: TestShape::Ready,
+            cli_text: false,
+        }
+    }
+
+    /// The stop Tab (`forward`) or Shift+Tab reaches from `from`, as `move_form_focus` picks it.
+    fn tab_from(order: &[CredStop], from: CredStop, forward: bool) -> CredStop {
+        let at = order.iter().position(|s| *s == from);
+        order[crate::session_editor::step(order.len(), at, forward).unwrap()]
+    }
+
+    /// REG-131 / BUG-077 (Windows QA): text and secret fields were not GPUI tab stops, so Tab in the credential form
+    /// skipped Secret and Again (and a password manager's fields). Tab and Shift+Tab now walk every control in visual
+    /// order and wrap.
+    #[test]
+    fn tab_walks_the_credential_form() {
+        let order = cred_tab_order(&adding(None));
+        assert_eq!(tab_from(&order, CredStop::Hosts, true), CredStop::Secret);
+        assert_eq!(tab_from(&order, CredStop::Secret, true), CredStop::Again);
+        assert_eq!(tab_from(&order, CredStop::Again, false), CredStop::Secret);
+        assert_eq!(tab_from(&order, CredStop::Again, true), CredStop::Presence);
+        assert_eq!(
+            tab_from(&order, CredStop::Presence, true),
+            CredStop::Unencrypted
+        );
+        assert_eq!(tab_from(&order, CredStop::Cancel, true), CredStop::Save);
+        assert_eq!(tab_from(&order, CredStop::Save, true), CredStop::Name);
+        assert_eq!(tab_from(&order, CredStop::Name, false), CredStop::Save);
+        assert_eq!(
+            tab_from(&order, CredStop::Name, true),
+            CredStop::Kind(Kind::Password)
+        );
+        // A key passphrase can't be sent unencrypted: no checkbox to reach.
+        let key = cred_tab_order(&CredShape {
+            kind: Kind::KeyPassphrase,
+            ..adding(None)
+        });
+        assert_eq!(tab_from(&key, CredStop::Presence, true), CredStop::Cancel);
+        // Changing a secret: only the two fields and the buttons.
+        let rotate = cred_tab_order(&CredShape {
+            adding: false,
+            ..adding(None)
+        });
+        assert_eq!(
+            rotate,
+            [
+                CredStop::Secret,
+                CredStop::Again,
+                CredStop::Cancel,
+                CredStop::Save
+            ]
+        );
+    }
+
+    /// With a password manager as the source its reference fields and Test take the secret's place.
+    #[test]
+    fn tab_reaches_the_password_manager_fields() {
+        let kp = cred_tab_order(&adding(Some(ProviderKind::KeePassXc)));
+        assert!(!kp.contains(&CredStop::Secret) && !kp.contains(&CredStop::Unencrypted));
+        assert_eq!(tab_from(&kp, CredStop::Hosts, true), CredStop::KpDb);
+        assert_eq!(tab_from(&kp, CredStop::KpDb, true), CredStop::KpEntry);
+        assert_eq!(tab_from(&kp, CredStop::KpEntry, true), CredStop::KpPassword);
+        assert_eq!(tab_from(&kp, CredStop::KpPassword, true), CredStop::Test);
+        let op = cred_tab_order(&adding(Some(ProviderKind::OnePassword)));
+        assert_eq!(tab_from(&op, CredStop::OpRef, true), CredStop::Test);
+        let bw = cred_tab_order(&CredShape {
+            test: TestShape::Confirm,
+            ..adding(Some(ProviderKind::Bitwarden))
+        });
+        assert_eq!(tab_from(&bw, CredStop::BwId, true), CredStop::Trust);
+        assert_eq!(tab_from(&bw, CredStop::Trust, true), CredStop::DontRun);
+        let running = cred_tab_order(&CredShape {
+            test: TestShape::Running,
+            ..adding(Some(ProviderKind::Bitwarden))
+        });
+        assert_eq!(
+            tab_from(&running, CredStop::BwId, true),
+            CredStop::CancelTest
+        );
+        let failed = cred_tab_order(&CredShape {
+            cli_text: true,
+            ..adding(Some(ProviderKind::Bitwarden))
+        });
+        assert_eq!(tab_from(&failed, CredStop::Test, true), CredStop::CliText);
+    }
+
+    /// The wiring: Tab in a field reaches `on_key` and Tab on a control arrives as FocusNextControl /
+    /// FocusPrevControl; both go through `move_form_focus`. Nothing uses GPUI's window-wide `focus_next`, and Enter
+    /// on a focused control clicks it instead of also submitting.
+    #[test]
+    fn credential_tab_goes_through_the_explicit_order() {
+        let src = include_str!("credentials_view.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        let flat: String = code.split_whitespace().collect();
+        assert!(!code.contains("window.focus_next("));
+        assert!(!code.contains("window.focus_prev("));
+        let key = &code[code.find("fn on_key(").unwrap()..];
+        let key = &key[..key.find("\n    }\n").unwrap()];
+        assert!(key.contains("self.move_form_focus(!m.shift, window, cx)"));
+        assert!(key.contains("\"enter\" if !on_control => self.submit(window, cx)"));
+        assert!(flat.contains(
+            "_:&crate::FocusNextControl,window,cx|{this.move_form_focus(true,window,cx)"
+        ));
+        assert!(flat.contains(
+            "_:&crate::FocusPrevControl,window,cx|{this.move_form_focus(false,window,cx)"
+        ));
+        let mv = &code[code.find("fn move_form_focus(").unwrap()..];
+        let mv = &mv[..mv.find("\n    }\n").unwrap()];
+        assert!(mv.contains("cred_tab_order(&form.shape())"));
+        // Every control that isn't a field tracks its stop handle.
+        for stop in [
+            "Kind(k)",
+            "Source(src)",
+            "Test",
+            "CancelTest",
+            "Trust",
+            "DontRun",
+            "CliText",
+            "Presence",
+            "Unencrypted",
+            "Cancel",
+            "Save",
+        ] {
+            assert!(
+                flat.contains(&format!("form.stop_handle(CredStop::{stop},cx)")),
+                "{stop} has no stop handle"
+            );
+        }
     }
 }

@@ -20,8 +20,8 @@ use gpui::{
 };
 use myxterm_sshterm::{Note, NoteAction, NoteLevel};
 use myxterm_terminal::{
-    Command, LinkAction, LinkHit, Notice, Palette, SelectKind, Session, Size, Snapshot, StreamSpec,
-    Why,
+    Command, LinkAction, LinkHit, Notice, NoticeInbox, NoticeSet, Palette, SelectKind, Session,
+    Size, Snapshot, StreamSpec, Why,
 };
 use unicode_width::UnicodeWidthChar;
 
@@ -392,7 +392,7 @@ impl TerminalView {
         identity: Identity,
         cx: &mut App,
     ) -> std::io::Result<Entity<TerminalView>> {
-        let (tx, rx) = futures::channel::mpsc::unbounded::<Notice>();
+        let (inbox, notify) = notice_inbox();
         let initial = Size {
             cols: 100,
             rows: 30,
@@ -400,10 +400,8 @@ impl TerminalView {
             cell_height: 16,
         };
         let prelude = local_notice(&identity);
-        let session = Session::spawn_seeded(&cmd, initial, &prelude, move |n| {
-            let _ = tx.unbounded_send(n);
-        })?;
-        Ok(cx.new(|cx| TerminalView::from_parts(session, rx, identity, cx)))
+        let session = Session::spawn_seeded(&cmd, initial, &prelude, notify)?;
+        Ok(cx.new(|cx| TerminalView::from_parts(session, inbox, identity, cx)))
     }
 
     /// Starts a serial or telnet session and creates the view. Connecting runs on the session's I/O thread: the tab
@@ -413,32 +411,25 @@ impl TerminalView {
         identity: Identity,
         cx: &mut App,
     ) -> std::io::Result<Entity<TerminalView>> {
-        let (tx, rx) = futures::channel::mpsc::unbounded::<Notice>();
+        let (inbox, notify) = notice_inbox();
         let initial = Size {
             cols: 100,
             rows: 30,
             cell_width: 8,
             cell_height: 16,
         };
-        let session = Session::spawn_stream(spec, initial, move |n| {
-            let _ = tx.unbounded_send(n);
-        })?;
-        Ok(cx.new(|cx| TerminalView::from_parts(session, rx, identity, cx)))
+        let session = Session::spawn_stream(spec, initial, notify)?;
+        Ok(cx.new(|cx| TerminalView::from_parts(session, inbox, identity, cx)))
     }
 
-    /// Delivers a session's notices to the view, a burst at a time.
-    fn pump(
-        mut rx: futures::channel::mpsc::UnboundedReceiver<Notice>,
-        cx: &mut Context<Self>,
-    ) -> Task<()> {
+    /// Delivers a session's notices to the view: everything that arrived since the last wake-up, at once. The
+    /// session sends each kind once until the view takes it, and the inbox is one bit per kind, so nothing on this
+    /// path grows with what the remote sends (no queue, no allocation per wake-up). Ends with the view.
+    fn pump(inbox: std::sync::Arc<NoticeInbox>, cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
-            while let Some(first) = rx.next().await {
-                // Coalesce a burst of notices into one redraw.
-                let mut batch = vec![first];
-                while let Ok(n) = rx.try_recv() {
-                    batch.push(n);
-                }
-                if this.update(cx, |view, cx| view.handle(batch, cx)).is_err() {
+            loop {
+                let got = inbox.recv().await;
+                if this.update(cx, |view, cx| view.handle(got, cx)).is_err() {
                     break;
                 }
             }
@@ -447,11 +438,11 @@ impl TerminalView {
 
     fn from_parts(
         session: Session,
-        rx: futures::channel::mpsc::UnboundedReceiver<Notice>,
+        inbox: std::sync::Arc<NoticeInbox>,
         identity: Identity,
         cx: &mut Context<Self>,
     ) -> TerminalView {
-        let io = Self::pump(rx, cx);
+        let io = Self::pump(inbox, cx);
         let title = identity.default_title();
         let notes = initial_notes(&identity);
         let mut view = TerminalView {
@@ -568,7 +559,7 @@ impl TerminalView {
     }
 
     /// The saved session this pane shows, whether it is PROD (SSH-012) and its environment for the identity strip
-    /// (PREMIUM_R3 T1). Set by the workspace when the pane opens, again when the session is marked PROD.
+    /// (PREMIUM_R3 T1). Set by the workspace when the pane opens; [`Self::rebind_safety`] keeps it current.
     pub fn bind_session(
         &mut self,
         session: Option<String>,
@@ -577,6 +568,32 @@ impl TerminalView {
     ) {
         self.link.bind(session, prod);
         self.environment = environment;
+    }
+
+    /// The bound session's PROD state and environment as they are now (BUG-072): the workspace calls this for every
+    /// open pane when saved sessions or environment labels change, in both directions. Every guard of the pane
+    /// (paste card, right-click paste, reconnect's second press, the saved-password button, the strip) reads
+    /// [`Link::prod`], so they all follow at once. A pane that became PROD loses its "Send saved password" offer.
+    pub fn rebind_safety(
+        &mut self,
+        prod: bool,
+        environment: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.link.prod() == prod && self.environment == environment {
+            return;
+        }
+        self.link.set_prod(prod);
+        self.environment = environment;
+        if prod {
+            self.saved_password = None;
+        }
+        cx.notify();
+    }
+
+    /// The bound session's environment, as last bound.
+    pub fn environment(&self) -> Option<&str> {
+        self.environment.as_deref()
     }
 
     /// A note in the pane's note bar (e.g. why this tab can't use stored passwords).
@@ -730,10 +747,7 @@ impl TerminalView {
         let marker = crate::reconnect::marker(&identity, &hhmm);
         let prelude = myxterm_terminal::reconnect_prelude(&self.session.transcript(), &marker);
         let size = self.session.size();
-        let (tx, rx) = futures::channel::mpsc::unbounded::<Notice>();
-        let notify = move |n| {
-            let _ = tx.unbounded_send(n);
-        };
+        let (inbox, notify) = notice_inbox();
         #[cfg(unix)]
         let mut system = None;
         let (session, auth) = match launch {
@@ -756,8 +770,8 @@ impl TerminalView {
                 Some((requests, prod)),
             ),
         };
-        // The old notice queue goes with its task, so a late notice from the old session can't reach this one.
-        self._io = Self::pump(rx, cx);
+        // The old inbox goes with its task, so a late notice from the old session can't reach this one.
+        self._io = Self::pump(inbox, cx);
         self.session = session;
         self.attach_zmodem(cx);
         self.auth = None;
@@ -965,6 +979,14 @@ impl TerminalView {
             .is_some_and(|a| a.read(cx).blocks_input())
     }
 
+    /// Typed input was just dropped by [`Self::input_blocked`]: if a sign-in card is up, that was type-ahead, and the
+    /// card's guard counts it (no key decides the card while typing goes on) and says typing was paused (BUG-066).
+    fn input_held_back(&mut self, cx: &mut Context<Self>) {
+        if let Some(a) = self.auth.clone() {
+            a.update(cx, |a, cx| a.typing_held_back(cx));
+        }
+    }
+
     pub fn title(&self) -> &str {
         &self.title
     }
@@ -1031,6 +1053,7 @@ impl TerminalView {
     /// Writes user input to this pane's PTY and, while broadcasting, reports it for the other panes.
     fn typed(&mut self, bytes: Vec<u8>, cx: &mut Context<Self>) {
         if self.input_blocked(cx) {
+            self.input_held_back(cx);
             return;
         }
         if self.broadcast {
@@ -1042,6 +1065,7 @@ impl TerminalView {
 
     fn pasted(&mut self, text: &str, cx: &mut Context<Self>) {
         if self.input_blocked(cx) {
+            self.input_held_back(cx);
             return;
         }
         if self.broadcast {
@@ -1055,56 +1079,92 @@ impl TerminalView {
         (s.cols, s.rows)
     }
 
-    fn handle(&mut self, batch: Vec<Notice>, cx: &mut Context<Self>) {
-        for n in batch {
-            match n {
-                Notice::Damage | Notice::Bell => {}
-                // OSC 7 (TERM-011): kept for the Files panel, which checks the host before acting on it.
-                // Coalesced on the PTY side: one notice per batch of reports; take the latest.
-                Notice::Cwd => {
-                    if let Some(wd) = self.session.take_cwd()
-                        && self.cwd.as_ref() != Some(&wd)
-                    {
-                        self.cwd = Some(wd);
-                        cx.emit(TerminalEvent::CwdChanged);
-                    }
-                }
-                Notice::Title(t) => {
-                    self.title = if t.trim().is_empty() {
-                        self.identity.default_title()
-                    } else {
-                        t
-                    };
-                    cx.emit(TerminalEvent::TitleChanged);
-                }
-                Notice::Exited => {
-                    self.exited = true;
-                    self.zmodem_session_ended();
-                    self.link.dropped(self.session.exit_reason());
-                    cx.emit(TerminalEvent::Exited);
-                }
-            }
+    /// One wake-up's notices. Each kind arrives once until it is taken here (output: until the next frame takes it,
+    /// see [`TerminalView::take_frame_damage`]), so under a flood this runs once per frame for a shown pane and once
+    /// in all for a pane that isn't drawn.
+    fn handle(&mut self, got: NoticeSet, cx: &mut Context<Self>) {
+        let mut redraw = false;
+        if got.contains(Notice::Bell) {
+            // Coalesced until taken; the bell itself isn't signalled yet.
+            self.session.take_bell();
         }
-        // OSC 52 clipboard writes (tmux, vim, neovim "yank to system clipboard"): applied only right after you typed
-        // in this pane, and only up to 1 MB, so a remote program can't replace your clipboard on its own. Reads are
-        // never answered (REG-014).
-        if let Some(text) = self.session.take_clipboard_request()
-            && osc52_allowed(self.typed_at.map(|t| t.elapsed()), text.len())
+        // OSC 7 (TERM-011): kept for the Files panel, which checks the host before acting on it.
+        // Coalesced on the PTY side: one notice per batch of reports; take the latest.
+        if got.contains(Notice::Cwd)
+            && let Some(wd) = self.session.take_cwd()
+            && self.cwd.as_ref() != Some(&wd)
         {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+            self.cwd = Some(wd);
+            cx.emit(TerminalEvent::CwdChanged);
         }
-        self.arm_sync_timer(cx);
-        self.refresh_links(cx);
-        cx.notify();
+        // The latest title only, at most MAX_TITLE_CHARS; listeners hear about it only when it really changed (a
+        // program that sets the same title on every prompt, or floods titles, doesn't redraw the window chrome).
+        if got.contains(Notice::Title)
+            && let Some(t) = self.session.take_title()
+            && let Some(title) = next_title(&self.title, t, || self.identity.default_title())
+        {
+            self.title = title;
+            cx.emit(TerminalEvent::TitleChanged);
+            redraw = true;
+        }
+        // OSC 52 clipboard writes (tmux, vim, neovim "yank to system clipboard"): applied only when the request
+        // arrived within 3 s after you typed in this pane, and only up to 1 MB, so a remote program can't replace
+        // your clipboard on its own. Its own notice, so a pane that isn't drawn is judged when the request arrives
+        // too. Reads are never answered (REG-014).
+        if got.contains(Notice::Clipboard)
+            && let Some(req) = self.session.take_clipboard_request()
+            && osc52_allowed(self.typed_at, req.at, req.text.len())
+        {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(req.text));
+        }
+        if got.contains(Notice::Exited) {
+            self.exited = true;
+            self.zmodem_session_ended();
+            self.link.dropped(self.session.exit_reason());
+            cx.emit(TerminalEvent::Exited);
+            redraw = true;
+        }
+        if got.contains(Notice::Damage) {
+            // A pane that isn't drawn gets no frame to arm the flush timer from: do it here for its one notice.
+            self.arm_sync_timer(cx);
+            redraw = true;
+        }
+        if redraw {
+            cx.notify();
+        }
+    }
+
+    /// Start of a frame: takes the session's pending output notice, which re-arms it, before the screen is read. So
+    /// output parsed before this point is in the frame, and output parsed after it wakes the view again; never
+    /// neither. Keep it unconditional in `render`: a shown pane that got an output notice must come through here, or
+    /// it stops updating. Also what the output notice used to do per chunk, now once per frame: a synchronized
+    /// update whose deadline passed while the pane wasn't drawn is applied, the flush timer is armed (an update
+    /// opened by a chunk that sent no notice of its own would otherwise stay open if the program went quiet), and
+    /// the links under the pointer and the keyboard focus are re-read.
+    fn take_frame_damage(&mut self, cx: &mut Context<Self>) {
+        let mut changed = self.session.take_damage();
+        // While the timer is armed it does the flushing (also for a pane that isn't drawn).
+        if self.sync_timer.is_none()
+            && let Some(deadline) = self.session.sync_deadline()
+        {
+            if deadline <= std::time::Instant::now() {
+                changed |= self.session.flush_sync();
+            }
+            self.arm_sync_timer(cx);
+        }
+        if changed {
+            self.refresh_links();
+        }
     }
 
     /// Output may have redrawn the cells under the pointer or the focused link with another target: re-read them so
-    /// the plate always shows what a click would open (R2 N2).
-    fn refresh_links(&mut self, cx: &mut Context<Self>) {
+    /// the plate always shows what a click would open (R2 N2). Called while a frame is built (no `notify`: the frame
+    /// that is being built shows the result).
+    fn refresh_links(&mut self) {
         if let Some((col, row)) = self.hover_cell {
             // A new target is a new handle, so a changed link is a changed key.
             let fresh = self.session.link_at(col, row);
-            self.set_hover(fresh, cx);
+            self.apply_hover(fresh);
         }
         if let Some((links, idx)) = &self.link_focus {
             let focused = links.get(*idx).map(|h| (h.key.clone(), h.uri.clone()));
@@ -1309,8 +1369,9 @@ impl TerminalView {
             shift: k.modifiers.shift,
         };
         // Plain text goes through the OS text-input system (EntityInputHandler below), which gives correct results for
-        // every keyboard layout, dead keys, IME, dictation and accessibility tools. Only control/navigation keys and
-        // Ctrl/Meta chords are translated here.
+        // every keyboard layout, dead keys, IME, dictation and accessibility tools. So does AltGr text on Windows, which
+        // arrives as Ctrl+Alt plus the layout's character (BUG-067, `platform::CTRL_ALT_IS_ALTGR`): left unhandled, the
+        // key becomes WM_CHAR. Only control/navigation keys and Ctrl/Meta chords are translated here.
         // "Option as Meta" (S14.02): which side is held is read only for an Alt press under Left/Right.
         let setting = option_as_meta();
         let meta = mods.alt
@@ -1322,15 +1383,13 @@ impl TerminalView {
                     None
                 },
             );
-        if keys::is_plain_text(&k.key, mods, meta) {
-            return;
-        }
-        if let Some(bytes) = keys::to_bytes(
+        if let keys::Route::Bytes(bytes) = keys::route(
             &k.key,
             k.key_char.as_deref(),
             mods,
             self.session.app_cursor(),
             meta,
+            crate::platform::CTRL_ALT_IS_ALTGR,
         ) {
             self.session.scroll_to_bottom();
             self.session.selection_clear();
@@ -1423,15 +1482,22 @@ impl TerminalView {
     }
 
     fn set_hover(&mut self, hit: Option<LinkHit>, cx: &mut Context<Self>) {
+        if self.apply_hover(hit) {
+            cx.notify();
+        }
+    }
+
+    /// Makes `hit` the hovered link; whether it changed.
+    fn apply_hover(&mut self, hit: Option<LinkHit>) -> bool {
         if hit.as_ref().map(|h| &h.key) == self.hover_link.as_ref().map(|h| &h.key) {
-            return;
+            return false;
         }
         if self.link_focus.is_none() {
             self.session
                 .set_link_hover(hit.as_ref().map(|h| h.key.clone()));
         }
         self.hover_link = hit;
-        cx.notify();
+        true
     }
 
     /// A deliberate activation (⌘/Ctrl-click, or Enter on a focused link). Remote output alone never gets here.
@@ -1594,10 +1660,8 @@ impl TerminalView {
     /// multi-line or hidden-character paste still waits for Enter.
     fn mouse_paste(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let right = ev.button == MouseButton::Right;
-        let prod = self
-            .environment
-            .as_deref()
-            .is_some_and(myxterm_sessions::is_prod_env);
+        // The same PROD state as every other guard of the pane (kept current by `rebind_safety`).
+        let prod = self.link.prod();
         match click_paste(mouse_paste_setting(), right, prod) {
             ClickPaste::Ignore => {}
             ClickPaste::RefusedProd => {
@@ -1628,7 +1692,8 @@ impl TerminalView {
         }
         self.scroll_acc -= lines;
         if self.session.alt_screen() {
-            if self.link_card.is_some() || self.link_focus.is_some() {
+            // While sign-in holds input back (a card is up), the wheel sends no arrow keys either.
+            if self.link_card.is_some() || self.link_focus.is_some() || self.input_blocked(cx) {
                 return;
             }
             // Alternate screen (vim, less, htop): wheel becomes arrow keys, as most terminals do.
@@ -2565,6 +2630,7 @@ impl Render for TerminalView {
             .unwrap_or(px(8.0));
         let scale = window.scale_factor();
         let line_h = px(snap((self.font_size * size::LINE_HEIGHT).round(), scale));
+        self.take_frame_damage(cx);
         let snapshot = self.session.snapshot(&self.palette);
         let palette = self.palette.clone();
         let focused = self.focus.is_focused(window);
@@ -2574,7 +2640,10 @@ impl Render for TerminalView {
         self.last_cursor = snapshot.cursor.map(|c| (c.col, c.row));
         let marked = self.marked.clone();
         let pad = self.pad;
-        // A sign-in card takes focus only from this pane's own terminal, never from another tab or pane.
+        // A sign-in card takes focus only from this pane's own terminal, never from another tab or pane: the card is
+        // this pane's own connection asking, and a keyboard user must be able to answer it. Typing that was meant
+        // for the terminal then lands on the card, so the card's guard (auth_card.rs, BUG-066) lets no such key
+        // answer it: no single-key shortcut, no default button on trust cards, half a second of no typing first.
         if focused
             && let Some(target) = self.auth.as_ref().and_then(|a| a.read(cx).focus_target(cx))
         {
@@ -3530,10 +3599,38 @@ fn url_at(text: &str, col: usize) -> Option<String> {
     Some(word.to_string())
 }
 
-/// Whether a remote program's clipboard write (OSC 52) may reach the OS clipboard: only within 3 s of your own
-/// typing in that pane, and at most 1 MB.
-fn osc52_allowed(since_typed: Option<std::time::Duration>, len: usize) -> bool {
-    since_typed.is_some_and(|d| d <= std::time::Duration::from_secs(3)) && len <= 1 << 20
+/// Whether a remote program's clipboard write (OSC 52) may reach the OS clipboard: only when it arrived within 3 s
+/// after your own typing in that pane (not before it), and at most 1 MB.
+fn osc52_allowed(
+    typed_at: Option<std::time::Instant>,
+    requested_at: std::time::Instant,
+    len: usize,
+) -> bool {
+    typed_at
+        .and_then(|t| requested_at.checked_duration_since(t))
+        .is_some_and(|d| d <= std::time::Duration::from_secs(3))
+        && len <= 1 << 20
+}
+
+/// A session's notice inbox and the callback that fills it from the session's I/O thread.
+fn notice_inbox() -> (
+    std::sync::Arc<NoticeInbox>,
+    impl Fn(Notice) + Send + Sync + 'static,
+) {
+    let inbox = std::sync::Arc::new(NoticeInbox::default());
+    let post = inbox.clone();
+    (inbox, move |n| post.post(n))
+}
+
+/// The pane title after the program set `reported` (empty or blank = back to the default): `None` when that is the
+/// title the pane already has.
+fn next_title(current: &str, reported: String, default: impl FnOnce() -> String) -> Option<String> {
+    let title = if reported.trim().is_empty() {
+        default()
+    } else {
+        reported
+    };
+    (title != current).then_some(title)
 }
 
 /// The file a save writes: the chosen name with a `.html` / `.txt` (or `.log`) extension. When the extension had to
@@ -3605,20 +3702,47 @@ mod tests {
     #[test]
     fn remote_clipboard_writes_need_recent_typing_and_a_size_cap() {
         use super::osc52_allowed;
-        use std::time::Duration;
+        use std::time::{Duration, Instant};
+        let typed = Instant::now();
+        let after = |ms| typed + Duration::from_millis(ms);
         assert!(
-            osc52_allowed(Some(Duration::from_millis(200)), 10),
+            osc52_allowed(Some(typed), after(200), 10),
             "a yank right after a keystroke"
         );
-        assert!(!osc52_allowed(None, 10), "nothing typed in this pane");
         assert!(
-            !osc52_allowed(Some(Duration::from_secs(30)), 10),
+            !osc52_allowed(None, after(200), 10),
+            "nothing typed in this pane"
+        );
+        assert!(
+            !osc52_allowed(Some(typed), after(30_000), 10),
             "a program writing on its own"
         );
         assert!(
-            !osc52_allowed(Some(Duration::from_millis(200)), (1 << 20) + 1),
+            !osc52_allowed(Some(after(200)), typed, 10),
+            "a request that was waiting before you typed"
+        );
+        assert!(
+            !osc52_allowed(Some(typed), after(200), (1 << 20) + 1),
             "over 1 MB"
         );
+    }
+
+    /// Listeners (the window chrome) hear about a title only when it changed.
+    #[test]
+    fn a_repeated_title_is_not_a_change() {
+        use super::next_title;
+        let default = || "local shell".to_string();
+        assert_eq!(
+            next_title("local shell", "vim notes".into(), default).as_deref(),
+            Some("vim notes")
+        );
+        assert_eq!(next_title("vim notes", "vim notes".into(), default), None);
+        assert_eq!(
+            next_title("vim notes", "  ".into(), default).as_deref(),
+            Some("local shell"),
+            "a blank title is the default one"
+        );
+        assert_eq!(next_title("local shell", String::new(), default), None);
     }
 
     /// Discussion #90 (TERM-124): the selection is copied on release only with the setting on, and only when a
@@ -3652,6 +3776,153 @@ mod tests {
         assert_eq!(click_paste(RightClick, true, true), ClickPaste::RefusedProd);
         assert_eq!(click_paste(Both, false, true), ClickPaste::RefusedProd);
         assert_eq!(click_paste(RightClick, false, true), ClickPaste::Ignore);
+    }
+
+    /// REG-126 (BUG-072): a pane that is already open follows its saved session into PROD and out of it, and every
+    /// guard of the pane answers from that one current state: the paste card, right-click paste, and the reconnect
+    /// bar's second press. Covers both ways a session becomes PROD: an edit of the session, and its custom label
+    /// being marked production-like.
+    #[test]
+    fn an_open_pane_follows_its_session_into_and_out_of_prod() {
+        use super::{ClickPaste, click_paste};
+        use crate::app_settings::MousePaste::RightClick;
+        use crate::reconnect::{Ask, Link, Press};
+        use crate::workspace::Safety;
+        use myxterm_sessions::Entry;
+        use myxterm_sessions::env_labels::{self, EnvColour, EnvLabel, EnvLabels};
+
+        // What the pane does with one line ending in Enter, a right click and a press of Reconnect, all read from
+        // the pane's link, as `paste_text`, `send_paste`, `mouse_paste` and the bar do.
+        fn guards(link: &mut Link) -> (bool, ClickPaste, Press) {
+            link.dropped(Some("connection lost".into()));
+            // Each look starts unarmed (Esc), so a second press is never mistaken for the first.
+            let _ = link.key("escape");
+            let asks =
+                crate::paste_guard::check("systemctl restart nginx\n").needs_confirm(link.prod());
+            let click = click_paste(RightClick, true, link.prod());
+            (asks, click, link.press(Ask::Reconnect))
+        }
+        // What the workspace does for every open pane when sessions or labels change (`rebind_open`).
+        fn resync(bound: &mut Safety, link: &mut Link, entry: Option<&Entry>) -> bool {
+            match bound.now(entry) {
+                Some(next) => {
+                    link.set_prod(next.prod);
+                    *bound = next;
+                    true
+                }
+                None => false,
+            }
+        }
+        const OPEN: (bool, ClickPaste, Press) =
+            (false, ClickPaste::Paste, Press::Run(Ask::Reconnect));
+        const GUARDED: (bool, ClickPaste, Press) =
+            (true, ClickPaste::RefusedProd, Press::Armed(Ask::Reconnect));
+
+        let _labels = crate::workspace::labels_test_lock();
+        let mut entry = Entry {
+            id: "s-1".into(),
+            name: "core-sw".into(),
+            host: "core-sw.example".into(),
+            environment: Some("lab".into()),
+            ..Entry::default()
+        };
+        // The pane opens on a lab session.
+        let mut bound = Safety::of(&entry);
+        let mut link = Link::default();
+        link.bind(Some(entry.id.clone()), bound.prod);
+        assert_eq!(guards(&mut link), OPEN);
+        assert!(
+            !resync(&mut bound, &mut link, Some(&entry)),
+            "nothing changed"
+        );
+
+        // The session is edited to PROD while the pane is open: every guard is on from the next action.
+        entry.environment = Some("Production".into());
+        assert!(resync(&mut bound, &mut link, Some(&entry)));
+        assert_eq!(
+            bound.env.as_deref(),
+            Some("Production"),
+            "the strip shows it"
+        );
+        assert_eq!(guards(&mut link), GUARDED);
+        assert_eq!(
+            link.key("enter"),
+            Press::Ignored,
+            "Enter is no choice on PROD"
+        );
+        assert_eq!(link.press(Ask::Reconnect), Press::Run(Ask::Reconnect));
+
+        // Edited back: the pane stops guarding, and a press that was armed under the old rule is dropped.
+        assert_eq!(link.press(Ask::Duplicate), Press::Armed(Ask::Duplicate));
+        entry.environment = Some("lab".into());
+        assert!(resync(&mut bound, &mut link, Some(&entry)));
+        assert_eq!(link.armed(), None);
+        assert_eq!(guards(&mut link), OPEN);
+
+        // A custom label: not PROD until the label is marked production-like. The session itself didn't change.
+        let name = "Zz Rebind Label";
+        let label = |production_like| {
+            EnvLabels::new(vec![EnvLabel {
+                name: name.into(),
+                colour: EnvColour::Orange,
+                production_like,
+            }])
+            .expect("labels")
+        };
+        entry.environment = Some(name.into());
+        env_labels::install(label(false));
+        assert!(resync(&mut bound, &mut link, Some(&entry)));
+        assert_eq!(guards(&mut link), OPEN);
+        env_labels::install(label(true));
+        assert!(resync(&mut bound, &mut link, Some(&entry)));
+        assert_eq!(guards(&mut link), GUARDED);
+
+        // The saved session can't be found (deleted, sessions unavailable): the pane keeps its guards...
+        assert!(!resync(&mut bound, &mut link, None));
+        assert_eq!(guards(&mut link), GUARDED);
+        // ...and gets them if the label it carries becomes production-like only now.
+        env_labels::install(label(false));
+        assert!(resync(&mut bound, &mut link, Some(&entry)));
+        assert_eq!(guards(&mut link), OPEN);
+        env_labels::install(label(true));
+        assert!(resync(&mut bound, &mut link, None));
+        assert_eq!(guards(&mut link), GUARDED);
+        // A missing record never removes a guard, even when the label is no longer production-like.
+        env_labels::install(EnvLabels::default());
+        assert!(!resync(&mut bound, &mut link, None));
+        assert_eq!(guards(&mut link), GUARDED);
+    }
+
+    /// REG-126: the pane has one PROD state. Nothing in the pane decides PROD from its own copy of the environment
+    /// (the right-click paste did, so it could disagree with the paste card), and `rebind_safety` is the one place
+    /// that changes it after the pane opened.
+    #[test]
+    fn every_guard_of_the_pane_reads_the_link() {
+        let src = include_str!("terminal_view.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        assert_eq!(
+            code.matches("is_prod_env").count(),
+            0,
+            "a guard decides PROD by itself instead of reading self.link.prod()"
+        );
+        let body = |name: &str| -> &str {
+            let start = code
+                .find(&format!("fn {name}("))
+                .unwrap_or_else(|| panic!("fn {name}"));
+            &code[start..start + code[start..].find("\n    }\n").expect("end")]
+        };
+        for guard in [
+            "mouse_paste",
+            "paste_text",
+            "send_paste",
+            "send_saved_password",
+        ] {
+            assert!(body(guard).contains("self.link.prod()"), "{guard}");
+        }
+        let rebind = body("rebind_safety");
+        assert!(rebind.contains("self.link.set_prod(prod);"));
+        assert!(rebind.contains("self.saved_password = None;"));
+        assert_eq!(code.matches("self.link.set_prod(").count(), 1);
     }
 
     /// The mouse paste and the Paste action share one path, so the paste guard (TERM-009) covers both: the mouse
@@ -3926,6 +4197,36 @@ mod tests {
         );
         // macOS uses the ⌘C / ⌘V key bindings instead.
         assert_eq!(clip_chord("c", true, true, false, true), None);
+    }
+
+    /// BUG-067: in key_down's order (clipboard chord, then `keys::route`), Windows AltGr+C / AltGr+V (Polish ć, and
+    /// AltGr+Shift+C Ć) are typed, never copy or paste, and Ctrl+Shift+C / Ctrl+Shift+V still are.
+    #[test]
+    fn altgr_letters_are_text_and_ctrl_shift_c_still_copies() {
+        let decide = |key: &str, ch: Option<&str>, ctrl, shift, alt| {
+            clip_chord(key, ctrl, shift, alt, false)
+                .map(Ok)
+                .unwrap_or_else(|| {
+                    Err(keys::route(
+                        key,
+                        ch,
+                        Mods { ctrl, alt, shift },
+                        false,
+                        false,
+                        true,
+                    ))
+                })
+        };
+        assert_eq!(decide("c", None, true, true, false), Ok(ClipChord::Copy));
+        assert_eq!(decide("v", None, true, true, false), Ok(ClipChord::Paste));
+        assert_eq!(
+            decide("c", Some("ć"), true, false, true),
+            Err(keys::Route::Text)
+        );
+        assert_eq!(
+            decide("c", Some("Ć"), true, true, true),
+            Err(keys::Route::Text)
+        );
     }
 
     /// TERM-014 save output: an added extension never replaces a file the dialog didn't confirm.

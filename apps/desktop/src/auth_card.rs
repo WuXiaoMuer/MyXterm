@@ -18,6 +18,15 @@
 //! Focus: a card never takes focus by itself. The terminal view moves focus into the card only while its own pane
 //! has focus ([`AuthPane::focus_target`]); a card in a background tab waits and the tab shows a badge
 //! ([`AuthPane::needs_attention`]). Secrets are typed into [`SecureInput`] and handed over as [`Secret`]s at once.
+//!
+//! Type-ahead (BUG-066): the card can appear while the user is still typing a command for the terminal, and focus
+//! then moves into it. Keys typed for the terminal must never answer it, so every card has a [`KeyGuard`]:
+//! - for [`TYPE_AHEAD_GRACE`] after it appears, it takes no key at all, and auto-repeat never acts on it;
+//! - no card has a single-key shortcut, and the cards that decide trust (host key, "send stored password?") have no
+//!   default button: only a click, or Enter / Space on a focused button, answers them, and the Tab that reaches the
+//!   button and the Enter that presses it each need half a second without any typing before them;
+//! - keys it does not take reach nothing (not the card, not the shell, never replayed later) and the card says
+//!   typing was paused.
 
 use crate::assets::icon;
 use crate::secure_input::SecureInput;
@@ -33,10 +42,111 @@ use myxterm_sshterm::{
     Ask, Card, Connected, Failure, HardStop, Note, RememberOffer, Reply, Request, Step,
 };
 use std::collections::VecDeque;
+use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
 /// Cards queued behind the visible one at most. The engine asks one question at a time, so this is only a bound.
 const MAX_QUEUED: usize = 4;
+
+/// How long a new card takes no key and no click, and how long typing must have paused before a key may decide a
+/// trust question (BUG-066). Half a second: longer than the gap between keystrokes of someone typing, short enough
+/// not to be noticed by someone who reads the card first.
+pub(crate) const TYPE_AHEAD_GRACE: Duration = Duration::from_millis(500);
+
+/// Where a key-down lands on a card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum KeyAt {
+    /// A text or password field (typing there is what the card is for).
+    Field,
+    /// One of the card's buttons or its checkbox.
+    Control,
+    /// The card itself (cards without fields).
+    Card,
+}
+
+/// Keyboard protection of the visible card against type-ahead (BUG-066). Pure: the caller passes the time.
+#[derive(Debug, Clone)]
+struct KeyGuard {
+    shown_at: Instant,
+    /// The last key-down seen while this card was up: on the card, or dropped by its terminal.
+    last_key: Option<Instant>,
+    /// A key was held back: the card says typing was paused.
+    paused: bool,
+    /// The last Enter / Space key-down on a focused button or checkbox passed the guard: its click (GPUI clicks on
+    /// key up) may act. Any other key-down clears it.
+    armed: bool,
+}
+
+impl KeyGuard {
+    fn new(now: Instant) -> KeyGuard {
+        KeyGuard {
+            shown_at: now,
+            last_key: None,
+            paused: false,
+            armed: false,
+        }
+    }
+
+    fn settled(&self, now: Instant) -> bool {
+        now.saturating_duration_since(self.shown_at) >= TYPE_AHEAD_GRACE
+    }
+
+    /// The card has been up long enough and nothing was typed for [`TYPE_AHEAD_GRACE`].
+    fn quiet(&self, now: Instant) -> bool {
+        self.settled(now)
+            && self
+                .last_key
+                .is_none_or(|t| now.saturating_duration_since(t) >= TYPE_AHEAD_GRACE)
+    }
+
+    /// A key-down without Cmd / Ctrl on the card. `trust`: a card that decides trust (no fields, no default button).
+    /// Returns whether the card's controls may see it; a key they may not see reaches nothing.
+    fn key(&mut self, now: Instant, key: &str, held: bool, trust: bool, at: KeyAt) -> bool {
+        let quiet = self.quiet(now);
+        self.last_key = Some(now);
+        let press = matches!(key, "enter" | "space");
+        let pass = if !self.settled(now) {
+            false
+        } else if held && (press || matches!(key, "tab" | "escape")) {
+            // Auto-repeat of a key that may have been pressed before the card appeared.
+            false
+        } else if key == "escape" {
+            // Cancelling is always safe.
+            true
+        } else if trust {
+            match key {
+                "tab" => quiet,
+                "enter" | "space" => quiet && at == KeyAt::Control,
+                _ => false,
+            }
+        } else {
+            true
+        };
+        self.armed = pass && press && at == KeyAt::Control;
+        if !pass {
+            self.paused = true;
+        }
+        pass
+    }
+
+    /// The terminal under the card dropped a key while the card was up (typing aimed at the shell).
+    fn typed_elsewhere(&mut self, now: Instant) {
+        self.last_key = Some(now);
+        self.paused = true;
+        self.armed = false;
+    }
+
+    /// Whether a click on one of the card's buttons may act: a mouse click once the card has been up for
+    /// [`TYPE_AHEAD_GRACE`] (it may have appeared under a click aimed at the terminal), a keyboard click only after
+    /// its key-down passed [`KeyGuard::key`].
+    fn click(&mut self, now: Instant, keyboard: bool) -> bool {
+        if keyboard {
+            std::mem::take(&mut self.armed)
+        } else {
+            self.settled(now)
+        }
+    }
+}
 
 pub enum AuthEvent {
     /// Attention or connection state changed (tab badge, identity strip).
@@ -89,6 +199,17 @@ struct Active {
     /// "Remember this password" ticked (only meaningful when the card offers it). Starts unticked, or as the user
     /// left it on this hop's previous card ([`RememberChoices`]).
     remember: bool,
+    /// Type-ahead protection, from the moment this card became visible.
+    guard: KeyGuard,
+}
+
+/// A card that decides trust: no field to type into, no default button, no key acts on it until typing paused.
+fn decides_trust(ask: &Ask) -> bool {
+    match ask {
+        Ask::Ssh(p) => matches!(p.kind, PromptKind::HostKey { .. }),
+        Ask::ConfirmRelease { .. } | Ask::ConfirmProxyRelease { .. } => true,
+        Ask::SystemPassword { .. } => false,
+    }
 }
 
 /// The hop a card asks for (None: cards that never offer "Remember").
@@ -291,7 +412,68 @@ impl AuthPane {
             card,
             fields,
             remember,
+            guard: KeyGuard::new(cx.background_executor().now()),
         });
+    }
+
+    /// The terminal under this pane dropped typed input (built-in engine before the shell is open, or a card is up).
+    /// While a card is up that is type-ahead: it counts as typing for the card's guard, and the card says so.
+    pub fn typing_held_back(&mut self, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        if let Some(a) = self.active.as_mut() {
+            let was = a.guard.paused;
+            a.guard.typed_elsewhere(now);
+            if !was {
+                cx.notify();
+            }
+        }
+    }
+
+    /// Whether a click on a card button may act ([`KeyGuard::click`]). Every button handler asks first.
+    fn click_allowed(&mut self, ev: &ClickEvent, cx: &mut Context<Self>) -> bool {
+        let now = cx.background_executor().now();
+        let keyboard = matches!(ev, ClickEvent::Keyboard(_));
+        self.active
+            .as_mut()
+            .is_some_and(|a| a.guard.click(now, keyboard))
+    }
+
+    /// Capture phase, before any control of the card sees the key: what type-ahead may not do (BUG-066).
+    fn guard_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let k = &ev.keystroke;
+        if k.modifiers.platform || k.modifiers.control {
+            return; // app chords: no card acts on one
+        }
+        let now = cx.background_executor().now();
+        let at = self.key_at(window, cx);
+        let Some(a) = self.active.as_mut() else {
+            return;
+        };
+        let trust = decides_trust(&a.card.ask);
+        let was = a.guard.paused;
+        if !a.guard.key(now, &k.key, ev.is_held, trust, at) {
+            window.prevent_default();
+            cx.stop_propagation();
+        }
+        if a.guard.paused != was {
+            cx.notify();
+        }
+    }
+
+    /// Where focus is on the visible card.
+    fn key_at(&self, window: &Window, cx: &App) -> KeyAt {
+        let Some(a) = &self.active else {
+            return KeyAt::Card;
+        };
+        if a.fields.iter().any(|f| f.focus(cx).is_focused(window)) {
+            KeyAt::Field
+        } else if self.remember_focus.is_focused(window)
+            || self.button_focus.iter().any(|h| h.is_focused(window))
+        {
+            KeyAt::Control
+        } else {
+            KeyAt::Card
+        }
     }
 
     /// Whether the visible card shows the "Remember this password" checkbox.
@@ -422,8 +604,8 @@ impl AuthPane {
                     let answers = a.fields.iter().map(|f| f.take(cx)).collect();
                     answer(Answer::Responses(answers))
                 }
-                // Enter on a first-use host key: "Trust and save", never on PROD (UI_SPEC §5: no default button).
-                PromptKind::HostKey { .. } if !self.prod => Reply::TrustAndSave,
+                // A first-use host key has no default button, PROD or not (UI_SPEC §5, BUG-066): only its own
+                // buttons answer it.
                 PromptKind::HostKey { .. } => return,
             },
             Ask::SystemPassword { .. } => match a.fields.first() {
@@ -462,12 +644,14 @@ impl AuthPane {
             return;
         }
         let Some(a) = &self.active else { return };
-        let host_key =
-            matches!(&a.card.ask, Ask::Ssh(p) if matches!(p.kind, PromptKind::HostKey { .. }));
+        // Keys reach this only past the card's guard ([`Self::guard_key`]). No card has a single-key shortcut
+        // (BUG-066: the S and O typed for the terminal trusted a host key), and a trust card has no default button.
+        let trust = decides_trust(&a.card.ask);
         let on_button = self.button_focus.iter().any(|h| h.is_focused(window));
         match k.key.as_str() {
             // A focused button gets Enter and Space as its own click (on key up): nothing else may act on them.
             "enter" | "space" if on_button => return,
+            "enter" if trust => {}
             "enter" => self.submit(Some(window), cx),
             "escape" => self.cancel(Some(window), cx),
             "tab" if !self.tab_stops(cx).is_empty() => {
@@ -477,12 +661,12 @@ impl AuthPane {
                 let next = match (focused, k.modifiers.shift) {
                     (Some(i), false) => (i + 1) % n,
                     (Some(i), true) => (i + n - 1) % n,
+                    // Into a trust card, the keyboard lands on its safe button (Cancel, "Type it instead") first.
+                    (None, _) if trust => n - 1,
                     (None, _) => 0,
                 };
                 window.focus(&stops[next], cx);
             }
-            "s" if host_key => self.finish(Reply::TrustAndSave, Some(window), cx),
-            "o" if host_key => self.finish(Reply::Answer(Answer::AcceptHostKey), Some(window), cx),
             _ => return,
         }
         cx.stop_propagation();
@@ -664,6 +848,19 @@ fn button_count(ask: &Ask) -> usize {
 }
 
 impl AuthPane {
+    /// A card button's click handler: acts only if [`Self::click_allowed`] (no click in the card's first moment, no
+    /// keyboard click whose key-down the guard held back).
+    fn press(
+        cx: &mut Context<Self>,
+        f: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+    ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+        cx.listener(move |p, ev: &ClickEvent, w, cx| {
+            if p.click_allowed(ev, cx) {
+                f(p, w, cx)
+            }
+        })
+    }
+
     fn buttons(&self, cx: &mut Context<Self>) -> gpui::Div {
         let row = div().flex().justify_end().gap_2().pt_1();
         let Some(a) = &self.active else { return row };
@@ -677,76 +874,76 @@ impl AuthPane {
                 Workspace::button(id, icon_name, label, primary)
                     .h(px(26.0))
                     .track_focus(&focus[i.min(focus.len() - 1)])
+                    .debug_selector(move || id.to_string())
             };
         match &a.card.ask {
             Ask::Ssh(p) => match &p.kind {
-                PromptKind::HostKey { .. } => row
+                // No shortcut letters and no primary (default-looking) button: BUG-066, UI_SPEC §5.
+                PromptKind::HostKey { .. } => {
+                    row.child(btn("hk-save", "check", "Trust and save", false).on_click(
+                        Self::press(cx, |p, w, cx| p.finish(Reply::TrustAndSave, Some(w), cx)),
+                    ))
                     .child(
-                        btn("hk-save", "check", "Trust and save  S", !self.prod).on_click(
-                            cx.listener(|p, _, w, cx| p.finish(Reply::TrustAndSave, Some(w), cx)),
-                        ),
-                    )
-                    .child(
-                        btn("hk-once", "check", "Trust once  O", false).on_click(cx.listener(
-                            |p, _, w, cx| {
+                        btn("hk-once", "check", "Trust once", false)
+                            .on_click(Self::press(cx, |p, w, cx| {
                                 p.finish(Reply::Answer(Answer::AcceptHostKey), Some(w), cx)
-                            },
-                        )),
+                            })),
                     )
                     .child(
                         btn("hk-cancel", "close", "Cancel", false)
-                            .on_click(cx.listener(|p, _, w, cx| p.cancel(Some(w), cx))),
-                    ),
+                            .on_click(Self::press(cx, |p, w, cx| p.cancel(Some(w), cx))),
+                    )
+                }
                 PromptKind::KeyPassphrase { .. } => row
                     .child(
                         btn("pp-ok", "key", "Unlock key", true)
-                            .on_click(cx.listener(|p, _, w, cx| p.submit(Some(w), cx))),
+                            .on_click(Self::press(cx, |p, w, cx| p.submit(Some(w), cx))),
                     )
                     .child(btn("pp-skip", "chevron-right", "Skip key", false).on_click(
-                        cx.listener(|p, _, w, cx| {
+                        Self::press(cx, |p, w, cx| {
                             p.finish(Reply::Answer(Answer::SkipKey), Some(w), cx)
                         }),
                     ))
                     .child(
                         btn("pp-cancel", "close", "Cancel", false)
-                            .on_click(cx.listener(|p, _, w, cx| p.cancel(Some(w), cx))),
+                            .on_click(Self::press(cx, |p, w, cx| p.cancel(Some(w), cx))),
                     ),
                 _ => row
                     .child(
                         btn("pw-ok", "lock", "Sign in", true)
-                            .on_click(cx.listener(|p, _, w, cx| p.submit(Some(w), cx))),
+                            .on_click(Self::press(cx, |p, w, cx| p.submit(Some(w), cx))),
                     )
                     .child(
                         btn("pw-cancel", "close", "Cancel", false)
-                            .on_click(cx.listener(|p, _, w, cx| p.cancel(Some(w), cx))),
+                            .on_click(Self::press(cx, |p, w, cx| p.cancel(Some(w), cx))),
                     ),
             },
             Ask::SystemPassword { .. } => row
                 .child(
                     btn("pw-ok", "lock", "Sign in", true)
-                        .on_click(cx.listener(|p, _, w, cx| p.submit(Some(w), cx))),
+                        .on_click(Self::press(cx, |p, w, cx| p.submit(Some(w), cx))),
                 )
                 .child(
                     btn("pw-terminal", "terminal", "Type in terminal", false)
-                        .on_click(cx.listener(|p, _, w, cx| p.cancel(Some(w), cx))),
+                        .on_click(Self::press(cx, |p, w, cx| p.cancel(Some(w), cx))),
                 ),
             Ask::ConfirmRelease { .. } => row
                 .child(
                     btn("cr-send", "key", "Send stored password", true)
-                        .on_click(cx.listener(|p, _, w, cx| p.submit(Some(w), cx))),
+                        .on_click(Self::press(cx, |p, w, cx| p.submit(Some(w), cx))),
                 )
                 .child(
                     btn("cr-type", "close", "Type it instead", false)
-                        .on_click(cx.listener(|p, _, w, cx| p.cancel(Some(w), cx))),
+                        .on_click(Self::press(cx, |p, w, cx| p.cancel(Some(w), cx))),
                 ),
             Ask::ConfirmProxyRelease { .. } => row
                 .child(
                     btn("cpr-send", "key", "Send to the proxy", true)
-                        .on_click(cx.listener(|p, _, w, cx| p.submit(Some(w), cx))),
+                        .on_click(Self::press(cx, |p, w, cx| p.submit(Some(w), cx))),
                 )
                 .child(
                     btn("cpr-cancel", "close", "Cancel", false)
-                        .on_click(cx.listener(|p, _, w, cx| p.cancel(Some(w), cx))),
+                        .on_click(Self::press(cx, |p, w, cx| p.cancel(Some(w), cx))),
                 ),
         }
     }
@@ -786,11 +983,10 @@ impl AuthPane {
                     .child(kv("Key type", algorithm.clone(), color::TEXT))
                     .child(kv("Fingerprint", fingerprint.clone(), color::TEXT))
                     .child(self.buttons(cx))
-                    .child(hint(if prod {
-                        "PROD: no default. S trusts and saves to known_hosts · O trusts this connection only · Esc cancels".into()
-                    } else {
-                        "Enter or S: trust and save to known_hosts · O: this connection only · Esc: cancel".into()
-                    })),
+                    .child(hint(format!(
+                        "{}No default: click a button, or Tab to one and press Enter. Trust and save adds the key to known_hosts; Trust once is for this connection only · Esc: cancel",
+                        if prod { "PROD. " } else { "" }
+                    ))),
                 PromptKind::Password => frame(prod)
                     .child(header("lock", "Password".into(), Some(&p.hop), prod))
                     .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
@@ -905,7 +1101,10 @@ impl AuthPane {
                 )))
                 .when_some(note, |d, n| d.child(note_line(&n)))
                 .child(self.buttons(cx))
-                .child(hint("Enter: send · Esc: type the password instead".into())),
+                .child(hint(
+                    "No default: click Send, or Tab to it and press Enter · Esc: type the password instead"
+                        .into(),
+                )),
             Ask::ConfirmProxyRelease {
                 proxy,
                 user,
@@ -921,9 +1120,14 @@ impl AuthPane {
                         .child("Proxy sign-in is not encrypted: anyone on the path to the proxy can read it."),
                 )
                 .child(self.buttons(cx))
-                .child(hint("Enter: send · Esc: cancel this connection".into())),
+                .child(hint(
+                    "No default: click Send, or Tab to it and press Enter · Esc: cancel this connection"
+                        .into(),
+                )),
         };
-        Some(body)
+        Some(body.when(a.guard.paused, |d| {
+            d.child(note_line(paused_text(&a.card.ask)))
+        }))
     }
 
     fn hard_stop_view(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
@@ -1089,7 +1293,9 @@ impl AuthPane {
                                     {
                                         return;
                                     }
-                                    this.toggle_remember(cx);
+                                    if this.click_allowed(ev, cx) {
+                                        this.toggle_remember(cx);
+                                    }
                                 }))
                                 .child(
                                     div()
@@ -1131,6 +1337,19 @@ impl AuthPane {
                 )
             }
         }
+    }
+}
+
+/// The line a card shows once its guard held a key back (BUG-066).
+fn paused_text(ask: &Ask) -> &'static str {
+    match ask {
+        Ask::Ssh(p) if matches!(p.kind, PromptKind::HostKey { .. }) => {
+            "Typing was paused while this host key is unconfirmed: nothing typed was sent."
+        }
+        _ if decides_trust(ask) => {
+            "Typing was paused while this question is open: nothing typed was sent."
+        }
+        _ => "Typing was paused for a moment when this card appeared: nothing typed was sent.",
     }
 }
 
@@ -1176,6 +1395,8 @@ impl Render for AuthPane {
                         .justify_center()
                         .track_focus(&self.focus)
                         .key_context("AuthCard")
+                        // Before any field or button of the card: the type-ahead guard (BUG-066).
+                        .capture_key_down(cx.listener(Self::guard_key))
                         .on_key_down(cx.listener(Self::key_down))
                         // Clicks on a card never reach the terminal (no selection, no focus change underneath).
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -1254,5 +1475,403 @@ mod tests {
         assert!(!c.start(None));
         c.record(Some(&db), false);
         assert!(!c.start(Some(&db)), "unticking is kept too");
+    }
+
+    use super::{KeyAt, KeyGuard, TYPE_AHEAD_GRACE};
+    use std::time::{Duration, Instant};
+
+    fn ms(n: u64) -> Duration {
+        Duration::from_millis(n)
+    }
+
+    /// BUG-066: in the card's first half second no key passes, Esc included, on any card.
+    #[test]
+    fn no_key_passes_in_a_cards_first_half_second() {
+        let t0 = Instant::now();
+        for trust in [true, false] {
+            let mut g = KeyGuard::new(t0);
+            for (i, key) in ["s", "o", "enter", "tab", "space", "escape", "a"]
+                .into_iter()
+                .enumerate()
+            {
+                let at = t0 + ms(10 * i as u64);
+                assert!(!g.key(at, key, false, trust, KeyAt::Control), "{key}");
+            }
+            assert!(g.paused, "the card says typing was paused");
+            assert!(!g.click(t0 + ms(100), true));
+            assert!(
+                !g.click(t0 + ms(100), false),
+                "no click in the first moment"
+            );
+            assert!(g.click(t0 + TYPE_AHEAD_GRACE, false));
+        }
+    }
+
+    /// BUG-066: on a trust card no printable key ever passes, however long after it appeared, and Enter on the card
+    /// itself (no button focused) is no default either.
+    #[test]
+    fn a_trust_card_takes_no_letter_and_has_no_default() {
+        let t0 = Instant::now();
+        let mut g = KeyGuard::new(t0);
+        let mut t = t0 + ms(5_000);
+        for key in ["s", "o", "y", "1", "enter", "space"] {
+            assert!(!g.key(t, key, false, true, KeyAt::Card), "{key}");
+            t += ms(2_000);
+        }
+        assert!(g.key(t, "escape", false, true, KeyAt::Card), "Esc cancels");
+    }
+
+    /// BUG-066: the Tab that reaches a trust card's button and the Enter that presses it each need half a second
+    /// without typing before them; auto-repeat never presses it; a keyboard click acts once per passed key-down.
+    #[test]
+    fn a_trust_decision_key_needs_a_pause_in_typing() {
+        let t0 = Instant::now();
+        let mut g = KeyGuard::new(t0);
+        // "ls<Tab><Enter>" typed on, the card up for a while already.
+        let t = t0 + ms(3_000);
+        assert!(!g.key(t, "l", false, true, KeyAt::Card));
+        assert!(!g.key(t + ms(80), "s", false, true, KeyAt::Card));
+        assert!(!g.key(t + ms(160), "tab", false, true, KeyAt::Card));
+        assert!(!g.key(t + ms(240), "enter", false, true, KeyAt::Control));
+        assert!(!g.click(t + ms(300), true));
+        // A pause, then Tab: it passes. Enter at once after it does not (typing again), Enter after a pause does.
+        let t = t + ms(900);
+        assert!(g.key(t, "tab", false, true, KeyAt::Card));
+        assert!(!g.key(t + ms(100), "enter", false, true, KeyAt::Control));
+        assert!(!g.click(t + ms(150), true));
+        let t = t + ms(700);
+        assert!(g.key(t, "enter", false, true, KeyAt::Control));
+        assert!(g.click(t + ms(50), true), "its click acts");
+        assert!(!g.click(t + ms(60), true), "once");
+        // Held down: the repeats never press it.
+        let t = t + ms(2_000);
+        assert!(!g.key(t, "enter", true, true, KeyAt::Control));
+        assert!(!g.click(t, true));
+    }
+
+    /// BUG-066: keys the terminal dropped under the card count as typing.
+    #[test]
+    fn typing_dropped_by_the_terminal_counts_for_the_card() {
+        let t0 = Instant::now();
+        let mut g = KeyGuard::new(t0);
+        let t = t0 + ms(2_000);
+        g.typed_elsewhere(t);
+        assert!(g.paused);
+        assert!(!g.key(t + ms(100), "tab", false, true, KeyAt::Card));
+    }
+
+    /// A field card is for typing: after its first half second every key reaches its field or buttons as before
+    /// (only auto-repeated Enter / Tab / Space / Esc are held back).
+    #[test]
+    fn a_field_card_types_normally_after_its_first_moment() {
+        let t0 = Instant::now();
+        let mut g = KeyGuard::new(t0);
+        let t = t0 + TYPE_AHEAD_GRACE;
+        for (i, key) in ["p", "w", "space", "tab", "enter"].into_iter().enumerate() {
+            assert!(
+                g.key(t + ms(i as u64), key, false, false, KeyAt::Field),
+                "{key}"
+            );
+        }
+        assert!(
+            g.key(t + ms(10), "a", true, false, KeyAt::Field),
+            "held letter"
+        );
+        assert!(!g.key(t + ms(20), "enter", true, false, KeyAt::Field));
+        assert!(g.key(t + ms(30), "enter", false, false, KeyAt::Control));
+        assert!(g.click(t + ms(40), true));
+    }
+
+    /// No card has a single-letter shortcut any more (BUG-066: "s" / "o" answered the host-key card).
+    #[test]
+    fn no_card_has_a_letter_shortcut() {
+        let src = include_str!("auth_card.rs");
+        let code = src.split("#[cfg(test)]").next().unwrap_or(src);
+        let key_down = code
+            .split("fn key_down(&mut self")
+            .nth(1)
+            .and_then(|b| b.split("\n    }\n").next())
+            .expect("fn key_down");
+        for c in 'a'..='z' {
+            assert!(!key_down.contains(&format!("\"{c}\"")), "{c}");
+        }
+        assert!(!code.contains("Trust and save  S") && !code.contains("Trust once  O"));
+    }
+}
+
+/// Behavioural tests on GPUI's test platform: a real window, the card as the terminal view shows it, focus moved
+/// into it at once (the worst case for type-ahead), simulated keys and clicks, a fake clock (BUG-066).
+#[cfg(test)]
+mod ui_tests {
+    use super::*;
+    use gpui::{KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext};
+    use myxterm_ssh::{HostKey, Prompt};
+    use tokio::sync::oneshot;
+
+    const KEY: &str =
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIM8/1OxuVJfoJwfOegTJmVYKog1p11Ojnp0PmCJDhdF";
+
+    /// The terminal view's part: holds the card pane over a focusable terminal.
+    struct Term {
+        pane: Entity<AuthPane>,
+        focus: FocusHandle,
+    }
+
+    impl Render for Term {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .relative()
+                .size_full()
+                .track_focus(&self.focus)
+                .child(self.pane.clone())
+        }
+    }
+
+    fn hop() -> HopLabel {
+        HopLabel {
+            index: 0,
+            count: 1,
+            host: "db1.lab.example".into(),
+            port: 22,
+            user: "ops".into(),
+        }
+    }
+
+    fn host_key() -> Ask {
+        let key = HostKey::from_openssh(KEY).expect("test key");
+        Ask::Ssh(Box::new(Prompt {
+            hop: hop(),
+            kind: PromptKind::HostKey {
+                algorithm: key.algorithm(),
+                fingerprint: key.fingerprint(),
+            },
+            attempt: 1,
+            host_key: key,
+            host_key_status: None,
+            host_key_first_use: true,
+            after_partial_success: false,
+        }))
+    }
+
+    fn password() -> Ask {
+        let Ask::Ssh(mut p) = host_key() else {
+            unreachable!()
+        };
+        p.kind = PromptKind::Password;
+        Ask::Ssh(p)
+    }
+
+    /// Opens a window with a pane showing `ask`, focus moved into the card as the terminal view does.
+    fn open(
+        cx: &mut TestAppContext,
+        prod: bool,
+        ask: Ask,
+    ) -> (
+        Entity<AuthPane>,
+        oneshot::Receiver<Reply>,
+        &mut VisualTestContext,
+    ) {
+        let (tx, rx) = mpsc::channel(8);
+        let (term, cx) = cx.add_window_view(|window, cx| {
+            let focus = cx.focus_handle();
+            let pane = cx.new(|cx| AuthPane::new(rx, prod, false, focus.clone(), cx));
+            window.focus(&focus, cx);
+            Term { pane, focus }
+        });
+        let (card, reply) = Card::for_test(ask, None, RememberOffer::None);
+        tx.try_send(Request::Card(card)).expect("queue");
+        cx.run_until_parked();
+        let pane = term.read_with(cx, |t, _| t.pane.clone());
+        cx.update(|window, cx| {
+            let target = pane.read(cx).focus_target(cx).expect("a card is up");
+            window.focus(&target, cx);
+        });
+        cx.run_until_parked();
+        (pane, reply, cx)
+    }
+
+    fn wait(cx: &mut VisualTestContext, ms: u64) {
+        cx.executor().advance_clock(Duration::from_millis(ms));
+        cx.run_until_parked();
+    }
+
+    /// Enter or Space pressed and released (GPUI clicks a focused button on key up).
+    fn press(cx: &mut VisualTestContext, key: &'static str) {
+        cx.simulate_keystrokes(key);
+        cx.simulate_event(KeyUpEvent {
+            keystroke: Keystroke::parse(key).expect("key"),
+        });
+        cx.run_until_parked();
+    }
+
+    fn click(cx: &mut VisualTestContext, id: &'static str) {
+        // Any input draws a dirty window first: then the button's bounds are known.
+        cx.simulate_mouse_move(gpui::point(px(1.0), px(1.0)), None, Modifiers::none());
+        let b = cx.debug_bounds(id).expect("button drawn");
+        cx.simulate_click(b.center(), Modifiers::none());
+        cx.run_until_parked();
+    }
+
+    fn unanswered(
+        pane: &Entity<AuthPane>,
+        reply: &mut oneshot::Receiver<Reply>,
+        cx: &mut VisualTestContext,
+    ) {
+        assert!(
+            matches!(reply.try_recv(), Err(oneshot::error::TryRecvError::Empty)),
+            "the card was answered"
+        );
+        assert!(
+            pane.read_with(cx, |p, _| p.active.is_some()),
+            "card still up"
+        );
+    }
+
+    fn paused(pane: &Entity<AuthPane>, cx: &mut VisualTestContext) -> bool {
+        pane.read_with(cx, |p, _| p.active.as_ref().is_some_and(|a| a.guard.paused))
+    }
+
+    fn button_focused(pane: &Entity<AuthPane>, i: usize, cx: &mut VisualTestContext) -> bool {
+        let h = pane.read_with(cx, |p, _| p.button_focus[i].clone());
+        cx.update(|window, _| h.is_focused(window))
+    }
+
+    /// The exact BUG-066 case: a command containing "s" and "o" typed on while the host-key card appears (and long
+    /// after it) trusts nothing, on PROD and elsewhere, and the card says typing was paused.
+    #[gpui::test]
+    fn s_and_o_typed_into_a_new_host_key_card_trust_nothing(cx: &mut TestAppContext) {
+        for prod in [false, true] {
+            let (pane, mut reply, cx) = open(cx, prod, host_key());
+            cx.simulate_keystrokes("s o");
+            unanswered(&pane, &mut reply, cx);
+            wait(cx, 50);
+            cx.simulate_keystrokes("l s space o p t enter");
+            unanswered(&pane, &mut reply, cx);
+            wait(cx, 2_000);
+            cx.simulate_keystrokes("s");
+            wait(cx, 2_000);
+            cx.simulate_keystrokes("o");
+            wait(cx, 2_000);
+            press(cx, "enter");
+            unanswered(&pane, &mut reply, cx);
+            assert!(paused(&pane, cx));
+        }
+    }
+
+    /// Type-ahead with completion: "ls us<Tab><Tab><Enter>" never reaches a button and presses nothing.
+    #[gpui::test]
+    fn tab_and_enter_typed_on_press_no_button(cx: &mut TestAppContext) {
+        let (pane, mut reply, cx) = open(cx, false, host_key());
+        wait(cx, 1_000);
+        cx.simulate_keystrokes("l s space u s tab tab");
+        press(cx, "enter");
+        unanswered(&pane, &mut reply, cx);
+        for i in 0..3 {
+            assert!(!button_focused(&pane, i, cx), "button {i}");
+        }
+    }
+
+    /// A click on "Trust and save" trusts and saves, once the card has been up for a moment; a click in its first
+    /// moment (it may have appeared under a click aimed at the terminal) does nothing.
+    #[gpui::test]
+    fn a_click_trusts_but_not_in_the_cards_first_moment(cx: &mut TestAppContext) {
+        let (pane, mut reply, cx) = open(cx, false, host_key());
+        click(cx, "hk-save");
+        unanswered(&pane, &mut reply, cx);
+        wait(cx, 600);
+        click(cx, "hk-save");
+        assert!(matches!(reply.try_recv(), Ok(Reply::TrustAndSave)));
+        assert!(pane.read_with(cx, |p, _| p.active.is_none()));
+    }
+
+    /// PROD: "Trust once" by click.
+    #[gpui::test]
+    fn a_click_trusts_once_on_prod(cx: &mut TestAppContext) {
+        let (_, mut reply, cx) = open(cx, true, host_key());
+        wait(cx, 600);
+        click(cx, "hk-once");
+        assert!(matches!(
+            reply.try_recv(),
+            Ok(Reply::Answer(Answer::AcceptHostKey))
+        ));
+    }
+
+    /// Keyboard users: Tab lands on Cancel first; after a pause, Tab reaches "Trust and save" and Enter after
+    /// another pause presses it. Enter at once after the Tab, or held down, does not.
+    #[gpui::test]
+    fn the_keyboard_can_trust_after_pauses(cx: &mut TestAppContext) {
+        let (pane, mut reply, cx) = open(cx, false, host_key());
+        wait(cx, 600);
+        cx.simulate_keystrokes("tab");
+        assert!(button_focused(&pane, 2, cx), "Cancel first");
+        wait(cx, 600);
+        cx.simulate_keystrokes("tab");
+        assert!(button_focused(&pane, 0, cx), "then Trust and save");
+        press(cx, "enter");
+        unanswered(&pane, &mut reply, cx);
+        wait(cx, 600);
+        cx.simulate_event(KeyDownEvent {
+            keystroke: Keystroke::parse("enter").expect("key"),
+            is_held: true,
+            prefer_character_input: false,
+        });
+        cx.simulate_event(KeyUpEvent {
+            keystroke: Keystroke::parse("enter").expect("key"),
+        });
+        cx.run_until_parked();
+        unanswered(&pane, &mut reply, cx);
+        wait(cx, 600);
+        press(cx, "enter");
+        assert!(matches!(reply.try_recv(), Ok(Reply::TrustAndSave)));
+    }
+
+    /// Typing the terminal dropped under the card counts: right after it, Tab does not reach a button.
+    #[gpui::test]
+    fn typing_dropped_by_the_terminal_pauses_the_card(cx: &mut TestAppContext) {
+        let (pane, mut reply, cx) = open(cx, false, host_key());
+        wait(cx, 1_000);
+        pane.update(cx, |p, cx| p.typing_held_back(cx));
+        assert!(paused(&pane, cx));
+        cx.simulate_keystrokes("tab");
+        assert!(!button_focused(&pane, 2, cx));
+        unanswered(&pane, &mut reply, cx);
+    }
+
+    /// "Send stored password?" has no default either: Enter on the card sends nothing; a click sends.
+    #[gpui::test]
+    fn send_stored_password_needs_its_button(cx: &mut TestAppContext) {
+        let ask = Ask::ConfirmRelease {
+            hop: hop(),
+            credential: "lab ops".into(),
+        };
+        let (pane, mut reply, cx) = open(cx, false, ask);
+        wait(cx, 2_000);
+        press(cx, "enter");
+        unanswered(&pane, &mut reply, cx);
+        wait(cx, 600);
+        click(cx, "cr-send");
+        assert!(matches!(reply.try_recv(), Ok(Reply::Confirm(true))));
+    }
+
+    /// A password card: keys in its first moment reach neither the field nor the shell; after it, typing and Enter
+    /// work as before.
+    #[gpui::test]
+    fn a_password_card_ignores_type_ahead_then_types(cx: &mut TestAppContext) {
+        let (pane, mut reply, cx) = open(cx, false, password());
+        cx.simulate_keystrokes("l s enter");
+        unanswered(&pane, &mut reply, cx);
+        let empty = |pane: &Entity<AuthPane>, cx: &mut VisualTestContext| {
+            pane.read_with(cx, |p, cx| {
+                p.active.as_ref().expect("card").fields[0].is_empty(cx)
+            })
+        };
+        assert!(empty(&pane, cx), "nothing typed into the field");
+        assert!(paused(&pane, cx));
+        wait(cx, 600);
+        cx.simulate_keystrokes("p w enter");
+        match reply.try_recv() {
+            Ok(Reply::Answer(Answer::Secret(s))) => assert_eq!(s.expose(), "pw"),
+            other => panic!("{other:?}"),
+        }
     }
 }

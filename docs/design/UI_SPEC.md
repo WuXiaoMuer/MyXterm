@@ -138,7 +138,7 @@ Contrast: body ≥ 7:1, secondary ≥ 4.5:1, non-text ≥ 3:1, HC ≥ 10:1 (CI-c
 ## 10. Performance rules for UI (with `docs/performance/PERFORMANCE_BUDGET.md`)
 - The UI thread's own idle wakeups target is **zero**; the "≤ 2 wakeups/s" allowance is only for keepalives and OS housekeeping. No frames when nothing visible changes. Cursor blink off by default; relative times refresh on events; no status-bar clock; monitoring samples only while visible.
 - Every list virtualized; sort/filter off-thread with generation-checked results; Go-to results within one frame of the keystroke for the first screen.
-- Workspace restore uses **cold tabs** (layout and titles instantly; amended by WORKSPACES_R1 S9: focusing a cold tab never connects a remote session, only local shells start when shown; a tab connects by its own Connect (one Enter, PROD: Tab then Enter) or through "Connect all eligible" / the opt-in auto-connect, which never include PROD, startup commands, unsaved hosts or missing sessions and run at most four sign-ins at once).
+- Workspace restore uses **cold tabs** (layout and titles instantly; amended by WORKSPACES_R1 S9: focusing a cold tab never connects a remote session, only local shells start when shown; a tab connects by its own Connect (one Enter, PROD: Tab then Enter) or through "Connect all eligible" / the opt-in auto-connect, which never include PROD, startup commands, unsaved hosts, missing sessions or remote desktops that open in another app (the system RDP/VNC client), never make a tab they connect the active tab, and run at most four sign-ins at once).
 - Keyword highlighting is a renderer decoration with its own budget, off in alternate-screen apps.
 - Every element gets a regression budget in the perf suite (risk R9).
 

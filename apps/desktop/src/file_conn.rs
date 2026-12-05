@@ -507,6 +507,16 @@ impl FileConn {
             .is_some_and(myxterm_sessions::is_prod_env)
     }
 
+    /// The pane's saved session has another environment now (BUG-072): the Files dock and any Commander on this
+    /// connection re-read it, so their PROD confirmations follow the session as it is.
+    pub(crate) fn set_environment(&mut self, environment: Option<String>, cx: &mut Context<Self>) {
+        if self.environment != environment {
+            self.environment = environment;
+            cx.emit(ConnEvent::State);
+            cx.notify();
+        }
+    }
+
     /// The engine, for views to send requests (listings, operations) with their own generations.
     pub(crate) fn files(&self) -> Option<&Files> {
         self.client

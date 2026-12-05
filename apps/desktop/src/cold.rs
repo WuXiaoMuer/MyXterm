@@ -38,6 +38,9 @@ pub(crate) enum Exclusion {
     StartupCommand,
     /// A pane is an unsaved destination: nothing ever classified it (R1 M9).
     Unsaved,
+    /// A remote desktop that opens in another application (the system RDP/VNC client): a background queue never
+    /// starts another app in front of the user (UI_SPEC §2: no background event moves keyboard focus).
+    SystemClient,
 }
 
 impl Exclusion {
@@ -49,6 +52,7 @@ impl Exclusion {
             Exclusion::Prod => format!("{n} PROD"),
             Exclusion::StartupCommand => s("with a startup command", "with startup commands"),
             Exclusion::Unsaved => s("unsaved", "unsaved"),
+            Exclusion::SystemClient => s("opening in another app", "opening in another app"),
         }
     }
 }
@@ -60,6 +64,8 @@ pub(crate) struct PaneFacts {
     pub prod: bool,
     pub startup_command: bool,
     pub unsaved: bool,
+    /// Opening it may start the system RDP/VNC client.
+    pub system_client: bool,
 }
 
 /// Why a tab with these panes is not eligible for bulk connect (the most important reason first), or `None`.
@@ -72,9 +78,18 @@ pub(crate) fn exclusion(panes: &[PaneFacts]) -> Option<Exclusion> {
         Some(Exclusion::StartupCommand)
     } else if panes.iter().any(|p| p.unsaved) {
         Some(Exclusion::Unsaved)
+    } else if panes.iter().any(|p| p.system_client) {
+        Some(Exclusion::SystemClient)
     } else {
         None
     }
+}
+
+/// Whether the keyboard goes to a tab that just connected in place of its cold card: only when that tab is the one
+/// on screen, and then only if the user asked for it or the keyboard was already on its card. A conversion the
+/// queue made in the background never moves the keyboard (R1 Q9), whatever kind of tab it becomes.
+pub(crate) fn keyboard_follows(trigger: Trigger, active: bool, had_focus: bool) -> bool {
+    active && (had_focus || trigger != Trigger::Queue)
 }
 
 /// Whether the restore bar shows: while cold tabs remain and the user hasn't closed it, and always while the queue is
@@ -495,7 +510,99 @@ mod tests {
             startup_command: cmd,
             unsaved,
             missing,
+            system_client: false,
         }
+    }
+
+    /// REG-127 (BUG-073): a remote desktop that would open in the system client is never started by the queue
+    /// (another app would come to the front by itself), and a queued conversion of any kind of tab moves the keyboard
+    /// only if it was already on that tab's card.
+    #[test]
+    fn the_queue_never_starts_another_app_and_never_moves_the_keyboard() {
+        let outside = PaneFacts {
+            system_client: true,
+            ..PaneFacts::default()
+        };
+        assert_eq!(exclusion(&[outside]), Some(Exclusion::SystemClient));
+        assert!(!may_start(
+            Trigger::Queue,
+            false,
+            Some(Exclusion::SystemClient)
+        ));
+        // Its own Connect still opens it: the user asked for that tab.
+        assert!(may_start(
+            Trigger::Asked,
+            false,
+            Some(Exclusion::SystemClient)
+        ));
+        // PROD, a startup command and a missing session are the more important reasons.
+        let prod_outside = PaneFacts {
+            prod: true,
+            ..outside
+        };
+        assert_eq!(exclusion(&[prod_outside]), Some(Exclusion::Prod));
+        assert_eq!(
+            bar_text(3, &[(Exclusion::Prod, 1), (Exclusion::SystemClient, 2)]),
+            "3 tabs not connected \u{b7} 1 PROD, 2 opening in another app stay manual"
+        );
+
+        // A background tab: never, whoever started it (activation is the caller's own, explicit step).
+        for t in [Trigger::Queue, Trigger::Asked, Trigger::Looked] {
+            assert!(!keyboard_follows(t, false, false), "{t:?}");
+            assert!(!keyboard_follows(t, false, true), "{t:?}");
+        }
+        // The tab on screen: the queue leaves the keyboard where it is (sidebar, search box, another pane)...
+        assert!(!keyboard_follows(Trigger::Queue, true, false));
+        // ...unless it was on this very card, which is going away.
+        assert!(keyboard_follows(Trigger::Queue, true, true));
+        assert!(keyboard_follows(Trigger::Asked, true, false));
+        assert!(keyboard_follows(Trigger::Looked, true, false));
+    }
+
+    /// REG-127: the queue's remote-desktop path opens the tab in the cold tab's place and never goes through the
+    /// routes that activate a tab or start the system client.
+    #[test]
+    fn a_queued_remote_desktop_never_activates_or_leaves_the_app() {
+        let src = include_str!("workspaces_view.rs");
+        let body = |name: &str| -> String {
+            src.split(&format!("fn {name}("))
+                .nth(1)
+                .and_then(|b| b.split("\n    pub(super) fn ").next())
+                .and_then(|b| b.split("\n    fn ").next())
+                .unwrap_or_else(|| panic!("fn {name}"))
+                .to_string()
+        };
+        let convert = body("connect_cold");
+        let queued = convert
+            .split("if why == Why::Queue {")
+            .nth(1)
+            .and_then(|b| b.split("\n            }").next())
+            .expect("the queue's remote-desktop branch");
+        assert!(queued.contains("return self.queue_desktop("));
+        assert!(convert.contains("cold::keyboard_follows("));
+        for name in ["queue_desktop", "desktop_into_cold"] {
+            let b = body(name);
+            for banned in [
+                "self.activate(",
+                "self.open_entry(",
+                "open_entry_ready(",
+                "open_remote_desktop(",
+                "open_rdp_tab(",
+                "open_in_system_client(",
+            ] {
+                assert!(!b.contains(banned), "{name} calls {banned}");
+            }
+        }
+        let place = body("desktop_into_cold");
+        assert!(
+            place.contains("cold::may_start("),
+            "eligibility is checked again"
+        );
+        assert!(place.contains("cold::keyboard_follows(cold::Trigger::Queue"));
+        assert!(
+            place.contains("set_visible(false"),
+            "a hidden RDP tab draws nothing"
+        );
     }
 
     #[test]
