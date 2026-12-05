@@ -2957,12 +2957,14 @@ regression = "REG-136"
 # are now Ctrl+Shift+F9 and Ctrl+Shift+F8 (hard to press by accident, never shell text); the Commander's Copy / Move /
 # New folder aliases Alt+Shift+C/X/N are now Alt+C/X/N (a file list types no text; F5/F6/F7 are unchanged). The menus,
 # the palette, the tab menu, the strip buttons and the Commander's function bar show the new chords. macOS is
-# unchanged. Not checked by hand on Linux or Windows.
+# unchanged. Not checked by hand on Linux or Windows. Keyboard split resize (TERM-004, merged as Alt+Shift+arrows before
+# this fix) has no Windows/Linux chord: every candidate takes a key from shells, editors or the desktop (UI_SPEC §6);
+# it is "Move divider left/right/up/down" in the palette there, and ⌃⌘ arrows on macOS.
 
 [[regression]]
 id = "REG-136"
 title = "No Windows/Linux shortcut needs Alt and Shift together"
-expected = "On Windows and Linux no app binding has Alt and Shift together, neither as alt-shift-... nor as the shifted character the platform reports (alt-+ is Alt+Shift+=), so a layout switch on Alt+Shift (grp:alt_shift_toggle, the Windows default) can't eat one. Ctrl+Shift+D / Ctrl+Shift+S split right / down, Ctrl+Alt+PgUp / PgDn move the tab, in a terminal too; Ctrl+Shift+F9 sends BREAK and Ctrl+Shift+F8 the saved password; the Commander's Alt+C / Alt+X / Alt+N copy, move and make a folder. No chord is bound twice in one context on either platform, and every shortcut the menus, the palette and the tab menu show is bound to the same action. macOS bindings are unchanged."
+expected = "On Windows and Linux no app binding has Alt and Shift together, neither as alt-shift-... nor as the shifted character the platform reports (alt-+ is Alt+Shift+=), so a layout switch on Alt+Shift (grp:alt_shift_toggle, the Windows default) can't eat one. Ctrl+Shift+D / Ctrl+Shift+S split right / down, Ctrl+Alt+PgUp / PgDn move the tab, in a terminal too; Ctrl+Shift+F9 sends BREAK and Ctrl+Shift+F8 the saved password; the Commander's Alt+C / Alt+X / Alt+N copy, move and make a folder. Split resize has no Windows/Linux chord and is in the palette (Move divider left/right/up/down); macOS keeps ⌃⌘ arrows. No chord is bound twice in one context on either platform, and every shortcut the menus, the palette and the tab menu show is bound to the same action. macOS bindings are unchanged."
 status = "passing"
 platforms = ["windows", "linux"]
 test = "myxterm-desktop (bin myxterm): tests::off_mac_no_alt_shift_chords, tests::no_chord_is_bound_twice, tests::menu_and_palette_shortcuts_are_bound, tests::off_mac_reported_chords_reach_their_actions, tests::tab_rename_and_move_have_their_platform_keys, commander::tests::the_key_map_is_total_commander_with_safe_aliases"

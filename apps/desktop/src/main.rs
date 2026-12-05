@@ -41,6 +41,7 @@ mod session_log;
 mod session_tree;
 mod shell_idle;
 mod shells;
+mod splits;
 mod ssh_tab;
 mod tab_menu;
 mod tab_overflow;
@@ -92,6 +93,11 @@ actions!(
         NextPane,
         PrevPane,
         CycleLayout,
+        ResizePaneLeft,
+        ResizePaneRight,
+        ResizePaneUp,
+        ResizePaneDown,
+        EqualPaneSizes,
         ToggleMultiInput,
         Find,
         OpenCredentials,
@@ -276,6 +282,16 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
     ];
     if mac {
         b.push(KeyBinding::new("cmd-m", Minimize, None));
+        // Keyboard resize of splits (APP_REVIEW_R1 #4): ⌃⌘ arrows move the focused pane's divider 5 %. Windows and Linux
+        // have no chord for it (UI_SPEC §6 amendment, BUG-048): Alt+Shift+arrows switch the layout, Ctrl+Shift+arrows
+        // select words in shells and editors, Ctrl+Alt+arrows switch workspaces on GNOME and Xfce, Alt+arrows move by
+        // word in shells, Super+arrows snap windows. There the divider is dragged, or "Move divider …" in the palette.
+        b.extend([
+            KeyBinding::new("cmd-ctrl-left", ResizePaneLeft, Some("Terminal")),
+            KeyBinding::new("cmd-ctrl-right", ResizePaneRight, Some("Terminal")),
+            KeyBinding::new("cmd-ctrl-up", ResizePaneUp, Some("Terminal")),
+            KeyBinding::new("cmd-ctrl-down", ResizePaneDown, Some("Terminal")),
+        ]);
     } else {
         // Linux/Windows terminal conventions for the clipboard.
         b.push(KeyBinding::new("shift-insert", Paste, None));
@@ -798,7 +814,8 @@ mod tests {
     /// common XKB option for us,ru and the Windows default) the second of the two to go down sets no modifier, so no
     /// chord with both can be typed. Off macOS no app shortcut has Alt and Shift together, written as `alt-shift-…` or
     /// as the shifted character Windows and Linux report (`alt-+` is Alt+Shift+=). Every action the old Alt+Shift
-    /// chords had keeps a shortcut. Fails while split, Move tab, BREAK or Send password need Alt+Shift.
+    /// chords had keeps a shortcut; split resize (TERM-004) has none there and is in the palette instead. Fails while
+    /// split, Move tab, BREAK, Send password or split resize need Alt+Shift.
     #[test]
     fn off_mac_no_alt_shift_chords() {
         let shifted: Vec<String> = "`1234567890-=[]\\;',./"
@@ -830,6 +847,32 @@ mod tests {
             assert!(
                 b.iter().any(|kb| kb.action().name().ends_with(action)),
                 "{action} has no shortcut off macOS"
+            );
+        }
+        // Split resize (TERM-004) has no safe chord there: ⌃⌘ arrows on macOS only, the palette and the mouse elsewhere.
+        let palette: Vec<String> = super::palette::commands()
+            .iter()
+            .map(|c| (c.action)().name().to_string())
+            .collect();
+        for action in [
+            "ResizePaneLeft",
+            "ResizePaneRight",
+            "ResizePaneUp",
+            "ResizePaneDown",
+        ] {
+            assert!(
+                !b.iter().any(|kb| kb.action().name().ends_with(action)),
+                "{action} got an off-mac chord: check it against UI_SPEC §6 first"
+            );
+            assert!(
+                palette.iter().any(|n| n.ends_with(action)),
+                "{action} is not in the palette"
+            );
+            assert!(
+                super::key_bindings_for(true)
+                    .iter()
+                    .any(|kb| kb.action().name().ends_with(action)),
+                "{action} lost its macOS chord"
             );
         }
     }
