@@ -631,6 +631,11 @@ impl Workspace {
                     s.lock(why.clone());
                     note = Some(why);
                 }
+                // BUG-071 (macOS): a portable marker that doesn't count is said at start, not quietly ignored.
+                let layout = myxterm_paths::layout();
+                if note.is_none() && layout.marker_ignored() {
+                    note = layout.portable_note().map(str::to_string);
+                }
                 (Some(s), note)
             }
             Some(Err(e)) => (

@@ -56,6 +56,16 @@ pub fn data_location() -> String {
     )
 }
 
+/// The colour of [`myxterm_paths::Layout::portable_note`] (macOS, BUG-071): a warning when a marker file was found
+/// and ignored (the user asked for portable mode), plain secondary text when it is only information.
+pub fn portable_note_color() -> u32 {
+    if myxterm_paths::layout().marker_ignored() {
+        color::WARN
+    } else {
+        color::TEXT_SECONDARY
+    }
+}
+
 /// The status bar PORTABLE plate's tooltip.
 pub fn portable_tooltip() -> String {
     let l = myxterm_paths::layout();
@@ -269,6 +279,14 @@ impl Render for AboutView {
                                                 .text_size(px(size::UI_SECONDARY))
                                                 .text_color(c(color::WARN))
                                                 .child(why.to_string()),
+                                        )
+                                    })
+                                    .when_some(myxterm_paths::layout().portable_note(), |d, note| {
+                                        d.child(
+                                            div()
+                                                .text_size(px(size::UI_SECONDARY))
+                                                .text_color(c(portable_note_color()))
+                                                .child(note.to_string()),
                                         )
                                     }),
                                 false,

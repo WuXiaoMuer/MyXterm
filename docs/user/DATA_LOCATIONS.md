@@ -1,7 +1,7 @@
 # Where MyXterm keeps your files
 
 MyXterm never writes a password to a file. Everything else lives in one folder per user, or, in portable mode, in a
-`data` folder next to the program. The About page and Settings › Security show which applies and the exact path;
+`data` folder next to the program (on macOS: a `MyXterm Data` folder next to `MyXterm.app`). The About page and Settings › Security show which applies and the exact path;
 `myxterm --paths` prints it.
 
 ## Installed (the .msi, Microsoft Store, .deb, .rpm, AppImage, .dmg, and the macOS .zip)
@@ -97,3 +97,45 @@ apart:
   way (entries starting with `org.myxterm.MyXterm/`).
 - Release candidates are not code-signed yet; Scoop checks the download against the SHA-256 published with the
   release.
+
+## Portable on macOS
+
+No macOS download ships the switch, so you make it yourself. On a Mac the program is inside `MyXterm.app`, and a
+signed app must not be changed: a file added inside it breaks its signature and macOS may refuse to open it. So the
+switch and the data are **next to** the app, never inside it:
+
+```
+MyXterm Portable/            any folder of your own, on the Mac or on a stick
+  MyXterm.app
+  MyXterm.portable           the switch: an empty file with exactly this name
+  MyXterm Data/              made by MyXterm at first start
+    config/  logs/  cache/  ssh/known_hosts
+```
+
+1. Make a folder of your own (not Applications and not Downloads themselves; a folder inside them is fine).
+2. In Finder, drag `MyXterm.app` into it. Dragging the app itself matters, see "temporary place" below.
+3. Create the switch in that folder: in Terminal, `touch "/path/to/MyXterm Portable/MyXterm.portable"`.
+4. Open MyXterm. The status bar shows **PORTABLE**, and About, Settings › Security and
+   `MyXterm.app/Contents/MacOS/MyXterm --paths` show the `MyXterm Data` folder.
+
+Everything in the Windows and Linux section above applies (saved passwords stay in this Mac's Keychain; a portable
+copy trusts only its own `MyXterm Data/ssh/known_hosts`; a folder that can't be written gives **PORTABLE · READ-ONLY**;
+delete `MyXterm.portable` to go back to `~/Library/Application Support/MyXterm`). What is different on a Mac:
+
+- **A `MyXterm.portable` file inside the app is ignored** (`MyXterm.app/Contents/MacOS/`, where versions up to
+  0.1.0-rc.5 looked for it). MyXterm says so in a banner and uses the normal per-user folders. Delete that file: it
+  is what breaks the app's signature.
+- **Applications and Downloads are never portable.** A copy directly in `/Applications`, `~/Applications` or
+  `~/Downloads` ignores a `MyXterm.portable` file beside it and says so. Applications is where the `.dmg` and the
+  Homebrew cask install, and other programs put files into these folders (a browser can save a file with that name
+  into Downloads); a file there must not switch an installed copy over to data someone else prepared.
+- **Opened from a temporary place (App Translocation).** macOS runs a freshly downloaded app from a hidden read-only
+  copy until you move the app itself with Finder. From there MyXterm can't see what is next to the real app, so
+  portable mode can't work: it uses the normal per-user folders and About, Settings › Security and `--paths` say why.
+  Quit, drag `MyXterm.app` to another folder in Finder, and open it from there.
+- **Still inside the `.dmg`, or on a write-protected stick**, with the switch beside the app: portable and read-only,
+  with the banner, as on the other systems.
+- An update replaces `MyXterm.app` only; `MyXterm.portable` and `MyXterm Data` stay.
+
+Not checked by hand yet: a signed and notarized `MyXterm.app` in portable mode on a real Mac, on a USB stick, and
+from the mounted `.dmg`. The rules above are covered by unit tests.
