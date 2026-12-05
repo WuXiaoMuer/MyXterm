@@ -45,6 +45,17 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
+/// What happens to keys typed into a built-in-engine pane before its shell is open ([`AuthPane::type_ahead`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TypeAheadFate {
+    /// Still connecting, no card so far: kept for the shell.
+    Hold,
+    /// The shell is open: what was kept goes now, in order.
+    Send,
+    /// A card came up, or the attempt failed: nothing kept is ever sent.
+    Drop,
+}
+
 /// Cards queued behind the visible one at most. The engine asks one question at a time, so this is only a bound.
 const MAX_QUEUED: usize = 4;
 
@@ -269,6 +280,8 @@ pub struct AuthPane {
     failure: Option<Failure>,
     /// System OpenSSH: OpenSSH confirmed the sign-in ([`Request::SignedIn`]).
     signed_in: bool,
+    /// A card was shown in this connection attempt (BUG-083: keys typed before the shell opened are then never sent).
+    card_seen: bool,
     /// The last sign-in activity: the pane opened, a card was shown or answered (bulk connect, RC2 S12.07).
     last_activity: std::time::Instant,
     /// Card root: takes focus for cards without fields.
@@ -324,6 +337,7 @@ impl AuthPane {
             connected: None,
             failure: None,
             signed_in: false,
+            card_seen: false,
             last_activity: std::time::Instant::now(),
             focus: cx.focus_handle(),
             remember_focus: cx.focus_handle(),
@@ -408,6 +422,7 @@ impl AuthPane {
         }
         let remember = self.choices.start(card_hop(&card));
         self.last_activity = std::time::Instant::now();
+        self.card_seen = true;
         self.active = Some(Active {
             card,
             fields,
@@ -515,8 +530,9 @@ impl AuthPane {
         self.active.is_some()
     }
 
-    /// Typing goes to the remote shell only once it is open: before that, keys typed into the terminal (a password
-    /// typed too early) are dropped, never queued for the shell.
+    /// Typing goes to the remote shell only once it is open. Before that, keys typed into the terminal wait in the
+    /// terminal view and are sent once the shell is open, unless a card came up meanwhile ([`Self::type_ahead`]): a
+    /// password typed too early, or anything typed around a card, never reaches the shell.
     pub fn blocks_input(&self) -> bool {
         if self.pty {
             // ssh waits for the card's answer: anything typed now would reach the remote shell later.
@@ -527,6 +543,20 @@ impl AuthPane {
 
     pub fn connected(&self) -> Option<&Connected> {
         self.connected.as_ref()
+    }
+
+    /// What becomes of keys typed into the terminal while [`Self::blocks_input`] (BUG-083). Only the built-in
+    /// engine holds them: they are sent once the shell is open, after the host key was verified and the sign-in
+    /// completed, and only if no card came up in this attempt (keys typed around a card may be a password, or meant
+    /// for the card). System OpenSSH reads the terminal itself (its own questions are asked there).
+    pub fn type_ahead(&self) -> TypeAheadFate {
+        if self.pty || self.card_seen || self.active.is_some() || self.failure.is_some() {
+            TypeAheadFate::Drop
+        } else if self.connected.is_some() {
+            TypeAheadFate::Send
+        } else {
+            TypeAheadFate::Hold
+        }
     }
 
     /// How far this pane's sign-in got, for the bulk-connect queue (RC2 S12.07).
@@ -1873,5 +1903,17 @@ mod ui_tests {
             Ok(Reply::Answer(Answer::Secret(s))) => assert_eq!(s.expose(), "pw"),
             other => panic!("{other:?}"),
         }
+    }
+}
+
+/// For the terminal view's type-ahead tests (BUG-083). Kept after the test modules: their source checks read the code
+/// before the first `#[cfg(test)]`.
+#[cfg(test)]
+impl AuthPane {
+    /// Whether anything was typed into the visible card's fields (`None`: no card).
+    pub(crate) fn card_has_text(&self, cx: &App) -> Option<bool> {
+        self.active
+            .as_ref()
+            .map(|a| a.fields.iter().any(|f| !f.is_empty(cx)))
     }
 }
