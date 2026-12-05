@@ -3504,6 +3504,94 @@ regression = "REG-131"
 # Not verified by hand on screen yet, on Windows or macOS; no scroll-into-view (both forms fit in the tool page).
 
 
+[[regression]]
+id = "REG-122"
+title = "RDP: a pin file that can't be read is never treated as \"nothing pinned\""
+expected = "Connect stops on the sign-in card, before the engine starts, when the trusted-certificates file exists but can't be read, is too large, or holds a damaged line that may have been this host's pin (a line naming the host; or any line that names no host, for hosts without a readable pin). Hosts with a readable pin are still held to exactly that certificate. First-use trust never writes over a damaged line, and saving another host's pin keeps damaged lines as they were. A missing file is still first use."
+status = "passing"
+platforms = ["macos", "windows", "linux"]
+test = "myxterm-tlstrust: pins::tests::a_damaged_line_for_a_host_is_not_no_pin, pins::tests::damage_that_names_no_host_stops_every_unpinned_host, pins::tests::conflicting_pins_for_one_host_are_damage, pins::tests::removing_a_host_clears_its_damaged_line, pins::tests::an_unreadable_or_oversized_file_is_an_error, pins::tests::a_file_without_read_permission_is_an_error; myxterm-desktop: rdp_view::tests::an_unreadable_pin_file_is_never_no_pin"
+
+[[bug]]
+id = "BUG-068"
+title = "RDP: certificate pinning failed open when the pin file could not be read or a line in it was damaged"
+source = "Full code review 2026-12-04, finding P1-1 (reported by a sub-reader, confirmed in the code before the fix)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-122"
+# Root cause: rdp_view::stored_pin mapped every PinStore::open error to "no pin" (`.ok()?`), and PinStore::open
+# skipped lines that didn't parse (and read only the first 100,000). So a pin file without read permission, with one
+# byte that isn't UTF-8, or with one damaged line turned a pinned host into "whatever the system trust store accepts":
+# a CA-valid certificate connected silently, and a changed self-signed one got the first-use card instead of the
+# changed-certificate hard stop. The next save also dropped the damaged lines for good. Fix: PinStore keeps damaged
+# lines (written back as they were) and answers through PinStore::lookup: Pinned, Unpinned or Damaged { line }; a
+# damaged line naming the host, two different pins for one host, or a line that names no host (for hosts without a
+# readable pin) is Damaged. open() fails on any read error but "not found", on files over 8 MiB and over 100,000
+# lines. insert_new refuses to pin over damage. RdpView::connect asks first (pin_in) and stays on the sign-in card
+# with the file, the line and what to do; nothing is started or dialled.
+
+[[regression]]
+id = "REG-123"
+title = "RDP clipboard: file sizes named by the remote never wrap past the copy limits"
+expected = "The total of the remote's file sizes saturates instead of wrapping: lists whose sizes sum past 2^64 (two files of 2^63 bytes, u64::MAX + 1, ...) are refused for the clipboard with and without a click, each file is held to the click limit by itself, and a clipboard download stops writing at the click limit counted on the bytes that arrive. A piece past the end of a file of almost 2^64 bytes is refused without overflow."
+status = "passing"
+platforms = ["macos", "windows", "linux"]
+test = "myxterm-desktop: rdp_files::tests::sizes_near_u64_max_never_wrap_past_the_clipboard_limits, rdp_files::tests::a_limited_download_never_writes_past_its_limit"
+
+[[bug]]
+id = "BUG-069"
+title = "RDP clipboard: a server could name file sizes whose sum wrapped to a small number and so pass the copy limits"
+source = "Full code review 2026-12-04, finding P1-2 (checked by the reviewer, confirmed in the code before the fix)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-123"
+# Root cause: RdpView::copy_remote_files summed the remote's sizes with `.sum()`; release builds have no overflow
+# checks, so two files of 2^63 bytes totalled 0 and passed both AUTO_COPY_MAX_BYTES (256 MiB, no click needed) and
+# CLICK_COPY_MAX_BYTES (2 GiB). The download then followed each file's own size, so a hostile server could stream
+# into <cache>/rdp-clipboard until the disk was full, started by a copy gesture alone. Fix: rdp_files::total_size
+# saturates; rdp_files::clipboard_copy is the one gate (true total and every file against the limits);
+# Download::limited(CLICK_COPY_MAX_BYTES) counts the bytes actually written as a backstop; Download's own totals and
+# its past-the-size check use saturating/checked arithmetic.
+
+[[regression]]
+id = "REG-124"
+title = "RDP: Disconnect wins over input still waiting to be typed"
+expected = "After Client::disconnect nothing queued is written to the helper (at most the one frame already being written is completed), new input is refused, Disconnect is the last frame and the pipe closes; a helper that doesn't take the frame within 250 ms or hasn't exited 2 s later is killed. The pane drops its outbox first and kills the helper at once when input was still waiting there. The helper drops commands queued in front of a Disconnect it has already read, and releases every key before it says goodbye."
+status = "passing"
+platforms = ["macos", "windows", "linux"]
+test = "myxterm-rdp: client::tests::disconnect_wins_over_a_paste_backlog, client::tests::disconnect_on_an_idle_session_is_one_frame_and_closes_the_pipe, client::tests::nothing_queued_around_a_disconnect_is_written, client::tests::a_helper_that_does_not_take_the_disconnect_is_killed_at_once (unix), client::tests::a_helper_that_took_the_disconnect_is_killed_only_after_the_grace_period (unix); myxterm-desktop: rdp_view::tests::disconnect_never_waits_behind_input; myxterm-rdp-engine: tests::input_queued_in_front_of_a_disconnect_is_dropped"
+
+[[bug]]
+id = "BUG-070"
+title = "RDP: Disconnect could be lost or wait behind a paste that kept being typed into the remote"
+source = "Full code review 2026-12-04, finding P1-3 (reported by a sub-reader, confirmed in the code before the fix; open since review RDP_LAND_R1)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-124"
+# Root cause: Client::disconnect queued Disconnect with try_send and ignored a full queue (512 frames), so during a
+# long paste the request was dropped; when it did fit, it waited behind everything queued, and RdpView::disconnect
+# left the outbox (up to 65,536 frames) to keep flushing in front of it. Nothing killed the helper until the tab
+# closed. On a PROD host: "I pressed Disconnect and it kept typing". Fix: a closing flag shared with the writer
+# thread: from disconnect() on, send/try_send_frame refuse, the writer wipes the queue unwritten, writes Disconnect
+# and closes the pipe; a watchdog kills the helper if the frame isn't on the pipe within 250 ms or the helper is
+# still there 2 s later. RdpView::disconnect clears the outbox first and kills the helper when input was waiting
+# there (hangup_for). The helper sets a flag when it reads Disconnect from stdin and drops the commands still queued
+# in front of it, then releases all keys and says goodbye.
+# Not closed, by design of the pipe: input the helper had already taken from the app when the user disconnected and
+# that is still in the OS pipe buffer in front of the Disconnect frame can be acted on until the helper reads the
+# frame; bounded by the pipe buffer and by the 250 ms / 2 s kills.
+
+
+
 
 [[regression]]
 id = "REG-129"

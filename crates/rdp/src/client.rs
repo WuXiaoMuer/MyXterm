@@ -6,7 +6,11 @@
 //!   helper never blocks the UI thread; input beyond the bound is dropped), and a reader that decodes the helper's
 //!   stdout straight into the shared [`Framebuffer`] (one reused scratch buffer, no allocation per rect).
 //! - The helper exits when its stdin closes, so it can't outlive this app. Dropping the [`Client`] asks it to
-//!   disconnect, closes stdin and kills it if it hasn't exited after a grace period. A crash of the helper
+//!   disconnect, closes stdin and kills it if it hasn't exited after a grace period.
+//! - **Disconnect wins** (BUG-070): from [`Client::disconnect`] on, nothing queued is written any more (a paste
+//!   still waiting in the queue is wiped, not typed), no new input is taken, `Disconnect` is the next and last frame
+//!   on the pipe, and the helper is killed if that frame can't be written at once or the helper is still there
+//!   after the grace period. A crash of the helper
 //!   (any cause: panic, abort, stack overflow, kill -9) ends only this session: the reader sees EOF and reports
 //!   [`Update::Exited`].
 //! - The UI is woken through `notify`, at most once until it calls [`Client::poll`] (coalesced).
@@ -16,7 +20,7 @@ use crate::proto::{self, Command, ConnectRequest, Event, VERSION};
 use std::collections::VecDeque;
 use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command as Process, Stdio};
+use std::process::{Child, Command as Process, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
@@ -86,8 +90,12 @@ fn child_env(
 const INPUT_QUEUE: usize = 512;
 /// Bound of the event queue for the UI (rect data never goes here: it is in the framebuffer).
 const EVENT_QUEUE: usize = 256;
-/// How long a dropped client waits for the helper to exit before killing it.
+/// How long a disconnected or dropped client waits for the helper to exit before killing it.
 const EXIT_GRACE: Duration = Duration::from_secs(2);
+/// How long `Disconnect` may take to reach the helper's pipe. A healthy helper reads its pipe all the time, so the
+/// write is immediate; one that doesn't take it in this time is stalled with input still ahead of the `Disconnect`,
+/// and is killed instead of being left to work through it.
+const DISCONNECT_DELIVERY: Duration = Duration::from_millis(250);
 
 /// What the UI gets from [`Client::poll`].
 #[derive(Debug, PartialEq, Eq)]
@@ -102,12 +110,23 @@ struct Shared {
     events: VecDeque<Update>,
 }
 
+/// What [`Client::disconnect`] and the writer thread share.
+#[derive(Default)]
+struct Hangup {
+    /// Disconnect (or kill) was asked for: no input is taken or written from now on.
+    closing: AtomicBool,
+    /// The writer is done: it wrote `Disconnect` and closed the pipe, or the pipe broke.
+    said: AtomicBool,
+    /// The watchdog that kills a helper which doesn't go has been started (once).
+    watched: AtomicBool,
+}
+
 pub struct Client {
     input: SyncSender<Zeroizing<Vec<u8>>>,
     shared: Arc<Mutex<Shared>>,
     pending: Arc<AtomicBool>,
     child: Arc<Mutex<Option<Child>>>,
-    closing: Arc<AtomicBool>,
+    hangup: Arc<Hangup>,
     pid: u32,
 }
 
@@ -237,21 +256,24 @@ impl Client {
             .map_err(|_| std::io::Error::other("input queue closed"))?;
         tx.send(Command::Connect(Box::new(request)).encode())
             .map_err(|_| std::io::Error::other("input queue closed"))?;
-        std::thread::Builder::new()
-            .name("rdp-input".into())
-            .spawn(move || writer(stdin, rx))?;
+        let hangup = Arc::new(Hangup::default());
+        {
+            let hangup = hangup.clone();
+            std::thread::Builder::new()
+                .name("rdp-input".into())
+                .spawn(move || writer(stdin, rx, &hangup))?;
+        }
 
         let shared = Arc::new(Mutex::new(Shared {
             fb: Framebuffer::default(),
             events: VecDeque::new(),
         }));
         let pending = Arc::new(AtomicBool::new(false));
-        let closing = Arc::new(AtomicBool::new(false));
         let child = Arc::new(Mutex::new(Some(child)));
         {
             let shared = shared.clone();
             let pending = pending.clone();
-            let closing = closing.clone();
+            let hangup = hangup.clone();
             let child = child.clone();
             std::thread::Builder::new()
                 .name("rdp-frames".into())
@@ -275,7 +297,7 @@ impl Client {
                     // The job (Windows) closes only now, after the helper is gone.
                     #[cfg(windows)]
                     drop(job);
-                    let why = match (result, closing.load(Ordering::Acquire)) {
+                    let why = match (result, hangup.closing.load(Ordering::Acquire)) {
                         (_, true) => None,
                         (Err(e), false) => Some(format!("the RDP engine stopped: {e}")),
                         (Ok(()), false) => match status {
@@ -293,7 +315,7 @@ impl Client {
             shared,
             pending,
             child,
-            closing,
+            hangup,
             pid,
         })
     }
@@ -303,8 +325,12 @@ impl Client {
         self.pid
     }
 
-    /// Queues input for the helper. Never blocks: when the queue is full the event is dropped.
+    /// Queues input for the helper. Never blocks: when the queue is full the event is dropped. After
+    /// [`Client::disconnect`] nothing is taken.
     pub fn send(&self, c: &Command) -> bool {
+        if self.hangup.closing.load(Ordering::Acquire) {
+            return false;
+        }
         match self.input.try_send(c.encode()) {
             Ok(()) => true,
             Err(TrySendError::Full(_)) | Err(TrySendError::Disconnected(_)) => false,
@@ -317,8 +343,12 @@ impl Client {
         }
     }
 
-    /// Queues one encoded command if there is room (see [`Outbox`]): never blocks, never drops.
+    /// Queues one encoded command if there is room (see [`Outbox`]): never blocks, never drops. After
+    /// [`Client::disconnect`] the answer is [`TrySend::Gone`]: the backlog is discarded, not kept for later.
     pub fn try_send_frame(&self, frame: Frame) -> TrySend {
+        if self.hangup.closing.load(Ordering::Acquire) {
+            return TrySend::Gone;
+        }
         match self.input.try_send(frame) {
             Ok(()) => TrySend::Sent,
             Err(TrySendError::Full(back)) => TrySend::Full(back),
@@ -339,38 +369,75 @@ impl Client {
         f(&mut s.fb)
     }
 
-    /// Asks the helper to disconnect cleanly; it exits afterwards.
+    /// Ends the session now, cleanly if the helper lets it (BUG-070). From here on:
+    ///
+    /// - no input is taken ([`Client::send`], [`Client::try_send_frame`]);
+    /// - everything still in the queue is wiped unwritten (a paste backlog is never typed after this call);
+    /// - `Disconnect` is the next frame on the helper's pipe, and the pipe closes behind it;
+    /// - a helper that doesn't take that frame within [`DISCONNECT_DELIVERY`] (it is stalled, with input still
+    ///   ahead of the `Disconnect`), or hasn't exited [`EXIT_GRACE`] later, is killed.
+    ///
+    /// Never blocks. Calling it again does nothing more.
     pub fn disconnect(&self) {
-        self.closing.store(true, Ordering::Release);
+        self.hangup.closing.store(true, Ordering::Release);
+        // Wakes a writer waiting on an empty queue. With a full queue it is awake already; it doesn't matter which
+        // frame it takes next, because from now on it writes `Disconnect` in place of anything it finds.
         let _ = self.input.try_send(Command::Disconnect.encode());
+        if self.hangup.watched.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let (hangup, child) = (self.hangup.clone(), self.child.clone());
+        let started = std::thread::Builder::new()
+            .name("rdp-reap".into())
+            .spawn(move || {
+                let _ = hang_up(&hangup.said, &child, DISCONNECT_DELIVERY, EXIT_GRACE);
+            });
+        if started.is_err() {
+            // No thread to wait with: the helper goes now.
+            kill_child(&self.child);
+        }
     }
 
     /// Kills the helper at once (it is untrusted and may be stuck).
     pub fn kill(&self) {
-        self.closing.store(true, Ordering::Release);
-        if let Some(c) = self
-            .child
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .as_mut()
-        {
-            let _ = c.kill();
-        }
+        self.hangup.closing.store(true, Ordering::Release);
+        kill_child(&self.child);
     }
 }
 
 impl Drop for Client {
     fn drop(&mut self) {
+        // The same as a disconnect: nothing queued is written any more, `Disconnect` goes out, the pipe closes
+        // (the helper exits on EOF), and the helper is killed if it is still there after the grace period (a
+        // deadlocked decoder must not outlive its tab).
         self.disconnect();
-        // Closing the queue ends the writer, which closes stdin: the helper exits on EOF. Kill after the grace
-        // period in case it doesn't (a deadlocked decoder must not outlive its tab).
-        let child = self.child.clone();
-        let _ = std::thread::Builder::new()
-            .name("rdp-reap".into())
-            .spawn(move || {
-                let _ = reap(&child, EXIT_GRACE);
-            });
     }
+}
+
+fn kill_child(child: &Mutex<Option<Child>>) {
+    if let Some(c) = child.lock().unwrap_or_else(|p| p.into_inner()).as_mut() {
+        let _ = c.kill();
+    }
+}
+
+/// After a `Disconnect`: gives the writer `delivery` to put the frame on the helper's pipe and kills the helper if
+/// it didn't (see [`DISCONNECT_DELIVERY`]); then waits up to `grace` for the helper to exit and kills it if it is
+/// still there.
+fn hang_up(
+    said: &AtomicBool,
+    child: &Mutex<Option<Child>>,
+    delivery: Duration,
+    grace: Duration,
+) -> Option<std::process::ExitStatus> {
+    let deadline = Instant::now() + delivery;
+    while !said.load(Ordering::Acquire) {
+        if Instant::now() >= deadline {
+            kill_child(child);
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    reap(child, grace)
 }
 
 /// Waits up to `grace` for the helper to exit (the lock is held only for each check), then kills it.
@@ -395,13 +462,25 @@ fn reap(child: &Mutex<Option<Child>>, grace: Duration) -> Option<std::process::E
 
 /// Writes each frame straight to the pipe, unbuffered: a `Password` frame is never copied into a buffer that isn't
 /// wiped (each frame is a zeroizing `Vec`, dropped right after the write).
-fn writer(mut stdin: ChildStdin, rx: Receiver<Zeroizing<Vec<u8>>>) {
+///
+/// Once a disconnect was asked for ([`Hangup::closing`]), nothing that is still queued is written: the frames are
+/// dropped (wiped) and `Disconnect` goes out in their place, as the last frame. At most the one frame that was
+/// already being written when the user disconnected is completed (a frame is never cut in half).
+fn writer(mut pipe: impl Write, rx: Receiver<Zeroizing<Vec<u8>>>, hangup: &Hangup) {
     while let Ok(frame) = rx.recv() {
-        if stdin.write_all(&frame).is_err() {
-            return;
+        if hangup.closing.load(Ordering::Acquire) {
+            drop(frame);
+            while rx.try_recv().is_ok() {}
+            let _ = pipe.write_all(&Command::Disconnect.encode());
+            break;
+        }
+        if pipe.write_all(&frame).is_err() {
+            break;
         }
     }
-    // Queue closed (client dropped): stdin closes here and the helper exits.
+    // Queue closed (client dropped), disconnect, or a broken pipe: stdin closes here and the helper exits.
+    drop(pipe);
+    hangup.said.store(true, Ordering::Release);
 }
 
 /// Decodes the helper's output until EOF. Rects go straight into the framebuffer after validation.
@@ -621,6 +700,232 @@ mod tests {
     }
 
     use super::*;
+
+    /// A helper's stdin for tests: every write waits for a token (a helper that reads slowly, or not at all), then
+    /// records the frame. An end of the token channel lets every later write through.
+    struct SlowPipe {
+        tokens: Receiver<()>,
+        frames: Arc<Mutex<Vec<Vec<u8>>>>,
+        closed: Arc<AtomicBool>,
+    }
+
+    impl Write for SlowPipe {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            let _ = self.tokens.recv();
+            self.frames.lock().unwrap().push(buf.to_vec());
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl Drop for SlowPipe {
+        fn drop(&mut self) {
+            self.closed.store(true, Ordering::Release);
+        }
+    }
+
+    /// A [`Client`] without a helper process: its input queue is drained by the real writer into a [`SlowPipe`].
+    struct Rig {
+        client: Client,
+        tokens: Option<SyncSender<()>>,
+        frames: Arc<Mutex<Vec<Vec<u8>>>>,
+        closed: Arc<AtomicBool>,
+        writer: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl Rig {
+        fn new() -> Rig {
+            let (tx, rx) = sync_channel::<Zeroizing<Vec<u8>>>(INPUT_QUEUE);
+            let (tokens, token_rx) = sync_channel::<()>(INPUT_QUEUE * 4);
+            let frames = Arc::new(Mutex::new(Vec::new()));
+            let closed = Arc::new(AtomicBool::new(false));
+            let hangup = Arc::new(Hangup::default());
+            let pipe = SlowPipe {
+                tokens: token_rx,
+                frames: frames.clone(),
+                closed: closed.clone(),
+            };
+            let writer = {
+                let hangup = hangup.clone();
+                std::thread::spawn(move || writer(pipe, rx, &hangup))
+            };
+            Rig {
+                client: Client {
+                    input: tx,
+                    shared: Arc::new(shared()),
+                    pending: Arc::new(AtomicBool::new(false)),
+                    child: Arc::new(Mutex::new(None)),
+                    hangup,
+                    pid: 0,
+                },
+                tokens: Some(tokens),
+                frames,
+                closed,
+                writer: Some(writer),
+            }
+        }
+
+        /// Lets the helper read `n` more frames and waits until they are on the pipe.
+        fn read(&self, n: usize) {
+            let want = self.frames.lock().unwrap().len() + n;
+            for _ in 0..n {
+                self.tokens.as_ref().unwrap().send(()).unwrap();
+            }
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while self.frames.lock().unwrap().len() < want {
+                assert!(Instant::now() < deadline, "the writer stopped");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+
+        /// The helper reads everything from now on; returns what reached the pipe once the writer is done.
+        fn finish(&mut self) -> Vec<Vec<u8>> {
+            self.tokens = None;
+            self.writer.take().unwrap().join().unwrap();
+            self.frames.lock().unwrap().clone()
+        }
+    }
+
+    fn typed(i: usize) -> Command {
+        Command::Unicode {
+            ch: char::from(b'a' + (i % 26) as u8),
+            down: i.is_multiple_of(2),
+        }
+    }
+
+    /// BUG-070: a paste is still being typed (the helper's queue is full, the rest waits in the pane's outbox) when
+    /// the user disconnects. Nothing of it is typed afterwards: the queue is wiped unwritten, the outbox is told the
+    /// helper is gone, new input is refused, and `Disconnect` is the next and last frame on the pipe.
+    #[test]
+    fn disconnect_wins_over_a_paste_backlog() {
+        let mut rig = Rig::new();
+        let paste: Vec<Frame> = (0..3000).map(|i| typed(i).encode()).collect();
+        let mut outbox = Outbox::default();
+        assert!(outbox.push_batch(paste.clone()));
+        assert_eq!(
+            outbox.flush(|f| rig.client.try_send_frame(f)),
+            Flush::Blocked,
+            "the helper's queue is full"
+        );
+        // The helper has read two frames and is slow with the third.
+        rig.read(2);
+        let waiting = outbox.len();
+        assert!(waiting > 2000, "{waiting}");
+
+        rig.client.disconnect();
+
+        // The pane's next flush drops the backlog instead of queueing it behind the Disconnect.
+        assert_eq!(outbox.flush(|f| rig.client.try_send_frame(f)), Flush::Gone);
+        assert!(outbox.is_empty());
+        assert!(!rig.client.send(&typed(0)), "no input after Disconnect");
+        assert!(matches!(
+            rig.client.try_send_frame(typed(1).encode()),
+            TrySend::Gone
+        ));
+
+        let written = rig.finish();
+        // The two frames read before, at most the one frame that was already being written, then Disconnect.
+        let (last, before) = written.split_last().unwrap();
+        assert_eq!(*last, *Command::Disconnect.encode(), "Disconnect is last");
+        assert!((2..=3).contains(&before.len()), "{} frames", before.len());
+        for (i, f) in before.iter().enumerate() {
+            assert_eq!(*f, *paste[i], "frame {i} is the paste, in order");
+        }
+        assert!(rig.closed.load(Ordering::Acquire), "the pipe is closed");
+        assert!(rig.client.hangup.said.load(Ordering::Acquire));
+    }
+
+    /// With nothing queued the writer is asleep on its queue: Disconnect wakes it, goes out alone, closes the pipe.
+    #[test]
+    fn disconnect_on_an_idle_session_is_one_frame_and_closes_the_pipe() {
+        let mut rig = Rig::new();
+        assert!(rig.client.send(&typed(0)));
+        rig.read(1);
+        rig.client.disconnect();
+        rig.client.disconnect(); // again: nothing more
+        let written = rig.finish();
+        assert_eq!(written.len(), 2, "{written:?}");
+        assert_eq!(written[1], *Command::Disconnect.encode());
+        assert!(rig.closed.load(Ordering::Acquire));
+    }
+
+    /// Input that races with the Disconnect (queued after the flag, before the writer woke) is not written either.
+    #[test]
+    fn nothing_queued_around_a_disconnect_is_written() {
+        let mut rig = Rig::new();
+        // As `disconnect` does, but with frames slipped into the queue on both sides of the Disconnect frame.
+        rig.client.hangup.closing.store(true, Ordering::Release);
+        for i in 0..10 {
+            let _ = rig.client.input.try_send(typed(i).encode());
+        }
+        let _ = rig.client.input.try_send(Command::Disconnect.encode());
+        for i in 0..10 {
+            let _ = rig.client.input.try_send(typed(i).encode());
+        }
+        let written = rig.finish();
+        assert_eq!(written, vec![Command::Disconnect.encode().to_vec()]);
+    }
+
+    #[cfg(unix)]
+    fn sleeper() -> Mutex<Option<Child>> {
+        Mutex::new(Some(
+            Process::new("sleep")
+                .arg("30")
+                .stdin(Stdio::null())
+                .spawn()
+                .unwrap(),
+        ))
+    }
+
+    /// A helper that doesn't take the Disconnect (stalled, with input still ahead of it) is killed after the
+    /// delivery time, not left to work through its backlog for the whole grace period.
+    #[cfg(unix)]
+    #[test]
+    fn a_helper_that_does_not_take_the_disconnect_is_killed_at_once() {
+        let child = sleeper();
+        let said = AtomicBool::new(false);
+        let t = Instant::now();
+        let status = hang_up(
+            &said,
+            &child,
+            Duration::from_millis(50),
+            Duration::from_secs(20),
+        );
+        assert!(t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());
+        assert!(status.is_some_and(|s| !s.success()), "killed: {status:?}");
+    }
+
+    /// A helper that took the Disconnect gets the grace period to say goodbye to the server, and no longer.
+    #[cfg(unix)]
+    #[test]
+    fn a_helper_that_took_the_disconnect_is_killed_only_after_the_grace_period() {
+        let child = sleeper();
+        let said = AtomicBool::new(true);
+        let t = Instant::now();
+        let status = hang_up(
+            &said,
+            &child,
+            Duration::from_secs(20),
+            Duration::from_millis(300),
+        );
+        assert!(t.elapsed() >= Duration::from_millis(300));
+        assert!(t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());
+        assert!(status.is_some_and(|s| !s.success()), "killed: {status:?}");
+
+        // One that exits by itself is not killed.
+        let child = Mutex::new(Some(
+            Process::new("true").stdin(Stdio::null()).spawn().unwrap(),
+        ));
+        let status = hang_up(
+            &said,
+            &child,
+            Duration::from_secs(20),
+            Duration::from_secs(20),
+        );
+        assert!(status.is_some_and(|s| s.success()), "{status:?}");
+    }
 
     fn stream(events: &[Event], rects: &[(Rect, Vec<u8>)]) -> Vec<u8> {
         let mut out = Vec::new();
