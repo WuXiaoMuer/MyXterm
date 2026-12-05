@@ -2637,7 +2637,7 @@ impl TerminalView {
                                 .child(
                                     div()
                                         .text_color(c(color::TEXT_TERTIARY))
-                                        .child(crate::platform::key("⌘⌥B", "Ctrl+Shift+Alt+B")),
+                                        .child(crate::platform::key("⌘⌥B", "Ctrl+Shift+F9")),
                                 ),
                         )
                     })
@@ -2680,7 +2680,7 @@ impl TerminalView {
                                 .child(
                                     div()
                                         .text_color(c(color::TEXT_TERTIARY))
-                                        .child(crate::platform::key("⌘⌥P", "Ctrl+Shift+Alt+P")),
+                                        .child(crate::platform::key("⌘⌥P", "Ctrl+Shift+F8")),
                                 ),
                         )
                     })

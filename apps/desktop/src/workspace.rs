@@ -4696,8 +4696,12 @@ pub(crate) fn env_label(env: &str) -> String {
     if let Some(l) = myxterm_sessions::env_labels::installed().get(env) {
         return l.name.clone();
     }
-    match env.to_lowercase().as_str() {
-        "production" => "PROD".into(),
+    // Every other name of production is PROD on the tag too ("live", "prd"): one word for one meaning.
+    if myxterm_sessions::is_prod_alias(env) {
+        return "PROD".into();
+    }
+    // Anything else (a custom environment typed in the editor, an imported "qa") in capitals, as typed.
+    match env.trim().to_lowercase().as_str() {
         "staging" | "stage" => "STG".into(),
         other => other.to_uppercase(),
     }
