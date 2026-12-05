@@ -4808,7 +4808,7 @@ mod card_ui_tests {
         cx.run_until_parked();
     }
 
-    /// REG-136 (BUG-082): on the sign-in card Tab goes user name, password, Remember, Connect, Open in system client
+    /// REG-137 (BUG-082): on the sign-in card Tab goes user name, password, Remember, Connect, Open in system client
     /// and back to the user name; Shift+Tab goes the other way. The keymap is the app's, so Tab on a checkbox or a
     /// button arrives as the workspace's FocusNextControl, as in the window.
     #[gpui::test]

@@ -3816,7 +3816,7 @@ affected_version = "0.1.0-rc.1 .. 0.0.0-dev+a631af3"
 verification = "confirmed"
 severity = "medium"
 status = "fixed"
-regression = "REG-136"
+regression = "REG-137"
 # The BUG-053 fix knew two stops (user name, password) and only saw Tab when it bubbled up from one of the two text
 # fields to the pane's key handler. Everywhere else on the card (the Remember and saved-credential checkboxes, Connect,
 # Open in system client, and the pane itself, which has the keyboard when the card opens with a saved credential
@@ -3834,7 +3834,7 @@ regression = "REG-136"
 # focused button presses that button only (on PROD, Connect still needs its two presses).
 
 [[regression]]
-id = "REG-136"
+id = "REG-137"
 title = "Tab and Shift+Tab cycle the RDP sign-in card in screen order"
 expected = "On the sign-in card, Tab goes user name, password, Remember, Connect, Open in system client and back to the user name; Shift+Tab the other way; nothing is typed into the fields. A platform Tab (key character \"\\t\") from a clicked user name field reaches the password field. From the pane itself Tab enters the card at the user name."
 status = "passing"
