@@ -74,7 +74,12 @@ mod tests {
     /// is never offered one of its own release candidates (only a later version, such as 0.1.1-rc.1 or 0.2.0).
     #[test]
     fn the_first_stable_release_is_newer_than_its_release_candidates() {
-        for rc in ["0.1.0-rc.1", "0.1.0-rc.5", "0.1.0-rc.10", "0.1.0-rc.5+rebuild"] {
+        for rc in [
+            "0.1.0-rc.1",
+            "0.1.0-rc.5",
+            "0.1.0-rc.10",
+            "0.1.0-rc.5+rebuild",
+        ] {
             assert!(is_update(&v(rc), &v("0.1.0")), "{rc} -> 0.1.0");
             assert!(!is_update(&v("0.1.0"), &v(rc)), "0.1.0 -> {rc}");
         }

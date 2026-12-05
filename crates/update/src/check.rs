@@ -923,7 +923,10 @@ mod tests {
             let meta = sample(v, channel);
             let sig = w.release.sign(meta.as_bytes());
             files.insert(format!("v{v}/latest.json"), meta.clone().into_bytes());
-            files.insert(format!("v{v}/latest.json.minisig"), sig.clone().into_bytes());
+            files.insert(
+                format!("v{v}/latest.json.minisig"),
+                sig.clone().into_bytes(),
+            );
             if channel == "stable" {
                 files.insert("latest.json".into(), meta.into_bytes());
                 files.insert("latest.json.minisig".into(), sig.into_bytes());
@@ -973,10 +976,34 @@ mod tests {
             ..Policy::default()
         };
         let cases = [
-            ("rc.5, default", "0.1.0-rc.5", Policy::default(), &untouched, true),
-            ("rc.4, default", "0.1.0-rc.4", Policy::default(), &untouched, true),
-            ("rc.1, explicit off", "0.1.0-rc.1", Policy::default(), &off, false),
-            ("rc.5, policy lock", "0.1.0-rc.5", locked.clone(), &on, false),
+            (
+                "rc.5, default",
+                "0.1.0-rc.5",
+                Policy::default(),
+                &untouched,
+                true,
+            ),
+            (
+                "rc.4, default",
+                "0.1.0-rc.4",
+                Policy::default(),
+                &untouched,
+                true,
+            ),
+            (
+                "rc.1, explicit off",
+                "0.1.0-rc.1",
+                Policy::default(),
+                &off,
+                false,
+            ),
+            (
+                "rc.5, policy lock",
+                "0.1.0-rc.5",
+                locked.clone(),
+                &on,
+                false,
+            ),
         ];
         for (name, installed, policy, st, previews) in cases {
             let cx = app_ctx(&w, installed, policy, st);
