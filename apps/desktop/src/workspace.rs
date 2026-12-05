@@ -2256,6 +2256,9 @@ impl Workspace {
             if ti == self.active {
                 self.activate(ti, window, cx);
             }
+            // The closed pane may have been the one keeping its tab's place in the bulk-connect queue: no pane event
+            // says so, so the queue looks now (BUG-079).
+            self.queue_event(window, cx);
             cx.notify();
             return;
         }
@@ -3052,6 +3055,23 @@ impl Workspace {
             Tab::Cold(t) => t.has_session(id),
             _ => false,
         })
+    }
+
+    /// Where saved session `id` is open, for Open all: a live tab wins over a tab that waits for Connect.
+    fn already_open(&self, id: &str) -> crate::cold::AlreadyOpen {
+        use crate::cold::AlreadyOpen;
+        let mut cold = None;
+        for t in &self.tabs {
+            match t {
+                Tab::Terminal(tt) if tt.panes.iter().any(|p| p.session.as_deref() == Some(id)) => {
+                    return AlreadyOpen::Live;
+                }
+                Tab::Rdp(v) if self.rdp_session_is(v, id) => return AlreadyOpen::Live,
+                Tab::Cold(c) if cold.is_none() && c.has_session(id) => cold = Some(c.uid),
+                _ => {}
+            }
+        }
+        cold.map_or(AlreadyOpen::No, AlreadyOpen::Cold)
     }
 
     /// "Remember this password" saved `credential` (already in the OS store): the saved session `session` now signs

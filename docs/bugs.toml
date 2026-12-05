@@ -3682,3 +3682,35 @@ regression = "REG-125"
 # marker is ignored and reported; a bundle directly in /Applications, ~/Applications or ~/Downloads never switches
 # (shared folders; the .dmg and the cask install there); a translocated copy stays installed and says why.
 # Not verified by hand: the signed app in portable mode on a real Mac.
+
+[[bug]]
+id = "BUG-079"
+title = "\"Open all\": a tab of one of the sessions that was there but not connected stayed \"Not connected\" while the others signed in"
+source = "Windows 11 QA, build 0.0.0-dev+4bbdea4 (B14): Open all on a folder of four SSH sessions to 127.0.0.1, 1 of 2 runs"
+report_date = "2026-12-05"
+affected_version = "0.1.0-rc.1 .. 0.0.0-dev+4bbdea4"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-133"
+# What QA saw: three tabs with host-key cards, the fourth "Not connected" for over a minute; the retry gave four cards.
+# From a clean state the queue cannot do this: with four tabs and four places, all four start in the first look (the
+# model test shows it), and no event or timer is involved. Root cause found in Open all itself: Workspace::open_many
+# counted every session that had any tab as "already open", including a tab that was there but not connected (restored
+# at start, brought back by Reopen closed tab, or opened with "Open ... without connecting"). Such a tab got no new tab
+# and never entered the queue, so it stayed "Not connected. ↩ connects." while the three new ones signed in, with only a
+# "1 was already open." toast. That matches QA's picture exactly when one of the four sessions had such a tab before the
+# run; whether it had cannot be checked after the fact. Fix: cold::open_many_split sorts the sessions into new tabs,
+# live tabs (counted, never connected twice) and waiting tabs, which join the queue with the new ones (eligibility
+# still applies: PROD and the other exclusions stay manual). Two more ways the queue could stall were closed: a pause
+# outlived the tabs it held back (closed or connected by hand) and held back the next Open all behind a message about a
+# tab that was gone (ConnectQueue now drops a pause once nothing waits); and a place freed outside a pane event (a pane
+# closed in a split tab, a remote desktop that didn't start after its keychain read) waited for some other event
+# (both now look at the queue). Not checked by hand on Windows.
+
+[[regression]]
+id = "REG-133"
+title = "Open all connects every eligible tab of the sessions asked for, and nothing stale holds the queue"
+expected = "Open all on four sessions, one of which already has a tab that is not connected: four tabs, all four start signing in at once (the existing tab is connected in place, no second tab); a session in a connected tab is counted and not opened again. A pause on a failed sign-in ends when none of the tabs it held back waits any more, so the next Open all starts at once. Closing a pane of a split tab, or a remote desktop that turns out not to start, lets the next waiting tab start without any other event."
+status = "passing"
+test = "myxterm-desktop: cold::tests::open_all_connects_a_waiting_tab_of_the_same_sessions, cold::tests::a_pause_ends_when_nothing_it_held_back_waits, cold::tests::places_freed_outside_pane_events_look_at_the_queue"
