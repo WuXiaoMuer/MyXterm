@@ -966,6 +966,8 @@ impl Workspace {
         self.read_credentials_then(e, unread, window, cx, move |ws, e, window, cx| {
             if !ws.desktop_into_cold(uid, &e.id, window, cx) {
                 ws.wsp.queue.release(uid);
+                // A place freed after the keychain read, outside any pane event: the next tab starts now.
+                ws.queue_event(window, cx);
             }
         });
         true
@@ -1146,13 +1148,13 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let mut already = 0;
+        // A tab of one of these sessions that is there but not connected is not "already open": it connects with the
+        // others (BUG-079).
+        let split =
+            cold::open_many_split(ids.iter().map(String::as_str), |id| self.already_open(id));
+        let already = split.live;
         let mut tabs = Vec::new();
-        for id in ids {
-            if self.is_open(id) {
-                already += 1;
-                continue;
-            }
+        for id in &split.new {
             let Some(e) = self.entry_by_id(id) else {
                 continue;
             };
@@ -1160,6 +1162,10 @@ impl Workspace {
                 panes: vec![SavedPane::session(&e.id, &e.name, e.environment.as_deref())],
                 ..SavedTab::default()
             });
+        }
+        let connect = !self.open_many_cold;
+        if tabs.is_empty() && connect && !split.cold.is_empty() {
+            self.enqueue_eligible(&split.cold, window, cx);
         }
         if tabs.is_empty() {
             if already > 0 {
@@ -1181,8 +1187,13 @@ impl Workspace {
             tabs,
             ..SavedWorkspace::default()
         };
-        // Here the bulk-open setting decides (local shells among them start when shown).
-        let keys = self.add_cold_tabs(&w, true, !self.open_many_cold, window, cx);
+        // Here the bulk-open setting decides (local shells among them start when shown). The new tabs and the
+        // waiting ones of the same sessions go through the queue together.
+        let keys = self.add_cold_tabs(&w, true, false, window, cx);
+        if connect {
+            let all: Vec<u64> = keys.iter().chain(&split.cold).copied().collect();
+            self.enqueue_eligible(&all, window, cx);
+        }
         let prod = keys
             .iter()
             .filter(|k| {
