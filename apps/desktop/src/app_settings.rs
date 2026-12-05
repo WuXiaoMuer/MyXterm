@@ -82,6 +82,10 @@ impl MousePaste {
 pub struct Settings {
     #[serde(default)]
     pub theme: ThemeChoice,
+    /// The UI language (APP-111). `None` until the user picks one in Settings, then the system's language is
+    /// used. A tag the build has no catalogue for falls back to English.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
     /// The command bar is a layout row (pinned) or hidden until asked for (unpinned). Pinned on first run.
     #[serde(default = "yes")]
     pub command_bar_pinned: bool,

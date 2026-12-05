@@ -1568,6 +1568,7 @@ impl Render for RunOnView {
             .on_key_down(cx.listener(Self::on_key))
             .on_key_up(cx.listener(Self::on_key_up))
             .size_full()
+            .min_h_0()
             .overflow_y_scroll()
             .bg(c(color::TERMINAL))
             .text_size(px(size::UI_TEXT))

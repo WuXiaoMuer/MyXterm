@@ -9,7 +9,9 @@ pub struct Cmd {
     pub id: &'static str,
     pub section: &'static str,
     pub icon: &'static str,
-    pub label: &'static str,
+    /// The command's name, in the app's language. Built by [`commands`] from the translation catalogue, so a
+    /// language change shows up at the next redraw.
+    pub label: String,
     /// Shortcut text for this platform ("" when none).
     pub shortcut: &'static str,
     pub action: fn() -> Box<dyn gpui::Action>,
@@ -17,8 +19,57 @@ pub struct Cmd {
     pub menu: bool,
 }
 
+/// The translation key of a command: "a-new" -> "action.new_session".
+///
+/// The key is built from the command's id, so the catalogue and the command list cannot drift apart.
+fn label_key(id: &str) -> String {
+    // "a-imp-moba" -> "action.import_mobaxt", "a-dup" -> "action.duplicate_session": the id and the key
+    // are not always the same words, so a few commands name their key themselves.
+    match id {
+        "a-new" => "action.new_session",
+        "a-connect" => "action.connect",
+        "a-local" => "action.new_local_terminal",
+        "a-hosts" => "action.go_to_hosts",
+        "a-edit" => "action.edit_session",
+        "a-dup" => "action.duplicate_session",
+        "a-delete" => "action.delete_session",
+        "a-close" => "action.close_tab",
+        "a-close-all" => "action.close_all_tabs",
+        "a-split" => "action.split_pane",
+        "a-multi" => "action.multi_input",
+        "a-files" => "action.files",
+        "a-find" => "action.find",
+        "a-tunnels" => "action.tunnels",
+        "a-nettools" => "action.network_tools",
+        "a-creds" => "action.credentials",
+        "a-bar" => "action.command_bar",
+        "a-about" => "action.about",
+        "a-settings" => "action.settings",
+        "a-updates" => "action.updates",
+        "a-keys" => "action.keyboard_shortcuts",
+        "a-imp-moba" => "action.import_mobaxt",
+        "a-imp-putty" => "action.import_putty",
+        "a-imp-crt" => "action.import_securecrt",
+        "a-sidebar" => "action.toggle_sidebar",
+        "a-theme" => "action.toggle_theme",
+        _ => "",
+    }
+    .to_string()
+}
+
 /// The in-window menus (Windows/Linux) and the native macOS menus, in menu-bar order (DES-006).
 pub const MENUS: [&str; 6] = ["Session", "Edit", "View", "Pane", "Tools", "Help"];
+
+/// The translation key of a menu section: "Session" -> "palette.section.session".
+fn section_key(section: &str) -> String {
+    let slug = section.to_ascii_lowercase();
+    format!("palette.section.{slug}")
+}
+
+/// The translated name of a menu section.
+pub fn tr_section(section: &str) -> String {
+    myxterm_i18n::t(&section_key(section)).into_owned()
+}
 
 /// Every app command, grouped by `section` (one of [`MENUS`]) in menu order. The command bar, the menus, the macOS
 /// menu bar and the palette are all built from this one list.
@@ -29,7 +80,16 @@ pub fn commands() -> Vec<Cmd> {
                 id: $id,
                 section: $sec,
                 icon: $icon,
-                label: $label,
+                // The catalogue's text when it has one for this command, the English literal otherwise. The
+                // list is rebuilt on every redraw, so a language change shows up at once.
+                label: {
+                    let key = label_key($id);
+                    if key.is_empty() {
+                        $label.to_string()
+                    } else {
+                        myxterm_i18n::t(&key).into_owned()
+                    }
+                },
                 shortcut: $short,
                 action: || Box::new($action),
                 menu: true,

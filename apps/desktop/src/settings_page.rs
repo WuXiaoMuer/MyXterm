@@ -24,7 +24,26 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 31] = [
+pub(crate) const SETTINGS: [SettingDef; 32] = [
+    SettingDef {
+        id: "language",
+        section: "Appearance",
+        label: "Language",
+        help: "The language of the interface. Terminal output, host names and commands are never translated.",
+        synonyms: &[
+            "language",
+            "locale",
+            "i18n",
+            "translation",
+            "chinese",
+            "中文",
+            "english",
+            "deutsch",
+            "français",
+            "русский",
+        ],
+        needs: Needs::Now,
+    },
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -398,14 +417,55 @@ const SECTIONS: [&str; 9] = [
     "Updates",
 ];
 
+/// The translation key of a section heading: "Appearance" -> "settings.section.appearance".
+///
+/// The English heading is the fallback, so a section without a translation keeps its English name.
+fn section_key(section: &str) -> String {
+    let slug = section
+        .to_ascii_lowercase()
+        .replace(' ', "_")
+        .replace('-', "_");
+    format!("settings.section.{slug}")
+}
+
+/// The translation key of a setting row: "theme" -> "settings.theme.label" / "settings.theme.help".
+fn label_key(id: &str) -> String {
+    format!("settings.{id}.label")
+}
+
+/// The translation key of a setting row's help text.
+fn help_key(id: &str) -> String {
+    format!("settings.{id}.help")
+}
+
+/// The translated label of a setting row.
+fn tr_label(def: &SettingDef) -> String {
+    myxterm_i18n::t(&label_key(def.id)).into_owned()
+}
+
+/// The translated help text of a setting row.
+fn tr_help(def: &SettingDef) -> String {
+    myxterm_i18n::t(&help_key(def.id)).into_owned()
+}
+
+/// The translated heading of a section.
+fn tr_section(section: &str) -> String {
+    myxterm_i18n::t(&section_key(section)).into_owned()
+}
+
 /// Whether `def` matches the search: every word must appear in its label, section, help or synonyms.
+///
+/// The search looks at the translated text **and** the English one, so a user can type either.
 pub(crate) fn matches(def: &SettingDef, query: &str) -> bool {
     let hay = format!(
-        "{} {} {} {}",
+        "{} {} {} {} {} {} {}",
         def.label,
         def.section,
         def.help,
-        def.synonyms.join(" ")
+        def.synonyms.join(" "),
+        tr_label(def),
+        tr_section(def.section),
+        tr_help(def),
     )
     .to_lowercase();
     query
@@ -499,6 +559,7 @@ impl Workspace {
     fn setting_changed(&self, id: &str) -> bool {
         let d = crate::app_settings::Settings::default();
         match id {
+            "language" => self.lang != myxterm_i18n::Lang::from_system(),
             "theme" => self.theme_choice != d.theme,
             "command_bar_pinned" => self.bar_pinned != d.command_bar_pinned,
             "command_bar_labels" => self.bar_labels != d.command_bar_labels,
@@ -555,6 +616,10 @@ impl Workspace {
             }
             "connect_restored" => self.connect_restored = d.connect_restored,
             "open_many_cold" => self.open_many_cold = d.open_many_cold,
+            "language" => {
+                // Back to the system's language.
+                return self.set_language(myxterm_i18n::Lang::from_system(), cx);
+            }
             "highlight_output" => {
                 self.highlight = d.highlight_output;
                 crate::terminal_view::set_highlight(self.highlight);
@@ -672,7 +737,7 @@ impl Workspace {
                             .text_size(px(size::UI_TEXT))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(c(color::TEXT))
-                            .child(section),
+                            .child(tr_section(section)),
                     )
                     .child(card)
                     .when(labels_row, |d| {
@@ -698,9 +763,20 @@ impl Workspace {
                     .child(format!("No setting matches “{}”.", query.trim())),
             );
         }
+        // The scroll container (Windows fix): `min_h_0()` is what makes the box scrollable.
+        //
+        // The content column above this page is a flex item without a height constraint, so a flex item's
+        // default `min-height: auto` lets it grow to the content's height. The scroller then measures itself as
+        // tall as its content, `scroll_max` is 0, and the wheel moves nothing — the page looks cut off and
+        // cannot be pulled down. `min_h_0()` lets the box shrink to the viewport, so the content overflows it and
+        // the box scrolls. The Hosts page already does this (workspace.rs: "home-scroll").
+        //
+        // `track_scroll` is not needed for the wheel, but it makes the scroll extent observable (and lets the
+        // page be scrolled from the keyboard later).
         div()
             .id("settings-page")
             .size_full()
+            .min_h_0()
             .overflow_y_scroll()
             .bg(c(color::TERMINAL))
             .flex()
@@ -721,6 +797,7 @@ impl Workspace {
         let locked = policy.lock_of(id);
         let changed = self.setting_changed(id);
         let control: gpui::AnyElement = match id {
+            "language" => self.language_chips(locked.is_none(), cx).into_any_element(),
             "theme" => self.theme_segments(locked.is_none(), cx).into_any_element(),
             "command_bar_pinned" => self
                 .switch(
@@ -1193,7 +1270,7 @@ impl Workspace {
                             .gap_2()
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(c(color::TEXT))
-                            .child(def.label)
+                            .child(tr_label(def))
                             .when_some(marker, |d, m| {
                                 d.child(
                                     div()
@@ -1208,7 +1285,7 @@ impl Workspace {
                         div()
                             .text_size(px(size::UI_SECONDARY))
                             .text_color(c(color::TEXT_SECONDARY))
-                            .child(def.help),
+                            .child(tr_help(def)),
                     )
                     .when_some(locked, |d, why| {
                         d.child(
@@ -1237,6 +1314,57 @@ impl Workspace {
                 )
             })
             .child(div().flex_none().child(control))
+    }
+
+    /// The language picker (APP-111): one chip per language the build ships, each in its own language, so a
+    /// user who cannot read the current one can still find theirs.
+    fn language_chips(&self, enabled: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut row = div().flex().flex_wrap().gap_2();
+        for lang in myxterm_i18n::Lang::all() {
+            let on = self.lang == *lang;
+            let picked = *lang;
+            let name = lang.native_name();
+            let count = myxterm_i18n::translated_count(*lang);
+            row = row.child(
+                focusable(div().id(("set-lang", lang.tag())))
+                    .h(px(28.0))
+                    .px(px(12.0))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .rounded(px(size::R_MD))
+                    .cursor_pointer()
+                    .text_size(px(size::UI_SECONDARY))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(c(if on {
+                        color::TEXT
+                    } else {
+                        color::TEXT_SECONDARY
+                    }))
+                    .when(on, |d| {
+                        d.bg(c(color::RAISED))
+                            .border_1()
+                            .border_color(c(color::BORDER))
+                            .shadow(theme::elevation(1))
+                    })
+                    .when(enabled, |d| {
+                        d.on_click(cx.listener(move |ws, _, _window, cx| {
+                            ws.set_language(picked, cx);
+                        }))
+                    })
+                    .child(name)
+                    .when(count < myxterm_i18n::total_count(), |d| {
+                        // A half-finished translation says so instead of pretending to be complete.
+                        d.child(
+                            div()
+                                .text_size(px(size::UI_TERTIARY))
+                                .text_color(c(color::TEXT_TERTIARY))
+                                .child(format!("{count}/{}", myxterm_i18n::total_count())),
+                        )
+                    }),
+            );
+        }
+        row
     }
 
     fn theme_segments(&self, enabled: bool, cx: &mut Context<Self>) -> impl IntoElement {

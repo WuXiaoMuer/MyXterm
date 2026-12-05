@@ -2488,6 +2488,7 @@ impl Workspace {
         div()
             .id("workspaces-page")
             .size_full()
+            .min_h_0()
             .overflow_y_scroll()
             .bg(c(color::APP))
             .track_focus(&self.wsp.page_focus)

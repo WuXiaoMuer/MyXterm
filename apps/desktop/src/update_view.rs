@@ -871,6 +871,7 @@ impl Workspace {
         div()
             .id("updates-page")
             .size_full()
+            .min_h_0()
             .overflow_y_scroll()
             .bg(c(color::TERMINAL))
             .flex()

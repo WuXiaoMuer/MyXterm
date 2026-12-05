@@ -27,8 +27,18 @@ pub(super) const MENU_IDS: [&str; 6] = [
 struct Btn {
     cmd: &'static str,
     id: &'static str,
+    /// The English label, used when the catalogue has no text for this button.
     label: &'static str,
+    /// The translation key of the button's label ("action.bar.new_session").
+    key: &'static str,
     group: usize,
+}
+
+impl Btn {
+    /// The button's label in the app's language.
+    fn text(&self) -> String {
+        myxterm_i18n::t(self.key).into_owned()
+    }
 }
 
 const BUTTONS: [Btn; 10] = [
@@ -36,60 +46,70 @@ const BUTTONS: [Btn; 10] = [
         cmd: "a-new",
         id: "cb-new",
         label: "New session",
+        key, "action.bar.new_session",
         group: 0,
     },
     Btn {
         cmd: "a-connect",
         id: "cb-connect",
         label: "Connect",
+        key, "action.bar.connect",
         group: 0,
     },
     Btn {
         cmd: "a-local",
         id: "cb-local",
         label: "Local",
+        key, "action.bar.local",
         group: 0,
     },
     Btn {
         cmd: "a-split-r",
         id: "cb-split",
         label: "Split",
+        key, "action.bar.split",
         group: 1,
     },
     Btn {
         cmd: "a-multi",
         id: "cb-multi",
         label: "Multi-input",
+        key, "action.bar.multi_input",
         group: 1,
     },
     Btn {
         cmd: "a-files",
         id: "cb-files",
         label: "Files",
+        key, "action.bar.files",
         group: 2,
     },
     Btn {
         cmd: "a-find",
         id: "cb-find",
         label: "Find",
+        key, "action.bar.find",
         group: 2,
     },
     Btn {
         cmd: "a-tunnels",
         id: "cb-tunnels",
         label: "Tunnels",
+        key, "action.bar.tunnels",
         group: 3,
     },
     Btn {
         cmd: "a-nettools",
         id: "cb-network",
         label: "Network",
+        key, "action.bar.network",
         group: 3,
     },
     Btn {
         cmd: "a-creds",
         id: "cb-creds",
         label: "Credentials",
+        key, "action.bar.credentials",
         group: 3,
     },
 ];
@@ -302,10 +322,10 @@ impl Workspace {
                     if BUTTONS[i].cmd == "a-multi" {
                         measure(multi_widest)
                     } else {
-                        measure(BUTTONS[i].label)
+                        measure(BUTTONS[i].text().as_str())
                     }
                 }),
-                menus: std::array::from_fn(|i| measure(crate::palette::MENUS[i])),
+                menus: std::array::from_fn(|i| measure(crate::palette::tr_section(crate::palette::MENUS[i]).as_str())),
                 search: measure(SEARCH_LABEL),
             }
         })
@@ -456,12 +476,12 @@ impl Workspace {
             let label: SharedString = if multi_on {
                 format!("Multi-input · {receiving}").into()
             } else {
-                b.label.into()
+                b.text().into()
             };
             // Tooltips name what the button acts on (DES-006 Q7).
             let tip_text: SharedString = match (b.cmd, blocked) {
                 ("a-files", _) => files.map(|(_, tip)| tip).unwrap_or_default(),
-                (_, Some(why)) => format!("{}: {}", b.label, why.to_lowercase()),
+                (_, Some(why)) => format!("{}: {}", b.text(), why.to_lowercase()),
                 ("a-connect", _) => format!(
                     "Connect: user@host, an ssh command, or a saved name  {}",
                     crate::platform::key("⌘K", "Ctrl+Shift+K")
@@ -913,7 +933,7 @@ mod tests {
     use super::*;
 
     fn input(avail: f32, menus: Option<f32>) -> (Vec<f32>, Vec<usize>, f32, Option<f32>) {
-        let labels: Vec<f32> = BUTTONS.iter().map(|b| b.label.len() as f32 * 7.0).collect();
+        let labels: Vec<f32> = BUTTONS.iter().map(|b| b.text().len() as f32 * 7.0).collect();
         let groups: Vec<usize> = BUTTONS.iter().map(|b| b.group).collect();
         (labels, groups, avail, menus)
     }

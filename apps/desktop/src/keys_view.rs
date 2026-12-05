@@ -1870,6 +1870,7 @@ impl Render for KeysView {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key))
             .size_full()
+            .min_h_0()
             .overflow_y_scroll()
             .bg(c(color::TERMINAL))
             .text_size(px(size::UI_TEXT))

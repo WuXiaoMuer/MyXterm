@@ -1,0 +1,15 @@
+[package]
+name = "myxterm-i18n"
+version = "0.1.0"
+publish = false
+description = "MyXterm UI localisation: externalised strings, English default, community translations (APP-111)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# No dependencies on purpose: the OS locale is read straight from the platform API, and the catalogues are
+# compiled in. A localisation layer that pulls a framework in would make every build slower for no gain here.
+[dependencies]
+
+[dev-dependencies]
+tempfile = "3"

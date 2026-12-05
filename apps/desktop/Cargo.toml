@@ -22,6 +22,8 @@ update-checker = ["myxterm-update/checker"]
 [dependencies]
 myxterm-terminal = { path = "../../crates/terminal" }
 myxterm-zmodem = { path = "../../crates/zmodem" }
+# The UI strings and the language they are shown in (APP-111).
+myxterm-i18n = { path = "../../crates/i18n" }
 myxterm-sessions = { path = "../../crates/sessions" }
 myxterm-paths = { path = "../../crates/paths" }
 # Microsoft Store package identity (ADR-0012): the self-check's package folder. The OS calls live in that crate.

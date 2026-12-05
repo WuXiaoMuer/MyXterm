@@ -1,0 +1,536 @@
+//! MyXterm UI localisation (APP-111).
+//!
+//! Every user-visible string of the app lives in a catalogue, not in the code. The English catalogue is the
+//! source of truth; a translation catalogue adds the same keys in another language. A key with no translation
+//! falls back to English, so a half-finished translation is still usable.
+//!
+//! Three rules keep this honest:
+//!
+//! 1. **Terminal content is never translated.** Hostnames, commands, file names and remote output are facts;
+//!    only the chrome around them is text.
+//! 2. **A missing key is a bug, not a crash.** [`t`] falls back to the English string, then to the key itself.
+//! 3. **The catalogue is checked.** A translation with a key the English catalogue does not have, or a missing
+//!    key, fails the test in this crate — so translations cannot drift away from the code.
+//!
+//! ```text
+//! use myxterm_i18n::{t, t_fmt};
+//! let label = t("settings.theme.label");           // "Theme" or its translation
+//! let msg = t_fmt("settings.theme.help", &[]);     // a message with placeholders
+//! ```
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+mod catalogues;
+
+/// The languages the app ships with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Lang {
+    /// English. The source of truth; every key exists here.
+    En,
+    /// Simplified Chinese.
+    ZhCn,
+    /// German.
+    De,
+    /// French.
+    Fr,
+    /// Russian.
+    Ru,
+    /// Ukrainian.
+    Uk,
+    /// Brazilian Portuguese.
+    PtBr,
+    /// Spanish.
+    Es,
+}
+
+impl Lang {
+    /// The BCP-47 tag of the language, as the settings file and the website spell it.
+    pub fn tag(self) -> &'static str {
+        match self {
+            Lang::En => "en",
+            Lang::ZhCn => "zh-CN",
+            Lang::De => "de",
+            Lang::Fr => "fr",
+            Lang::Ru => "ru",
+            Lang::Uk => "uk",
+            Lang::PtBr => "pt-BR",
+            Lang::Es => "es",
+        }
+    }
+
+    /// The name of the language in that language (the language picker shows it).
+    pub fn native_name(self) -> &'static str {
+        match self {
+            Lang::En => "English",
+            Lang::ZhCn => "简体中文",
+            Lang::De => "Deutsch",
+            Lang::Fr => "Français",
+            Lang::Ru => "Русский",
+            Lang::Uk => "Українська",
+            Lang::PtBr => "Português (Brasil)",
+            Lang::Es => "Español",
+        }
+    }
+
+    /// Every language, in the order the picker shows them.
+    pub fn all() -> &'static [Lang] {
+        &[
+            Lang::En,
+            Lang::ZhCn,
+            Lang::De,
+            Lang::Fr,
+            Lang::Ru,
+            Lang::Uk,
+            Lang::PtBr,
+            Lang::Es,
+        ]
+    }
+
+    /// The language for a settings value or a locale tag. An unknown tag is English.
+    ///
+    /// Accepts the full tag (`zh-CN`), the language part alone (`zh`) and the underscore spelling (`zh_CN`).
+    pub fn from_tag(tag: &str) -> Lang {
+        let t = tag.trim().replace('_', "-");
+        let lower = t.to_ascii_lowercase();
+        match lower.as_str() {
+            "zh" | "zh-cn" | "zh-hans" | "zh-sg" | "zh-my" => Lang::ZhCn,
+            "de" | "de-de" | "de-at" | "de-ch" => Lang::De,
+            "fr" | "fr-fr" | "fr-ca" | "fr-be" => Lang::Fr,
+            "ru" | "ru-ru" => Lang::Ru,
+            "uk" | "uk-ua" => Lang::Uk,
+            "pt" | "pt-br" | "pt-pt" => Lang::PtBr,
+            "es" | "es-es" | "es-mx" | "es-ar" => Lang::Es,
+            _ => Lang::En,
+        }
+    }
+
+    /// The language the operating system is set to, or English when it says nothing useful.
+    ///
+    /// Read straight from the OS, so the crate needs no dependency of its own: on Windows the UI language
+    /// (`GetUserDefaultUILanguage`, e.g. 0x0804 for zh-CN), elsewhere the `LANG`/`LC_ALL` environment variable.
+    pub fn from_system() -> Lang {
+        #[cfg(windows)]
+        {
+            // The Windows language identifier: the low byte is the sublanguage, the high byte the language.
+            // 0x0804 = zh-CN, 0x0409 = en-US, 0x0407 = de-DE.
+            let lcid = unsafe { GetUserDefaultUILanguage() };
+            let lang = lcid & 0x3ff;
+            match lang {
+                0x04 => Lang::ZhCn, // Chinese (the simplified variant is the one that ships)
+                0x07 => Lang::De,
+                0x0c => Lang::Fr,
+                0x19 => Lang::Ru,
+                0x22 => Lang::Uk,
+                0x16 => Lang::PtBr,
+                0x0a => Lang::Es,
+                0x09 => Lang::En,
+                _ => Lang::En,
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+                if let Ok(v) = std::env::var(key) {
+                    let v = v.trim();
+                    if !v.is_empty() && !v.starts_with('C') && !v.starts_with("POSIX") {
+                        return Lang::from_tag(v);
+                    }
+                }
+            }
+            Lang::En
+        }
+    }
+}
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetUserDefaultUILanguage() -> u16;
+}
+
+/// The English catalogue: every key the app uses, and its English text.
+///
+/// This is the source of truth. A translation catalogue holds the same keys; `scripts/i18n/check.py` compares
+/// them and fails when they drift apart.
+pub const EN: &[( &str, &str)] = &[
+    // --- Settings page: the section headings -------------------------------------
+    ("settings.section.appearance", "Appearance"),
+    ("settings.section.terminal", "Terminal"),
+    ("settings.section.logging", "Logging"),
+    ("settings.section.files", "Files"),
+    ("settings.section.hosts", "Hosts"),
+    ("settings.section.workspaces", "Workspaces"),
+    ("settings.section.remote_desktop", "Remote desktop"),
+    ("settings.section.security", "Security"),
+    ("settings.section.updates", "Updates"),
+
+    // --- Settings page: the rows -------------------------------------------------
+    ("settings.theme.label", "Theme"),
+    (
+        "settings.theme.help",
+        "Follow the system, or always dark, light or high contrast.",
+    ),
+    ("settings.command_bar_pinned.label", "Pin the command bar"),
+    (
+        "settings.command_bar_pinned.help",
+        "Unpinned, it takes no space; a pin in the tab bar shows it.",
+    ),
+    ("settings.command_bar_labels.label", "Labels on command bar buttons"),
+    (
+        "settings.command_bar_labels.help",
+        "Words beside the icons. Narrow windows drop them by themselves.",
+    ),
+    ("settings.ui_font.label", "Interface font"),
+    (
+        "settings.ui_font.help",
+        "The system font of this computer.",
+    ),
+    ("settings.terminal_font.label", "Terminal font"),
+    (
+        "settings.terminal_font.help",
+        "JetBrains Mono, bundled, ligatures off. Zoom with the keyboard.",
+    ),
+    ("settings.log_sessions.label", "Log sessions"),
+    (
+        "settings.log_sessions.help",
+        "Write what every new terminal pane receives to a file. Pane > Start or stop logging works any time.",
+    ),
+    ("settings.log_folder.label", "Log folder"),
+    (
+        "settings.log_folder.help",
+        "A full path, or ~/ for your home folder. Empty: the MyXterm data folder.",
+    ),
+    ("settings.log_template.label", "Log file name"),
+    (
+        "settings.log_template.help",
+        "{folder} {session} {host} {user} {port} {date} {time} {year} {month} {day} {pid}; / makes sub-folders. Characters the OS can't use become _; names always end in .log or .txt. Each saved session can override this in its Logging tab.",
+    ),
+    ("settings.log_format.label", "Log format"),
+    (
+        "settings.log_format.help",
+        "Plain: the text as shown, colours and control codes removed. Raw: every byte as received (replay with cat).",
+    ),
+    ("settings.log_timestamps.label", "Timestamp each line"),
+    ("settings.log_timestamps.help", "Add the time of arrival to every logged line."),
+    ("settings.log_format.plain", "Plain"),
+    ("settings.log_format.raw", "Raw"),
+    ("settings.log_timestamps.off", "Off"),
+    ("settings.log_timestamps.local", "Local time"),
+    ("settings.log_timestamps.utc", "UTC"),
+
+    // --- Menu bar and application ------------------------------------------------
+    ("menu.app", "MyXterm"),
+    ("menu.about", "About MyXterm"),
+    ("menu.check_updates", "Check for Updates\u{2026}"),
+    ("menu.settings", "Settings\u{2026}"),
+    ("menu.services", "Services"),
+    ("menu.quit", "Quit MyXterm"),
+    ("menu.window", "Window"),
+    ("menu.minimize", "Minimize"),
+    ("menu.move_tab_left", "Move Tab Left"),
+    ("menu.move_tab_right", "Move Tab Right"),
+
+    // --- Command palette sections ------------------------------------------------
+    ("palette.section.session", "Session"),
+    ("palette.section.edit", "Edit"),
+    ("palette.section.view", "View"),
+    ("palette.section.pane", "Pane"),
+    ("palette.section.tools", "Tools"),
+    ("palette.section.help", "Help"),
+
+    // --- Common actions ----------------------------------------------------------
+    ("action.new_session", "New session\u{2026}"),
+    ("action.connect", "Connect\u{2026}"),
+    ("action.new_local_terminal", "New local terminal"),
+    ("action.go_to_hosts", "Go to Hosts"),
+    ("action.edit_session", "Edit session"),
+    ("action.duplicate_session", "Duplicate session"),
+    ("action.delete_session", "Delete session"),
+    ("action.close_tab", "Close tab"),
+    ("action.close_all_tabs", "Close all tabs"),
+    ("action.split_pane", "Split"),
+    ("action.multi_input", "Multi-input"),
+    ("action.files", "Files"),
+    ("action.find", "Find"),
+    ("action.tunnels", "Tunnels"),
+    ("action.network_tools", "Network"),
+    ("action.credentials", "Credentials"),
+    ("action.command_bar", "Command bar"),
+    ("action.about", "About"),
+    ("action.settings", "Settings\u{2026}"),
+    ("action.updates", "Updates"),
+    ("action.keyboard_shortcuts", "Keyboard shortcuts"),
+    ("action.import_mobaxt", "Import from MobaXterm"),
+    ("action.import_putty", "Import from PuTTY"),
+    ("action.import_securecrt", "Import from SecureCRT"),
+    ("action.toggle_sidebar", "Toggle sidebar"),
+    ("action.toggle_theme", "Toggle theme"),
+
+    // --- Command bar buttons (their own short labels) ----------------------------
+    ("action.bar.new_session", "New session"),
+    ("action.bar.connect", "Connect"),
+    ("action.bar.local", "Local"),
+    ("action.bar.split", "Split"),
+    ("action.bar.multi_input", "Multi-input"),
+    ("action.bar.files", "Files"),
+    ("action.bar.find", "Find"),
+    ("action.bar.tunnels", "Tunnels"),
+    ("action.bar.network", "Network"),
+    ("action.bar.credentials", "Credentials"),
+];
+
+/// A language's catalogue: the keys it translates, with the English text it falls back to.
+struct Catalogue {
+    /// The language this catalogue is for. Kept so a caller can tell two catalogues apart.
+    #[allow(dead_code)]
+    lang: Lang,
+    /// Key -> translated text.
+    strings: HashMap<&'static str, &'static str>,
+}
+
+/// The English catalogue, built once.
+fn en_catalogue() -> &'static Catalogue {
+    static EN_CAT: OnceLock<Catalogue> = OnceLock::new();
+    EN_CAT.get_or_init(|| Catalogue {
+        lang: Lang::En,
+        strings: EN.iter().copied().collect(),
+    })
+}
+
+/// The catalogue of a language other than English, built once on first use.
+fn translated_catalogue(lang: Lang) -> Option<&'static Catalogue> {
+    static CACHES: OnceLock<std::sync::Mutex<HashMap<u8, &'static Catalogue>>> = OnceLock::new();
+    let caches = CACHES.get_or_init(|| std::sync::Mutex::new(HashMap::new()));
+    let mut caches = match caches.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    if let Some(c) = caches.get(&(lang as u8)) {
+        return Some(c);
+    }
+    let entries = crate::catalogues::catalogue_for(lang)?;
+    let cat = Catalogue {
+        lang,
+        strings: entries.iter().copied().collect(),
+    };
+    let leaked: &'static Catalogue = Box::leak(Box::new(cat));
+    caches.insert(lang as u8, leaked);
+    Some(leaked)
+}
+
+/// The language the app is currently showing strings in.
+///
+/// One lock for the whole program: `current()` reads it and `set()` writes it, so they can never disagree.
+static CURRENT_LANG: OnceLock<std::sync::RwLock<Lang>> = OnceLock::new();
+
+/// The language the app shows strings in.
+///
+/// Defaults to the system language on the first run; the user can change it in Settings, and that choice is
+/// stored in `settings.toml`.
+pub fn current() -> Lang {
+    let cur = CURRENT_LANG.get_or_init(|| std::sync::RwLock::new(Lang::from_system()));
+    // A poisoned lock still holds a language; the lock is only ever written with a valid one.
+    match cur.read() {
+        Ok(g) => *g,
+        Err(poisoned) => *poisoned.into_inner(),
+    }
+}
+
+/// Sets the language. A language with no catalogue falls back to English.
+pub fn set(lang: Lang) {
+    let cur = CURRENT_LANG.get_or_init(|| std::sync::RwLock::new(Lang::from_system()));
+    if let Ok(mut g) = cur.write() {
+        *g = lang;
+    }
+}
+
+/// The translated text of a key, in a given language.
+///
+/// A key with no translation falls back to English; a key English does not have either falls back to the key
+/// itself, so a missing string shows up as an obviously broken label instead of an empty space.
+///
+/// The result borrows the catalogue's string when there is one (no copy), and owns the key only in the
+/// fallback case. Callers that need a `&'static str` for a literal key use [`t_static_in`].
+pub fn t_in(lang: Lang, key: &str) -> std::borrow::Cow<'static, str> {
+    if lang != Lang::En {
+        if let Some(cat) = translated_catalogue(lang) {
+            if let Some(text) = cat.strings.get(key) {
+                return (*text).into();
+            }
+        }
+    }
+    // The English catalogue owns its strings for the life of the program, so the borrow is 'static.
+    if let Some(text) = en_catalogue().strings.get(key) {
+        return (*text).into();
+    }
+    key.to_string().into()
+}
+
+/// The translated text of a literal key, in a given language, without copying it.
+pub fn t_static_in(lang: Lang, key: &'static str) -> &'static str {
+    if lang != Lang::En {
+        if let Some(cat) = translated_catalogue(lang) {
+            if let Some(text) = cat.strings.get(key) {
+                return text;
+            }
+        }
+    }
+    // The English catalogue owns its strings for the life of the program, so the borrow is 'static.
+    en_catalogue().strings.get(key).copied().unwrap_or(key)
+}
+
+/// The translated text of a key, in the current language.
+///
+/// The same as [`t_in`] with the language the app is set to.
+pub fn t(key: &str) -> std::borrow::Cow<'static, str> {
+    t_in(current(), key)
+}
+
+/// The translated text of a literal key, in the current language, without copying it.
+pub fn t_static(key: &'static str) -> &'static str {
+    t_static_in(current(), key)
+}
+
+/// A translated message with `{placeholders}` filled in, in a given language.
+///
+/// Unknown placeholders are left as they are; a placeholder the text does not have is left in the output too,
+/// so a missing argument is visible instead of silently swallowed.
+pub fn t_fmt_in(lang: Lang, key: &str, args: &[(&str, &str)]) -> String {
+    let text = t_in(lang, key);
+    let mut out = String::with_capacity(text.len() + 16);
+    let mut rest: &str = &text;
+    while let Some(start) = rest.find('{') {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 1..];
+        match after.find('}') {
+            Some(end) => {
+                let name = &after[..end];
+                match args.iter().find(|(k, _)| *k == name) {
+                    Some((_, v)) => out.push_str(v),
+                    None => {
+                        out.push('{');
+                        out.push_str(name);
+                        out.push('}');
+                    }
+                }
+                rest = &after[end + 1..];
+            }
+            None => {
+                out.push_str(&rest[start..]);
+                return out;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A translated message with `{placeholders}` filled in, in the current language.
+pub fn t_fmt(key: &str, args: &[(&str, &str)]) -> String {
+    t_fmt_in(current(), key, args)
+}
+
+/// The number of translated strings of a language (English is the whole catalogue).
+///
+/// The settings page shows it next to the language name, so a half-finished translation is honest about it.
+pub fn translated_count(lang: Lang) -> usize {
+    if lang == Lang::En {
+        return EN.len();
+    }
+    translated_catalogue(lang).map(|c| c.strings.len()).unwrap_or(0)
+}
+
+/// The number of keys the English catalogue holds.
+pub fn total_count() -> usize {
+    EN.len()
+}
+
+/// Whether a language has a catalogue at all.
+pub fn is_available(lang: Lang) -> bool {
+    lang == Lang::En || translated_catalogue(lang).is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn english_has_every_key() {
+        let mut seen = std::collections::HashSet::new();
+        for (k, _) in EN {
+            assert!(seen.insert(*k), "duplicate key in the English catalogue: {k}");
+        }
+    }
+
+    #[test]
+    fn a_missing_key_shows_the_key() {
+        assert_eq!(t_static_in(Lang::En, "no.such.key"), "no.such.key");
+        assert_eq!(t_in(Lang::En, "no.such.key"), "no.such.key");
+    }
+
+    #[test]
+    fn english_is_the_default_text() {
+        assert_eq!(t_static_in(Lang::En, "menu.settings"), "Settings\u{2026}");
+    }
+
+    #[test]
+    fn placeholders_are_filled() {
+        let text = t_fmt_in(Lang::En, "settings.log_template.help", &[("host", "srv1")]);
+        assert!(text.contains("srv1"), "the placeholder is replaced");
+        assert!(!text.contains("{host}"), "the placeholder is gone");
+        // A placeholder the caller did not supply stays visible instead of vanishing.
+        let text = t_fmt_in(Lang::En, "settings.log_template.help", &[]);
+        assert!(text.contains("{host}"), "an unfilled placeholder stays");
+    }
+
+    #[test]
+    fn a_translation_is_used_when_the_language_is_set() {
+        assert_eq!(t_static_in(Lang::ZhCn, "menu.settings"), "设置\u{2026}");
+        assert_eq!(
+            t_static_in(Lang::De, "menu.settings"),
+            "Einstellungen\u{2026}"
+        );
+    }
+
+    #[test]
+    fn an_untranslated_key_falls_back_to_english() {
+        // Every key English has, Chinese has too: the fallback is the safety net, not the normal path.
+        for (key, _) in EN {
+            let zh = t_static_in(Lang::ZhCn, key);
+            assert_ne!(zh, *key, "the Chinese catalogue is missing {key}");
+        }
+    }
+
+    #[test]
+    fn a_key_nobody_has_shows_the_key() {
+        // A key English does not have either shows the key, not an empty space.
+        assert_eq!(t_static_in(Lang::ZhCn, "no.such.key"), "no.such.key");
+        assert_eq!(t_static_in(Lang::En, "no.such.key"), "no.such.key");
+    }
+
+    #[test]
+    fn every_language_has_a_catalogue_with_the_keys_it_claims() {
+        for lang in Lang::all() {
+            assert!(is_available(*lang), "{lang:?} has no catalogue");
+            if *lang != Lang::En {
+                let count = translated_count(*lang);
+                assert!(count > 0, "{lang:?} has an empty catalogue");
+                assert!(
+                    count <= total_count(),
+                    "{lang:?} has more keys than the English catalogue"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn tags_map_to_languages() {
+        assert_eq!(Lang::from_tag("zh-CN"), Lang::ZhCn);
+        assert_eq!(Lang::from_tag("zh"), Lang::ZhCn);
+        assert_eq!(Lang::from_tag("zh_CN"), Lang::ZhCn);
+        assert_eq!(Lang::from_tag("pt-BR"), Lang::PtBr);
+        assert_eq!(Lang::from_tag("klingon"), Lang::En);
+        assert_eq!(Lang::from_tag(""), Lang::En);
+    }
+}

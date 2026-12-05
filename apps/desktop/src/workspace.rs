@@ -413,6 +413,9 @@ pub struct Workspace {
     /// The palette's host texts and the scored hosts of its last query (scored once per keystroke).
     palette_hosts: std::cell::RefCell<crate::host_index::PaletteHosts>,
     theme_choice: crate::app_settings::ThemeChoice,
+    /// The UI language (APP-111): the language the strings are shown in. Saved in `settings.toml`; until the user
+    /// picks one, the system's language is used.
+    lang: myxterm_i18n::Lang,
     /// Command bar (DES-006): a layout row when pinned; when unpinned it takes no space and shows as an
     /// overlay only on an explicit request (`bar_peek`), so it never resizes a terminal.
     bar_pinned: bool,
@@ -758,6 +761,13 @@ impl Workspace {
             home_list_scroll: gpui::UniformListScrollHandle::new(),
             palette_hosts: Default::default(),
             theme_choice: settings.theme,
+            // The UI language (APP-111): the saved choice, else the system's. Applied to the catalogue before the
+            // first frame, so the whole window is in one language from the start.
+            lang: settings
+                .language
+                .as_deref()
+                .map(myxterm_i18n::Lang::from_tag)
+                .unwrap_or_else(myxterm_i18n::Lang::from_system),
             bar_pinned: settings.command_bar_pinned,
             bar_labels: settings.command_bar_labels,
             bar_peek: false,
@@ -880,6 +890,8 @@ impl Workspace {
                 .detach();
         });
         ws._subs.push(quit);
+        // The UI language (APP-111): set before the first frame, so the whole window is in one language.
+        myxterm_i18n::set(ws.lang);
         apply_theme(ws.theme_choice, window);
         // "Follow system": re-apply when the OS switches between light and dark.
         let appearance = window.observe_window_appearance(|window, _cx| {
@@ -2341,6 +2353,17 @@ impl Workspace {
         apply_theme(choice, window);
         self.save_settings();
         window.refresh();
+        cx.notify();
+    }
+
+    /// Switches the UI language (APP-111) and remembers it.
+    ///
+    /// The change takes effect at once: the catalogue is swapped and the window redraws. The choice is saved, so
+    /// the next start opens in the same language.
+    fn set_language(&mut self, lang: myxterm_i18n::Lang, cx: &mut Context<Self>) {
+        self.lang = lang;
+        myxterm_i18n::set(lang);
+        self.save_settings();
         cx.notify();
     }
 
@@ -4535,7 +4558,12 @@ impl Render for Workspace {
                                     .flex_1()
                                     .min_h_0()
                                     .flex()
-                                    .child(div().flex_1().min_w_0().children(content))
+                                    // The page column: `min_h_0()` so a page that is taller than the
+                                    // viewport scrolls inside its own box instead of growing the column.
+                                    // Without it a flex item's default `min-height: auto` makes the column
+                                    // as tall as its content, the page's scroller measures itself as tall as
+                                    // its content, `scroll_max` is 0 and the wheel moves nothing (Windows).
+                                    .child(div().flex_1().min_w_0().min_h_0().children(content))
                                     .when(self.dock_visible(cx), |d| {
                                         d.child(
                                             div()
@@ -6365,6 +6393,7 @@ impl Workspace {
     fn save_settings(&mut self) {
         let s = crate::app_settings::Settings {
             theme: self.theme_choice,
+            language: Some(self.lang.tag().to_string()),
             command_bar_pinned: self.bar_pinned,
             command_bar_labels: self.bar_labels,
             files_auto_open: self.files_auto,

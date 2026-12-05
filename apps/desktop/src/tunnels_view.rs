@@ -835,6 +835,7 @@ impl Render for TunnelsView {
             .id("tunnels")
             .track_focus(&self.focus)
             .size_full()
+            .min_h_0()
             .overflow_y_scroll()
             .bg(c(color::TERMINAL))
             .text_size(px(size::UI_TEXT))
