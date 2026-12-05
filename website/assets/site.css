@@ -546,6 +546,9 @@ section section, .faq { padding-block: 0; border: 0; }
 .grid-2 { gap: 24px; }
 .card h3 { font-size: 1.1875rem; }
 .callout { border-left-color: var(--border); padding: 20px 24px; }
+.callout.callout-warn { border-left-color: var(--warn); }
+details.preview-files { margin: 0 0 1.2em; }
+details.preview-files summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
 .strip { font: inherit; font-size: .9375rem; line-height: 1.5; }
 .btn { display: inline-flex; min-height: 44px; padding: 9px 18px; align-items: center; justify-content: center; font-size: 1rem; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; }

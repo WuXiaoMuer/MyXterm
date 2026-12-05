@@ -1208,11 +1208,11 @@ pages = ["download"]
 src = "Download for Windows, macOS and Linux | MyXterm"
 tgt = "Download für Windows, macOS und Linux | MyXterm"
 
-[segments.d59e5f3877b4]
+[segments.b8d921495da7]
 pages = ["download"]
 fact = true
-src = "Download MyXterm, the free SSH client and connection manager, for Windows, macOS and Linux: preview builds with SHA-256 (notarized on macOS), or source."
-tgt = "MyXterm herunterladen: SSH-Client und Verbindungsmanager für Windows, macOS und Linux. Vorschau-Builds mit SHA-256 (macOS notarisiert) oder Quellcode."
+src = "Download MyXterm, the free SSH client and connection manager, for Windows, macOS and Linux: release candidates with SHA-256 (notarized on macOS), or source."
+tgt = "MyXterm herunterladen: SSH-Client und Verbindungsmanager für Windows, macOS und Linux. Release Candidates mit SHA-256 (macOS notarisiert) oder Quellcode."
 
 [segments.baefd458d62b]
 pages = ["download"]
@@ -1360,11 +1360,11 @@ pages = ["download"]
 src = "Before you run it"
 tgt = "Bevor Sie es starten"
 
-[segments.62aeff256137]
+[segments.27860f789d9e]
 pages = ["download"]
 fact = true
-src = "<strong>Release candidate <data/>, no stable release yet.</strong> A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest pre-release (the release candidate or a newer preview build) instead, labelled <q>Download preview</q>. <strong>macOS builds are signed with an Apple Developer ID and notarized by Apple</strong> (since 3 December 2026), so they open without a Gatekeeper warning. Windows and Linux builds are <strong>unsigned</strong> (no Windows Authenticode yet), so Windows SmartScreen may warn before the app opens. Do not use preview builds against production hosts."
-tgt = "<strong>Release Candidate <data/>, noch kein stabiles Release.</strong> Eine Schaltfläche wird aktiv, sobald das neueste stabile Release auf GitHub eine passende Datei enthält; solange es kein stabiles Release gibt, bietet sie stattdessen das neueste Pre-Release an (den Release Candidate oder einen neueren Vorschau-Build), beschriftet mit <q>Vorschau herunterladen</q>. <strong>macOS-Builds sind mit einer Apple Developer ID signiert und von Apple notarisiert</strong> (seit dem 3. Dezember 2026) und öffnen sich daher ohne Gatekeeper-Warnung. Windows- und Linux-Builds sind <strong>unsigniert</strong> (noch kein Windows Authenticode), daher warnt Windows SmartScreen möglicherweise, bevor die App startet. Verwenden Sie Vorschau-Builds nicht mit Produktiv-Hosts."
+src = '''<strong>Release candidate <data/>, no stable release yet.</strong> The buttons offer published releases only: the newest stable release that has a file for them, and until a stable release exists, the newest release candidate, marked <q>RC</q>. They never offer the automatic build of every change (see <a href="#preview">Preview builds</a>). <strong>macOS builds are signed with an Apple Developer ID and notarized by Apple</strong> (since 3 December 2026), so they open without a Gatekeeper warning. Windows and Linux builds are <strong>unsigned</strong> (no Windows Authenticode yet), so Windows SmartScreen may warn before the app opens. Do not use release candidates or preview builds against production hosts.'''
+tgt = '''<strong>Release Candidate <data/>, noch kein stabiles Release.</strong> Die Schaltflächen bieten nur veröffentlichte Releases an: das neueste stabile Release mit einer passenden Datei und, solange es kein stabiles Release gibt, den neuesten Release Candidate, gekennzeichnet mit <q>RC</q>. Den automatischen Build jeder Änderung bieten sie nie an (siehe <a href="#preview">Vorschau-Builds</a>). <strong>macOS-Builds sind mit einer Apple Developer ID signiert und von Apple notarisiert</strong> (seit dem 3. Dezember 2026) und öffnen sich daher ohne Gatekeeper-Warnung. Windows- und Linux-Builds sind <strong>unsigniert</strong> (noch kein Windows Authenticode), daher warnt Windows SmartScreen möglicherweise, bevor die App startet. Verwenden Sie Release Candidates und Vorschau-Builds nicht mit Produktiv-Hosts.'''
 
 [segments.c3580f2cb17b]
 pages = ["download"]
@@ -1372,16 +1372,32 @@ fact = true
 src = "When a release has a <code>SHA256SUMS</code> file it is linked above, and each file's SHA-256 is shown when GitHub provides it. The hash comes from the same GitHub API as the file, so it detects a corrupted download, not a compromised account. Check it with <code>shasum -a 256 &lt;file&gt;</code> (macOS), <code>sha256sum &lt;file&gt;</code> (Linux) or <code>Get-FileHash &lt;file&gt;</code> (PowerShell)."
 tgt = "Hat ein Release eine Datei <code>SHA256SUMS</code>, ist sie oben verlinkt, und die SHA-256 jeder Datei wird angezeigt, wenn GitHub sie liefert. Der Hash kommt aus derselben GitHub-API wie die Datei; er erkennt also einen beschädigten Download, aber kein kompromittiertes Konto. Prüfen Sie ihn mit <code>shasum -a 256 &lt;file&gt;</code> (macOS), <code>sha256sum &lt;file&gt;</code> (Linux) oder <code>Get-FileHash &lt;file&gt;</code> (PowerShell)."
 
-[segments.99c05387f1b2]
+[segments.185fe51662c7]
 pages = ["download"]
-src = "CI preview builds"
-tgt = "CI-Vorschau-Builds"
+src = "Preview builds (untested, every commit)"
+tgt = "Vorschau-Builds (ungetestet, jeder Commit)"
 
-[segments.2de9433775bf]
+[segments.3609eaf6240e]
 pages = ["download"]
 fact = true
-src = '''Every change merged into <code>main</code> (website-only changes excepted) runs the <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">release workflow</a> in GitHub Actions. Only when every package on every system has built and passed its checks are all eight files and <code>SHA256SUMS</code> published together as a GitHub pre-release named <code>preview-</code> plus the commit, so the buttons above always offer the newest complete set: Windows <code>.msi</code> and <code>.zip</code>, macOS <code>.dmg</code> and <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage and <code>.tar.gz</code>. The newest five previews are kept. These are <strong>test builds</strong> with the release profile, checked by a launch test on each system. The macOS app and <code>.dmg</code> are signed with the Developer ID of Pavel Stegnii and notarized by Apple; the Windows and Linux files are unsigned. The in-app update check never offers them. Do not use them against production hosts.'''
-tgt = '''Jede in <code>main</code> gemergte Änderung (ausgenommen reine Website-Änderungen) startet den <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">Release-Workflow</a> in GitHub Actions. Erst wenn jedes Paket auf jedem System gebaut ist und seine Prüfungen bestanden hat, werden alle acht Dateien und <code>SHA256SUMS</code> gemeinsam als GitHub-Pre-Release veröffentlicht, benannt nach <code>preview-</code> plus Commit; die Schaltflächen oben bieten also immer den neuesten vollständigen Satz an: Windows <code>.msi</code> und <code>.zip</code>, macOS <code>.dmg</code> und <code>.zip</code> (Apple Silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage und <code>.tar.gz</code>. Die neuesten fünf Vorschauen bleiben erhalten. Es sind <strong>Test-Builds</strong> mit dem Release-Profil, geprüft durch einen Starttest auf jedem System. Die macOS-App und die <code>.dmg</code> sind mit der Developer ID von Pavel Stegnii signiert und von Apple notarisiert; die Windows- und Linux-Dateien sind unsigniert. Die Update-Prüfung in der App bietet sie nie an. Verwenden Sie sie nicht mit Produktiv-Hosts.'''
+src = "<strong>Not a release, and never what the buttons above offer.</strong> A preview build is made automatically from every change merged into <code>main</code>. Nobody has tried it by hand, it can be broken, and the in-app update check never offers it. Use one only to test a specific fix, and never against production hosts."
+tgt = "<strong>Kein Release, und nie das, was die Schaltflächen oben anbieten.</strong> Ein Vorschau-Build entsteht automatisch aus jeder in <code>main</code> gemergten Änderung. Niemand hat ihn von Hand ausprobiert, er kann fehlerhaft sein, und die Update-Prüfung in der App bietet ihn nie an. Verwenden Sie einen nur, um eine bestimmte Korrektur zu testen, und nie mit Produktiv-Hosts."
+
+[segments.40dfaa24ccd3]
+pages = ["download"]
+fact = true
+src = '''Every change merged into <code>main</code> (website-only changes excepted) runs the <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">release workflow</a> in GitHub Actions. Only when every package on every system has built and passed its automatic checks are all eight files and <code>SHA256SUMS</code> published together as a GitHub pre-release named <code>preview-</code> plus the commit: Windows <code>.msi</code> and <code>.zip</code>, macOS <code>.dmg</code> and <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage and <code>.tar.gz</code>. The newest five previews are kept. They are built with the release profile and checked by a launch test on each system. The macOS app and <code>.dmg</code> are signed with the Developer ID of Pavel Stegnii and notarized by Apple; the Windows and Linux files are unsigned.'''
+tgt = '''Jede in <code>main</code> gemergte Änderung (ausgenommen reine Website-Änderungen) startet den <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">Release-Workflow</a> in GitHub Actions. Erst wenn jedes Paket auf jedem System gebaut ist und seine automatischen Prüfungen bestanden hat, werden alle acht Dateien und <code>SHA256SUMS</code> gemeinsam als GitHub-Pre-Release veröffentlicht, benannt nach <code>preview-</code> plus Commit: Windows <code>.msi</code> und <code>.zip</code>, macOS <code>.dmg</code> und <code>.zip</code> (Apple Silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage und <code>.tar.gz</code>. Die neuesten fünf Vorschauen bleiben erhalten. Sie werden mit dem Release-Profil gebaut und durch einen Starttest auf jedem System geprüft. Die macOS-App und die <code>.dmg</code> sind mit der Developer ID von Pavel Stegnii signiert und von Apple notarisiert; die Windows- und Linux-Dateien sind unsigniert.'''
+
+[segments.63618318178f]
+pages = ["download"]
+src = "Show the files of the newest preview build"
+tgt = "Dateien des neuesten Vorschau-Builds anzeigen"
+
+[segments.71ad4941a85d]
+pages = ["download"]
+src = "Checking GitHub Releases…"
+tgt = "GitHub Releases wird abgefragt …"
 
 [segments.5419a05e0398]
 pages = ["download"]
@@ -2911,11 +2927,11 @@ fact = true
 src = "Nobody has run MyXterm by hand on a Linux desktop yet. Wayland vs X11, GPU drivers and distributions other than the CI's Ubuntu are not checked."
 tgt = "Bisher hat niemand MyXterm von Hand auf einem Linux-Desktop gestartet. Wayland gegenüber X11, GPU-Treiber und andere Distributionen als das Ubuntu der CI sind nicht geprüft."
 
-[segments.7c523fb33f32]
+[segments.c5c81adc7bb0]
 pages = ["download-linux"]
 fact = true
-src = "Every preview build on GitHub Releases includes the .deb, .rpm, AppImage and .tar.gz, all unsigned; the card above always offers the newest."
-tgt = "Jeder Vorschau-Build auf GitHub Releases enthält .deb, .rpm, AppImage und .tar.gz, alle unsigniert; die Karte oben bietet immer den neuesten an."
+src = '''Every release candidate and every preview build on GitHub Releases includes the .deb, .rpm, AppImage and .tar.gz, all unsigned. The card above offers the newest published release; the automatic build of every change is only under <a href="/download#preview">Preview builds</a>.'''
+tgt = '''Jeder Release Candidate und jeder Vorschau-Build auf GitHub Releases enthält .deb, .rpm, AppImage und .tar.gz, alle unsigniert. Die Karte oben bietet das neueste veröffentlichte Release an; den automatischen Build jeder Änderung gibt es nur unter <a href="/download#preview">Vorschau-Builds</a>.'''
 
 [segments.aa90fd78962d]
 pages = ["download-linux"]
@@ -26949,23 +26965,11 @@ name = "download"
 src = "Download"
 tgt = "Download"
 
-[segments.d0f155af17a4]
-pages = ["scripts"]
-name = "download_preview"
-src = "Download preview"
-tgt = "Vorschau herunterladen"
-
 [segments.644ad01e9a57]
 pages = ["scripts"]
 name = "download_aria"
 src = "Download {name}"
 tgt = "{name} herunterladen"
-
-[segments.a347c96fb8a1]
-pages = ["scripts"]
-name = "download_preview_aria"
-src = "Download preview {name}"
-tgt = "Vorschau {name} herunterladen"
 
 [segments.cd5a23e0264e]
 pages = ["scripts"]
@@ -26973,11 +26977,17 @@ name = "preview_plate"
 src = "PREVIEW"
 tgt = "PREVIEW"
 
-[segments.38193ee0fbf5]
+[segments.c3fc25a24f27]
 pages = ["scripts"]
-name = "preview_note"
-src = "Preview build (not a release)"
-tgt = "Vorschau-Build (kein Release)"
+name = "candidate_plate"
+src = "RC"
+tgt = "RC"
+
+[segments.3de08a5d471c]
+pages = ["scripts"]
+name = "candidate_note"
+src = "Release candidate (pre-release): no stable release has this file yet"
+tgt = "Release Candidate (Pre-Release): noch kein stabiles Release enthält diese Datei"
 
 [segments.8c13c523e0c9]
 pages = ["scripts"]
@@ -27015,17 +27025,17 @@ name = "card_error"
 src = "Couldn't check GitHub for files. {link}"
 tgt = "Die Dateien konnten nicht bei GitHub abgefragt werden. {link}"
 
-[segments.bafb3a1f2158]
+[segments.7722a8d07559]
 pages = ["scripts"]
 name = "card_empty"
-src = "No preview build yet. {link}"
-tgt = "Noch kein Vorschau-Build. {link}"
+src = "Not released yet. {link}"
+tgt = "Noch nicht veröffentlicht. {link}"
 
-[segments.98a13564eefe]
+[segments.de34ed4a70a2]
 pages = ["scripts"]
 name = "card_empty_formats"
-src = "No preview build yet. Formats when released: {formats}. {link}"
-tgt = "Noch kein Vorschau-Build. Formate bei Veröffentlichung: {formats}. {link}"
+src = "Not released yet. Formats when released: {formats}. {link}"
+tgt = "Noch nicht veröffentlicht. Formate bei Veröffentlichung: {formats}. {link}"
 
 [segments.a5cdacc6312f]
 pages = ["scripts"]
@@ -27075,11 +27085,23 @@ name = "no_stable"
 src = "No stable release yet."
 tgt = "Noch kein stabiles Release."
 
-[segments.144245f5127f]
+[segments.ace5f35e92d7]
 pages = ["scripts"]
-name = "newest_preview"
-src = "Newest preview build (not a release): {name}"
-tgt = "Neuester Vorschau-Build (kein Release): {name}"
+name = "newest_candidate"
+src = "Newest release candidate: {name}"
+tgt = "Neuester Release Candidate: {name}"
+
+[segments.0627fde8aaa7]
+pages = ["scripts"]
+name = "preview_newest"
+src = "Newest preview build (untested, not a release): {name}"
+tgt = "Neuester Vorschau-Build (ungetestet, kein Release): {name}"
+
+[segments.5717b1501e69]
+pages = ["scripts"]
+name = "preview_none"
+src = "No preview build on GitHub Releases right now."
+tgt = "Derzeit kein Vorschau-Build auf GitHub Releases."
 
 [segments.8e4ba58354e8]
 pages = ["scripts"]
