@@ -14818,6 +14818,12 @@ fact = true
 src = "The Windows title bar follows MyXterm's theme; portable mode on macOS; PageUp and PageDown on the Hosts page; the keyboard goes to a tab opened by a double-click."
 tgt = "Заголовок окна в Windows следует теме MyXterm; портативный режим в macOS; PageUp и PageDown на странице Hosts; фокус клавиатуры получает вкладка, открытая двойным щелчком."
 
+[segments.88d845d3b58f]
+pages = ["docs/changelog"]
+fact = true
+src = "RDP sign-in card: <kbd>Tab</kbd> and <kbd>Shift+Tab</kbd> go through the whole card, checkboxes and buttons included (BUG-082)."
+tgt = "Карточка входа RDP: <kbd>Tab</kbd> и <kbd>Shift+Tab</kbd> проходят по всей карточке, включая флажки и кнопки (BUG-082)."
+
 [segments.0423f02fd5e0]
 pages = ["docs/changelog"]
 fact = true
