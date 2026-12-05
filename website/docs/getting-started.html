@@ -10,6 +10,7 @@
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <script src="/assets/theme.js"></script>
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -57,9 +58,10 @@
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
+      <button class="theme-toggle" type="button" aria-label="Theme: system" title="Theme: system" data-label-light="Theme: light" data-label-dark="Theme: dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English EN"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/docs/getting-started" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/getting-started" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/getting-started" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/getting-started" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/docs/getting-started" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/getting-started" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/download">Download</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Theme: system" title="Theme: system" data-label-light="Theme: light" data-label-dark="Theme: dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -158,7 +160,7 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
       <p data-i18n="fact">The Windows <code>.zip</code> and the Linux <code>.tar.gz</code> ship a <code>MyXterm.portable</code> file, so they keep settings, saved sessions, logs and trusted SSH hosts in a <code>data</code> folder next to the program and write nothing to the computer's profile. Saved passwords stay in the keychain of the computer they were saved on. <code>myxterm --paths</code> shows where the data is. The installers never switch it on. Checked in CI; not yet on a real USB stick.</p>
 
       <h3 id="store">Microsoft Store package</h3>
-      <p data-i18n="fact">The release workflow also builds an MSIX package for the Microsoft Store, and the name MyXterm is reserved there. MyXterm is not in the Store yet: the package has not been submitted or certified. Inside that package the built-in updater is off and portable mode can't switch on.</p>
+      <p data-i18n="fact">The release workflow also builds an MSIX package for the Microsoft Store, and the name MyXterm is reserved there. MyXterm is not in the Store yet: the package was submitted on 4 December 2026 and is waiting for certification. Inside that package the built-in updater is off and portable mode can't switch on.</p>
 
       <h2 id="profiles">Profiles</h2>
       <ul data-i18n="fact">

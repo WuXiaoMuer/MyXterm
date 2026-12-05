@@ -64,6 +64,14 @@ fn dpkg_owns(exe: &Path) -> bool {
     target::dpkg_lists(&list, &exe, |p| std::fs::canonicalize(p).ok())
 }
 
+/// The Scoop app this executable belongs to (Windows; [`target::scoop_app`]). File checks only.
+fn scoop_app(exe: &Path) -> Option<String> {
+    if !cfg!(windows) {
+        return None;
+    }
+    target::scoop_app(exe, &crate::platform::scoop_roots(), |p| p.is_file())
+}
+
 /// [`probe`] without the write test (what start-up uses: no file is created).
 fn probe_paths() -> Probe {
     let exe = std::env::current_exe().unwrap_or_default();
@@ -74,6 +82,7 @@ fn probe_paths() -> Probe {
         appimage: own_appimage(&exe),
         flatpak: Path::new("/.flatpak-info").exists(),
         store_build: myxterm_paths::is_store_build(),
+        scoop: scoop_app(&exe),
         dpkg_owns: dpkg_owns(&exe),
         program_files: crate::platform::program_files(),
         writable: false,
@@ -99,6 +108,7 @@ pub fn probe() -> Probe {
             .is_some_and(|d| d.join(target::PORTABLE_MARKER).is_file()),
         writable: file_ok && replaced.as_deref().is_some_and(dir_writable),
         dpkg_owns: dpkg_owns(&exe),
+        scoop: scoop_app(&exe),
         exe,
         appimage,
         flatpak: Path::new("/.flatpak-info").exists(),
@@ -300,6 +310,18 @@ pub enum SheetAction {
     Nothing,
 }
 
+/// Whether "Restart now" must go through the restart sheet (DES-002 §5.4) instead of quitting at once: live
+/// sessions, an open session editor, or anything else a restart would stop: running tunnels, transfers and file
+/// operations (BUG-064: those were stopped without a question when no session was open). On the sheet Enter installs
+/// at quit and never restarts ([`sheet_key`]).
+pub fn restart_asks(
+    live_sessions: usize,
+    editor_open: bool,
+    work: &crate::close_sheet::Sharing,
+) -> bool {
+    live_sessions > 0 || editor_open || !work.is_empty()
+}
+
 /// The sheet's keyboard rules: Esc cancels; **Enter always means "Install when I quit"**, whatever has focus; the
 /// restart button is reached with Tab and pressed with Space (or a click). Unsaved work disables restart.
 pub fn sheet_key(key: &str, focus: SheetButton, restart_enabled: bool) -> SheetAction {
@@ -415,11 +437,17 @@ impl Updater {
                     | InstallKind::Rpm
                     | InstallKind::Flatpak
                     | InstallKind::MicrosoftStore
+                    | InstallKind::Scoop { .. }
             );
         u.strip = u.unavailable.is_none()
             && schedule::show_consent_strip(u.state.consent, u.state.launches, preset);
         #[cfg(feature = "update-checker")]
         {
+            // BUG-061: the update found before is the version running now (or older): drop it and its "is
+            // available" line, before anything shows them.
+            if let Ok(installed) = version::parse(about::version()) {
+                myxterm_update::check::forget_installed_offer(&mut u.state, &installed);
+            }
             u.ctx = u.context();
             if let Some(ctx) = &u.ctx {
                 u.found = myxterm_update::check::restore(&u.state, ctx, now_secs()).map(Box::new);
@@ -732,7 +760,7 @@ impl Updater {
                 }
                 self.found = Some(f);
             }
-            Outcome::UpToDate { .. } => self.found = None,
+            Outcome::UpToDate { .. } | Outcome::NothingPublished { .. } => self.found = None,
             Outcome::Failed(_) => {}
         }
         self.save();
@@ -793,6 +821,10 @@ impl Updater {
         let Some(prepared) = self.prepared.take() else {
             return;
         };
+        // Asked again here, whatever was staged: a package manager's copy never replaces its own files.
+        if !target::replaces_itself(&self.kind) {
+            return;
+        }
         let Phase::Ready { version: to } = self.phase.clone() else {
             return;
         };
@@ -1222,6 +1254,40 @@ mod tests {
     use super::*;
 
     /// UPD-002 §3: with live sessions, pressing Enter any number of times, from any focus, never restarts.
+    /// BUG-064: a running tunnel or transfer alone sends "Restart now" to the sheet, where Enter never restarts.
+    #[test]
+    fn restart_with_tunnels_or_transfers_running_asks_first() {
+        use crate::close_sheet::Sharing;
+        let idle = Sharing::default();
+        assert!(
+            !restart_asks(0, false, &idle),
+            "nothing running: restart at once"
+        );
+        assert!(restart_asks(1, false, &idle));
+        assert!(restart_asks(0, true, &idle));
+        for work in [
+            Sharing {
+                tunnels: 1,
+                ..Sharing::default()
+            },
+            Sharing {
+                transfers: 1,
+                ..Sharing::default()
+            },
+            Sharing {
+                operations: 1,
+                ..Sharing::default()
+            },
+        ] {
+            assert!(restart_asks(0, false, &work), "{work:?}");
+        }
+        // On that sheet Enter never restarts (repeat_enter_on_the_restart_sheet_never_restarts covers every focus).
+        assert_eq!(
+            sheet_key("enter", SheetButton::RestartNow, true),
+            SheetAction::InstallOnQuit
+        );
+    }
+
     #[test]
     fn repeat_enter_on_the_restart_sheet_never_restarts() {
         for start in [

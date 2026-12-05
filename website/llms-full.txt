@@ -1701,7 +1701,7 @@ The result must equal the value on this page or the file's line in `SHA256SUMS`.
 | `myxterm-windows-x86_64-<tag>.zip` | Portable .zip: keeps everything in its own folder; good for USB sticks; saved passwords stay on the PC. `myxterm.exe`, a `MyXterm.portable` marker, licence files and an `UNSIGNED.txt` note. Nothing is installed. | You want to try it, have no administrator rights, or run it from a USB stick or a tools folder. |
 | `myxterm-windows-x86_64-<tag>.msi` | Windows Installer package: installs for all users into `C:\Program Files\MyXterm` with a Start menu shortcut, and upgrades in place. | You want a normal installed app. Every preview build includes it: a per-machine install, unsigned like the .zip. |
 
-The name MyXterm is reserved in the Microsoft Store and the release workflow builds a Store package, but it has not been submitted, so MyXterm is not in the Store yet. A `winget` package is planned once builds are signed.
+The name MyXterm is reserved in the Microsoft Store, and the Store package of 0.1.0-rc.5 was submitted on 4 December 2026. It is waiting for certification, so MyXterm is not in the Store yet. A `winget` package is planned once builds are signed.
 
 ### Install
 
@@ -1718,6 +1718,19 @@ Portable means no installer and nothing in your user profile: sessions, settings
 1. Download the .msi and check its SHA-256.
 2. Double-click it and approve the administrator prompt. There is no wizard: it installs into `C:\Program Files\MyXterm` and adds **MyXterm** to the Start menu.
 3. For a silent install from an administrator PowerShell: `msiexec /i .\myxterm-windows-x86_64-<tag>.msi /qn`.
+
+#### Scoop
+
+If you use the [Scoop](https://scoop.sh/) package manager, it downloads, checks and unpacks the portable .zip for you. In PowerShell:
+
+```
+scoop bucket add myxterm https://github.com/adramelech/scoop-bucket
+scoop install myxterm/myxterm-rc
+```
+
+`myxterm-rc` follows the release candidates, which are not code-signed yet; Scoop checks the download against the SHA-256 published with the release. Sessions, settings, logs and trusted SSH hosts are in `%USERPROFILE%\scoop\persist\myxterm-rc\data` and stay there across updates; saved passwords are in Credential Manager. Update with `scoop update myxterm-rc`. `scoop uninstall --purge myxterm-rc` removes the program and that data folder; without `--purge` the data stays.
+
+In releases after 0.1.0-rc.5, a copy installed with Scoop never replaces its own files: when its update check finds a new version, it shows the `scoop update` command instead. The bucket is at [github.com/adramelech/scoop-bucket](https://github.com/adramelech/scoop-bucket) and picks up a new release within a few hours.
 
 ### First run: the SmartScreen warning
 
@@ -2222,7 +2235,7 @@ The Windows `.zip` and the Linux `.tar.gz` ship a `MyXterm.portable` file, so th
 
 #### Microsoft Store package
 
-The release workflow also builds an MSIX package for the Microsoft Store, and the name MyXterm is reserved there. MyXterm is not in the Store yet: the package has not been submitted or certified. Inside that package the built-in updater is off and portable mode can't switch on.
+The release workflow also builds an MSIX package for the Microsoft Store, and the name MyXterm is reserved there. MyXterm is not in the Store yet: the package was submitted on 4 December 2026 and is waiting for certification. Inside that package the built-in updater is off and portable mode can't switch on.
 
 ### Profiles
 
@@ -3001,7 +3014,7 @@ It sits in the workstation corner, aimed at people with hundreds or thousands of
 - SFTP beside the terminal [partial] `SFTP-001`; serial [partial] `SER-001`, Telnet [partial] `PROTO-001` and mosh [partial] `PROTO-002`; typing into many sessions at once [partial] `AUTO-003`.
 - RDP opens in a built-in tab by default [partial] `PROTO-003`; VNC in the system client [partial] `SESS-111`.
 
-Where it's behind: the GPU renderer with damage tracking is still [planned] `TERM-002`, so the fast terminals above are ahead on raw drawing. There is no mobile app, no team sharing and no plugin system. Export and backup are [planned] `SESS-007`. An optional local AI assistant, off by default, is [planned] `AI-001`. No feature is verified on every platform yet, and Windows and Linux are mostly checked in CI.
+Where it's behind: the GPU renderer with damage tracking is still [partial] `TERM-002`, so the fast terminals above are ahead on raw drawing. There is no mobile app, no team sharing and no plugin system. Export and backup are [planned] `SESS-007`. An optional local AI assistant, off by default, is [planned] `AI-001`. No feature is verified on every platform yet, and Windows and Linux are mostly checked in CI.
 
 If you need a mature tool today, pick from the table above. If you want to follow or test MyXterm, [download a preview build](https://myxterm.org/download), read [how to manage hundreds of SSH sessions](https://myxterm.org/docs/guides/manage-many-ssh-sessions), or see how it compares with [MobaXterm](https://myxterm.org/mobaxterm-alternative), [Termius](https://myxterm.org/termius-alternative), [SecureCRT](https://myxterm.org/securecrt-alternative) and [Tabby](https://myxterm.org/tabby-alternative).
 
@@ -3666,6 +3679,435 @@ All read on Mobatek's site on 4 December 2026. Mobatek can change its editions, 
 3. MobaXterm home and features pages: [mobaxterm.mobatek.net](https://mobaxterm.mobatek.net/), [mobaxterm.mobatek.net/features.html](https://mobaxterm.mobatek.net/features.html)
 4. MobaXterm Pro licence general terms and conditions: [mobaxterm.mobatek.net/MobaXterm-Pro-General-Terms-and-Conditions.pdf](https://mobaxterm.mobatek.net/MobaXterm-Pro-General-Terms-and-Conditions.pdf)
 
+## Is there a MobaXterm for Mac? Free alternatives in 2026
+
+URL: https://myxterm.org/articles/mobaxterm-for-mac · Last updated: 2026-12-04
+
+By Pavel Stegnii · Published 2026-12-04 · [All articles](https://myxterm.org/articles/)
+
+**Short answer.** No, there is no MobaXterm for Mac. Mobatek describes MobaXterm as an enhanced terminal for Windows and offers no macOS download; its changelog mentions the Mac only as a place to run the Windows program under Wine. On a Mac you either combine several apps (Terminal with OpenSSH, XQuartz, Windows App, Screen Sharing) or pick one app that covers most of what MobaXterm does. The table below shows what each option covers. Checked on the vendors' pages on 4 December 2026.
+
+Every statement about another product here comes from that vendor's own page, listed under Sources with the date it was read. MobaXterm is a trademark of Mobatek. MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm, or with any other product named on this page.
+
+### Is there a MobaXterm for Mac?
+
+No. Mobatek's home page calls MobaXterm a single Windows application [1], and its download page lists an installer edition and a portable edition of that program [2]. The changelog does mention macOS, but only for running the Windows program through Wine: version 26.2 (3 April 2026) lists improved Wine compatibility for Mac and Linux, and version 26.1 (6 March 2026) lists better detection of macOS shell locations under Wine [3].
+
+We have not tested MobaXterm under Wine and can't say how well it works there. If you need MobaXterm itself, run it on Windows: a Windows PC, a virtual machine or a remote Windows desktop.
+
+### What MobaXterm users need to replace on a Mac
+
+People who look for a MobaXterm alternative for Mac usually miss seven things: a sidebar of saved sessions, an SFTP panel that opens next to the SSH tab, an SSH tunnel manager, an X server for remote graphical programs, RDP, VNC, and a serial console for network gear.
+
+macOS covers part of that list by itself, in separate places:
+
+- **SSH, SFTP and tunnels:** the OpenSSH commands `ssh`, `sftp` and `ssh -L` in Terminal. There is no saved-session sidebar and no file panel.
+- **X11:** XQuartz, the open-source X server for macOS, is a separate download; version 2.8.6 is for macOS 10.13 or later [4].
+- **RDP:** Microsoft's Windows App is free on the Mac App Store [5]. We compare free RDP clients in [Free RDP client for Mac](https://myxterm.org/articles/free-rdp-client-mac).
+- **Other Macs' screens:** the Screen Sharing app in Applications › Utilities [6].
+- **Serial:** Terminal has no serial console with saved line settings.
+
+### Mac options compared: sessions, SFTP, tunnels, X11, RDP, VNC, serial
+
+Each cell says what the vendor's own page lists, read on 4 December 2026. "Not listed" means we did not find it on the pages we read; it is not a claim that the feature is missing. Prices change, so check the source.
+
+| App | Saved sessions | SFTP | SSH tunnels | X11 | RDP | VNC | Serial | Price |
+|---|---|---|---|---|---|---|---|---|
+| Royal TSX [7] | Yes, with credential management | FTP, SFTP and SCP | SSH tunnelling (Secure Gateway) | Not listed | Yes, based on FreeRDP, with gateway support | Yes, also Apple Remote Desktop | Not listed | Free Lite mode: 10 connections, 10 credentials, 1 document. Single User €49 |
+| Termius [8] | Yes, local vault on the free plan | Yes | Port forwarding | Not listed | Not listed | Not listed | Not listed | Starter free; Pro $10 per month |
+| SecureCRT [9] | Yes, Session Manager | SFTP tab on an SSH2 session | Port forwarding | X11 forwarding | Windows only | Not listed | Yes | $119 with one year of updates |
+| Tabby [10] | Yes, connection manager | Zmodem file transfer; SFTP in its web app | Port forwarding | X11 forwarding | Not listed | Not listed | Yes | Free, MIT licence |
+| electerm [11] | Yes, bookmarks | Yes | Yes | Not listed | Yes | Yes | Yes | Free, MIT licence |
+| MyXterm [12] | Yes, sidebar with folders [partial] `SESS-001` | Files dock on the SSH tab's own connection [partial] `SFTP-003` | Local, remote and SOCKS [partial] `TUN-001` | X11 forwarding to XQuartz; no X server inside [partial] `SSH-018` | Built-in tab [partial] `PROTO-003` | Opens Screen Sharing [partial] `SESS-111`; in a tab [planned] `PROTO-004` | Yes [partial] `SER-001` | Free, Apache-2.0, one edition |
+
+Read the table by what you do most. Mostly RDP and VNC with some SSH: Royal TSX lists both, within 10 connections in its free mode. SSH on a phone as well as the Mac: Termius. Network gear with scripts and vendor support: SecureCRT. A free terminal with SSH and serial: Tabby. The longest free protocol list: electerm. MyXterm statuses come from the feature list in its repository: partial means it works in the app but does not meet its full acceptance criteria yet.
+
+### Where MyXterm fits on a Mac
+
+MyXterm is our free, open-source (Apache-2.0) SSH client and connection manager, built around the same workstation layout: sessions on the left, tabs in the middle, files next to the terminal. It is a release candidate (v0.1.0-rc.5) with no stable release yet; the macOS builds are signed and notarized. What it does on a Mac today:
+
+- **Sessions sidebar.** Folders, environment tags and favourites, and an importer for your MobaXterm sessions [partial] `SESS-005`. See [how to move your MobaXterm sessions to a Mac or Linux](https://myxterm.org/articles/move-mobaxterm-sessions-to-mac-linux).
+- **SFTP panel.** When an SSH tab's shell is up, the Files dock opens on that same connection with no second sign-in, and stays closed on devices that have no SFTP [13].
+- **Tunnels.** A Tunnels page runs saved local, remote and SOCKS forwards, bound to loopback by default, with no cap on their number; not everything in its specification is built yet.
+- **X11.** MyXterm forwards X11 to XQuartz and detects it by itself; untrusted forwarding is the default. Checked by hand on macOS 26 with XQuartz 2.8.6 against an Ubuntu 24.04 server [14].
+- **RDP.** A Windows desktop opens in a MyXterm tab, with Network Level Authentication and a shared clipboard. Checked by hand from macOS against Windows Server 2022 [14].
+- **VNC.** A saved VNC session opens macOS Screen Sharing at that address; MyXterm does not draw VNC itself yet.
+- **Serial.** Line settings, BREAK and presets for Cisco, Juniper, Arista and FortiGate consoles. Tested on a virtual serial pair only, not yet with a real USB adapter.
+- **Also:** Telnet [partial] `PROTO-001`, mosh through your own `mosh-client` [partial] `PROTO-002`, jump hosts [partial] `SSH-009` and split panes [partial] `TERM-004`.
+
+### What MyXterm lacks next to MobaXterm
+
+- **No X server inside.** MobaXterm embeds one [1]; MyXterm needs XQuartz installed.
+- **No VNC in a tab.** [planned] `PROTO-004`
+- **RDP is narrower.** No RD Gateway, no multiple monitors, no drive or sound redirection.
+- **No macros, plugins, text editor, remote monitoring or embedded servers.** All [planned] `AUTO-001` `PLUG-001` `EDIT-001` `MON-001` `SRV-001`.
+- **The import brings SSH sessions only.** Passwords and other session types stay behind.
+- **Maturity.** A release candidate; most features are partial; no third-party security audit has been done.
+
+The full, feature-by-feature comparison with Mobatek's own pages, including Windows and Linux, is on the [MobaXterm alternative](https://myxterm.org/mobaxterm-alternative) page.
+
+### FAQ
+
+#### Is there a MobaXterm version for macOS?
+
+No. Mobatek publishes MobaXterm for Windows only. Its changelog mentions macOS only for running the Windows program under Wine, which we have not tested.
+
+#### Is there a free MobaXterm alternative for Mac?
+
+Several free apps cover parts of it. Tabby and electerm are free and open source under the MIT licence; Royal TSX and Termius have free modes with limits. MyXterm is free under Apache-2.0 with one edition, and puts saved sessions, an SFTP panel, tunnels, an RDP tab and a serial console in one Mac app, but it is still a release candidate.
+
+#### Does MyXterm include an X server like MobaXterm?
+
+No. MyXterm forwards X11 to the X server on your Mac, which is XQuartz, a separate free download. It detects XQuartz and offers to start it.
+
+#### Can I bring my MobaXterm sessions to a Mac?
+
+Yes, the SSH ones. Export them in MobaXterm on Windows and import the file in MyXterm on the Mac. Folders come along; passwords are never read, and RDP, VNC and other session types are skipped and counted.
+
+### Sources
+
+Vendor pages read on 4 December 2026. Vendors change their pages, prices and licences; the pages linked here are what counts. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day.
+
+1. MobaXterm home and features pages: [mobaxterm.mobatek.net](https://mobaxterm.mobatek.net/), [mobaxterm.mobatek.net/features.html](https://mobaxterm.mobatek.net/features.html)
+2. MobaXterm download page: [mobaxterm.mobatek.net/download.html](https://mobaxterm.mobatek.net/download.html)
+3. MobaXterm changelog, versions 26.2 and 26.1: [mobaxterm.mobatek.net/download-home-edition.html](https://mobaxterm.mobatek.net/download-home-edition.html)
+4. XQuartz: [xquartz.org](https://www.xquartz.org/)
+5. Windows App on the Mac App Store: [apps.apple.com/us/app/windows-app/id1295203466](https://apps.apple.com/us/app/windows-app/id1295203466)
+6. Apple, Screen Sharing on Mac: [support.apple.com/guide/mac-help/mh14066](https://support.apple.com/guide/mac-help/share-the-screen-of-another-mac-mh14066/mac)
+7. Royal TSX for macOS, features and editions: [royalapps.com/ts/mac/features](https://www.royalapps.com/ts/mac/features)
+8. Termius home and pricing pages: [termius.com](https://termius.com/), [termius.com/pricing](https://termius.com/pricing)
+9. SecureCRT features and VanDyke pricing: [vandyke.com/products/securecrt/features.html](https://www.vandyke.com/products/securecrt/features.html), [vandyke.com/pricing](https://www.vandyke.com/pricing/)
+10. Tabby README: [github.com/Eugeny/tabby](https://github.com/Eugeny/tabby)
+11. electerm README: [github.com/electerm/electerm](https://github.com/electerm/electerm)
+12. MyXterm feature list with statuses: [docs/features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml)
+13. MyXterm changelog: [CHANGELOG.md](https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md)
+14. MyXterm lab log of 30 November 2026 (X11 from macOS, typing in the RDP tab): [docs/testing/LAB_2026-11-30.md](https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md)
+
+## How to move your MobaXterm sessions to a Mac or Linux
+
+URL: https://myxterm.org/articles/move-mobaxterm-sessions-to-mac-linux · Last updated: 2026-12-04
+
+By Pavel Stegnii · Published 2026-12-04 · [All articles](https://myxterm.org/articles/)
+
+**Short answer.** To export MobaXterm sessions, right-click a sessions folder in MobaXterm on Windows and choose "Export sessions from this folder", or take a copy of `MobaXterm.ini`. Copy that file to the Mac or Linux machine and open it in MyXterm with Session › Import from MobaXterm…. Your SSH sessions arrive with their folders, ports, user names and jump hosts. Passwords are never read, and RDP, VNC, Telnet, serial and other session types are skipped and counted in a summary you confirm first.
+
+MobaXterm is a Windows application, so its sessions can't follow you to macOS or Linux inside MobaXterm itself. This guide uses MyXterm, our free, open-source SSH client, as the destination; the first two sections are useful for any tool that reads MobaXterm files. MobaXterm is a trademark of Mobatek. MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm.
+
+### Where MobaXterm keeps the sessions file
+
+Mobatek's documentation says MobaXterm stores its configuration and sessions in one file, `MobaXterm.ini` [1]. Section 6.7 gives three places to look:
+
+- **Installed edition:** the `MobaXterm` folder inside your Documents folder.
+- **Portable edition:** the same folder as the MobaXterm program.
+- **Some versions:** `%AppData%\MobaXterm`.
+
+The same section says the `-i` command-line setting can point MobaXterm at a configuration file somewhere else, so on a managed PC the file may be on a network share. Mobatek's documentation does not describe a registry location for sessions, so this guide doesn't either: if you can't find `MobaXterm.ini`, use the export below.
+
+### Export MobaXterm sessions on Windows
+
+Mobatek documents two ways to get sessions out, and MyXterm reads the result of the first, or the ini file itself:
+
+1. **Export a sessions folder.** In the sidebar, right-click a sessions folder and choose "Export sessions from this folder" [1]. Right-click the top folder to take everything. MobaXterm writes a text file; MyXterm's importer expects the `.mxtsessions` format.
+2. **Copy `MobaXterm.ini`.** Close MobaXterm first, then copy the file. MyXterm reads its session sections the same way as an export.
+3. **Settings › Export configuration** writes a `.mobaconf` file [2], since version 25.2 optionally with a password [3]. That is for moving to another MobaXterm. MyXterm does not read `.mobaconf` files.
+
+Treat the file as sensitive: it lists your hosts and user names, and a whole `MobaXterm.ini` holds the rest of MobaXterm's configuration as well. Move it over a channel you trust, for example `scp` or a USB stick, and delete the copy once the import is done.
+
+### Import MobaXterm sessions into MyXterm
+
+1. Install MyXterm on the Mac or Linux machine from the [download page](https://myxterm.org/download). It is a release candidate (v0.1.0-rc.5); the macOS builds are signed and notarized, the Linux packages are not code-signed.
+2. Choose **Session › Import from MobaXterm…**, or press **Import** on the Hosts page and pick MobaXterm. The same command is in the command box (`⌘K` on macOS, `Ctrl+Shift+K` on Linux).
+3. Pick the `.mxtsessions` file or `MobaXterm.ini`.
+4. Read the summary. It lists how many new SSH sessions will be saved and in which folders, how many are already saved, what is skipped and why, and which settings are not applied. Nothing is saved until you press **Import**; Cancel is the default button.
+
+Importing the same file again does not create duplicates: sessions already saved are left as they are [partial] `SESS-005`. The importer only reads the file. It never writes to it and never connects anywhere.
+
+### What carries over
+
+For each SSH session, as read from the importer's source [4]:
+
+| In MobaXterm | In MyXterm |
+|---|---|
+| Session name | Session name |
+| Folder and subfolders | The same folder path in the sidebar |
+| Remote host and port | Host and port |
+| User name | User name; a session set to MobaXterm's default login arrives with no user name |
+| SSH gateways (jump hosts), with their users and ports | A jump-host chain in the same order |
+| Comments | Session notes |
+
+Names in other alphabets survive: the file is read as UTF-8 when it is valid UTF-8 and as Windows-1252 otherwise.
+
+### What does not carry over
+
+- **Passwords: never.** MyXterm reads only the session sections of the file and ignores every other section, whatever it holds. Nothing is decrypted. You type each password once in MyXterm, and if you tick "Remember this password" it goes into the macOS Keychain or the Linux Secret Service, not into a MyXterm file [partial] `VAULT-101`. An opt-in import of MobaXterm passwords with your master password is [planned] `VAULT-103`, not built.
+- **Private key paths.** A Windows path would be wrong on the new machine. The summary counts these sessions; copy your keys yourself and choose the key again in each session. MyXterm reads OpenSSH, PEM and PuTTY `.ppk` keys [partial] `SSH-004`.
+- **Command at login, gateway private keys and proxy settings.** Not applied, and counted in the summary under "Not applied".
+- **Other session types.** Telnet, RDP, VNC, SFTP, FTP, serial, Mosh, shell, WSL, browser and the rest are skipped and counted by type. MyXterm has Telnet, RDP, VNC, serial and mosh sessions, but you create those again by hand.
+- **Everything outside the session list.** Terminal colours and fonts, macros, saved tunnels and MobaXterm's own settings are not read.
+- **Sessions the importer can't trust.** A session with an empty or malformed host, a host or user name starting with `-`, an invalid port, or a gateway it can't read is skipped with the reason, instead of being imported without its gateway.
+
+Not tested: the importer's tests use synthetic session lines in the format MobaXterm 23.x writes, and the format itself is not documented by Mobatek. We have no recorded test with a file exported from MobaXterm 26. If the summary skips sessions it should have read, please [open an issue](https://github.com/adramelech/MyXterm/issues) with the skipped line, hosts and names removed.
+
+### After the import
+
+- Connect to one imported session and check the host key card before you accept it: the new machine has never seen these hosts.
+- Set the environment of production hosts to PROD, so their panes carry the PROD plate and get the extra confirmations.
+- Copy your private keys into `~/.ssh` with permissions `600`, or load them into your SSH agent.
+- Recreate the RDP, VNC, Telnet and serial sessions you still need.
+
+For what MyXterm does and does not do once your sessions are in, see [Is there a MobaXterm for Mac?](https://myxterm.org/articles/mobaxterm-for-mac) and the full [MobaXterm alternative](https://myxterm.org/mobaxterm-alternative) comparison.
+
+### FAQ
+
+#### Where does MobaXterm store its sessions?
+
+In a file called MobaXterm.ini, according to Mobatek's documentation: in the MobaXterm folder inside Documents for the installed edition, next to the program for the portable edition, or in %AppData%\MobaXterm with some versions.
+
+#### How do I export MobaXterm sessions?
+
+Right-click a sessions folder in the MobaXterm sidebar and choose "Export sessions from this folder". To move everything, export the top folder or copy MobaXterm.ini while MobaXterm is closed.
+
+#### Can MyXterm import MobaXterm passwords?
+
+No. MyXterm never reads or decrypts MobaXterm's saved passwords. You enter each password again, and a remembered password is stored in the operating system's keychain. An opt-in password import is planned, not built.
+
+#### Does the import include RDP, VNC and serial sessions?
+
+No. Only SSH sessions are imported today. Other session types are skipped and counted by type in the summary, so you know what to create again by hand.
+
+#### Can MyXterm open a .mobaconf file?
+
+No. MyXterm reads .mxtsessions exports and MobaXterm.ini. A .mobaconf file is MobaXterm's own configuration export for another MobaXterm installation.
+
+### Sources
+
+Mobatek's pages read on 4 December 2026; they can change. MyXterm behaviour is from the code and feature list on the main branch on the same day.
+
+1. MobaXterm documentation, sections 1.2 and 6.7: [mobaxterm.mobatek.net/documentation.html](https://mobaxterm.mobatek.net/documentation.html)
+2. Mobatek blog, exporting and importing the configuration (29 December 2023): [blog.mobatek.net/post/mobaxterm-restore-settings](https://blog.mobatek.net/post/mobaxterm-restore-settings/)
+3. MobaXterm changelog, version 25.2: [mobaxterm.mobatek.net/download-home-edition.html](https://mobaxterm.mobatek.net/download-home-edition.html)
+4. MyXterm's MobaXterm importer: [crates/sessions/src/mobaxterm.rs](https://github.com/adramelech/MyXterm/blob/main/crates/sessions/src/mobaxterm.rs)
+5. MyXterm feature list with statuses: [docs/features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml)
+6. MyXterm changelog, "Imports ask first": [CHANGELOG.md](https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md)
+
+## Termius without an account or subscription: local-first SSH on Mac, Windows and Linux
+
+URL: https://myxterm.org/articles/termius-without-account-or-subscription · Last updated: 2026-12-04
+
+By Pavel Stegnii · Published 2026-12-04 · [All articles](https://myxterm.org/articles/)
+
+**Short answer.** You can use Termius without an account, but not from the first screen: Termius's own FAQ says a new installation asks you to sign in or create an account, and that you can then log out and use the app locally. Its free Starter plan includes a local vault, SSH, SFTP and port forwarding; sync and the cloud vault start with Pro at $10 per month. If you want a free, open-source Termius alternative for the desktop with no account at any point, MyXterm is one, and it has no sync and no phone app. Checked on Termius's pages on 4 December 2026.
+
+This page reports what Termius publishes, with links, and is not a review of Termius. Termius is a trademark of its owner; MyXterm is an independent project and is not affiliated with Termius or with any other product named here.
+
+### Can you use Termius without an account?
+
+Termius answers this in its help centre [1]. In short:
+
+- Account creation has been part of Termius from the start; some versions let users skip it.
+- On a new installation you sign in with an existing account or create a new one.
+- A new account starts a trial of the Pro, Team and Business features. Not all of them are in the free plan.
+- You can use Termius without an account: log out, and the app works locally.
+- Encrypting and syncing your data with the cloud vault needs both an account and a subscription.
+
+So the route to Termius without an account is: install, sign up or sign in once, then log out. If your company forbids creating accounts with outside services for admin tools, that first step is the one to check with whoever owns the policy.
+
+### What is free in Termius, and what needs a subscription
+
+From Termius's pricing page [2]. Prices change; check the source.
+
+| Plan | Price | What the pricing page lists |
+|---|---|---|
+| Starter | Free, also for commercial use | Local vault, SSH and SFTP, autocomplete, port forwarding |
+| Pro | $10 per month | Starter plus a personal cloud vault, sync across mobile and desktop, session logs, snippets automation |
+| Team | $20 per seat per month, billed annually | Pro plus one team vault, real-time collaboration, shared session logs |
+| Business | $30 per seat per month, billed annually | Team plus several team vaults and access control for vaults |
+
+Termius runs on Mac, Windows, Linux, iOS and Android [3]. If the free Starter plan covers you and the one-time sign-in is not a problem, Termius without a subscription is a finished product that you can use today.
+
+### What "local-first" means for an SSH client
+
+The term is used loosely, so here is what to check in any client before you put your host list into it:
+
+- **Does it work with no sign-in at all?** Not only after logging out.
+- **Where is the host list?** A file on your disk that you can back up, or a vendor's server.
+- **Where are passwords and key passphrases?** The operating system's keychain, the app's own file, or a cloud vault.
+- **What does the app send home?** Telemetry, crash reports, update checks.
+- **Can you read the code?** Open source lets you check the answers above yourself.
+
+### MyXterm: SSH client without an account or paid tier
+
+MyXterm is our free, open-source (Apache-2.0) SSH client and connection manager for macOS, Windows and Linux. Against the list above:
+
+- **No account.** There is no sign-up, no login and no MyXterm server. You download it and connect.
+- **Host list on your disk.** Saved sessions are in a local file [partial] `SESS-001`.
+- **Secrets in the OS keychain.** macOS Keychain, Windows Credential Manager or the Linux Secret Service [partial] `VAULT-001`.
+- **No telemetry.** The app connects only where you tell it to. The check for new versions asks for your consent first, sends no identifiers and can be turned off [partial] `UPD-001`.
+- **No subscription and no feature gates.** One edition, free for companies too.
+
+What you get in that one edition: SSH in tabs and split panes, a Files dock over SFTP on the tab's own connection [partial] `SFTP-003`, saved tunnels [partial] `TUN-001`, jump hosts [partial] `SSH-009`, serial consoles [partial] `SER-001`, Telnet [partial] `PROTO-001` and RDP in a tab [partial] `PROTO-003`.
+
+What you do not get:
+
+- **Sync.** None, and no cloud vault. Each machine has its own session file.
+- **Mobile apps.** None, and none are planned.
+- **A shared team vault.** None.
+- **Autocomplete and snippets.** Termius lists both; in MyXterm snippets are [planned] `AUTO-001` and there is no autocomplete.
+- **A Termius importer.** None. MyXterm reads the hosts in `~/.ssh/config` [partial] `SSH-011`.
+- **A stable release.** MyXterm is a release candidate (v0.1.0-rc.5). The macOS builds are signed and notarized. The Windows and Linux downloads are not code-signed; a Microsoft Store package has been submitted and is still in certification [7].
+
+The side-by-side table with Termius, and how to move your hosts, is on the [Termius alternative](https://myxterm.org/termius-alternative) page.
+
+### If you need sync or SSH on your phone
+
+Then MyXterm is the wrong tool today. These have what it lacks, by their own descriptions:
+
+- **Termius Pro.** Sync across mobile and desktop and a personal cloud vault, with iOS and Android apps [2] [3].
+- **electerm.** Free and open source (MIT) for Linux, Mac, Windows, Android and iOS; its README lists bookmark sync to a secret GitHub or Gitee gist, WebDAV, a custom server or electerm cloud [4].
+- **Termix.** Open source (Apache-2.0) and self-hosted: you run the server yourself in Docker, and reach it from a browser, desktop apps or iOS and Android apps. Accounts live on your own server [5].
+- **Your own dotfiles.** Hosts kept in `~/.ssh/config` and synced by a tool you already trust work with OpenSSH, with MyXterm and with most other clients. The README of Tabby, another free client, describes a web app that you can host yourself [6].
+
+We have not tested electerm's or Termix's sync and can't compare how well they work.
+
+### FAQ
+
+#### Can I use Termius without an account?
+
+Yes, according to Termius's FAQ: you can log out and use Termius locally. A new installation first asks you to sign in or create an account.
+
+#### Is Termius free without a subscription?
+
+The Starter plan is free, also for commercial use, and lists a local vault, SSH, SFTP and port forwarding. Sync across devices and the cloud vault are in Pro, at $10 per month.
+
+#### Is there a free, open-source Termius alternative?
+
+Several. MyXterm (Apache-2.0) is a desktop SSH client with no account and no paid tier, still a release candidate. electerm and Tabby are MIT-licensed, and Termix (Apache-2.0) is self-hosted. Only electerm and Termix list phone apps.
+
+#### Does MyXterm sync hosts between my computers?
+
+No. MyXterm has no sync and no cloud. It reads ~/.ssh/config, so hosts you keep in that file and sync yourself appear on each computer.
+
+### Sources
+
+Vendor pages read on 4 December 2026. Vendors change their pages, prices and licences; the pages linked here are what counts. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day.
+
+1. Termius help centre, "Why am I required to create an account?": [docs.termius.com/help-center/faq/why-am-i-required-to-create-an-account](https://docs.termius.com/help-center/faq/why-am-i-required-to-create-an-account)
+2. Termius pricing: [termius.com/pricing](https://termius.com/pricing)
+3. Termius home page: [termius.com](https://termius.com/)
+4. electerm README: [github.com/electerm/electerm](https://github.com/electerm/electerm)
+5. Termix README: [github.com/Termix-SSH/Termix](https://github.com/Termix-SSH/Termix)
+6. Tabby README: [github.com/Eugeny/tabby](https://github.com/Eugeny/tabby)
+7. MyXterm news, Microsoft Store submission: [myxterm.org/news/store-submission-and-windows-11](https://myxterm.org/news/store-submission-and-windows-11)
+
+## Free RDP client for Mac next to your SSH sessions (Windows App alternative)
+
+URL: https://myxterm.org/articles/free-rdp-client-mac · Last updated: 2026-12-04
+
+By Pavel Stegnii · Published 2026-12-04 · [All articles](https://myxterm.org/articles/)
+
+**Short answer.** The free RDP client for Mac from Microsoft is Windows App, the new name of Microsoft Remote Desktop for Mac. It is on the Mac App Store and is the one to use for Azure Virtual Desktop, Windows 365, a Remote Desktop Gateway or several monitors. FreeRDP is the free, open-source command-line option. If you spend the day in SSH and only need a Windows server's desktop now and then, MyXterm opens RDP in a tab beside your terminals: Network Level Authentication, a pinned certificate, clipboard for text and files, and resizing work; gateways, Azure Virtual Desktop, several monitors and drive or sound redirection do not. Checked on 4 December 2026.
+
+Statements about other products come from their vendors' pages, listed under Sources. Windows is a trademark of Microsoft Corporation. MyXterm is an independent project and is not affiliated with Microsoft or with any other product named here.
+
+### What Microsoft's Windows App for Mac is
+
+Microsoft describes Windows App as the app that connects you to Azure Virtual Desktop, Windows 365 Cloud PCs, Microsoft Dev Box, Remote Desktop Services and remote PCs; on macOS it supports all five [1]. It replaced Microsoft Remote Desktop for Mac: Microsoft's release notes say that from version 11.0.0, published on 19 September 2024, the Remote Desktop app for macOS is named Windows App [2]. From the same pages and the App Store listing [3]:
+
+- **Price:** free on the Mac App Store.
+- **Sign-in:** not needed to connect to a remote PC. The cloud services need a work or school account; a personal Microsoft account can't sign in.
+- **Features Microsoft lists:** connecting through a Remote Desktop Gateway, several monitors, dynamic display resolution and scaling, and redirection of folders, the clipboard, audio, microphones, cameras, storage devices and printers.
+
+For most people who searched for a Microsoft Remote Desktop Mac alternative because the old app disappeared, the answer is simply the renamed app. The rest of this page is for those who want something else: open source, no App Store, or the desktop inside the tool they already use for SSH.
+
+### Free RDP clients for Mac
+
+- **Windows App.** Free, from Microsoft, closed source, the widest feature list above [1] [3].
+- **FreeRDP.** A free implementation of the Remote Desktop Protocol under the Apache licence [4]. On a Mac the usual way to get it is Homebrew: `brew install freerdp`, version 3.34.1 with ready-made builds for Apple silicon when we looked [5]. You start it from the command line.
+- **Royal TSX.** RDP based on FreeRDP, with gateway support, next to VNC, SSH and more. Its free Lite mode allows 10 connections, 10 credentials and 1 document; a Single User licence is €49 [6].
+- **electerm.** A free, open-source (MIT) terminal and file manager whose README lists RDP and VNC among its session types [7].
+- **MyXterm.** Free and open source (Apache-2.0); RDP opens in a tab of the SSH client [partial] `PROTO-003`. Details below.
+
+### MyXterm's RDP tab: what works
+
+MyXterm is our SSH client and connection manager. An RDP session is saved in the same sidebar as your SSH hosts and opens in a tab; no other app is needed. It is a release candidate (v0.1.0-rc.5); the macOS builds are signed and notarized. Each item below is in the changelog [9] or the feature record [8]:
+
+- **Network Level Authentication (NLA).** Used whenever the server offers it. A per-session option refuses servers without NLA. The first time a host signs you in over TLS without NLA, as xrdp does, the tab asks first. The old Standard RDP Security is never used.
+- **Certificate check.** The server's certificate is checked against the system's trust store or a pin kept per host and port. A changed certificate is a hard stop. Your password is asked for only after that check.
+- **Passwords.** Typed in the tab, or a saved credential. "Remember this password in the keychain" is off by default and stores the password in the macOS Keychain only after a successful NLA sign-in.
+- **Clipboard, text.** Both ways. `⌘C`, `⌘X` and `⌘V` act as Ctrl+C, Ctrl+X and Ctrl+V in the remote. Text the remote copies by itself does not replace your clipboard; the tab offers "Copy remote text" instead.
+- **Clipboard, files.** Both ways, except on hosts tagged PROD. Small copies from the remote land on your clipboard; for larger ones the tab offers "Save remote files".
+- **Display.** The remote desktop follows the size of the tab when the server supports it, and is scaled to fit otherwise.
+- **Keyboard.** A click gives the tab the keyboard and `⌘;` takes it back. Ctrl+Alt+Del and Disconnect are buttons in the strip above the desktop.
+- **Identity strip.** Host, environment and whether the session uses NLA are always on screen. A host tagged PROD needs a second press before it opens.
+
+How it was tested: by hand from a Mac against Windows Server 2022 over NLA (sign-in, certificate trust, desktop, mouse and keys, resize, Ctrl+Alt+Del, disconnect, clipboard text both ways and files both ways with equal SHA-256) [8] [10] [11], and automatically against xrdp on Linux in CI. Not tested: we have no recorded test with Windows 10 or Windows 11 as the remote PC, with the GNOME Remote Desktop session after sign-in, or with copies of folders or of thousands of files.
+
+### What MyXterm's RDP tab does not do
+
+- **Remote Desktop Gateway:** not built [planned] `PROTO-106`.
+- **Azure Virtual Desktop and Microsoft Entra sign-in:** not built [planned] `PROTO-103`. Windows 365 and Microsoft Dev Box are not on the feature list at all. Use Windows App for these.
+- **Several monitors, full screen per monitor, DPI scaling:** not built [planned] `PROTO-105`. The desktop lives in one tab.
+- **Drive and sound redirection:** not built [planned] `PROTO-107`. Printers, cameras, microphones and smart cards are not redirected either.
+- **H.264 graphics:** not built. The tab uses the RDP graphics pipeline without H.264, or the older bitmap updates.
+- **RDP through an SSH tunnel, in the tab:** not built. A session set to go through a saved SSH session opens in the system RDP app instead.
+- **Reconnecting by itself after a drop:** not built.
+
+If one of these is on your list, set Settings › Remote desktop › RDP client to "System app", or per session "Open in", and MyXterm hands the session to Windows App while keeping it in the same sidebar [partial] `SESS-111`. No password is written to the file it passes over.
+
+### Open an RDP session in MyXterm on a Mac
+
+1. Install MyXterm from the [Mac download page](https://myxterm.org/download-macos).
+2. Press `⌘K` and type an address such as `rdp://admin@192.0.2.10` for a one-off connection, or create a session of type RDP with host, port and user name to keep it in the sidebar.
+3. On first contact, read the certificate card and trust the certificate if it is the server you expect.
+4. Type the password in the tab. Click the desktop to work in it; `⌘;` returns the keyboard to MyXterm.
+
+### Which free RDP client for Mac to use
+
+- **Azure Virtual Desktop, Windows 365, Dev Box, a gateway, several monitors, sound or printers:** Windows App.
+- **Open source and scriptable from a shell:** FreeRDP.
+- **Mostly RDP and VNC, with documents shared in a team:** Royal TSX, free up to 10 connections.
+- **Mostly SSH, with a Windows server or an xrdp desktop now and then, in one window and one host list:** MyXterm.
+
+More on the SSH side: [SSH client for Mac and Linux](https://myxterm.org/ssh-client-mac-linux), and [Is there a MobaXterm for Mac?](https://myxterm.org/articles/mobaxterm-for-mac) for the other protocols.
+
+### FAQ
+
+#### What happened to Microsoft Remote Desktop for Mac?
+
+It was renamed. Microsoft's release notes say that from version 11.0.0, published on 19 September 2024, the Remote Desktop app for macOS is named Windows App.
+
+#### Is Windows App for Mac free?
+
+Yes, the App Store lists it as free. Connecting to a remote PC needs no sign-in; Azure Virtual Desktop, Windows 365 and Dev Box need a work or school account.
+
+#### Is there an open-source RDP client for Mac?
+
+FreeRDP, under the Apache licence, installed with Homebrew and run from the command line. MyXterm, under Apache-2.0, has a built-in RDP tab based on the open-source IronRDP library.
+
+#### Does MyXterm support Remote Desktop Gateway or Azure Virtual Desktop?
+
+No. Both are planned, not built. For those sessions MyXterm can open Windows App for you, or use Windows App directly.
+
+#### Does MyXterm's RDP tab support NLA and the clipboard?
+
+Yes. Network Level Authentication is used whenever the server offers it, and text and files can be copied both ways. Both were checked by hand from a Mac against Windows Server 2022.
+
+### Sources
+
+Vendor pages read on 4 December 2026. Vendors change their pages and prices; the pages linked here are what counts. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day.
+
+1. Microsoft Learn, "What is Windows App?": [learn.microsoft.com/en-us/windows-app/overview](https://learn.microsoft.com/en-us/windows-app/overview)
+2. Microsoft Learn, "What's new in Windows App", macOS: [learn.microsoft.com/en-us/windows-app/whats-new](https://learn.microsoft.com/en-us/windows-app/whats-new?tabs=macos)
+3. Windows App on the Mac App Store: [apps.apple.com/us/app/windows-app/id1295203466](https://apps.apple.com/us/app/windows-app/id1295203466)
+4. FreeRDP: [freerdp.com](https://www.freerdp.com/)
+5. Homebrew formula freerdp: [formulae.brew.sh/formula/freerdp](https://formulae.brew.sh/formula/freerdp)
+6. Royal TSX for macOS, features and editions: [royalapps.com/ts/mac/features](https://www.royalapps.com/ts/mac/features)
+7. electerm README: [github.com/electerm/electerm](https://github.com/electerm/electerm)
+8. MyXterm feature list, PROTO-003 and PROTO-103 to PROTO-107: [docs/features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml); design record: [ADR-0009](https://github.com/adramelech/MyXterm/blob/main/docs/architecture/adr/ADR-0009-rdp-engine.md)
+9. MyXterm changelog: [CHANGELOG.md](https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md)
+10. MyXterm RDP clipboard live test, 29 November 2026: [docs/testing/RDP_CLIPBOARD_LIVE_2026-11-29.md](https://github.com/adramelech/MyXterm/blob/main/docs/testing/RDP_CLIPBOARD_LIVE_2026-11-29.md)
+11. MyXterm lab log, 30 November 2026: [docs/testing/LAB_2026-11-30.md](https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md)
+
 ## Free SecureCRT alternatives for network engineers
 
 URL: https://myxterm.org/articles/securecrt-alternatives-network-engineers · Last updated: 2026-12-04
@@ -3769,6 +4211,510 @@ All read on 4 December 2026. Vendors change their pages, prices and licences; ch
 7. MobaXterm editions and prices: [mobaxterm.mobatek.net/download.html](https://mobaxterm.mobatek.net/download.html)
 8. MobaXterm home and features pages: [mobaxterm.mobatek.net](https://mobaxterm.mobatek.net/), [mobaxterm.mobatek.net/features.html](https://mobaxterm.mobatek.net/features.html)
 9. electerm repository and README: [github.com/electerm/electerm](https://github.com/electerm/electerm)
+
+## Cisco console from a Mac: USB serial cable, settings and a free terminal
+
+URL: https://myxterm.org/articles/cisco-console-mac-usb-serial · Last updated: 2026-12-04
+
+By Pavel Stegnii · Published 2026-12-04 · [All articles](https://myxterm.org/articles/)
+
+**Short answer.** Plug in the console cable, find the port with `ls /dev/cu.*` and run `screen /dev/cu.usbserial-XXXX 9600` in Terminal. The settings are 9600 baud, 8 data bits, no parity, 1 stop bit and no flow control. macOS has its own driver for FTDI cables; Prolific and Silicon Labs chips need the chip maker's driver. In `screen`, Ctrl-A then B sends a BREAK and Ctrl-A then H starts a log.
+
+A Cisco console from a Mac needs three things: a cable whose chip macOS can talk to, the right port name, and a terminal program. The first one is where most of the time goes. This article walks through all three with what ships with macOS, then shows the same job in MyXterm, including what we haven't tested yet.
+
+### The cable, and the chip inside it
+
+There are two ways to reach a console port from a Mac. The classic one is the light-blue rollover cable with an RJ-45 plug, connected through a USB serial adapter or built as a single USB-to-RJ-45 console cable. The newer one is the USB console port on the device itself (Mini-B on older models, USB-C on recent ones), which needs only an ordinary USB cable.
+
+Either way a small chip turns USB into serial, and the chip decides whether you need a driver:
+
+- **FTDI.** Nothing to install. Apple has shipped its own FTDI driver with the system since OS X 10.9 [3].
+- **Prolific PL2303.** Install Prolific's free “PL2303 Serial” from the Mac App Store; it needs macOS 11 or later [4]. It is a system extension, so macOS asks you to allow it before the port appears.
+- **The device's own USB console port.** Cisco's hardware guide for the C9350 switches says a Mac needs no driver for Cisco USB devices. Where the port uses a Silicon Labs chip instead, the same guide says to download the driver from Silicon Labs [2].
+
+If you don't know which chip your cable has, plug it in and open the System Information app: the USB section names the manufacturer. Take drivers only from the chip maker or the App Store. If a cable shows up in System Information but never as a port, the driver is missing or not allowed yet. If it doesn't show up at all, suspect the cable.
+
+### Find the port: /dev/cu.*
+
+List the serial devices before and after you plug the cable in. The new line is your port:
+
+```
+ls /dev/cu.*
+```
+
+The name depends on the driver: `/dev/cu.usbserial-…` for most adapters, `/dev/cu.usbmodem…` for many built-in USB consoles, `/dev/cu.SLAB_USBtoUART` for Silicon Labs.
+
+Every adapter appears twice, as `/dev/cu.…` and as `/dev/tty.…`. Cisco's guide lists the `tty.` name [2]. Prefer the `cu.` one: it is the call-out device and opens at once, while the `tty.` device can wait for a carrier signal that a console port never sends.
+
+### Connect with screen, which is already on your Mac
+
+You don't need to install a terminal program to get started. PuTTY, the usual answer on Windows, has no Mac version from its own team [7]. macOS includes `screen`, and Cisco's own guide uses it for Mac users [2]. Give it the port and the speed:
+
+```
+screen /dev/cu.usbserial-A1B2C3 9600
+```
+
+Press Enter once or twice to wake the prompt. Everything else in `screen` starts with Ctrl-A [6]:
+
+- **Ctrl-A, then K** closes the window and frees the port. Do this instead of closing the Terminal window: a `screen` left running keeps the port open, and the next attempt says the port is busy.
+- **Ctrl-A, then B** sends a BREAK.
+- **Ctrl-A, then H** starts or stops a log.
+
+### Settings: 9600 8N1, no flow control
+
+Cisco's note on terminal settings gives the values for a console port: 9600 bits per second, 8 data bits, no parity, 1 stop bit, no flow control [1]. That is what “9600 8N1” means.
+
+The same note describes what wrong settings look like: unreadable characters on the screen, or a router that stops accepting keystrokes and seems to hang. It also says the console speed can be changed in the device's configuration, so 9600 doesn't always work, and lists the other speeds to try: 1200, 2400 and 4800, and on some platforms 19200, 38400, 57600 and 115200 [1]. In practice, try 115200 after 9600.
+
+### BREAK, for password recovery
+
+Password recovery on a Cisco router starts by interrupting the boot with a BREAK, which drops the device into its ROM monitor. A BREAK is not a character. It is a condition on the line, so every terminal program has its own way to send one. Cisco publishes a table of them, from Ctrl-Break in Windows programs to Command-B in a classic Mac terminal [5].
+
+In `screen` the key is Ctrl-A, then B [6]. The recovery procedure for your model says when to press it. If nothing happens, check that you are on the console port and not the auxiliary port, and send it again during the first seconds of the boot.
+
+### Log the session
+
+A console session is often the only record of a boot failure or a recovery. Start the log before you power the device on: Ctrl-A then H inside `screen`, or start `screen` with `-L`. The output goes to a file named `screenlog.0` in the folder you started from [6].
+
+```
+screen -L /dev/cu.usbserial-A1B2C3 9600
+```
+
+The log holds whatever the device printed. After a `show running-config` that includes password hashes and SNMP communities, so store the file as carefully as the configuration itself.
+
+### The same job in MyXterm
+
+MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. **Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.**
+
+It has a serial session type, so a console sits in a tab next to your SSH sessions [partial] `SER-001`. What exists today [8]:
+
+- **Port list.** The session editor lists the serial ports with their USB vendor and product IDs and the product name. On macOS it offers only the `/dev/cu.*` devices. There is no hot-plug detection yet: press Refresh after you plug the cable in.
+- **Line settings.** Speeds of 9600, 19200, 38400, 57600 and 115200 with one click, or any rate you type; data bits, parity, stop bits; flow control off, RTS/CTS or XON/XOFF. Presets for Cisco, Juniper, Arista and FortiGate set 9600 8N1.
+- **BREAK.** A Send BREAK button in the pane's identity strip, also on ⌘⌥B. It lasts 250 ms unless you set another length for the session.
+- **Logs.** A serial session has the same Logging page as an SSH session: start automatically, a file name template, a timestamp on each line. Only what the device sends is written, never what you type [partial] `TERM-014`.
+- **Files.** ZMODEM works on a serial tab for devices that offer it [partial] `XFER-101`.
+
+**What we have not tested.** Serial was tested on a virtual port pair on macOS, not with a real USB adapter and not with a real Cisco device. Whether a BREAK reaches a device, logging on a serial tab, and serial on Windows and Linux are not verified. A paste delay for slow consoles is [planned] `TERM-104`, and XMODEM is not there. Until that testing is done, `screen` is the proven tool. If you try MyXterm on real hardware, please [tell us what happened](https://github.com/adramelech/MyXterm/issues).
+
+The [guide for network engineers](https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet) covers what comes after the console: Telnet, old SSH algorithms, pagers and getting files onto a device.
+
+### FAQ
+
+#### What are the console settings for a Cisco switch or router?
+
+9600 baud, 8 data bits, no parity, 1 stop bit and no flow control, written 9600 8N1. If the output is unreadable, the device is probably set to another speed: try 115200 next.
+
+#### Do I need a driver for a USB console cable on a Mac?
+
+It depends on the chip in the cable. macOS includes Apple's driver for FTDI chips, and Cisco says its own USB console ports need none on a Mac. Prolific PL2303 cables need Prolific's free PL2303 Serial app from the Mac App Store, and Silicon Labs chips need the Silicon Labs driver.
+
+#### Is there PuTTY for Mac for a serial console?
+
+The PuTTY team publishes no Mac version and says it doubts it ever will. On a Mac the built-in screen command does the same job: type screen, the port name and the speed in Terminal.
+
+#### How do I send a BREAK from a Mac?
+
+In screen, press Ctrl-A and then B. In MyXterm, a serial tab has a Send BREAK button and a keyboard shortcut. Other terminal programs have their own key; Cisco publishes a table of them.
+
+### Sources
+
+All read on 4 December 2026. Vendors change their pages and drivers; check the source before you rely on it. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. Cisco, Troubleshoot and Apply Correct Terminal Emulator Settings for Console Connections: [cisco.com/c/en/us/support/docs/dial-access/asynchronous-connections/9321-terminal-settings.html](https://www.cisco.com/c/en/us/support/docs/dial-access/asynchronous-connections/9321-terminal-settings.html)
+2. Cisco C9350 Series Smart Switches Hardware Installation Guide, Access the CLI through the console port: [cisco.com/c/en/us/td/docs/switches/lan/cisco9350/hig/c9350-smart-hig/configuring-the-switch/accessing-the-cli-through-the-console-port.html](https://www.cisco.com/c/en/us/td/docs/switches/lan/cisco9350/hig/c9350-smart-hig/configuring-the-switch/accessing-the-cli-through-the-console-port.html)
+3. Apple, Technical Note TN2315, Introducing the Apple AppleUSBFTDI kernel driver: [developer.apple.com/library/archive/technotes/tn2315](https://developer.apple.com/library/archive/technotes/tn2315/_index.html)
+4. Prolific Technology, PL2303 Serial on the Mac App Store: [apps.apple.com/us/app/pl2303-serial/id1624835354](https://apps.apple.com/us/app/pl2303-serial/id1624835354)
+5. Cisco, Possible Key Combinations for Break Sequence During Password Recovery: [cisco.com/E-Learning/bulk/public/tac/cim/cib/using_cisco_ios_software/linked/breakkey.htm](https://www.cisco.com/E-Learning/bulk/public/tac/cim/cib/using_cisco_ios_software/linked/breakkey.htm)
+6. GNU Screen manual (tty windows, `break`, `log`, `-L`, `kill`): [gnu.org/software/screen/manual/screen.html](https://www.gnu.org/software/screen/manual/screen.html)
+7. PuTTY FAQ, A.3.2 (Mac version): [chiark.greenend.org.uk/~sgtatham/putty/faq.html](https://www.chiark.greenend.org.uk/~sgtatham/putty/faq.html)
+8. MyXterm serial support: [crates/serial/src/lib.rs](https://github.com/adramelech/MyXterm/blob/main/crates/serial/src/lib.rs), the “Serial and Telnet sessions” entry in [CHANGELOG.md](https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md), and SER-001 in [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml)
+
+## Run one command on many servers or switches at once, safely
+
+URL: https://myxterm.org/articles/run-command-on-multiple-servers · Last updated: 2026-12-04
+
+By Pavel Stegnii · Published 2026-12-04 · [All articles](https://myxterm.org/articles/)
+
+**Short answer.** To run a command on multiple servers from a shell, `pssh -h hosts.txt -i 'uptime'` or an Ansible ad hoc command does it in one line. To type into several open sessions at once, tmux has `synchronize-panes` and ClusterSSH opens a window per host. Whatever the tool, the safe order is the same: fix the host list, run on one host, read its output, then widen, and leave production for last.
+
+Sending one command to forty machines takes the same effort as sending it to one, and so does sending a typo. This article covers the tools that do it, what goes wrong with them, a routine that keeps a mistake small, and how MyXterm builds that routine into the app.
+
+### Two different jobs with one name
+
+“Run it on all of them” can mean two things, and the tools for each are different.
+
+- **Run on a list.** You give a tool a command and a list of hosts. It connects to each one, runs the command and brings back a result per host. Nothing is interactive.
+- **Broadcast typing.** You open a session to each host and one keyboard types into all of them. You see every screen live, and every keystroke lands everywhere, including the wrong ones.
+
+Use the first for anything that changes state. Keep the second for interactive work on a few similar machines that you can watch at the same time.
+
+### Command-line tools
+
+#### pssh (Parallel SSH)
+
+pssh provides parallel versions of the OpenSSH tools [1]. It reads hosts from a file and runs one command on each:
+
+```
+pssh -h hosts.txt -l admin -i 'uptime'
+```
+
+`-h` names the host file, `-l` the default user, and `-i` prints each host's output as it completes. `-p` caps the number of concurrent connections, `-t` sets a timeout, and `-o` saves each host's output to a file in a folder [1]. It works best with keys or an agent; `-A` asks for one password and passes it to every connection.
+
+#### Ansible ad hoc commands
+
+An ad hoc command automates a single task on one or more hosts without writing a playbook [2]. The hosts come from your inventory:
+
+```
+ansible web -m ansible.builtin.shell -a 'uptime' -f 10
+```
+
+Without `-m` Ansible uses its `command` module, which doesn't support pipes and redirects; the `shell` module does. It runs on five hosts at a time unless you raise that with `-f`. Check mode (`-C`) makes no changes on the remote systems [2].
+
+#### tmux synchronize-panes
+
+If you already have one pane per host in a tmux window, one window option duplicates your input to all of them [3]:
+
+```
+tmux set-option -w synchronize-panes on
+tmux set-option -w synchronize-panes off
+```
+
+The second line matters as much as the first. Nothing in the panes themselves shows that the option is on, and the next thing you type goes everywhere.
+
+#### ClusterSSH
+
+`cssh server1 server2 server3` opens an xterm to every host plus a small administration console. Text typed into the console is replicated to all windows, and you can still type into one window on its own [4]. It is built on Perl/Tk and xterm, so it needs an X display.
+
+### What goes wrong
+
+- **The typo goes everywhere.** There is no first host to notice the mistake on.
+- **Nobody reads forty outputs.** A wall of text hides the three hosts that answered differently.
+- **The list is wider than you think.** A group or a file pattern quietly includes a production host, or a host someone added this morning.
+- **Prompts.** A command that asks a question (a sudo password, a “[confirm]” on a switch) hangs, or takes the next line of input as its answer.
+- **Half-done runs.** The connection drops halfway through and you no longer know which hosts got the command.
+- **Exit codes that say nothing.** On network devices a command can “succeed” and still print `% Invalid input`.
+- **Broadcast left on.** You finish, switch to another task, and keep typing into every pane.
+
+### A routine that keeps mistakes small
+
+1. **Start read-only.** Run the `show` or `status` version of the command first. It tests the list, the sign-in and the syntax for free.
+2. **Fix the list.** Write the targets down before you start, so that an edit to the inventory halfway through can't change who gets the command.
+3. **One canary.** Run on a single host that is not production. Read its output yourself, not only its exit code.
+4. **Widen in steps**, and stop at the first failure instead of pushing through.
+5. **Production last**, with its own canary.
+6. **Keep a record**: the exact command, the hosts, and what each one answered.
+7. **Have a way back** for changes that can cut you off. The [guide for network engineers](https://myxterm.org/docs/guides/network-engineer-ssh-serial-telnet#bulk) shows confirmed commits and scheduled reloads.
+
+With pssh that means a one-line host file first and the full file second. With Ansible, a narrower host pattern limits the run to one host. With broadcast typing there is no canary at all, which is the reason to keep it away from changes.
+
+### How MyXterm does it
+
+MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. **Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.**
+
+It has both tools, and the routine above is built into the first one [5].
+
+#### Run command on hosts
+
+Select saved SSH sessions or a folder in the sidebar and choose Tools, “Run command on hosts…” [partial] `AUTO-002`. A tab opens with one command field and these steps:
+
+- **Preview.** Every host is listed with its environment, `user@host:port`, its jump hosts and the one way it will sign in. Hosts that can't take part are listed as excluded, each with the reason. Two sessions that point at the same host run once. The command is shown with hidden characters made visible.
+- **Canary first.** One host runs before the others. You read its result and press Continue, which is disabled if the canary failed and for the first second after the result appears.
+- **Production last, and never by accident.** Hosts that aren't production run before production ones. Every PROD host, and every host with no environment set, needs its own tick; above ten you type their count. Production gets its own canary.
+- **No stray keys.** Enter and Space never start a run, and a held shortcut advances only one step.
+- **No prompts.** Each host gets its own connection with no terminal and no forwarding. A host whose key isn't trusted yet fails instead of asking. The run stops after the first failure by default, and always after three failed sign-ins in a row.
+- **Results you can read.** Hosts are grouped by identical state, exit code and output, so the odd ones stand out. A result says whether a command never started, was sent with an unknown outcome, or finished. You can export it as TSV or JSON.
+- **A record.** Before anything is sent, MyXterm writes an audit file readable only by you: the targets, the command, and then per host the outcome, the address it connected to and the host key fingerprint. If the file can't be written, a run that includes production is blocked.
+
+#### Multi-input
+
+For interactive work, multi-input (⌘⌥I on macOS, Ctrl+Shift+I on Windows and Linux) sends what you type to every pane of a tab [partial] `AUTO-003`. Every pane that takes part gets an outline and a MULTI-INPUT badge, so the mode is never invisible. PROD panes are left out until you include them with a second click, and a paste with a line break that is mirrored into a PROD pane still asks in that pane [partial] `TERM-009`.
+
+### What MyXterm doesn't do yet
+
+- **SSH on the built-in engine only.** Run command on hosts leaves out sessions that use the system OpenSSH engine, hosts that would need a typed sign-in, and Telnet and serial sessions. They appear in the Preview as excluded.
+- **One line.** Multi-line commands are not supported, and neither are waves: it runs the canary, then the rest.
+- **Switches and routers.** The command is sent without a terminal, which suits servers. Network devices differ in how they handle that, and we have not tested it against real ones.
+- **Multi-input stays inside one tab.** Choosing panes one by one, or sessions across tabs, is [planned] `AUTO-108`. It was checked by hand with three panes on a lab VM.
+- **Not checked on screen** in the three themes, and there is no record of a hand test on Windows or Linux yet.
+- **No scripting.** If you need loops, conditions or templates, that is Ansible's job, not a terminal's.
+
+### FAQ
+
+#### How do I run a command on multiple servers over SSH?
+
+From a shell, pssh reads a host file and runs the command on every host in parallel, and an Ansible ad hoc command does the same from an inventory. Both work best with key or agent sign-in. Run on one host first and read its output before you widen.
+
+#### How do I send a command to multiple sessions at once?
+
+In tmux, turn on synchronize-panes for the window and your typing goes to every pane. ClusterSSH does the same with one window per host. In MyXterm, multi-input types into every pane of a tab and leaves production panes out until you include them.
+
+#### What is a canary host?
+
+One host that gets the command before the others. You read its result, and only then let the rest run. It turns a mistake on forty hosts into a mistake on one.
+
+#### Can MyXterm run a command on switches and routers?
+
+Run command on hosts works over SSH on the built-in engine and sends the command without a terminal. That suits servers. Network devices differ in how they handle it, and we have not tested it on real ones. Telnet and serial sessions are left out.
+
+### Sources
+
+All read on 4 December 2026. Projects change their options; check the source before you rely on it. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. pssh (Parallel SSH Tools), README and the `pssh` manual page: [github.com/lilydjwg/pssh](https://github.com/lilydjwg/pssh), [man/man1/pssh.1](https://github.com/lilydjwg/pssh/blob/master/man/man1/pssh.1)
+2. Ansible, Introduction to ad hoc commands: [docs.ansible.com/ansible/latest/command_guide/intro_adhoc.html](https://docs.ansible.com/ansible/latest/command_guide/intro_adhoc.html)
+3. tmux manual page (`synchronize-panes`, `set-option`): [man.openbsd.org/tmux](https://man.openbsd.org/tmux)
+4. ClusterSSH repository and README: [github.com/duncs/clusterssh](https://github.com/duncs/clusterssh)
+5. MyXterm: the “Run command on hosts” and multi-input entries in [CHANGELOG.md](https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md), the rules in [crates/runon/src/lib.rs](https://github.com/adramelech/MyXterm/blob/main/crates/runon/src/lib.rs), and AUTO-002 and AUTO-003 in [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml)
+
+## Move your PuTTY sessions to a Mac or Linux
+
+URL: https://myxterm.org/articles/move-putty-sessions-to-mac-linux · Last updated: 2026-12-04
+
+By Pavel Stegnii · Published 2026-12-04 · [All articles](https://myxterm.org/articles/)
+
+**Short answer.** PuTTY keeps saved sessions in the Windows Registry, under `HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions`. To move PuTTY sessions to a Mac or Linux, export that key with `reg export`, copy the `.reg` file and your keys across, and rewrite each session as a `Host` block in `~/.ssh/config`. Convert `.ppk` keys to OpenSSH format with PuTTYgen first. There are no passwords to move: PuTTY never saved them.
+
+Years of PuTTY use leave you with a long list of saved sessions and a folder of `.ppk` keys, and neither opens on a Mac. This article shows where that data lives, how to get it out, how to turn it into something the `ssh` command on macOS and Linux understands, and what MyXterm's importer does and doesn't bring across.
+
+### Where PuTTY keeps its sessions
+
+- **Windows.** In the Registry: saved sessions under `HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions`, and the host keys PuTTY has accepted under `SshHostKeys` next to it [1] [2].
+- **Linux and other Unix systems.** In the folder `~/.putty` [2], with one file per session in `~/.putty/sessions`.
+- **macOS.** Nowhere: the PuTTY team publishes no Mac version, and its FAQ doubts there will ever be one [2].
+- **Passwords.** Not stored at all. The FAQ's answer to “Does PuTTY remember my password?” is no [2].
+
+### Export PuTTY sessions from Windows
+
+In a Command Prompt on the Windows machine:
+
+```
+reg export HKCU\Software\SimonTatham\PuTTY\Sessions putty-sessions.reg
+```
+
+Or open Registry Editor, go to that key, right-click it and choose Export. The result is a text file with one block per session. Names are escaped (a space becomes `%20`), and numbers are written in hexadecimal:
+
+```
+[HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\core%20sw1]
+"HostName"="192.0.2.10"
+"PortNumber"=dword:00000016
+"UserName"="netops"
+"Protocol"="ssh"
+"PublicKeyFile"="C:\\Users\\me\\keys\\core.ppk"
+```
+
+Here `dword:00000016` is port 22. The file lists every host and user name you work with, so treat it like an inventory: copy it over a channel you trust and delete the copies you don't need.
+
+### Convert the sessions to ~/.ssh/config
+
+The `ssh` command on macOS and Linux reads saved connections from `~/.ssh/config`. A PuTTY session becomes a `Host` block, and the values map one to one [3]:
+
+```
+PuTTY value          ssh_config keyword
+HostName             HostName
+PortNumber           Port
+UserName             User
+PublicKeyFile        IdentityFile   (after converting the key)
+PingIntervalSecs     ServerAliveInterval
+Compression          Compression yes
+X11Forward           ForwardX11 yes
+AgentFwd             ForwardAgent yes
+PortForwardings      LocalForward / RemoteForward / DynamicForward
+```
+
+The session above becomes:
+
+```
+Host core-sw1
+    HostName 192.0.2.10
+    User netops
+    Port 22
+    IdentityFile ~/.ssh/core
+```
+
+After that, `ssh core-sw1` connects. Pick names without spaces. In PuTTY each saved session is independent of the Default Settings [1]; in `ssh_config`, settings you want everywhere go under a `Host *` block. With more than a few dozen sessions, split the file with `Include`; the guide on [managing many SSH sessions](https://myxterm.org/docs/guides/manage-many-ssh-sessions) shows a layout that scales.
+
+### Convert .ppk keys to OpenSSH format
+
+OpenSSH doesn't read PuTTY's `.ppk` files. PuTTYgen converts them:
+
+- **On Windows:** load the key in PuTTYgen, type its passphrase, and choose Conversions, Export OpenSSH key [4]. For an RSA key used only with a recent OpenSSH, “Export OpenSSH key (force new file format)” writes the newer format.
+- **On Linux or a Mac:** the command-line `puttygen` does the same [5]. On Debian and Ubuntu it is in the `putty-tools` package.
+
+```
+puttygen core.ppk -O private-openssh -o ~/.ssh/core
+chmod 600 ~/.ssh/core
+```
+
+The passphrase stays the same through the conversion [4]. Point `IdentityFile` at the new file, and delete stray copies of the private key once the first sign-in works.
+
+### What doesn't come along: host keys, serial and Telnet
+
+**Host keys.** The keys PuTTY accepted stay in the Registry. On the new machine, `ssh` asks about each host the first time. Don't answer yes out of habit: compare the fingerprint it shows with the one the server or device itself reports.
+
+**Serial and Telnet sessions.** `~/.ssh/config` has no place for them. Write down the port, speed and line settings and create them again in whatever terminal you use; [Cisco console from a Mac](https://myxterm.org/articles/cisco-console-mac-usb-serial) covers the serial side.
+
+### Importing PuTTY sessions into MyXterm
+
+MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. **Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.**
+
+If you'd rather keep a list of sessions with folders than a config file, MyXterm reads the export directly [partial] `SESS-006`. Run “Import from PuTTY…” (command palette, or Import on the Hosts page) and pick the `.reg` file, or the `~/.putty/sessions` folder on Linux [6].
+
+- **Imported:** SSH sessions with host, port, user, key file path, compression, X11 and agent forwarding, keepalive and remote command. A session named `Folder/Name` lands in that folder. Importing the same file again creates no duplicates.
+- **Reported, not applied:** proxy settings and port forwardings. A `.ppk` path is kept and flagged for conversion, and a Windows key path seen on another system is flagged so you can point it at the key's new place.
+- **Skipped and counted:** Telnet, serial, raw, Rlogin and SUPDUP sessions. You create those again by hand.
+- **Never read:** passwords (PuTTY has none) and host keys. MyXterm asks you to check each host key on the first connection.
+
+**What isn't there yet.** The importer does not read the live Windows Registry, so on Windows you export the file first as well. Reading `.ppk` keys is not tested; convert them as above. The importer is tested on unit fixtures (registry exports in UTF-16 and ANSI, the Unix folder layout, broken input), not yet on a large real-world PuTTY export. If something doesn't come across, please [open an issue](https://github.com/adramelech/MyXterm/issues) without host names.
+
+### FAQ
+
+#### Where does PuTTY store saved sessions?
+
+On Windows, in the Registry under HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions. On Linux and other Unix systems, in the folder ~/.putty/sessions, one file per session.
+
+#### How do I export PuTTY sessions?
+
+Run reg export HKCU\Software\SimonTatham\PuTTY\Sessions putty-sessions.reg in a Windows Command Prompt, or export that key from Registry Editor. The result is a text file with one block per session.
+
+#### Can I use my PuTTY sessions on a Mac?
+
+Not directly: the PuTTY team publishes no Mac version, and macOS has no Registry. Rewrite each session as a Host block in ~/.ssh/config for the built-in ssh command, or import the exported file into a client that reads it, such as MyXterm.
+
+#### How do I convert a .ppk key to OpenSSH format?
+
+In PuTTYgen on Windows, load the key and choose Conversions, Export OpenSSH key. On Linux or a Mac, run puttygen mykey.ppk -O private-openssh -o my-openssh-key.
+
+### Sources
+
+All read on 4 December 2026. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. PuTTY manual, §4.1.2 (saved sessions in the Registry): [the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter4.html](https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter4.html)
+2. PuTTY FAQ, A.2.2 (passwords), A.3.2 (Mac version), A.5.2 (where data is stored): [chiark.greenend.org.uk/~sgtatham/putty/faq.html](https://www.chiark.greenend.org.uk/~sgtatham/putty/faq.html)
+3. OpenSSH, `ssh_config` manual page: [man.openbsd.org/ssh_config](https://man.openbsd.org/ssh_config)
+4. PuTTY manual, §8.2.15 (private keys in other formats): [the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter8.html](https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter8.html)
+5. `puttygen` manual page, as packaged in Debian's putty-tools: [manpages.debian.org/trixie/putty-tools/puttygen.1.en.html](https://manpages.debian.org/trixie/putty-tools/puttygen.1.en.html)
+6. MyXterm PuTTY importer: [crates/sessions/src/putty.rs](https://github.com/adramelech/MyXterm/blob/main/crates/sessions/src/putty.rs) and SESS-006 in [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml)
+
+## SSH tunnels and port forwarding on a Mac without the command line
+
+URL: https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac · Last updated: 2026-12-04
+
+By Pavel Stegnii · Published 2026-12-04 · [All articles](https://myxterm.org/articles/)
+
+**Short answer.** SSH port forwarding comes in three kinds: `-L` brings a remote port to your Mac, `-R` offers a port of your Mac to the server's side, and `-D` turns the connection into a SOCKS proxy. You can save any of them in `~/.ssh/config`, or use an app that keeps a list of tunnels with Start and Stop buttons. All three listen on the loopback address unless you say otherwise. Keep it that way.
+
+An SSH tunnel on a Mac is one line in Terminal, until you need five of them, need to remember which is running, and need to find the stray `ssh` process that still holds port 8080. This article explains the three kinds of forwarding with plain examples, how to save them, the mistakes that expose more than you meant to, and how MyXterm's Tunnels tab handles them without a command line.
+
+### Local forwarding (-L): a remote port on your Mac
+
+You can reach a bastion over SSH, and behind it sits a web console you can't reach directly. A local forward makes that console appear on your own machine [1]:
+
+```
+ssh -N -L 8080:192.0.2.20:80 admin@bastion.example.com
+```
+
+Now `http://127.0.0.1:8080` in your browser shows the page from `192.0.2.20`. `-N` tells `ssh` not to run a remote command, which is what you want when the connection only carries forwards.
+
+The address after the first port is resolved on the far side. `-L 5432:localhost:5432` means “the SSH server's own port 5432”, not your Mac's.
+
+### Remote forwarding (-R): a port of your Mac on the server
+
+The other direction: something on the server's side needs to reach a service on your Mac, for example a development web server on port 3000 [1]:
+
+```
+ssh -N -R 9000:127.0.0.1:3000 admin@bastion.example.com
+```
+
+Port 9000 on the bastion now leads to port 3000 on your Mac. By default the server binds that port to its loopback interface only, so only programs on the bastion itself can use it.
+
+### Dynamic forwarding (-D): a SOCKS proxy
+
+When you need many targets behind the same server, don't add a forward for each. A dynamic forward makes `ssh` act as a SOCKS server, and it supports SOCKS4 and SOCKS5 [1]:
+
+```
+ssh -N -D 1080 admin@bastion.example.com
+```
+
+Point a browser's SOCKS proxy setting at `127.0.0.1`, port 1080, and every page it loads goes out through the bastion. Use a separate browser profile for this, so the rest of your browsing doesn't go the same way.
+
+### Save it in ~/.ssh/config
+
+Each option has a keyword in `~/.ssh/config` [2], so a tunnel can have a name:
+
+```
+Host intranet-web
+    HostName bastion.example.com
+    User admin
+    LocalForward 8080 192.0.2.20:80
+    ExitOnForwardFailure yes
+    ServerAliveInterval 30
+
+# RemoteForward 9000 127.0.0.1:3000
+# DynamicForward 1080
+```
+
+`ssh -N intranet-web` starts it and Ctrl-C stops it. With `-f` it goes to the background, and from then on you manage it as a process: find it, check that it is still alive, kill it. That bookkeeping is the gap a tunnel manager fills.
+
+### Common pitfalls
+
+- **The bind address.** A forward may start with an address to listen on: `-L 0.0.0.0:8080:192.0.2.20:80`, or the `-g` option, lets other machines connect to the port [1]. On an office or café network that hands your intranet page to everyone nearby. Leave the address out, or write `127.0.0.1`.
+- **GatewayPorts.** For remote forwards the decision is the server's. A bind address in `-R` only works if the server's `GatewayPorts` option allows it, and the default is no [3]. Think twice before asking for it to be switched on for everyone.
+- **Address already in use.** Something else holds the local port, often an older `ssh`. Without `ExitOnForwardFailure yes`, `ssh` stays connected with no forward and you stare at a browser error.
+- **Ports below 1024.** Only the superuser can forward privileged ports [1]. Listen on 8443 instead of 443.
+- **The server says no.** `AllowTcpForwarding` and `PermitOpen` in the server's configuration can forbid forwarding or limit its targets [3].
+- **The last hop is not encrypted.** SSH protects the path to the server. From the server to the target the traffic is whatever the application sends.
+- **Sleep.** A laptop that sleeps kills the connection. `ServerAliveInterval` makes `ssh` notice, but it doesn't reconnect by itself.
+
+### Tunnels without the command line: MyXterm
+
+MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. **Release candidate v0.1.0-rc.5, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.**
+
+Its Tunnels tab (the Tunnels button in the command bar, or the command palette) is a list of saved forwards [partial] `TUN-001` [4]:
+
+- **One form for all three kinds.** Name, type (“Local → remote”, “Remote → local” or “SOCKS proxy”), listen port and target.
+- **The SSH server is chosen, never assumed.** You search your saved SSH sessions, with their environment shown, or type `user@host`. Nothing is preselected, so a tunnel never rides a production host by accident.
+- **Start and Stop, with a state.** Each row shows Stopped, Starting, Up, or Failed with the reason. A dropped tunnel reconnects with a growing delay of at most 60 seconds. Tunnels keep running when you close the tab and stop when MyXterm quits.
+- **Loopback by default.** The form has no bind address: a tunnel made in the app listens on `127.0.0.1`. The engine refuses any other address unless the tunnel's entry explicitly allows it.
+- **Conflicts found early.** Two tunnels on the same port get a warning in the list, and a busy port is detected before the start with a message that names it, such as “port 8080 on 127.0.0.1 is already in use”.
+- **Open.** A running local forward to a common web port gets an Open button for your browser.
+- **Start with the app.** A tunnel can start when MyXterm opens; that is never done for a tunnel through a PROD session.
+
+Under the form MyXterm runs the system's OpenSSH client with `-N`, `ExitOnForwardFailure` and a 30-second keepalive, passing each value as a separate argument and never through a shell. When you stop a tunnel it stops that `ssh` and everything it started, and after a crash MyXterm closes what was left behind the next time it runs.
+
+### What MyXterm's tunnels don't do yet
+
+- **Keys or an agent only.** A tunnel can't ask for a password, a key passphrase or a one-time code, and the server's host key must already be trusted. Connect to the server once in a terminal tab first.
+- **What was tested.** Automated tests use a stand-in for `ssh` and the real `ssh` against a closed loopback port. By hand, a local forward was checked against a lab VM: the service answered through the tunnel, and no `ssh` process was left after Stop.
+- **Not verified:** Windows (the code compiles there but hasn't been verified), IPv6, tunnels through jump hosts, behaviour after sleep and wake, and long runs of repeated starts and stops.
+- **Not in the form yet:** tunnel groups and listening on a network address. A topology view is [planned] `TUN-002`.
+- **PuTTY forwards aren't imported.** The PuTTY importer reports a session's port forwardings but doesn't create tunnels from them; see [moving PuTTY sessions](https://myxterm.org/articles/move-putty-sessions-to-mac-linux).
+
+### FAQ
+
+#### Is there a GUI for SSH tunnels on a Mac?
+
+macOS itself has none: the built-in way is the ssh command or ~/.ssh/config. MyXterm, which is free and open source, has a Tunnels tab that saves local, remote and SOCKS forwards and starts and stops them with a button. It is a release candidate, and its tunnels sign in with keys or an agent only.
+
+#### What is the difference between ssh -L, -R and -D?
+
+-L listens on your computer and sends connections to a target that the SSH server can reach. -R listens on the SSH server and sends connections back to a target that your computer can reach. -D listens on your computer as a SOCKS proxy, so each program picks its own target.
+
+#### Why can't other computers reach my forwarded port?
+
+A forwarded port listens on the loopback address by default, so only programs on the same machine can use it. That is the safe default. Listening on a network address needs an explicit bind address or the GatewayPorts option, and it exposes whatever is behind the tunnel to that network.
+
+#### How do I keep an SSH tunnel from dropping?
+
+Set ServerAliveInterval so that ssh notices a dead connection, and ExitOnForwardFailure so that it exits instead of running without the forward. ssh does not reconnect by itself: a tunnel manager or a small script has to start it again.
+
+### Sources
+
+All read on 4 December 2026. Addresses in the examples are documentation addresses (RFC 5737) and `example.com`. MyXterm statuses are from [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) on the same day; “partial” means it works in the app but does not meet its full acceptance criteria yet.
+
+1. OpenSSH, `ssh` manual page (`-L`, `-R`, `-D`, `-N`, `-g`): [man.openbsd.org/ssh](https://man.openbsd.org/ssh)
+2. OpenSSH, `ssh_config` manual page (`LocalForward`, `RemoteForward`, `DynamicForward`, `ExitOnForwardFailure`): [man.openbsd.org/ssh_config](https://man.openbsd.org/ssh_config)
+3. OpenSSH, `sshd_config` manual page (`GatewayPorts`, `AllowTcpForwarding`, `PermitOpen`): [man.openbsd.org/sshd_config](https://man.openbsd.org/sshd_config)
+4. MyXterm tunnels: [crates/tunnels/src/lib.rs](https://github.com/adramelech/MyXterm/blob/main/crates/tunnels/src/lib.rs), [apps/desktop/src/tunnels_view.rs](https://github.com/adramelech/MyXterm/blob/main/apps/desktop/src/tunnels_view.rs), the Tunnels entries in [CHANGELOG.md](https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md), and TUN-001 in [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml)
 
 ---
 

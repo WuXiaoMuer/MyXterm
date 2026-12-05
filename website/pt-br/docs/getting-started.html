@@ -10,6 +10,7 @@
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <script src="/assets/theme.js"></script>
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -60,9 +61,10 @@
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
+      <button class="theme-toggle" type="button" aria-label="Tema: sistema" title="Tema: sistema" data-label-light="Tema: claro" data-label-dark="Tema: escuro"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Português (Brasil) PT-BR"><span class="lang-name" lang="pt-BR">Português (Brasil)</span><span class="lang-code" aria-hidden="true">PT-BR</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/docs/getting-started" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/getting-started" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/getting-started" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/getting-started" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/ru/docs/getting-started" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/getting-started" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/pt-br/download">Baixar</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/articles/">Artigos</a><a href="/pt-br/alternatives">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/roadmap">Roadmap</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/articles/">Artigos</a><a href="/pt-br/alternatives">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/roadmap">Roadmap</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Tema: sistema" title="Tema: sistema" data-label-light="Tema: claro" data-label-dark="Tema: escuro"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -162,7 +164,7 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
       <p data-i18n="fact">O <code>.zip</code> para Windows e o <code>.tar.gz</code> para Linux vêm com um arquivo <code>MyXterm.portable</code>, então guardam configurações, sessões salvas, logs e hosts SSH confiáveis numa pasta <code>data</code> ao lado do programa e não gravam nada no perfil do computador. As senhas salvas ficam no chaveiro do computador em que foram salvas. <code>myxterm --paths</code> mostra onde ficam os dados. Os instaladores nunca ativam esse modo. Verificado na CI; ainda não em um pen drive real.</p>
 
       <h3 id="store">Pacote para a Microsoft Store</h3>
-      <p data-i18n="fact">O workflow de release também gera um pacote MSIX para a Microsoft Store, e o nome MyXterm está reservado lá. O MyXterm ainda não está na Store: o pacote não foi enviado nem certificado. Dentro desse pacote, o atualizador integrado fica desativado e o modo portátil não pode ser ativado.</p>
+      <p data-i18n="fact">O workflow de release também gera um pacote MSIX para a Microsoft Store, e o nome MyXterm está reservado lá. O MyXterm ainda não está na Store: o pacote foi enviado em 4 de dezembro de 2026 e aguarda a certificação. Dentro desse pacote, o atualizador integrado fica desativado e o modo portátil não pode ser ativado.</p>
 
       <h2 id="profiles">Perfis</h2>
       <ul data-i18n="fact">

@@ -259,10 +259,12 @@ impl Workspace {
         }
     }
 
-    /// "Restart now": with live sessions, the sheet; without, straight to quit-and-install.
+    /// "Restart now": with live sessions, running tunnels, transfers or file operations, or an open session editor,
+    /// the sheet (Enter there installs at quit, never restarts); with nothing running, straight to quit-and-install.
     fn updates_restart_request(&mut self, cx: &mut Context<Self>) {
         let live: usize = (0..self.tabs.len()).map(|i| self.live_panes(i, cx).0).sum();
-        if live == 0 && self.editor.is_none() {
+        let work = self.quit_work(cx);
+        if !crate::updates::restart_asks(live, self.editor.is_some(), &work) {
             self.upd.restart_after = true;
             cx.quit();
             return;
@@ -774,6 +776,20 @@ impl Workspace {
                         .into_any_element(),
                 ]),
             ));
+        } else if u.unavailable.is_none()
+            && let Some(why) = myxterm_update::target::revert_unavailable(&u.kind)
+        {
+            // BUG-062: an MSI update is Windows Installer's; say why there is no Revert instead of showing nothing.
+            page = page.child(Self::upd_section(
+                "Previous version",
+                Self::upd_card(vec![
+                    div()
+                        .min_w_0()
+                        .text_color(c(color::TEXT_SECONDARY))
+                        .child(why)
+                        .into_any_element(),
+                ]),
+            ));
         }
 
         // Skipped versions.
@@ -1046,7 +1062,9 @@ impl Workspace {
                             )),
                         );
                 }
-                if let Ok((url, _)) = f.download_url(&u.policy) {
+                if myxterm_update::target::offers_browser_download(&u.kind)
+                    && let Ok((url, _)) = f.download_url(&u.policy)
+                {
                     let s = url.to_string();
                     actions = actions.child(
                         Self::button_kind(
@@ -1118,6 +1136,8 @@ impl Workspace {
             .filter(|p| p.env.as_deref().is_some_and(myxterm_sessions::is_prod_env))
             .count();
         let text = crate::close_sheet::sheet(&crate::close_sheet::Scope::Quit, &live);
+        // BUG-064: tunnels, transfers and file operations stop too; the sheet says so.
+        let work = self.quit_work(cx).phrase();
         let unsaved = self.editor.is_some();
         let revert = sheet.mode == SheetMode::Revert;
         let quit_label = if revert {
@@ -1131,9 +1151,10 @@ impl Workspace {
             format!("{n} sessions")
         };
         let verb = if revert { "Revert" } else { "Restart" };
-        let restart_label = match prod_n {
-            0 => format!("{verb} now and close {sessions}"),
-            p => format!("{verb} now and close {sessions} ({p} PRODUCTION)"),
+        let restart_label = match (n, prod_n) {
+            (0, _) => format!("{verb} now"),
+            (_, 0) => format!("{verb} now and close {sessions}"),
+            (_, p) => format!("{verb} now and close {sessions} ({p} PRODUCTION)"),
         };
         let focus = sheet.focus;
         // The sheet owns its keyboard (Tab, Space, Enter, Esc): its buttons take no focus of their own, so the ring
@@ -1212,19 +1233,25 @@ impl Workspace {
                                 .text_size(px(14.0))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(c(color::TEXT))
-                                .child(if revert {
-                                    format!("Reverting will close {sessions}")
-                                } else {
-                                    format!("Restarting will close {sessions}")
+                                .child(match (n, revert) {
+                                    (0, true) => "Reverting stops what is running".to_string(),
+                                    (0, false) => "Restarting stops what is running".to_string(),
+                                    (_, true) => format!("Reverting will close {sessions}"),
+                                    (_, false) => format!("Restarting will close {sessions}"),
                                 }),
                         )
                         .child(hosts)
-                        .when(!text.tail.is_empty(), |d| {
+                        .when(n > 0 && !text.tail.is_empty(), |d| {
                             d.child(div().text_color(c(color::TEXT_SECONDARY)).child(text.tail.clone()))
                         })
-                        .child(div().text_color(c(color::TEXT_SECONDARY)).child(
-                            "Sessions will be closed, not suspended. They reopen as cold tabs; nothing reconnects by itself.",
-                        ))
+                        .when(!work.is_empty(), |d| {
+                            d.child(div().text_color(c(color::WARN)).child(format!("Also stops: {work}.")))
+                        })
+                        .when(n > 0, |d| {
+                            d.child(div().text_color(c(color::TEXT_SECONDARY)).child(
+                                "Sessions will be closed, not suspended. They reopen as cold tabs; nothing reconnects by itself.",
+                            ))
+                        })
                         .when(revert, |d| {
                             d.child(div().text_color(c(color::TEXT_SECONDARY)).child(
                                 "Reverting restores the session store from the snapshot taken before the update: changes made since then are lost unless you export them first.",

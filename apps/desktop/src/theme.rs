@@ -12,6 +12,13 @@ pub enum Theme {
     HighContrast,
 }
 
+impl Theme {
+    /// Dark chrome (Dark, High contrast): what the window's native title bar should match (BUG-058).
+    pub fn is_dark(self) -> bool {
+        self != Theme::Light
+    }
+}
+
 static THEME: AtomicU8 = AtomicU8::new(0);
 
 pub fn set_theme(t: Theme) {
@@ -355,6 +362,15 @@ pub fn mono_font() -> gpui::Font {
 mod tests {
     use super::color::*;
     use super::*;
+
+    /// BUG-058: the Windows title bar is dark for Dark and High contrast (black planes), light for Light.
+    #[test]
+    fn title_bar_darkness_follows_the_theme() {
+        assert!(Theme::Dark.is_dark());
+        assert!(Theme::HighContrast.is_dark());
+        assert!(!Theme::Light.is_dark());
+        assert!(lum(myxterm_terminal::Palette::high_contrast().background) < 0.05);
+    }
 
     fn lum(hex: u32) -> f64 {
         let ch = |s: u32| {

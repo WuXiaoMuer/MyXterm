@@ -5,6 +5,7 @@
 
 use crate::assets::icon;
 use crate::connect;
+use crate::secure_input::SecureInput;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::{self, c, color, size};
 use crate::workspace::{Workspace, band, env_plate, keycap};
@@ -32,10 +33,11 @@ pub enum EditorEvent {
     CredentialsChanged,
 }
 
-/// "Change password" for the chosen credential (GitHub Discussion #87): two masked fields.
+/// "Change password" for the chosen credential (GitHub Discussion #87): two secret fields (wiped fixed buffers, never
+/// a `String`; BUG-074).
 struct PasswordChange {
-    secret: Entity<TextInput>,
-    again: Entity<TextInput>,
+    secret: Entity<SecureInput>,
+    again: Entity<SecureInput>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -400,7 +402,7 @@ fn pages_for(kind: Kind) -> Vec<(Page, &'static str)> {
 
 /// Tab (`forward`) or Shift+Tab from position `at` of `len` stops, wrapping within the sheet. From nowhere (the sheet
 /// itself focused), Tab goes to the first stop and Shift+Tab to the last.
-fn step(len: usize, at: Option<usize>, forward: bool) -> Option<usize> {
+pub(crate) fn step(len: usize, at: Option<usize>, forward: bool) -> Option<usize> {
     if len == 0 {
         return None;
     }
@@ -1580,8 +1582,8 @@ impl SessionEditor {
             Field::SerialPort => &self.serial_port,
             Field::Baud => &self.baud,
             Field::ViaQuery => &self.via_query,
-            Field::PwSecret => &self.pw_change.as_ref()?.secret,
-            Field::PwAgain => &self.pw_change.as_ref()?.again,
+            // Secret fields are not text inputs: see `secret_entity`.
+            Field::PwSecret | Field::PwAgain => return None,
             Field::Name => &self.name,
             Field::Key => &self.key,
             Field::RemoteCmd => &self.remote_cmd,
@@ -1600,10 +1602,23 @@ impl SessionEditor {
         })
     }
 
+    /// The two Change password fields.
+    fn secret_entity(&self, f: Field) -> Option<&Entity<SecureInput>> {
+        let p = self.pw_change.as_ref()?;
+        match f {
+            Field::PwSecret => Some(&p.secret),
+            Field::PwAgain => Some(&p.again),
+            _ => None,
+        }
+    }
+
     /// The focus handle of a stop: a text field's own, or one the editor keeps for the control.
     fn stop_handle(&self, stop: Stop, cx: &App) -> Option<FocusHandle> {
         match stop {
-            Stop::Field(f) => self.entity(f).map(|e| e.read(cx).focus_handle(cx)),
+            Stop::Field(f) => self
+                .entity(f)
+                .map(|e| e.read(cx).focus_handle(cx))
+                .or_else(|| self.secret_entity(f).map(|e| e.read(cx).focus_handle(cx))),
             _ => Some(
                 self.handles
                     .borrow_mut()
@@ -1642,13 +1657,13 @@ impl SessionEditor {
 
     /// A text field, recorded as drawn (its stop is reachable with Tab).
     fn input(&self, f: Field) -> gpui::AnyElement {
-        match self.entity(f) {
-            Some(e) => {
-                self.rendered.borrow_mut().push(Stop::Field(f));
-                e.clone().into_any_element()
-            }
-            None => div().into_any_element(),
-        }
+        let e = match (self.entity(f), self.secret_entity(f)) {
+            (Some(e), _) => e.clone().into_any_element(),
+            (None, Some(e)) => e.clone().into_any_element(),
+            (None, None) => return div().into_any_element(),
+        };
+        self.rendered.borrow_mut().push(Stop::Field(f));
+        e
     }
 
     /// Tab / Shift+Tab (S14.01): the next stop of [`tab_order`] that the last frame drew, wrapping within the sheet,
@@ -1687,7 +1702,12 @@ impl SessionEditor {
             return;
         }
         let bounds = match stop {
-            Stop::Field(f) => self.entity(f).and_then(|e| e.read(cx).painted_bounds()),
+            Stop::Field(f) => match self.entity(f) {
+                Some(e) => e.read(cx).painted_bounds(),
+                None => self
+                    .secret_entity(f)
+                    .and_then(|e| e.read(cx).painted_bounds()),
+            },
             _ => self.stop_bounds.borrow().get(&stop).copied(),
         };
         let Some(field) = bounds else {
@@ -2316,8 +2336,8 @@ impl SessionEditor {
     }
 
     fn open_password_change(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let field = |placeholder: &str, cx: &mut Context<Self>| {
-            cx.new(|cx| TextInput::new(placeholder, "", cx).masked().max_len(1024))
+        let field = |placeholder: &'static str, cx: &mut Context<Self>| {
+            cx.new(|cx| SecureInput::new(placeholder, cx))
         };
         let change = PasswordChange {
             secret: field("new password", cx),
@@ -2334,7 +2354,7 @@ impl SessionEditor {
     fn close_password_change(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(p) = self.pw_change.take() {
             for f in [&p.secret, &p.again] {
-                f.update(cx, |t, cx| drop(t.take_text(cx)));
+                f.update(cx, |t, cx| t.clear(cx));
             }
             // Back to Change password (it shows again), else the sign-in choice: never to the sheet itself, where
             // the next Tab would start over at the top (S14.01).
@@ -2357,21 +2377,24 @@ impl SessionEditor {
             return;
         }
         let Some(p) = &self.pw_change else { return };
-        let secret = p.secret.update(cx, |t, cx| t.take_text(cx));
-        let again = p.again.update(cx, |t, cx| t.take_text(cx));
+        // "Type it again" is compared inside the fields; the value leaves only as the vault's zeroizing secret.
+        let same = p.secret.read(cx).same_as(p.again.read(cx));
+        let secret = p.secret.update(cx, |t, cx| {
+            t.take_with(cx, |s| myxterm_vault::Secret::from_slice(s.as_bytes()))
+        });
+        p.again.update(cx, |t, cx| t.clear(cx));
         if secret.is_empty() {
             self.pw_notice = Some(("Type the new password.".into(), true));
             window.focus(&p.secret.focus_handle(cx), cx);
             cx.notify();
             return;
         }
-        if secret != again {
+        if !same {
             self.pw_notice = Some(("The two entries don't match. Type them again.".into(), true));
             window.focus(&p.secret.focus_handle(cx), cx);
             cx.notify();
             return;
         }
-        drop(again);
         let Some((id, label, _, external)) = self.chosen_credential() else {
             self.pw_notice = Some(("This credential no longer exists.".into(), true));
             cx.notify();
@@ -2385,7 +2408,6 @@ impl SessionEditor {
             cx.notify();
             return;
         }
-        let secret = myxterm_vault::Secret::from(secret);
         let store = crate::credentials_view::store_name();
         let job_id = id.clone();
         self.run_password_job(

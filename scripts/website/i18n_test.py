@@ -504,6 +504,33 @@ class RealSite(unittest.TestCase):
         self.assertEqual(strings["date"], "{d}.{m}.{y}")
         self.assertNotIn('id="ui-strings"', (i18n.SITE / "download.html").read_text(encoding="utf-8"))
 
+    def test_theme_button_on_every_page_and_translated(self):
+        """Every page loads assets/theme.js before the first paint (in <head>, no defer/async: the CSP allows no
+        inline script) and has the theme button twice (header, Menu panel) with its three labels, none of them
+        English on a translated page."""
+        english = {"Theme: system", "Theme: light", "Theme: dark"}
+        folders = {l.folder: l for l in i18n.languages()}
+        pages = sorted(i18n.SITE.rglob("*.html"))
+        self.assertGreater(len(pages), 100)
+        for path in pages:
+            text = path.read_text(encoding="utf-8")
+            head = text[:text.index("</head>")]
+            self.assertEqual(head.count('<script src="/assets/theme.js"></script>'), 1, path)
+            self.assertLess(head.index('name="theme-color"'), head.index("/assets/theme.js"), path)
+            self.assertLess(head.index("/assets/theme.js"), head.index('rel="stylesheet"'), path)
+            buttons = re.findall(r'<button class="theme-toggle" type="button" aria-label="([^"]+)" title="([^"]+)" '
+                                 r'data-label-light="([^"]+)" data-label-dark="([^"]+)">', text)
+            self.assertEqual(len(buttons), 2, path)
+            self.assertEqual(buttons[0], buttons[1], path)
+            system, title, light, dark = buttons[0]
+            self.assertEqual(system, title, path)
+            self.assertEqual(len({system, light, dark}), 3, path)
+            lang = folders.get(path.relative_to(i18n.SITE).parts[0])
+            if lang is None:
+                self.assertEqual({system, light, dark}, english, path)
+            else:
+                self.assertFalse({system, light, dark} & english, path)
+
     def test_english_pages_link_russian_only_when_it_is_indexable(self):
         indexable = i18n.load_language(i18n.CATALOGS / "ru.toml").config.get("indexable", False)
         for pid in RU_PAGES:

@@ -1107,6 +1107,14 @@ impl Workspace {
                             .child(why.to_string()),
                     )
                 })
+                .when_some(myxterm_paths::layout().portable_note(), |d, note| {
+                    d.child(
+                        div()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(crate::about::portable_note_color()))
+                            .child(note.to_string()),
+                    )
+                })
                 .into_any_element(),
             "saved_passwords" => div()
                 .w(px(300.0))

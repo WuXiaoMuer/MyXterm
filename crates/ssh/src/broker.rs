@@ -315,6 +315,32 @@ pub enum Notice {
     AgentDone,
     /// The hop reached a new phase of connecting (for the progress line of a sign-in card).
     Phase(ConnectPhase),
+    /// A key file the user configured for this hop couldn't be used, so the next method (often a password) follows.
+    /// Sent once per file when its turn comes; OpenSSH's default identities (`~/.ssh/id_*`) that are missing are
+    /// skipped silently and never reported. `name` is the file name only, never the full path.
+    KeyFileUnavailable {
+        name: String,
+        problem: KeyFileProblem,
+    },
+}
+
+/// Why a configured key file couldn't be used ([`Notice::KeyFileUnavailable`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyFileProblem {
+    /// No file at that path.
+    NotFound,
+    /// It exists but couldn't be read (permissions, not a regular file, too large, not text).
+    Unreadable,
+}
+
+impl KeyFileProblem {
+    /// Short phrase for the attempted-methods list and for messages: "file not found", "could not be read".
+    pub fn phrase(self) -> &'static str {
+        match self {
+            KeyFileProblem::NotFound => "file not found",
+            KeyFileProblem::Unreadable => "could not be read",
+        }
+    }
 }
 
 /// Phases of connecting one hop, reported in order through [`Notice::Phase`]. A hop that fails stops at its phase.

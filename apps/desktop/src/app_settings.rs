@@ -95,6 +95,11 @@ pub struct Settings {
     /// without SFTP (switches, routers) keep it closed and quiet.
     #[serde(default = "yes")]
     pub files_auto_open: bool,
+    /// Ids of the saved sessions whose server had SFTP the last time it answered (at most
+    /// `files_auto::SEEN_MAX`): their tabs open with the Files column already in place, so it never appears
+    /// under a running program. Ids only, no host names, no secrets.
+    #[serde(default)]
+    pub files_seen: Vec<String>,
     /// Keyword highlighting of terminal output (TERM-015): errors, warnings, state changes, quiet timestamps.
     #[serde(default = "yes")]
     pub highlight_output: bool,
@@ -329,6 +334,7 @@ impl Default for Settings {
             command_bar_pinned: true,
             command_bar_labels: true,
             files_auto_open: true,
+            files_seen: Vec::new(),
             highlight_output: true,
             highlight_rich: false,
             recent: Vec::new(),

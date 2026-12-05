@@ -10,6 +10,7 @@
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <script src="/assets/theme.js"></script>
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -60,9 +61,10 @@
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
+      <button class="theme-toggle" type="button" aria-label="Тема: системна" title="Тема: системна" data-label-light="Тема: світла" data-label-dark="Тема: темна"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/news" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/news" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/news" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/news" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/news" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/news" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/uk/download">Завантажити</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системна" title="Тема: системна" data-label-light="Тема: світла" data-label-dark="Тема: темна"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -74,6 +76,8 @@
 <section class="news-index" aria-labelledby="posts" data-i18n="skip">
 <h2 id="posts">Публікації</h2>
 <ul class="news-list">
+<li><article><h3><a href="/uk/news/windows-scoop-install">MyXterm у Windows тепер можна встановити через Scoop</a></h3><p class="news-date"><time datetime="2026-12-04">4 грудня 2026 р.</time></p><p>MyXterm має власний бакет Scoop: дві команди встановлюють реліз-кандидат у Windows, завантаження перевіряється, а дані зберігаються під час оновлень.</p></article></li>
+<li><article><h3><a href="/uk/news/store-submission-and-windows-11">MyXterm надіслано до Microsoft Store, а RC5 — на Windows 11</a></h3><p class="news-date"><time datetime="2026-12-04">4 грудня 2026 р.</time></p><p>MyXterm 0.1.0-rc.5 надіслано до Microsoft Store, він чекає на перевірку. А ще ми вручну протестували RC5 на Windows 11: що працює і що виправляємо.</p></article></li>
 <li><article><h3><a href="/uk/news/release-candidate-5">MyXterm 0.1.0-rc.5: поєднання з Shift у Windows і Linux, цілі команди в журналах сесій і перевірка оновлень, що знаходить наступний RC</a></h3><p class="news-date"><time datetime="2026-12-04">4 грудня 2026 р.</time></p><p>RC5 виправляє поєднання з Shift у Windows і Linux, довгі команди в текстових журналах і перевірку оновлень. RC1–RC4 не дізнаються про RC5: завантажте його раз.</p></article></li>
 <li><article><h3><a href="/uk/news/release-candidate-4">MyXterm 0.1.0-rc.4: десятки вкладок без «Too many open files» і Open all по чотири хости за раз</a></h3><p class="news-date"><time datetime="2026-12-04">4 грудня 2026 р.</time></p><p>RC4 піднімає ліміт відкритих файлів: десятки вкладок більше не падають із «Too many open files», а Open all справді входить на хости по чотири за раз.</p></article></li>
 <li><article><h3><a href="/uk/news/release-candidate-3">MyXterm 0.1.0-rc.3: безпечніше перепідключення до PROD і редактор сесії без миші</a></h3><p class="news-date"><time datetime="2026-12-04">4 грудня 2026 р.</time></p><p>RC3: перепідключення до PROD потребує двох натискань, Tab проходить усі поля редактора сесії, зрозуміліші картки конфліктів, контрастніші кольори.</p></article></li>
