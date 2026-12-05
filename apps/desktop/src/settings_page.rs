@@ -1326,7 +1326,7 @@ impl Workspace {
             let name = lang.native_name();
             let count = myxterm_i18n::translated_count(*lang);
             row = row.child(
-                focusable(div().id(("set-lang", lang.tag())))
+                focusable(div().id(lang.tag()))
                     .h(px(28.0))
                     .px(px(12.0))
                     .flex()
@@ -1357,7 +1357,7 @@ impl Workspace {
                         // A half-finished translation says so instead of pretending to be complete.
                         d.child(
                             div()
-                                .text_size(px(size::UI_TERTIARY))
+                                .text_size(px(size::UI_SECONDARY))
                                 .text_color(c(color::TEXT_TERTIARY))
                                 .child(format!("{count}/{}", myxterm_i18n::total_count())),
                         )

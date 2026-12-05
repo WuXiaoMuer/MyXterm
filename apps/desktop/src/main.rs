@@ -340,7 +340,7 @@ fn menus(cx: &mut App) {
             .iter()
             .filter(|c| c.section == name && c.menu)
             .map(|c| MenuItem::Action {
-                name: c.label.into(),
+                name: c.label.clone().into(),
                 action: (c.action)(),
                 os_action: None,
                 checked: false,

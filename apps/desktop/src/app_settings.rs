@@ -335,6 +335,8 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             theme: ThemeChoice::default(),
+            // No saved choice yet: the system's language is used until the user picks one.
+            language: None,
             command_bar_pinned: true,
             command_bar_labels: true,
             files_auto_open: true,

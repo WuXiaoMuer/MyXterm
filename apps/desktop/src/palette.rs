@@ -885,7 +885,7 @@ pub fn items_with(query: &str, src: &Sources, hosts: &HostHits) -> (Vec<Item>, u
             continue;
         }
         if let Some(sc) = best([
-            fz(query, c.label),
+            fz(query, &c.label),
             fz(query, c.section).map(|s| s - 6),
             None,
         ]) {
@@ -1481,9 +1481,9 @@ mod tests {
         assert!(!get("a-save-screen").menu, "palette only");
         let pos = |id: &str| cmds.iter().position(|c| c.id == id).expect(id);
         assert!(pos("a-save-out") < pos("a-clear"));
-        assert!(fuzzy_score("save", get("a-save-screen").label).is_some());
-        assert!(fuzzy_score("screen", get("a-save-screen").label).is_some());
-        assert!(fuzzy_score("html", get("a-save-html").label).is_some());
+        assert!(fuzzy_score("save", get("a-save-screen").label.as_str()).is_some());
+        assert!(fuzzy_score("screen", get("a-save-screen").label.as_str()).is_some());
+        assert!(fuzzy_score("html", get("a-save-html").label.as_str()).is_some());
         // Every palette-only command is still reachable: it builds its action like any other.
         for c in cmds.iter().filter(|c| !c.menu) {
             let _ = (c.action)();
@@ -1496,8 +1496,8 @@ mod tests {
         let cmds = commands();
         let log = cmds.iter().find(|c| c.id == "a-log").expect("a-log");
         assert_eq!(log.section, "Pane");
-        assert!(fuzzy_score("log", log.label).is_some());
-        assert!(fuzzy_score("stop logging", log.label).is_some());
+        assert!(fuzzy_score("log", log.label.as_str()).is_some());
+        assert!(fuzzy_score("stop logging", log.label.as_str()).is_some());
     }
 
     #[test]

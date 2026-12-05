@@ -6908,7 +6908,7 @@ impl Workspace {
                     let row = Self::menu_item(
                         cmd.id,
                         if checked { "check" } else { "" },
-                        cmd.label.into(),
+                        cmd.label.clone().into(),
                         false,
                     )
                     .child(Self::menu_shortcut(cmd.shortcut));
@@ -6936,7 +6936,7 @@ impl Workspace {
                     let action = cmd.action;
                     items = items.child(
                         // The bar's own icons: they are what the hidden buttons looked like.
-                        Self::menu_item(cmd.id, cmd.icon, cmd.label.into(), false)
+                        Self::menu_item(cmd.id, cmd.icon, cmd.label.clone().into(), false)
                             .child(Self::menu_shortcut(cmd.shortcut))
                             .on_click(cx.listener(move |ws, _, window, cx| {
                                 ws.menu = None;
