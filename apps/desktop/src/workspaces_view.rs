@@ -924,14 +924,12 @@ impl Workspace {
         }
         let focused = saved.focused.min(panes.len() - 1);
         let focus = panes[focused].view.focus_handle(cx);
-        self.tabs[i] = Tab::Terminal(TermTab {
+        self.tabs[i] = Tab::Terminal(TermTab::new(
             uid,
             panes,
             focused,
-            layout: layout_from_saved(saved.layout),
-            broadcast: false,
-            broadcast_prod: false,
-        });
+            layout_from_saved(saved.layout),
+        ));
         // The keyboard follows only if it was on this tab's card (or the user asked for this tab): a queued
         // conversion in the background never moves it (R1 Q9).
         if cold::keyboard_follows(trigger, i == self.active, had_focus) {
