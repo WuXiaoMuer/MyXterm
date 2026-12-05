@@ -274,7 +274,7 @@ scoop install myxterm/myxterm-rc&lt;/code&gt;&lt;/pre&gt;
 &lt;li&gt;The About window shows the new Trail icon (&lt;a href=&quot;https://github.com/adramelech/MyXterm/pull/110&quot;&gt;#110&lt;/a&gt;).&lt;/li&gt;
 &lt;/ul&gt;
 &lt;h2 id=&quot;not-tested-yet&quot;&gt;Not tested yet&lt;/h2&gt;
-&lt;p&gt;These were checked by automated tests, not by hand in the running app:&lt;/p&gt;
+&lt;p&gt;These were checked by automated tests only, not in the running app:&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;the label settings page on screen, in dark, light and high-contrast;&lt;/li&gt;
 &lt;li&gt;Change and Forget, and the Remember sequence after a typo, on either SSH engine;&lt;/li&gt;

@@ -2908,7 +2908,7 @@ regression = "REG-107"
 [[regression]]
 id = "REG-108"
 title = "Shift+punctuation shortcuts match on Windows and Linux and never reach the terminal"
-expected = "On Windows and Linux, Ctrl+Shift+, opens Settings and Alt+Shift+= / Alt+Shift+- split the pane, in a terminal and outside it, matched in the form the platform reports (the shifted character without Shift: ctrl-<, alt-+, alt-_); the shell never receives \"<\", \"+\" or \"_\" for them. Every off-mac Shift+punctuation binding has that form next to it with the same action and context. Ctrl+Shift+Alt+PgUp/PgDn still move the tab and Ctrl+Shift+PgUp stays the prompt jump in a terminal. macOS bindings are unchanged."
+expected = "On Windows and Linux, Ctrl+Shift+, opens Settings, in a terminal and outside it, matched in the form the platform reports (the shifted character without Shift: ctrl-<); the shell never receives \"<\" for it. Every off-mac Shift+punctuation binding has that form next to it with the same action and context. Ctrl+Shift+PgUp stays the prompt jump in a terminal. macOS bindings are unchanged. (The split chords Alt+Shift+= / Alt+Shift+- and their alt-+ / alt-_ forms were replaced by Ctrl+Shift+D / Ctrl+Shift+S in BUG-048, REG-136.)"
 status = "passing"
 platforms = ["windows", "linux"]
 test = "myxterm-desktop (bin myxterm): tests::off_mac_shift_punctuation_has_the_form_windows_and_linux_report, tests::off_mac_reported_chords_reach_their_actions, tests::mac_keymap_has_no_shifted_punctuation_aliases"
@@ -2940,14 +2940,34 @@ report_date = "2026-12-04"
 affected_version = "0.1.0-rc.4 (92d5acf)"
 verification = "user_config"
 severity = "medium"
-status = "open"
+status = "fixed"
+regression = "REG-136"
 # With grp:alt_shift_toggle the second of Alt and Shift to go down becomes ISO_Next_Group: it switches the layout and
 # sets no modifier. Ctrl, Shift, Alt, PgUp therefore arrives as Ctrl+Shift+PgUp (the prompt jump: "No earlier
 # prompt"), and Ctrl, Alt, Shift, PgUp as Ctrl+Alt+PgUp, which the terminal sends as ESC[5;7~ (the "7~" at the
 # prompt). The app never sees the chord. On a fresh Xvfb without that option the same rc.4 build and the same xdotool
-# keys moved the tab (checked 2026-12-04). The tab menu, the Pane menu and the palette work. Follow-up: give each
-# Alt+Shift command a second chord without Alt+Shift (needs a UI_SPEC §6 decision). Windows switches the input
-# language only when Alt+Shift is released alone, so it is not expected there (not verified).
+# keys moved the tab (checked 2026-12-04). The tab menu, the Pane menu and the palette work. Windows switches the input
+# language only when Alt+Shift is released alone, so it is not expected there (not verified), but Alt+Shift is its
+# default layout switch and a keymap built around it is fragile there too.
+# Fix (UI_SPEC §6 amendment 2026-12-05): Windows and Linux bind no chord with Alt and Shift together. Six app chords
+# and three Commander aliases had them: Split right / down Alt+Shift+= / Alt+Shift+- (and their reported forms alt-+ /
+# alt-_) are now Ctrl+Shift+D / Ctrl+Shift+S; Move tab left / right Ctrl+Shift+Alt+PgUp / PgDn are now Ctrl+Alt+PgUp /
+# PgDn (Ctrl+Shift+PgUp/PgDn are the prompt jumps, Ctrl+Shift+arrows select words in PSReadLine and editors; PgUp/PgDn
+# type no character, so this is no AltGr key); Send BREAK Ctrl+Shift+Alt+B and Send saved password Ctrl+Shift+Alt+P
+# are now Ctrl+Shift+F9 and Ctrl+Shift+F8 (hard to press by accident, never shell text); the Commander's Copy / Move /
+# New folder aliases Alt+Shift+C/X/N are now Alt+C/X/N (a file list types no text; F5/F6/F7 are unchanged). The menus,
+# the palette, the tab menu, the strip buttons and the Commander's function bar show the new chords. macOS is
+# unchanged. Not checked by hand on Linux or Windows. Keyboard split resize (TERM-004, merged as Alt+Shift+arrows before
+# this fix) has no Windows/Linux chord: every candidate takes a key from shells, editors or the desktop (UI_SPEC §6);
+# it is "Move divider left/right/up/down" in the palette there, and ⌃⌘ arrows on macOS.
+
+[[regression]]
+id = "REG-136"
+title = "No Windows/Linux shortcut needs Alt and Shift together"
+expected = "On Windows and Linux no app binding has Alt and Shift together, neither as alt-shift-... nor as the shifted character the platform reports (alt-+ is Alt+Shift+=), so a layout switch on Alt+Shift (grp:alt_shift_toggle, the Windows default) can't eat one. Ctrl+Shift+D / Ctrl+Shift+S split right / down, Ctrl+Alt+PgUp / PgDn move the tab, in a terminal too; Ctrl+Shift+F9 sends BREAK and Ctrl+Shift+F8 the saved password; the Commander's Alt+C / Alt+X / Alt+N copy, move and make a folder. Split resize has no Windows/Linux chord and is in the palette (Move divider left/right/up/down); macOS keeps ⌃⌘ arrows. No chord is bound twice in one context on either platform, and every shortcut the menus, the palette and the tab menu show is bound to the same action. macOS bindings are unchanged."
+status = "passing"
+platforms = ["windows", "linux"]
+test = "myxterm-desktop (bin myxterm): tests::off_mac_no_alt_shift_chords, tests::no_chord_is_bound_twice, tests::menu_and_palette_shortcuts_are_bound, tests::off_mac_reported_chords_reach_their_actions, tests::tab_rename_and_move_have_their_platform_keys, commander::tests::the_key_map_is_total_commander_with_safe_aliases"
 
 # ---------- Found in the RC4 QA run (v0.1.0-rc.4, 92d5acf, Linux X11), S9.01 / S9.02 ----------
 
@@ -3806,3 +3826,36 @@ title = "The PROD mouse-paste note is inside the identity strip of a narrow pane
 expected = "In a PROD SSH pane about 640 px wide, a right or middle click (with Paste with the mouse on Both) draws the whole note \"Mouse paste is off in PROD sessions: use ...\" inside the strip, after user@host, which is never cut. That nothing is pasted stays covered by terminal_view::tests::mouse_paste_follows_the_setting_and_is_refused_in_prod."
 status = "passing"
 test = "myxterm-desktop: terminal_view::strip_ui_tests::the_prod_mouse_paste_note_is_inside_a_narrow_pane"
+
+[[bug]]
+id = "BUG-082"
+title = "RDP sign-in card: Tab did not walk the card (user name, password, Remember, Connect, Open in system client)"
+source = "Owner, macOS, release build of main after BUG-053: Tab from the user name field did not reach the password field"
+report_date = "2026-12-05"
+affected_version = "0.1.0-rc.1 .. 0.0.0-dev+a631af3"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-137"
+# The BUG-053 fix knew two stops (user name, password) and only saw Tab when it bubbled up from one of the two text
+# fields to the pane's key handler. Everywhere else on the card (the Remember and saved-credential checkboxes, Connect,
+# Open in system client, and the pane itself, which has the keyboard when the card opens with a saved credential
+# ticked or after a tree double-click before BUG-078) Tab is the workspace's FocusNextControl action, which ran GPUI's
+# window-wide focus_next: the keyboard left the card for the sidebar or the tab strip and never came back to the
+# fields in order. From the password field Tab went back to the user name, so Remember, Connect and the system-client
+# button were never reached. The exact owner step (user name field to password field) was not reproduced on GPUI's
+# test platform: through the real Workspace and the app keymap, with typed keys, a click into the field and a
+# platform-shaped Tab key (key character "\t"), the BUG-053 path did move to the password; the real macOS window was
+# not driven in this change. Fix: one explicit order for the card (card_stops: user name, saved-credential checkbox,
+# password, Remember, Connect, Open in system client) that wraps inside it; Tab in a text field is taken in the
+# pane's capture phase (before the field), Tab on any other control or on the pane is taken from the workspace's
+# FocusNextControl / FocusPrevControl while the card is up, and goes on to the workspace otherwise (a connected
+# desktop with the keyboard captured still sends Tab to the server: the keystroke interceptor runs first). Enter on a
+# focused button presses that button only (on PROD, Connect still needs its two presses).
+
+[[regression]]
+id = "REG-137"
+title = "Tab and Shift+Tab cycle the RDP sign-in card in screen order"
+expected = "On the sign-in card, Tab goes user name, password, Remember, Connect, Open in system client and back to the user name; Shift+Tab the other way; nothing is typed into the fields. A platform Tab (key character \"\\t\") from a clicked user name field reaches the password field. From the pane itself Tab enters the card at the user name."
+status = "passing"
+test = "myxterm-desktop: rdp_view::card_ui_tests::tab_and_shift_tab_cycle_the_sign_in_card, rdp_view::card_ui_tests::the_platforms_tab_moves_from_a_clicked_user_name_to_the_password, rdp_view::card_ui_tests::tab_from_the_pane_enters_the_card, rdp_view::tests::tab_walks_the_sign_in_card_in_screen_order"
