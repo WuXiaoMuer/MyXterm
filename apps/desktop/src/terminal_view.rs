@@ -20,8 +20,8 @@ use gpui::{
 };
 use myxterm_sshterm::{Note, NoteAction, NoteLevel};
 use myxterm_terminal::{
-    Command, LinkAction, LinkHit, Notice, Palette, SelectKind, Session, Size, Snapshot, StreamSpec,
-    Why,
+    Command, LinkAction, LinkHit, Notice, NoticeInbox, NoticeSet, Palette, SelectKind, Session,
+    Size, Snapshot, StreamSpec, Why,
 };
 use unicode_width::UnicodeWidthChar;
 
@@ -392,7 +392,7 @@ impl TerminalView {
         identity: Identity,
         cx: &mut App,
     ) -> std::io::Result<Entity<TerminalView>> {
-        let (tx, rx) = futures::channel::mpsc::unbounded::<Notice>();
+        let (inbox, notify) = notice_inbox();
         let initial = Size {
             cols: 100,
             rows: 30,
@@ -400,10 +400,8 @@ impl TerminalView {
             cell_height: 16,
         };
         let prelude = local_notice(&identity);
-        let session = Session::spawn_seeded(&cmd, initial, &prelude, move |n| {
-            let _ = tx.unbounded_send(n);
-        })?;
-        Ok(cx.new(|cx| TerminalView::from_parts(session, rx, identity, cx)))
+        let session = Session::spawn_seeded(&cmd, initial, &prelude, notify)?;
+        Ok(cx.new(|cx| TerminalView::from_parts(session, inbox, identity, cx)))
     }
 
     /// Starts a serial or telnet session and creates the view. Connecting runs on the session's I/O thread: the tab
@@ -413,32 +411,25 @@ impl TerminalView {
         identity: Identity,
         cx: &mut App,
     ) -> std::io::Result<Entity<TerminalView>> {
-        let (tx, rx) = futures::channel::mpsc::unbounded::<Notice>();
+        let (inbox, notify) = notice_inbox();
         let initial = Size {
             cols: 100,
             rows: 30,
             cell_width: 8,
             cell_height: 16,
         };
-        let session = Session::spawn_stream(spec, initial, move |n| {
-            let _ = tx.unbounded_send(n);
-        })?;
-        Ok(cx.new(|cx| TerminalView::from_parts(session, rx, identity, cx)))
+        let session = Session::spawn_stream(spec, initial, notify)?;
+        Ok(cx.new(|cx| TerminalView::from_parts(session, inbox, identity, cx)))
     }
 
-    /// Delivers a session's notices to the view, a burst at a time.
-    fn pump(
-        mut rx: futures::channel::mpsc::UnboundedReceiver<Notice>,
-        cx: &mut Context<Self>,
-    ) -> Task<()> {
+    /// Delivers a session's notices to the view: everything that arrived since the last wake-up, at once. The
+    /// session sends each kind once until the view takes it, and the inbox is one bit per kind, so nothing on this
+    /// path grows with what the remote sends (no queue, no allocation per wake-up). Ends with the view.
+    fn pump(inbox: std::sync::Arc<NoticeInbox>, cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
-            while let Some(first) = rx.next().await {
-                // Coalesce a burst of notices into one redraw.
-                let mut batch = vec![first];
-                while let Ok(n) = rx.try_recv() {
-                    batch.push(n);
-                }
-                if this.update(cx, |view, cx| view.handle(batch, cx)).is_err() {
+            loop {
+                let got = inbox.recv().await;
+                if this.update(cx, |view, cx| view.handle(got, cx)).is_err() {
                     break;
                 }
             }
@@ -447,11 +438,11 @@ impl TerminalView {
 
     fn from_parts(
         session: Session,
-        rx: futures::channel::mpsc::UnboundedReceiver<Notice>,
+        inbox: std::sync::Arc<NoticeInbox>,
         identity: Identity,
         cx: &mut Context<Self>,
     ) -> TerminalView {
-        let io = Self::pump(rx, cx);
+        let io = Self::pump(inbox, cx);
         let title = identity.default_title();
         let notes = initial_notes(&identity);
         let mut view = TerminalView {
@@ -730,10 +721,7 @@ impl TerminalView {
         let marker = crate::reconnect::marker(&identity, &hhmm);
         let prelude = myxterm_terminal::reconnect_prelude(&self.session.transcript(), &marker);
         let size = self.session.size();
-        let (tx, rx) = futures::channel::mpsc::unbounded::<Notice>();
-        let notify = move |n| {
-            let _ = tx.unbounded_send(n);
-        };
+        let (inbox, notify) = notice_inbox();
         #[cfg(unix)]
         let mut system = None;
         let (session, auth) = match launch {
@@ -756,8 +744,8 @@ impl TerminalView {
                 Some((requests, prod)),
             ),
         };
-        // The old notice queue goes with its task, so a late notice from the old session can't reach this one.
-        self._io = Self::pump(rx, cx);
+        // The old inbox goes with its task, so a late notice from the old session can't reach this one.
+        self._io = Self::pump(inbox, cx);
         self.session = session;
         self.attach_zmodem(cx);
         self.auth = None;
@@ -1065,56 +1053,92 @@ impl TerminalView {
         (s.cols, s.rows)
     }
 
-    fn handle(&mut self, batch: Vec<Notice>, cx: &mut Context<Self>) {
-        for n in batch {
-            match n {
-                Notice::Damage | Notice::Bell => {}
-                // OSC 7 (TERM-011): kept for the Files panel, which checks the host before acting on it.
-                // Coalesced on the PTY side: one notice per batch of reports; take the latest.
-                Notice::Cwd => {
-                    if let Some(wd) = self.session.take_cwd()
-                        && self.cwd.as_ref() != Some(&wd)
-                    {
-                        self.cwd = Some(wd);
-                        cx.emit(TerminalEvent::CwdChanged);
-                    }
-                }
-                Notice::Title(t) => {
-                    self.title = if t.trim().is_empty() {
-                        self.identity.default_title()
-                    } else {
-                        t
-                    };
-                    cx.emit(TerminalEvent::TitleChanged);
-                }
-                Notice::Exited => {
-                    self.exited = true;
-                    self.zmodem_session_ended();
-                    self.link.dropped(self.session.exit_reason());
-                    cx.emit(TerminalEvent::Exited);
-                }
-            }
+    /// One wake-up's notices. Each kind arrives once until it is taken here (output: until the next frame takes it,
+    /// see [`TerminalView::take_frame_damage`]), so under a flood this runs once per frame for a shown pane and once
+    /// in all for a pane that isn't drawn.
+    fn handle(&mut self, got: NoticeSet, cx: &mut Context<Self>) {
+        let mut redraw = false;
+        if got.contains(Notice::Bell) {
+            // Coalesced until taken; the bell itself isn't signalled yet.
+            self.session.take_bell();
         }
-        // OSC 52 clipboard writes (tmux, vim, neovim "yank to system clipboard"): applied only right after you typed
-        // in this pane, and only up to 1 MB, so a remote program can't replace your clipboard on its own. Reads are
-        // never answered (REG-014).
-        if let Some(text) = self.session.take_clipboard_request()
-            && osc52_allowed(self.typed_at.map(|t| t.elapsed()), text.len())
+        // OSC 7 (TERM-011): kept for the Files panel, which checks the host before acting on it.
+        // Coalesced on the PTY side: one notice per batch of reports; take the latest.
+        if got.contains(Notice::Cwd)
+            && let Some(wd) = self.session.take_cwd()
+            && self.cwd.as_ref() != Some(&wd)
         {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+            self.cwd = Some(wd);
+            cx.emit(TerminalEvent::CwdChanged);
         }
-        self.arm_sync_timer(cx);
-        self.refresh_links(cx);
-        cx.notify();
+        // The latest title only, at most MAX_TITLE_CHARS; listeners hear about it only when it really changed (a
+        // program that sets the same title on every prompt, or floods titles, doesn't redraw the window chrome).
+        if got.contains(Notice::Title)
+            && let Some(t) = self.session.take_title()
+            && let Some(title) = next_title(&self.title, t, || self.identity.default_title())
+        {
+            self.title = title;
+            cx.emit(TerminalEvent::TitleChanged);
+            redraw = true;
+        }
+        // OSC 52 clipboard writes (tmux, vim, neovim "yank to system clipboard"): applied only when the request
+        // arrived within 3 s after you typed in this pane, and only up to 1 MB, so a remote program can't replace
+        // your clipboard on its own. Its own notice, so a pane that isn't drawn is judged when the request arrives
+        // too. Reads are never answered (REG-014).
+        if got.contains(Notice::Clipboard)
+            && let Some(req) = self.session.take_clipboard_request()
+            && osc52_allowed(self.typed_at, req.at, req.text.len())
+        {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(req.text));
+        }
+        if got.contains(Notice::Exited) {
+            self.exited = true;
+            self.zmodem_session_ended();
+            self.link.dropped(self.session.exit_reason());
+            cx.emit(TerminalEvent::Exited);
+            redraw = true;
+        }
+        if got.contains(Notice::Damage) {
+            // A pane that isn't drawn gets no frame to arm the flush timer from: do it here for its one notice.
+            self.arm_sync_timer(cx);
+            redraw = true;
+        }
+        if redraw {
+            cx.notify();
+        }
+    }
+
+    /// Start of a frame: takes the session's pending output notice, which re-arms it, before the screen is read. So
+    /// output parsed before this point is in the frame, and output parsed after it wakes the view again; never
+    /// neither. Keep it unconditional in `render`: a shown pane that got an output notice must come through here, or
+    /// it stops updating. Also what the output notice used to do per chunk, now once per frame: a synchronized
+    /// update whose deadline passed while the pane wasn't drawn is applied, the flush timer is armed (an update
+    /// opened by a chunk that sent no notice of its own would otherwise stay open if the program went quiet), and
+    /// the links under the pointer and the keyboard focus are re-read.
+    fn take_frame_damage(&mut self, cx: &mut Context<Self>) {
+        let mut changed = self.session.take_damage();
+        // While the timer is armed it does the flushing (also for a pane that isn't drawn).
+        if self.sync_timer.is_none()
+            && let Some(deadline) = self.session.sync_deadline()
+        {
+            if deadline <= std::time::Instant::now() {
+                changed |= self.session.flush_sync();
+            }
+            self.arm_sync_timer(cx);
+        }
+        if changed {
+            self.refresh_links();
+        }
     }
 
     /// Output may have redrawn the cells under the pointer or the focused link with another target: re-read them so
-    /// the plate always shows what a click would open (R2 N2).
-    fn refresh_links(&mut self, cx: &mut Context<Self>) {
+    /// the plate always shows what a click would open (R2 N2). Called while a frame is built (no `notify`: the frame
+    /// that is being built shows the result).
+    fn refresh_links(&mut self) {
         if let Some((col, row)) = self.hover_cell {
             // A new target is a new handle, so a changed link is a changed key.
             let fresh = self.session.link_at(col, row);
-            self.set_hover(fresh, cx);
+            self.apply_hover(fresh);
         }
         if let Some((links, idx)) = &self.link_focus {
             let focused = links.get(*idx).map(|h| (h.key.clone(), h.uri.clone()));
@@ -1432,15 +1456,22 @@ impl TerminalView {
     }
 
     fn set_hover(&mut self, hit: Option<LinkHit>, cx: &mut Context<Self>) {
+        if self.apply_hover(hit) {
+            cx.notify();
+        }
+    }
+
+    /// Makes `hit` the hovered link; whether it changed.
+    fn apply_hover(&mut self, hit: Option<LinkHit>) -> bool {
         if hit.as_ref().map(|h| &h.key) == self.hover_link.as_ref().map(|h| &h.key) {
-            return;
+            return false;
         }
         if self.link_focus.is_none() {
             self.session
                 .set_link_hover(hit.as_ref().map(|h| h.key.clone()));
         }
         self.hover_link = hit;
-        cx.notify();
+        true
     }
 
     /// A deliberate activation (⌘/Ctrl-click, or Enter on a focused link). Remote output alone never gets here.
@@ -2575,6 +2606,7 @@ impl Render for TerminalView {
             .unwrap_or(px(8.0));
         let scale = window.scale_factor();
         let line_h = px(snap((self.font_size * size::LINE_HEIGHT).round(), scale));
+        self.take_frame_damage(cx);
         let snapshot = self.session.snapshot(&self.palette);
         let palette = self.palette.clone();
         let focused = self.focus.is_focused(window);
@@ -3543,10 +3575,38 @@ fn url_at(text: &str, col: usize) -> Option<String> {
     Some(word.to_string())
 }
 
-/// Whether a remote program's clipboard write (OSC 52) may reach the OS clipboard: only within 3 s of your own
-/// typing in that pane, and at most 1 MB.
-fn osc52_allowed(since_typed: Option<std::time::Duration>, len: usize) -> bool {
-    since_typed.is_some_and(|d| d <= std::time::Duration::from_secs(3)) && len <= 1 << 20
+/// Whether a remote program's clipboard write (OSC 52) may reach the OS clipboard: only when it arrived within 3 s
+/// after your own typing in that pane (not before it), and at most 1 MB.
+fn osc52_allowed(
+    typed_at: Option<std::time::Instant>,
+    requested_at: std::time::Instant,
+    len: usize,
+) -> bool {
+    typed_at
+        .and_then(|t| requested_at.checked_duration_since(t))
+        .is_some_and(|d| d <= std::time::Duration::from_secs(3))
+        && len <= 1 << 20
+}
+
+/// A session's notice inbox and the callback that fills it from the session's I/O thread.
+fn notice_inbox() -> (
+    std::sync::Arc<NoticeInbox>,
+    impl Fn(Notice) + Send + Sync + 'static,
+) {
+    let inbox = std::sync::Arc::new(NoticeInbox::default());
+    let post = inbox.clone();
+    (inbox, move |n| post.post(n))
+}
+
+/// The pane title after the program set `reported` (empty or blank = back to the default): `None` when that is the
+/// title the pane already has.
+fn next_title(current: &str, reported: String, default: impl FnOnce() -> String) -> Option<String> {
+    let title = if reported.trim().is_empty() {
+        default()
+    } else {
+        reported
+    };
+    (title != current).then_some(title)
 }
 
 /// The file a save writes: the chosen name with a `.html` / `.txt` (or `.log`) extension. When the extension had to
@@ -3618,20 +3678,47 @@ mod tests {
     #[test]
     fn remote_clipboard_writes_need_recent_typing_and_a_size_cap() {
         use super::osc52_allowed;
-        use std::time::Duration;
+        use std::time::{Duration, Instant};
+        let typed = Instant::now();
+        let after = |ms| typed + Duration::from_millis(ms);
         assert!(
-            osc52_allowed(Some(Duration::from_millis(200)), 10),
+            osc52_allowed(Some(typed), after(200), 10),
             "a yank right after a keystroke"
         );
-        assert!(!osc52_allowed(None, 10), "nothing typed in this pane");
         assert!(
-            !osc52_allowed(Some(Duration::from_secs(30)), 10),
+            !osc52_allowed(None, after(200), 10),
+            "nothing typed in this pane"
+        );
+        assert!(
+            !osc52_allowed(Some(typed), after(30_000), 10),
             "a program writing on its own"
         );
         assert!(
-            !osc52_allowed(Some(Duration::from_millis(200)), (1 << 20) + 1),
+            !osc52_allowed(Some(after(200)), typed, 10),
+            "a request that was waiting before you typed"
+        );
+        assert!(
+            !osc52_allowed(Some(typed), after(200), (1 << 20) + 1),
             "over 1 MB"
         );
+    }
+
+    /// Listeners (the window chrome) hear about a title only when it changed.
+    #[test]
+    fn a_repeated_title_is_not_a_change() {
+        use super::next_title;
+        let default = || "local shell".to_string();
+        assert_eq!(
+            next_title("local shell", "vim notes".into(), default).as_deref(),
+            Some("vim notes")
+        );
+        assert_eq!(next_title("vim notes", "vim notes".into(), default), None);
+        assert_eq!(
+            next_title("vim notes", "  ".into(), default).as_deref(),
+            Some("local shell"),
+            "a blank title is the default one"
+        );
+        assert_eq!(next_title("local shell", String::new(), default), None);
     }
 
     /// Discussion #90 (TERM-124): the selection is copied on release only with the setting on, and only when a
