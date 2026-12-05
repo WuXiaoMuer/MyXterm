@@ -44,6 +44,8 @@ Background: `docs/release/SIGNING.md`, `docs/release/UPDATE_KEYS.md`, `docs/rele
    python3 scripts/website/news.py lint && python3 scripts/website/news.py build && python3 scripts/website/i18n.py check
    ```
    The post says the release "is published on GitHub": merge only when you tag right after.
+   `scripts/website/news_test.py` counts the posts dated after 2026-12-08 (`test_unpublished_posts_appear_nowhere`,
+   19 with this post): if `D` is 2026-12-08 or earlier, change that 19 to 18.
 5. Commit, push, wait for CI green. Mark the pull request ready and merge it (a merge commit; the website deploys from
    `main` with the merge, and the IndexNow workflow submits the changed pages by itself).
 
