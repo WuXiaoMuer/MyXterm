@@ -429,7 +429,14 @@ fn is_translocated(bundle: &Path) -> bool {
 /// with links resolved; without case, as the usual macOS volume is.
 fn shared_folder(folder: &Path, home: Option<&Path>) -> Option<&'static str> {
     let same = |other: &Path| {
-        let eq = |a: &Path, b: &Path| a.as_os_str().eq_ignore_ascii_case(b.as_os_str());
+        // Either separator, without case: the rule is macOS's, but every OS runs its tests (`join` adds `\\` on Windows).
+        let norm = |p: &Path| {
+            p.to_string_lossy()
+                .replace('\\', "/")
+                .trim_end_matches('/')
+                .to_ascii_lowercase()
+        };
+        let eq = |a: &Path, b: &Path| norm(a) == norm(b);
         eq(folder, other)
             || matches!((folder.canonicalize(), other.canonicalize()), (Ok(a), Ok(b)) if eq(&a, &b))
     };
