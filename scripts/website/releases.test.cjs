@@ -17,7 +17,7 @@ const rel = (tag, date, prerelease, names) => ({
 test("card summary: no file, some files, all files, error", () => {
   const mac = ["mac-arm", "mac-intel"];
   const win = ["win-zip", "win-msi"];
-  const p = r.plan([rel("preview-abc", "2027-02-01T00:00:00Z", true, ["myxterm-windows-x86_64-abc.zip"])]);
+  const p = r.plan([rel("v0.4.0-rc.1", "2027-02-01T00:00:00Z", true, ["myxterm-windows-x86_64-v0.4.0-rc.1.zip"])]);
   assert.deepEqual(r.cardSummary(mac, p), { kind: "empty", available: [], missing: mac });
   assert.deepEqual(r.cardSummary(win, p), { kind: "some", available: ["win-zip"], missing: ["win-msi"] });
   const full = r.plan([rel("v0.4.0", "2027-01-01T00:00:00Z", false, ["myxterm-windows-x86_64-v0.4.0.zip", "myxterm-windows-x86_64-v0.4.0.msi"])]);
@@ -44,24 +44,65 @@ test("API order is not trusted: sorted by published_at", () => {
   assert.equal(p.slots["win-zip"].release.tag_name, "v0.5.0");
 });
 
-test("stable lacks a file: that slot falls back to the newest preview that has it", () => {
+test("stable lacks a file: that slot falls back to the newest release candidate that has it, never a preview build", () => {
   const p = r.plan([
-    rel("preview-new", "2027-02-02T00:00:00Z", true, ["myxterm-linux-x86_64-new.tar.gz"]),
-    rel("preview-old", "2027-02-01T00:00:00Z", true, ["myxterm-linux-x86_64-old.tar.gz", "myxterm_0.4_amd64.deb"]),
+    rel("preview-new", "2027-02-03T00:00:00Z", true, ["myxterm-linux-x86_64-preview-new.tar.gz", "myxterm-0.0.0-1.x86_64.rpm"]),
+    rel("v0.5.0-rc.2", "2027-02-02T00:00:00Z", true, ["myxterm-linux-x86_64-v0.5.0-rc.2.tar.gz"]),
+    rel("v0.5.0-rc.1", "2027-02-01T00:00:00Z", true, ["myxterm-linux-x86_64-v0.5.0-rc.1.tar.gz", "myxterm_0.5.0~rc.1_amd64.deb"]),
     rel("v0.4.0", "2027-01-01T00:00:00Z", false, ["myxterm-windows-x86_64-v0.4.0.zip"]),
   ]);
   assert.equal(p.slots["win-zip"].kind, "stable");
-  assert.equal(p.slots["tar"].kind, "preview");
-  assert.equal(p.slots["tar"].release.tag_name, "preview-new");
-  assert.equal(p.slots["deb"].release.tag_name, "preview-old");
-  assert.equal(p.slots["rpm"].kind, "none");
+  assert.equal(p.slots["tar"].kind, "candidate");
+  assert.equal(p.slots["tar"].release.tag_name, "v0.5.0-rc.2");
+  assert.equal(p.slots["deb"].release.tag_name, "v0.5.0-rc.1");
+  assert.equal(p.slots["rpm"].kind, "none", "only the preview build has an .rpm: no button");
+  assert.equal(p.candidate.tag_name, "v0.5.0-rc.2");
+  assert.equal(p.preview.tag_name, "preview-new");
 });
 
-test("preview only: every live slot is a preview, none is stable", () => {
-  const p = r.plan([rel("preview-2396081", "2026-11-28T15:05:54Z", true, ["myxterm-windows-x86_64-2396081.zip", "SHA256SUMS"])]);
+test("today's shape: no stable, release candidates and newer preview builds: every button is the newest RC", () => {
+  const files = (tag, ver) => [
+    `myxterm-windows-x86_64-${tag}.zip`, `myxterm-windows-x86_64-${tag}.msi`, `myxterm-macos-arm64-${tag}.zip`,
+    `myxterm-macos-arm64-${tag}.dmg`, `myxterm_${ver}_amd64.deb`, `myxterm-${ver}-1.x86_64.rpm`,
+    `MyXterm-${ver}-x86_64.AppImage`, `myxterm-linux-x86_64-${tag}.tar.gz`, "SHA256SUMS"];
+  const p = r.plan([
+    rel("preview-00d19e5", "2026-12-04T15:47:35Z", true, files("preview-00d19e5", "0.0.0-dev+00d19e5")),
+    rel("preview-83fc742", "2026-12-04T15:04:36Z", true, files("preview-83fc742", "0.0.0-dev+83fc742")),
+    rel("v0.1.0-rc.5", "2026-12-04T13:32:55Z", true, files("v0.1.0-rc.5", "0.1.0-rc.5")),
+    rel("preview-eb682bd", "2026-12-04T12:53:30Z", true, files("preview-eb682bd", "0.0.0-dev+eb682bd")),
+    rel("v0.1.0-rc.4", "2026-12-04T10:51:02Z", true, files("v0.1.0-rc.4", "0.1.0-rc.4")),
+  ]);
   assert.equal(p.stable, null);
-  assert.equal(p.slots["win-zip"].kind, "preview");
-  for (const [slot, s] of Object.entries(p.slots)) if (slot !== "win-zip") assert.equal(s.kind, "none", slot);
+  assert.equal(p.candidate.tag_name, "v0.1.0-rc.5");
+  for (const [slot, s] of Object.entries(p.slots)) {
+    if (slot === "mac-intel") { assert.equal(s.kind, "none", slot); continue; }
+    assert.equal(s.kind, "candidate", slot);
+    assert.equal(s.release.tag_name, "v0.1.0-rc.5", slot);
+  }
+  assert.equal(p.preview.tag_name, "preview-00d19e5");
+  assert.equal(p.previewSlots["win-msi"].kind, "preview");
+  assert.equal(p.previewSlots["win-msi"].asset.name, "myxterm-windows-x86_64-preview-00d19e5.msi");
+  assert.equal(r.sumsAsset(p.preview).name, "SHA256SUMS");
+  // the preview list shows all eight packages of that build (SHA256SUMS is linked separately)
+  assert.deepEqual(r.previewFiles(p.preview).map((a) => a.name), files("preview-00d19e5", "0.0.0-dev+00d19e5").slice(0, 8));
+});
+
+test("preview builds only: no button at all; the preview section has them", () => {
+  const p = r.plan([rel("preview-2396081", "2026-11-28T15:05:54Z", true, ["myxterm-windows-x86_64-preview-2396081.zip", "SHA256SUMS"])]);
+  assert.equal(p.stable, null);
+  assert.equal(p.candidate, null);
+  for (const [slot, s] of Object.entries(p.slots)) assert.equal(s.kind, "none", slot);
+  assert.equal(r.cardSummary(["win-zip", "win-msi"], p).kind, "empty");
+  assert.equal(p.previewSlots["win-zip"].kind, "preview");
+  assert.equal(p.previewSlots["win-msi"].kind, "none");
+});
+
+test("a preview build is recognised by its tag only", () => {
+  assert.equal(r.isPreviewBuild({ tag_name: "preview-abc1234" }), true);
+  assert.equal(r.isPreviewBuild({ tag_name: "v0.1.0-rc.5", name: "Preview of 0.1" }), false);
+  assert.equal(r.isPreviewBuild({ tag_name: "v1-preview-x" }), false);
+  assert.equal(r.isPreviewBuild({}), false);
+  assert.equal(r.isPreviewBuild(null), false);
 });
 
 test("arm64-only Linux packages never fill the x64 slots", () => {
@@ -96,6 +137,7 @@ test("API error or rate limit: every slot is an error, none says not released", 
   for (const err of [Object.assign(new Error("HTTP 403"), { status: 403, rateLimited: true }), new TypeError("Failed to fetch")]) {
     const p = r.plan(null, err);
     for (const s of Object.values(p.slots)) assert.equal(s.kind, "error");
+    for (const s of Object.values(p.previewSlots)) assert.equal(s.kind, "error");
   }
 });
 
@@ -126,9 +168,10 @@ test("SHA-256 only from a well-formed GitHub digest", () => {
 test("UI strings: every key used in the script exists in STRINGS", () => {
   const src = require("node:fs").readFileSync(path.join(__dirname, "..", "..", "website", "assets", "releases.js"), "utf8");
   const used = new Set([...src.matchAll(/\b(?:t|parts)\("([a-z0-9_]+)"/g)].map((m) => m[1]));
-  for (const m of src.matchAll(/t\(preview \? "([a-z_]+)" : "([a-z_]+)"/g)) { used.add(m[1]); used.add(m[2]); }
   assert.ok(used.size > 20);
   for (const k of used) assert.ok(Object.prototype.hasOwnProperty.call(r.STRINGS, k), "missing STRINGS key " + k);
+  // and no key is left over (plural forms are looked up by name)
+  for (const k of Object.keys(r.STRINGS)) if (!k.startsWith("entries_")) assert.ok(used.has(k), "unused STRINGS key " + k);
 });
 
 test("UI strings: page strings override, unknown keys are ignored, placeholders are filled", () => {

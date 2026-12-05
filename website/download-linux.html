@@ -184,7 +184,7 @@ cargo run --release -p myxterm-desktop</code></pre>
       <ul data-i18n="fact">
         <li>Every push to <code>main</code> and every pull request is built and tested in CI on Ubuntu 24.04. The release workflow builds the four packages, validates the desktop file and AppStream metadata, inspects the .deb and .rpm, and runs the AppImage with <code>--version</code>.</li>
         <li>Nobody has run MyXterm by hand on a Linux desktop yet. Wayland vs X11, GPU drivers and distributions other than the CI's Ubuntu are not checked.</li>
-        <li>Every preview build on GitHub Releases includes the .deb, .rpm, AppImage and .tar.gz, all unsigned; the card above always offers the newest.</li>
+        <li>Every release candidate and every preview build on GitHub Releases includes the .deb, .rpm, AppImage and .tar.gz, all unsigned. The card above offers the newest published release; the automatic build of every change is only under <a href="/download#preview">Preview builds</a>.</li>
       </ul>
       <p data-i18n="fact">Reports from real Linux machines are very welcome: please <a href="https://github.com/adramelech/MyXterm/issues">open an issue</a>.</p>
 

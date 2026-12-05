@@ -11,7 +11,8 @@ use crate::keys_view::KeysView;
 use crate::nettools_view::NettoolsView;
 use crate::run_on_view::RunOnView;
 use crate::session_editor::{EditorEvent, SessionEditor};
-use crate::terminal_view::{Identity, TerminalEvent, TerminalView};
+use crate::splits::Splits;
+use crate::terminal_view::{Identity, PaneAction, TerminalEvent, TerminalView};
 use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
 use crate::tunnels_view::TunnelsView;
@@ -44,6 +45,8 @@ mod command_bar;
 mod env_labels_page;
 #[path = "import_view.rs"]
 mod import_view;
+#[path = "pane_split.rs"]
+mod pane_split;
 #[path = "settings_page.rs"]
 mod settings_page;
 #[path = "sidebar_tree.rs"]
@@ -132,9 +135,59 @@ struct TermTab {
     broadcast: bool,
     /// PROD panes receive multi-input only when explicitly included (UI_SPEC §5; UI review R2 B1).
     broadcast_prod: bool,
+    /// Split sizes (APP_REVIEW_R1 #4). In memory with the tab: saved workspaces keep the layout, not the sizes.
+    splits: Splits,
+    /// The pane area's size in px from the last frame (written at prepaint), for keyboard resize limits and the
+    /// 80-column check.
+    area: std::rc::Rc<std::cell::Cell<Option<(f32, f32)>>>,
+    /// The "narrower than 80 columns" note was shown for this tab (UI_SPEC §1: warn once).
+    narrow_warned: bool,
+}
+
+/// Panes per row for `n` panes in `layout`.
+fn layout_cols(layout: Layout, n: usize) -> usize {
+    match layout {
+        Layout::Columns => n,
+        Layout::Rows => 1,
+        Layout::Grid => (n as f32).sqrt().ceil() as usize,
+    }
+    .max(1)
 }
 
 impl TermTab {
+    /// A tab of `panes` in `layout` with equal split sizes and multi-input off.
+    fn new(uid: u64, panes: Vec<Pane>, focused: usize, layout: Layout) -> Self {
+        let mut t = Self {
+            uid,
+            panes,
+            focused,
+            layout,
+            broadcast: false,
+            broadcast_prod: false,
+            splits: Splits::default(),
+            area: Default::default(),
+            narrow_warned: false,
+        };
+        t.fit_splits();
+        t
+    }
+
+    /// A new tab with one pane.
+    fn single(pane: Pane) -> Self {
+        Self::new(next_tab_uid(), vec![pane], 0, Layout::Columns)
+    }
+
+    /// Panes per row in the current layout.
+    fn cols(&self) -> usize {
+        layout_cols(self.layout, self.panes.len())
+    }
+
+    /// Makes the split sizes belong to the current arrangement (equal shares if it changed some other way).
+    fn fit_splits(&mut self) {
+        let (cols, n) = (self.cols(), self.panes.len());
+        self.splits.fit(cols, n);
+    }
+
     fn pane(&self) -> &Pane {
         &self.panes[self.focused.min(self.panes.len() - 1)]
     }
@@ -354,6 +407,9 @@ pub struct Workspace {
     home_list: Option<bool>,
     /// The Hosts page's rows for the current store and filter (sorted once per store change, never per frame).
     home_order: std::cell::RefCell<crate::host_index::HomeOrder>,
+    /// Where the Hosts page's card column and list are scrolled: PageUp / PageDown in the search box move them (BUG-080).
+    home_scroll: gpui::ScrollHandle,
+    home_list_scroll: gpui::UniformListScrollHandle,
     /// The palette's host texts and the scored hosts of its last query (scored once per keystroke).
     palette_hosts: std::cell::RefCell<crate::host_index::PaletteHosts>,
     theme_choice: crate::app_settings::ThemeChoice,
@@ -382,6 +438,8 @@ pub struct Workspace {
     close_on_confirm: bool,
     /// A single live pane of a split tab waiting for "close anyway?".
     pending_pane: Option<Entity<TerminalView>>,
+    /// A split divider being dragged (APP_REVIEW_R1 #4); its tab's terminals hold their size until it settles.
+    split_drag: Option<pane_split::SplitDrag>,
     menu: Option<ContextMenu>,
     /// The tab and strip menus own the keyboard while open (TAB_MENU_R1 M3): this is their focus, and
     /// `menu_return` is what had focus before, given back exactly on Esc, click-out or a row that stays here.
@@ -688,6 +746,8 @@ impl Workspace {
             palette: None,
             home_list: None,
             home_order: Default::default(),
+            home_scroll: gpui::ScrollHandle::new(),
+            home_list_scroll: gpui::UniformListScrollHandle::new(),
             palette_hosts: Default::default(),
             theme_choice: settings.theme,
             bar_pinned: settings.command_bar_pinned,
@@ -703,6 +763,7 @@ impl Workspace {
             close_focus: cx.focus_handle(),
             close_on_confirm: false,
             pending_pane: None,
+            split_drag: None,
             menu: None,
             menu_focus: cx.focus_handle(),
             menu_return: None,
@@ -1086,14 +1147,7 @@ impl Workspace {
     ) {
         match self.ssh_pane(target, session, window, cx) {
             Ok(pane) => {
-                self.tabs.push(Tab::Terminal(TermTab {
-                    uid: next_tab_uid(),
-                    panes: vec![pane],
-                    focused: 0,
-                    layout: Layout::Columns,
-                    broadcast: false,
-                    broadcast_prod: false,
-                }));
+                self.tabs.push(Tab::Terminal(TermTab::single(pane)));
                 self.activate(self.tabs.len() - 1, window, cx);
             }
             Err(e) => {
@@ -1411,14 +1465,7 @@ impl Workspace {
         match TerminalView::open_stream(spec, identity, cx) {
             Ok(view) => {
                 let pane = self.wire_pane(view, session, window, cx);
-                self.tabs.push(Tab::Terminal(TermTab {
-                    uid: next_tab_uid(),
-                    panes: vec![pane],
-                    focused: 0,
-                    layout: Layout::Columns,
-                    broadcast: false,
-                    broadcast_prod: false,
-                }));
+                self.tabs.push(Tab::Terminal(TermTab::single(pane)));
                 self.activate(self.tabs.len() - 1, window, cx);
             }
             Err(e) => {
@@ -1450,14 +1497,7 @@ impl Workspace {
     ) {
         match self.new_pane(cmd, identity, session, window, cx) {
             Ok(pane) => {
-                self.tabs.push(Tab::Terminal(TermTab {
-                    uid: next_tab_uid(),
-                    panes: vec![pane],
-                    focused: 0,
-                    layout: Layout::Columns,
-                    broadcast: false,
-                    broadcast_prod: false,
-                }));
+                self.tabs.push(Tab::Terminal(TermTab::single(pane)));
                 self.activate(self.tabs.len() - 1, window, cx);
             }
             Err(e) => {
@@ -1512,6 +1552,7 @@ impl Workspace {
                     credential,
                     label,
                 } => ws.assign_remembered(session, credential, label, cx),
+                TerminalEvent::Pane(a) => ws.pane_action(view, *a, window, cx),
             },
         );
         self._subs.push(sub);
@@ -1707,7 +1748,12 @@ impl Workspace {
 
     /// Tells every pane of the active tab whether its own typing is mirrored (excluded PROD panes stay local).
     fn sync_broadcast(&mut self, cx: &mut Context<Self>) {
-        let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
+        self.sync_broadcast_of(self.active, cx);
+    }
+
+    /// [`Self::sync_broadcast`] for tab `ti`.
+    fn sync_broadcast_of(&mut self, ti: usize, cx: &mut Context<Self>) {
+        let Some(Tab::Terminal(t)) = self.tabs.get(ti) else {
             return;
         };
         let flags: Vec<(Entity<TerminalView>, bool)> = t
@@ -1769,17 +1815,11 @@ impl Workspace {
         match made {
             Ok(pane) => {
                 let focus = pane.view.focus_handle(cx);
-                if let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) {
-                    t.panes.insert(t.focused + 1, pane);
-                    t.focused += 1;
-                    t.layout = if t.panes.len() > 2 {
-                        Layout::Grid
-                    } else {
-                        layout
-                    };
-                }
-                // New pane follows the tab's multi-input state (PROD excluded unless included).
-                self.sync_broadcast(cx);
+                let at = match self.tabs.get(self.active) {
+                    Some(Tab::Terminal(t)) => t.focused + 1,
+                    _ => 0,
+                };
+                self.insert_pane(self.active, at, pane, Some(layout), cx);
                 self.tabs_changed(cx);
                 window.focus(&focus, cx);
                 cx.notify();
@@ -1809,6 +1849,7 @@ impl Workspace {
                 Layout::Rows => Layout::Grid,
                 Layout::Grid => Layout::Columns,
             };
+            t.fit_splits();
             cx.notify();
         }
     }
@@ -2246,16 +2287,24 @@ impl Workspace {
             && t.panes.len() > 1
         {
             if let Some(pi) = t.panes.iter().position(|p| &p.view == view) {
+                t.fit_splits();
                 t.panes.remove(pi);
+                let (cols, n) = (t.cols(), t.panes.len());
+                // Its space goes to its neighbour (side by side or stacked); a grid reflows to equal shares.
+                t.splits.remove(pi, cols, n);
                 t.focused = t.focused.min(t.panes.len() - 1);
-                if t.panes.len() < 2 {
-                    t.broadcast = false;
+                (t.broadcast, t.broadcast_prod) =
+                    pane_split::multi_input_after_close(n, t.broadcast, t.broadcast_prod);
+                if !t.broadcast {
                     t.pane().view.update(cx, |v, _| v.set_broadcast(false));
                 }
             }
             if ti == self.active {
                 self.activate(ti, window, cx);
             }
+            // The closed pane may have been the one keeping its tab's place in the bulk-connect queue: no pane event
+            // says so, so the queue looks now (BUG-079).
+            self.queue_event(window, cx);
             cx.notify();
             return;
         }
@@ -2578,18 +2627,15 @@ impl Workspace {
         match self.new_pane(cmd, identity.clone(), session, window, cx) {
             Ok(pane) => {
                 let focus = pane.view.focus_handle(cx);
-                if let Some(Tab::Terminal(t)) = self.tabs.get_mut(pos) {
-                    let at = t
+                let at = match self.tabs.get(pos) {
+                    Some(Tab::Terminal(t)) => t
                         .panes
                         .iter()
                         .position(|p| &p.view == source)
-                        .map_or(t.panes.len(), |i| i + 1);
-                    t.panes.insert(at, pane);
-                    t.focused = at;
-                    if t.panes.len() > 2 {
-                        t.layout = Layout::Grid;
-                    }
-                }
+                        .map_or(t.panes.len(), |i| i + 1),
+                    _ => 0,
+                };
+                self.insert_pane(pos, at, pane, None, cx);
                 window.focus(&focus, cx);
                 cx.notify();
             }
@@ -3039,10 +3085,35 @@ impl Workspace {
             "enter" => self.open_selected(k.modifiers.shift, window, cx),
             // Down hands the keyboard to the tree (R1 §1.8): Left/Right stay with the caret here.
             "down" => self.enter_tree(window, cx),
+            // The search box keeps the keyboard on the Hosts page, so it pages the cards or the list (BUG-080);
+            // Home / End stay the caret's.
+            "pagedown" | "pageup" => self.page_hosts(k.key == "pagedown"),
             _ => return,
         }
         cx.stop_propagation();
         cx.notify();
+    }
+
+    /// Whether the Hosts page shows the list (chosen, or automatic above [`HOME_CARDS_MAX`] hosts) or the cards.
+    fn home_list_mode(&self) -> bool {
+        let total = self.store.as_ref().map_or(0, |s| s.entries().len()) + self.imported.len();
+        self.home_list.unwrap_or(total > HOME_CARDS_MAX)
+    }
+
+    /// PageDown / PageUp on the Hosts page: the cards or the list move by a page.
+    fn page_hosts(&mut self, down: bool) {
+        let handle = if self.home_list_mode() {
+            self.home_list_scroll.0.borrow().base_handle.clone()
+        } else {
+            self.home_scroll.clone()
+        };
+        let (offset, max, page) = (
+            handle.offset(),
+            handle.max_offset(),
+            handle.bounds().size.height,
+        );
+        let y = paged_offset(f32::from(offset.y), f32::from(max.y), f32::from(page), down);
+        handle.set_offset(gpui::point(offset.x, px(y)));
     }
 
     fn is_open(&self, id: &str) -> bool {
@@ -3052,6 +3123,23 @@ impl Workspace {
             Tab::Cold(t) => t.has_session(id),
             _ => false,
         })
+    }
+
+    /// Where saved session `id` is open, for Open all: a live tab wins over a tab that waits for Connect.
+    fn already_open(&self, id: &str) -> crate::cold::AlreadyOpen {
+        use crate::cold::AlreadyOpen;
+        let mut cold = None;
+        for t in &self.tabs {
+            match t {
+                Tab::Terminal(tt) if tt.panes.iter().any(|p| p.session.as_deref() == Some(id)) => {
+                    return AlreadyOpen::Live;
+                }
+                Tab::Rdp(v) if self.rdp_session_is(v, id) => return AlreadyOpen::Live,
+                Tab::Cold(c) if cold.is_none() && c.has_session(id) => cold = Some(c.uid),
+                _ => {}
+            }
+        }
+        cold.map_or(AlreadyOpen::No, AlreadyOpen::Cold)
     }
 
     /// "Remember this password" saved `credential` (already in the OS store): the saved session `session` now signs
@@ -4042,6 +4130,10 @@ impl Render for Workspace {
                 eprintln!("startup: first render in {:?}", t0.elapsed());
             }
         });
+        // A divider drag that ended where no handler saw the mouse up (or whose tab went away) still settles.
+        if self.split_drag.is_some() && !cx.has_active_drag() {
+            self.settle_split_drag(cx);
+        }
         if let Some(text) = self.info.take() {
             self.push_toast(text, cx);
         }
@@ -4099,24 +4191,9 @@ impl Render for Workspace {
             .on_action(cx.listener(|ws, _: &CloseTab, window, cx| {
                 // Split tab: close the focused pane; otherwise the tab.
                 match ws.tabs.get(ws.active) {
-                    Some(Tab::Terminal(t)) if t.panes.len() > 1 => {
+                    Some(Tab::Terminal(t)) => {
                         let view = t.pane().view.clone();
-                        let idle_shell = view
-                            .read(cx)
-                            .local_shell_pid()
-                            .is_some_and(|pid| crate::shell_idle::idle_of(&[pid]).contains(&pid));
-                        if view.read(cx).exited() || idle_shell {
-                            ws.close_pane_of(&view, window, cx)
-                        } else {
-                            // A live pane gets the same close guard as a tab.
-                            ws.menu = None;
-                            ws.pending_pane = Some(view);
-                            ws.pending_disconnect = false;
-                            ws.pending_close = Some(Vec::new());
-                            ws.close_on_confirm = false;
-                            window.focus(&ws.close_focus, cx);
-                            cx.notify();
-                        }
+                        ws.request_close_pane(view, window, cx)
                     }
                     _ => ws.request_close(vec![ws.active], window, cx),
                 }
@@ -4130,6 +4207,21 @@ impl Render for Workspace {
             .on_action(cx.listener(|ws, _: &NextPane, window, cx| ws.focus_pane(1, window, cx)))
             .on_action(cx.listener(|ws, _: &PrevPane, window, cx| ws.focus_pane(-1, window, cx)))
             .on_action(cx.listener(|ws, _: &CycleLayout, _, cx| ws.cycle_layout(cx)))
+            .on_action(cx.listener(|ws, _: &ResizePaneLeft, _, cx| {
+                ws.nudge_split(crate::splits::Dir::Left, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &ResizePaneRight, _, cx| {
+                ws.nudge_split(crate::splits::Dir::Right, cx)
+            }))
+            .on_action(
+                cx.listener(|ws, _: &ResizePaneUp, _, cx| {
+                    ws.nudge_split(crate::splits::Dir::Up, cx)
+                }),
+            )
+            .on_action(cx.listener(|ws, _: &ResizePaneDown, _, cx| {
+                ws.nudge_split(crate::splits::Dir::Down, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &EqualPaneSizes, _, cx| ws.equal_splits(cx)))
             .on_action(cx.listener(|ws, _: &ToggleMultiInput, _, cx| ws.toggle_broadcast(cx)))
             .on_action(cx.listener(|ws, _: &ToggleLogging, _, cx| ws.toggle_logging(cx)))
             .on_action(cx.listener(|ws, _: &SaveOutput, _, cx| {
@@ -4752,6 +4844,14 @@ pub(crate) fn env_summary<'a>(
 /// page builds: cards are not virtualized, so a larger inventory shown as cards stops here and says so.
 const HOME_CARDS_MAX: usize = 200;
 
+/// Where PageDown / PageUp move a scrolled column (GPUI offsets: 0 at the top, `-max` at the end): a page less one
+/// row, so the row at the edge stays in sight, never past either end.
+fn paged_offset(offset: f32, max: f32, page: f32, down: bool) -> f32 {
+    let step = (page - ROW_H).max(ROW_H);
+    let y = if down { offset - step } else { offset + step };
+    y.clamp(-max.max(0.0), 0.0)
+}
+
 /// Below this many hosts the Hosts page shows no "Recent" group (it would repeat cards already visible).
 const RECENT_SHORTCUT_MIN: usize = 8;
 
@@ -5285,7 +5385,7 @@ impl Workspace {
         // The rows come from the cache: nothing here walks, clones or sorts the inventory per frame.
         let order = self.home_order();
         let matched = order.len();
-        let list_mode = self.home_list.unwrap_or(total > HOME_CARDS_MAX);
+        let list_mode = self.home_list_mode();
 
         // Cards: group by top-level folder; while searching, one flat result grid with the folder path on each
         // card. The saved sessions arrive sorted by folder, then name.
@@ -5351,6 +5451,7 @@ impl Workspace {
 
         let mut body = div()
             .id("home-scroll")
+            .track_scroll(&self.home_scroll)
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
@@ -5440,6 +5541,7 @@ impl Workspace {
                             ws.home_list_rows(range, cx)
                         }),
                     )
+                    .track_scroll(&self.home_list_scroll)
                     .flex_1()
                     .min_h_0(),
                 );
@@ -6222,7 +6324,7 @@ impl Workspace {
             }
             "a-xquartz" if !crate::platform::IS_MAC => Some("XQuartz is for macOS"),
             "a-xquartz" if term.is_none() => Some("Needs a terminal tab"),
-            "a-layout" | "a-next" | "a-prev" | "a-multi"
+            "a-layout" | "a-size-eq" | "a-next" | "a-prev" | "a-multi"
                 if term.is_none_or(|t| t.panes.len() < 2) =>
             {
                 Some("Needs a split terminal tab (two panes or more)")
@@ -6760,92 +6862,71 @@ impl Workspace {
         if n == 1 && !t.broadcast {
             return t.panes[0].view.clone().into_any_element();
         }
-        let cell = |i: usize, p: &Pane, cx: &mut Context<Self>| {
-            let focused = i == t.focused;
-            let receives = self.pane_receives(t, p);
-            let excluded = t.broadcast && !receives;
-            let view = p.view.clone();
-            div()
-                .id(("pane", i))
-                .relative()
-                .flex_1()
-                .min_w_0()
-                .min_h_0()
-                .flex()
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |ws, _: &MouseDownEvent, _, cx| {
-                        if let Some(Tab::Terminal(t)) = ws.tabs.get_mut(ws.active)
-                            && let Some(pi) = t.panes.iter().position(|p| p.view == view)
-                            && t.focused != pi
-                        {
-                            t.focused = pi;
-                            ws.settle_dock(cx);
-                            cx.notify();
-                        }
-                    }),
-                )
-                .child(p.view.clone())
-                // Participation (amber) and focus (accent) are separate rings, so focus never disappears.
-                .child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .border_1()
-                        .border_color(c(if receives {
-                            color::BROADCAST
-                        } else {
-                            color::SEPARATOR
-                        })),
-                )
-                // DES-007 §5.11: the focused pane of a split is marked by a line on top, not a box (a box around a
-                // terminal reads as a form field).
-                .when(focused && n > 1, |d| {
-                    d.child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .right_0()
-                            .h(px(2.0))
-                            .bg(c(color::ACCENT)),
+        let cols = t.cols();
+        let mut cell =
+            |frame: gpui::Stateful<gpui::Div>, i: usize, cx: &mut Context<Self>| {
+                let p = &t.panes[i];
+                let focused = i == t.focused;
+                let receives = self.pane_receives(t, p);
+                let excluded = t.broadcast && !receives;
+                let view = p.view.clone();
+                frame
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |ws, _: &MouseDownEvent, _, cx| {
+                            if let Some(Tab::Terminal(t)) = ws.tabs.get_mut(ws.active)
+                                && let Some(pi) = t.panes.iter().position(|p| p.view == view)
+                                && t.focused != pi
+                            {
+                                t.focused = pi;
+                                ws.settle_dock(cx);
+                                cx.notify();
+                            }
+                        }),
                     )
-                })
-                .when(receives, |d| {
-                    d.child(div().absolute().bottom(px(6.0)).right(px(8.0)).child(plate(
-                        "MULTI-INPUT".into(),
-                        color::BROADCAST,
-                        true,
-                    )))
-                })
-                .when(excluded, |d| {
-                    d.child(div().absolute().bottom(px(6.0)).right(px(8.0)).child(plate(
-                        "NOT RECEIVING · PROD".into(),
-                        color::PROD,
-                        false,
-                    )))
-                })
-                .into_any_element()
-        };
-        let cols = match t.layout {
-            Layout::Columns => n,
-            Layout::Rows => 1,
-            Layout::Grid => (n as f32).sqrt().ceil() as usize,
-        }
-        .max(1);
-        let mut grid = div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .gap(px(2.0))
-            .bg(c(color::SEPARATOR));
-        for (r, chunk) in t.panes.chunks(cols).enumerate() {
-            let mut row = div().flex_1().min_h_0().flex().gap(px(2.0));
-            for (k, p) in chunk.iter().enumerate() {
-                row = row.child(cell(r * cols + k, p, cx));
-            }
-            grid = grid.child(row);
-        }
+                    .child(p.view.clone())
+                    // Participation (amber) and focus (accent) are separate rings, so focus never disappears. Only with
+                    // multi-input on: otherwise the 1 px divider is the only line between panes.
+                    .when(t.broadcast, |d| {
+                        d.child(div().absolute().inset_0().border_1().border_color(c(
+                            if receives {
+                                color::BROADCAST
+                            } else {
+                                color::SEPARATOR
+                            },
+                        )))
+                    })
+                    // DES-007 §5.11: the focused pane of a split is marked by a line on top, not a box (a box around a
+                    // terminal reads as a form field).
+                    .when(focused && n > 1, |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .right_0()
+                                .h(px(2.0))
+                                .bg(c(color::ACCENT)),
+                        )
+                    })
+                    .when(receives, |d| {
+                        d.child(div().absolute().bottom(px(6.0)).right(px(8.0)).child(plate(
+                            "MULTI-INPUT".into(),
+                            color::BROADCAST,
+                            true,
+                        )))
+                    })
+                    .when(excluded, |d| {
+                        d.child(div().absolute().bottom(px(6.0)).right(px(8.0)).child(plate(
+                            "NOT RECEIVING · PROD".into(),
+                            color::PROD,
+                            false,
+                        )))
+                    })
+            };
+        // APP_REVIEW_R1 #4: rows and panes with their shares, 1 px grabbable dividers and the grab zones.
+        let grid =
+            pane_split::pane_layout(&t.splits, cols, n, t.uid, t.area.clone(), &mut cell, cx);
         if !t.broadcast {
             return grid.into_any_element();
         }
@@ -8496,6 +8577,212 @@ mod tests {
                 ("lab".to_string(), 1),
                 ("dmz".to_string(), 1)
             ]
+        );
+    }
+}
+
+/// The Hosts page as a user sees it: the real workspace in GPUI's test window, with saved sessions in a throw-away
+/// profile (HOME and the config folders of the test process point at a temporary directory; nextest runs each test
+/// in its own process).
+#[cfg(test)]
+mod hosts_ui_tests {
+    use super::*;
+    use gpui::{
+        Modifiers, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, VisualTestContext,
+    };
+
+    /// The environment variable that marks the child process running in a throw-away profile.
+    const PROFILE: &str = "MYXTERM_TEST_PROFILE";
+
+    /// Runs test `name` of this binary in a child process whose home and config folders are a fresh temporary
+    /// directory, so the workspace reads nothing of the user's own profile and writes nothing into it.
+    fn in_profile(name: &str) {
+        let leaf = name.rsplit("::").next().unwrap_or(name);
+        let dir =
+            std::env::temp_dir().join(format!("myxterm-hosts-ui-{}-{leaf}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp profile");
+        let out = std::process::Command::new(std::env::current_exe().expect("test binary"))
+            .args([
+                name,
+                "--exact",
+                "--ignored",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env(PROFILE, &dir)
+            .env("HOME", &dir)
+            .env("USERPROFILE", &dir)
+            .env("XDG_CONFIG_HOME", dir.join("config"))
+            .env("XDG_CACHE_HOME", dir.join("cache"))
+            .env("APPDATA", dir.join("appdata"))
+            .env("LOCALAPPDATA", dir.join("localappdata"))
+            .output()
+            .expect("run the test in a child process");
+        let _ = std::fs::remove_dir_all(&dir);
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(
+            out.status.success() && text.contains("1 passed"),
+            "{name}:\n{text}"
+        );
+    }
+
+    fn profile(sessions: usize) {
+        let dir = std::path::PathBuf::from(
+            std::env::var_os(PROFILE).expect("run by in_profile, never on its own"),
+        );
+        let data = myxterm_sessions::data_dir().expect("data dir");
+        assert!(
+            data.starts_with(&dir),
+            "not the throw-away profile: {data:?}"
+        );
+        std::fs::create_dir_all(&data).expect("data dir");
+        let mut store = Store::load(data.join("sessions.toml")).expect("store");
+        for i in 0..sessions {
+            store
+                .add(Entry {
+                    name: format!("imported-{i:03}"),
+                    host: format!("10.0.{}.{}", i / 200, i % 200 + 1),
+                    folder: vec![format!("Imported {}", i / 100)],
+                    ..Entry::default()
+                })
+                .expect("add");
+        }
+    }
+
+    fn open(
+        cx: &mut TestAppContext,
+        sessions: usize,
+    ) -> (Entity<Workspace>, &mut VisualTestContext) {
+        profile(sessions);
+        let (ws, cx) = cx.add_window_view(Workspace::new);
+        cx.simulate_resize(gpui::size(px(1024.0), px(700.0)));
+        cx.run_until_parked();
+        (ws, cx)
+    }
+
+    #[test]
+    fn the_hosts_cards_scroll_with_the_wheel() {
+        in_profile("workspace::hosts_ui_tests::cards_scroll");
+    }
+
+    /// REG-134 (BUG-080), B14: 300 saved sessions in Cards view (200 cards drawn): the wheel over the cards moves
+    /// them. QA saw them stay put over RDP on Windows; drawn here by the real workspace, they scroll.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by the_hosts_cards_scroll_with_the_wheel"]
+    fn cards_scroll(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 300);
+        ws.update(cx, |ws, cx| {
+            ws.home_list = Some(false);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let at = gpui::point(px(640.0), px(400.0));
+        cx.simulate_mouse_move(at, None, Modifiers::none());
+        let (offset, max, bounds) = ws.read_with(cx, |ws, _| {
+            (
+                ws.home_scroll.offset(),
+                ws.home_scroll.max_offset(),
+                ws.home_scroll.bounds(),
+            )
+        });
+        eprintln!("before: offset {offset:?} max {max:?} bounds {bounds:?}");
+        cx.simulate_event(ScrollEvent {
+            position: at,
+            delta: ScrollDelta::Lines(gpui::point(0.0, -5.0)),
+            modifiers: Modifiers::none(),
+            touch_phase: TouchPhase::Moved,
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        let after = ws.read_with(cx, |ws, _| ws.home_scroll.offset());
+        eprintln!("after wheel: {after:?}");
+        assert!(after.y < px(0.0), "the wheel moves the cards");
+    }
+
+    /// The scroll position of the Hosts page's cards (or of its list), its end, and the visible height.
+    fn scrolled(ws: &Entity<Workspace>, cx: &mut VisualTestContext, list: bool) -> (f32, f32, f32) {
+        ws.read_with(cx, |ws, _| {
+            let h = if list {
+                ws.home_list_scroll.0.borrow().base_handle.clone()
+            } else {
+                ws.home_scroll.clone()
+            };
+            (
+                f32::from(h.offset().y),
+                f32::from(h.max_offset().y),
+                f32::from(h.bounds().size.height),
+            )
+        })
+    }
+
+    fn press(cx: &mut VisualTestContext, key: &str) {
+        cx.simulate_keystrokes(key);
+        cx.run_until_parked();
+    }
+
+    /// REG-134 (BUG-080), B14: with 300 imported sessions in Cards view, PageDown did nothing (the search box has the
+    /// keyboard on the Hosts page and nothing paged). The wheel moves the cards (QA saw it stay put over RDP on
+    /// Windows; here it scrolls), and PageDown / PageUp in the search box move the cards, or the list, by a page,
+    /// never past either end. End and Home stay the search box's caret keys.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by the_hosts_page_keys_page_the_cards_and_the_list"]
+    fn cards_page_keys(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 300);
+        for list in [false, true] {
+            ws.update_in(cx, |ws, window, cx| {
+                ws.home_list = Some(list);
+                window.focus(&ws.home_focus, cx);
+                cx.notify();
+            });
+            cx.run_until_parked();
+            let (top, max, page) = scrolled(&ws, cx, list);
+            assert!(
+                top == 0.0 && max > page && page > 100.0,
+                "{list}: {top} {max} {page}"
+            );
+            press(cx, "pagedown");
+            let (one, _, _) = scrolled(&ws, cx, list);
+            assert_eq!(one, -(page - ROW_H), "{list}: one page less a row");
+            press(cx, "pageup");
+            assert_eq!(scrolled(&ws, cx, list).0, 0.0, "{list}: back at the top");
+            for _ in 0..200 {
+                cx.simulate_keystrokes("pagedown");
+            }
+            cx.run_until_parked();
+            assert_eq!(scrolled(&ws, cx, list).0, -max, "{list}: stops at the end");
+            press(cx, "pageup");
+            assert!(scrolled(&ws, cx, list).0 > -max, "{list}");
+        }
+        assert!(
+            ws.read_with(cx, |ws, cx| ws.home_filter.read(cx).text().is_empty()),
+            "the page keys type nothing into the search"
+        );
+    }
+
+    #[test]
+    fn the_hosts_page_keys_page_the_cards_and_the_list() {
+        in_profile("workspace::hosts_ui_tests::cards_page_keys");
+    }
+
+    #[test]
+    fn page_offsets_stay_within_the_column() {
+        assert_eq!(paged_offset(0.0, 1000.0, 400.0, true), -(400.0 - ROW_H));
+        assert_eq!(paged_offset(-900.0, 1000.0, 400.0, true), -1000.0);
+        assert_eq!(paged_offset(-100.0, 1000.0, 400.0, false), 0.0);
+        assert_eq!(
+            paged_offset(0.0, 0.0, 400.0, true),
+            0.0,
+            "nothing to scroll"
+        );
+        assert_eq!(
+            paged_offset(0.0, 1000.0, 10.0, true),
+            -ROW_H,
+            "a tiny window still moves"
         );
     }
 }
