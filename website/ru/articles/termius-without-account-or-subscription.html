@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Termius без аккаунта и без подписки | MyXterm</title>
+  <meta name="description" content="Что Termius пишет об аккаунтах и что входит в бесплатный тариф, а также бесплатные SSH-клиенты с открытым кодом для Mac, Windows и Linux без аккаунта.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <script src="/assets/theme.js"></script>
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/ru/articles/termius-without-account-or-subscription">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/termius-without-account-or-subscription">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/termius-without-account-or-subscription">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/termius-without-account-or-subscription">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/termius-without-account-or-subscription">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/termius-without-account-or-subscription">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/termius-without-account-or-subscription">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/termius-without-account-or-subscription">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/termius-without-account-or-subscription">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Termius без аккаунта и без подписки | MyXterm">
+  <meta property="og:description" content="Что Termius пишет об аккаунтах и что входит в бесплатный тариф, а также бесплатные SSH-клиенты с открытым кодом для Mac, Windows и Linux без аккаунта.">
+  <meta property="og:url" content="https://myxterm.org/ru/articles/termius-without-account-or-subscription">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Страница Hosts в MyXterm: карточки хостов с метками PROD, STG и LAB (демонстрационные данные).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Termius без аккаунта и без подписки | MyXterm">
+  <meta name="twitter:description" content="Что Termius пишет об аккаунтах и что входит в бесплатный тариф, а также бесплатные SSH-клиенты с открытым кодом для Mac, Windows и Linux без аккаунта.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Статьи MyXterm" href="/articles.xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Статьи", "item": "https://myxterm.org/ru/articles/"}, {"@type": "ListItem", "position": 3, "name": "Termius без аккаунта и подписки", "item": "https://myxterm.org/ru/articles/termius-without-account-or-subscription"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Termius без аккаунта и подписки: локальный SSH-клиент для Mac, Windows и Linux", "description": "Что Termius пишет об аккаунтах и что входит в бесплатный тариф, а также бесплатные SSH-клиенты с открытым кодом для Mac, Windows и Linux без аккаунта.", "datePublished": "2026-12-04", "dateModified": "2026-12-04", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ru/"}, "mainEntityOfPage": "https://myxterm.org/ru/articles/termius-without-account-or-subscription", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Можно ли пользоваться Termius без аккаунта?", "acceptedAnswer": {"@type": "Answer", "text": "Да, согласно FAQ Termius: можно выйти из аккаунта и пользоваться Termius локально. Новая установка сначала просит войти или создать аккаунт."}}, {"@type": "Question", "name": "Бесплатен ли Termius без подписки?", "acceptedAnswer": {"@type": "Answer", "text": "Тариф Starter бесплатен, в том числе для коммерческого использования, и для него указаны локальное хранилище, SSH, SFTP и проброс портов. Синхронизация между устройствами и облачное хранилище входят в Pro за $10 в месяц."}}, {"@type": "Question", "name": "Есть ли бесплатный аналог Termius с открытым исходным кодом?", "acceptedAnswer": {"@type": "Answer", "text": "Есть, и не один. MyXterm (Apache-2.0) — настольный SSH-клиент без аккаунта и платного тарифа, пока релиз-кандидат. electerm и Tabby распространяются по лицензии MIT, а Termix (Apache-2.0) размещается самостоятельно. Приложения для телефона указаны только у electerm и Termix."}}, {"@type": "Question", "name": "Синхронизирует ли MyXterm хосты между моими компьютерами?", "acceptedAnswer": {"@type": "Answer", "text": "Нет. В MyXterm нет синхронизации и облака. Он читает ~/.ssh/config, поэтому хосты, которые вы храните в этом файле и синхронизируете сами, появляются на каждом компьютере."}}]}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержимому</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/ru/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основное меню">
+        <ul>
+          <li><a href="/ru/docs/">Документация</a></li>
+          <li><a href="/ru/articles/" aria-current="true">Статьи</a></li>
+          <li><a href="/ru/alternatives">Сравнение</a></li>
+          <li><a href="/ru/faq">Вопросы</a></li>
+          <li><a href="/ru/roadmap">Дорожная карта</a></li>
+          <li><a href="/ru/news">Новости</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <button class="theme-toggle" type="button" aria-label="Тема: системная" title="Тема: системная" data-label-light="Тема: светлая" data-label-dark="Тема: тёмная"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский RU"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/articles/termius-without-account-or-subscription" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/termius-without-account-or-subscription" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/termius-without-account-or-subscription" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/termius-without-account-or-subscription" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/termius-without-account-or-subscription" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/articles/termius-without-account-or-subscription" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/ru/download">Скачать</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системная" title="Тема: системная" data-label-light="Тема: светлая" data-label-dark="Тема: тёмная"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Интерфейс приложения и трекер задач на GitHub&nbsp;— на английском. Задачи мы читаем на английском; можно писать и по-русски.</p>
+      <p class="breadcrumbs"><a href="/ru/">Главная</a> / <a href="/ru/articles/">Статьи</a> / Termius без аккаунта и подписки</p>
+      <article class="doc guide">
+      <h1>Termius без аккаунта и подписки: локальный SSH-клиент для Mac, Windows и Linux</h1>
+      <p class="guide-meta">Автор: Pavel Stegnii · Опубликовано <time datetime="2026-12-04">04.12.2026</time> · <a href="/ru/articles/">Все статьи</a></p>
+      <div class="tldr">
+        <p data-i18n="fact"><strong>Коротко.</strong> Пользоваться Termius без аккаунта можно, но не с первого экрана: в FAQ самого Termius сказано, что новая установка просит войти или создать аккаунт, а уже потом можно выйти из аккаунта и работать с приложением локально. Бесплатный тариф Starter включает локальное хранилище, SSH, SFTP и проброс портов; синхронизация и облачное хранилище начинаются с Pro за $10 в месяц. Если вам нужен бесплатный аналог Termius с открытым исходным кодом для настольных систем, без аккаунта ни на каком этапе, MyXterm&nbsp;— один из них; синхронизации и приложения для телефона в нём нет. Проверено на страницах Termius 4&nbsp;декабря 2026&nbsp;г.</p>
+      </div>
+
+      <p data-i18n="fact">Здесь пересказывается то, что публикует Termius, со ссылками; это не обзор Termius. Termius&nbsp;— товарный знак своего владельца; MyXterm&nbsp;— независимый проект, не связанный ни с Termius, ни с другими продуктами, названными здесь.</p>
+
+      <nav class="on-this-page" aria-label="На этой странице"><strong>На этой странице</strong><ul><li><a href="#account">Termius и аккаунты</a></li><li><a href="#plans">Бесплатный и платные тарифы</a></li><li><a href="#local">Что значит local-first</a></li><li><a href="#myxterm">MyXterm без аккаунта</a></li><li><a href="#sync">Если нужны синхронизация или телефон</a></li><li><a href="#faq">Вопросы</a></li><li><a href="#sources">Источники</a></li></ul></nav>
+
+      <h2 id="account">Можно ли пользоваться Termius без аккаунта?</h2>
+      <p data-i18n="fact">Termius отвечает на этот вопрос в своём справочном центре <a class="src" href="#s-t-faq">[1]</a>. Вкратце:</p>
+      <ul data-i18n="fact">
+        <li>Создание аккаунта было частью Termius с самого начала; некоторые версии позволяли его пропустить.</li>
+        <li>При новой установке вы входите в существующий аккаунт или создаёте новый.</li>
+        <li>Новый аккаунт запускает пробный период функций Pro, Team и Business. Не все они входят в бесплатный тариф.</li>
+        <li>Пользоваться Termius без аккаунта можно: выйдите из аккаунта, и приложение будет работать локально.</li>
+        <li>Для шифрования и синхронизации данных через облачное хранилище нужны и аккаунт, и подписка.</li>
+      </ul>
+      <p>Итак, путь к Termius без аккаунта такой: установить, один раз зарегистрироваться или войти, затем выйти. Если в вашей компании запрещено заводить аккаунты во внешних сервисах для инструментов администрирования, именно этот первый шаг нужно согласовать с тем, кто отвечает за эту политику.</p>
+
+      <h2 id="plans">Что в Termius бесплатно, а для чего нужна подписка</h2>
+      <p data-i18n="fact">По странице цен Termius <a class="src" href="#s-t-price">[2]</a>. Цены меняются; сверяйтесь с источником.</p>
+      <div data-i18n="fact" class="table-wrap" role="region" aria-label="Тарифы Termius и что указано для каждого" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Тариф</th><th scope="col">Цена</th><th scope="col">Что указано на странице цен</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Starter</th><td>Бесплатно, в том числе для коммерческого использования</td><td>Локальное хранилище, SSH и SFTP, автодополнение, проброс портов</td></tr>
+            <tr><th scope="row">Pro</th><td>$10 в месяц</td><td>Всё из Starter, а также личное облачное хранилище, синхронизация между мобильными и настольными устройствами, журналы сессий, автоматизация сниппетов</td></tr>
+            <tr><th scope="row">Team</th><td>$20 за место в месяц при оплате за год</td><td>Всё из Pro, а также одно командное хранилище, совместная работа в реальном времени, общие журналы сессий</td></tr>
+            <tr><th scope="row">Business</th><td>$30 за место в месяц при оплате за год</td><td>Всё из Team, а также несколько командных хранилищ и управление доступом к хранилищам</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p data-i18n="fact">Termius работает на Mac, Windows, Linux, iOS и Android <a class="src" href="#s-t-home">[3]</a>. Если бесплатного тарифа Starter вам хватает, а однократный вход не проблема, Termius без подписки&nbsp;— готовый продукт, которым можно пользоваться уже сегодня.</p>
+
+      <h2 id="local">Что значит «local-first» для SSH-клиента</h2>
+      <p>Этот термин употребляют вольно, поэтому вот что стоит проверить в любом клиенте, прежде чем доверить ему свой список хостов:</p>
+      <ul>
+        <li><strong>Работает ли он вообще без входа?</strong> А не только после выхода из аккаунта.</li>
+        <li><strong>Где хранится список хостов?</strong> В файле на вашем диске, который можно включить в резервную копию, или на сервере производителя.</li>
+        <li><strong>Где хранятся пароли и парольные фразы ключей?</strong> В хранилище ключей операционной системы, в собственном файле приложения или в облачном хранилище.</li>
+        <li><strong>Что приложение отправляет домой?</strong> Телеметрию, отчёты о сбоях, проверки обновлений.</li>
+        <li><strong>Можно ли прочитать код?</strong> Открытый исходный код позволяет самостоятельно проверить ответы на вопросы выше.</li>
+      </ul>
+
+      <h2 id="myxterm">MyXterm: SSH-клиент без аккаунта и платного тарифа</h2>
+      <p data-i18n="fact">MyXterm&nbsp;— наш бесплатный SSH-клиент и менеджер подключений с открытым исходным кодом (Apache-2.0) для macOS, Windows и Linux. По списку выше:</p>
+      <ul data-i18n="fact">
+        <li><strong>Без аккаунта.</strong> Нет ни регистрации, ни входа, ни сервера MyXterm. Скачиваете и подключаетесь.</li>
+        <li><strong>Список хостов на вашем диске.</strong> Сохранённые сессии лежат в локальном файле <span class="st st-partial">частично</span> <span class="id">SESS-001</span>.</li>
+        <li><strong>Секреты в хранилище ключей ОС.</strong> Связка ключей macOS, Диспетчер учётных данных Windows или Secret Service в Linux <span class="st st-partial">частично</span> <span class="id">VAULT-001</span>.</li>
+        <li><strong>Без телеметрии.</strong> Приложение подключается только туда, куда скажете вы. Проверка новых версий сначала спрашивает вашего согласия, не отправляет идентификаторов и отключается <span class="st st-partial">частично</span> <span class="id">UPD-001</span>.</li>
+        <li><strong>Без подписки и без закрытых функций.</strong> Одна редакция, бесплатная и для компаний.</li>
+      </ul>
+      <p data-i18n="fact">Что входит в эту единственную редакцию: SSH во вкладках и с разделением на панели, панель Files поверх SFTP на собственном подключении вкладки <span class="st st-partial">частично</span> <span class="id">SFTP-003</span>, сохранённые туннели <span class="st st-partial">частично</span> <span class="id">TUN-001</span>, jump-хосты <span class="st st-partial">частично</span> <span class="id">SSH-009</span>, serial-консоли <span class="st st-partial">частично</span> <span class="id">SER-001</span>, Telnet <span class="st st-partial">частично</span> <span class="id">PROTO-001</span> и RDP во вкладке <span class="st st-partial">частично</span> <span class="id">PROTO-003</span>.</p>
+      <p data-i18n="fact">Чего вы не получите:</p>
+      <ul data-i18n="fact">
+        <li><strong>Синхронизации.</strong> Её нет, как нет и облачного хранилища. У каждого компьютера свой файл сессий.</li>
+        <li><strong>Мобильных приложений.</strong> Их нет и не планируется.</li>
+        <li><strong>Общего командного хранилища.</strong> Его нет.</li>
+        <li><strong>Автодополнения и сниппетов.</strong> Termius указывает и то и другое; в MyXterm сниппеты <span class="st st-planned">в планах</span> <span class="id">AUTO-001</span>, а автодополнения нет.</li>
+        <li><strong>Импорта из Termius.</strong> Его нет. MyXterm читает хосты из <code>~/.ssh/config</code> <span class="st st-partial">частично</span> <span class="id">SSH-011</span>.</li>
+        <li><strong>Стабильного релиза.</strong> MyXterm&nbsp;— релиз-кандидат (<data class="rel" value="v0.1.0-rc.5">v0.1.0-rc.5</data>). Сборки для macOS подписаны и нотаризованы. Загрузки для Windows и Linux не подписаны; пакет для Microsoft Store отправлен и всё ещё проходит сертификацию <a class="src" href="#s-mx-store">[7]</a>.</li>
+      </ul>
+      <p data-i18n="fact">Сравнительная таблица с Termius и то, как перенести хосты,&nbsp;— на странице <a href="/ru/termius-alternative">Аналог Termius</a>.</p>
+      <p class="actions"><a class="btn btn-primary" href="/ru/download">Скачать MyXterm</a> <a class="btn" href="/ru/termius-alternative">Аналог Termius: сравнение</a></p>
+
+      <h2 id="sync">Если нужны синхронизация или SSH на телефоне</h2>
+      <p data-i18n="fact">Тогда MyXterm сегодня вам не подходит. Вот у кого есть то, чего нет в нём, по их собственным описаниям:</p>
+      <ul data-i18n="fact">
+        <li><strong>Termius Pro.</strong> Синхронизация между мобильными и настольными устройствами и личное облачное хранилище, приложения для iOS и Android <a class="src" href="#s-t-price">[2]</a> <a class="src" href="#s-t-home">[3]</a>.</li>
+        <li><strong>electerm.</strong> Бесплатный, с открытым исходным кодом (MIT), для Linux, Mac, Windows, Android и iOS; в его README указана синхронизация закладок в секретный gist на GitHub или Gitee, через WebDAV, на собственный сервер или в electerm cloud <a class="src" href="#s-electerm">[4]</a>.</li>
+        <li><strong>Termix.</strong> С открытым исходным кодом (Apache-2.0) и для самостоятельного размещения: сервер вы запускаете сами в Docker и подключаетесь к нему из браузера, настольных приложений или приложений для iOS и Android. Аккаунты хранятся на вашем собственном сервере <a class="src" href="#s-termix">[5]</a>.</li>
+        <li><strong>Ваши собственные dotfiles.</strong> Хосты, которые хранятся в <code>~/.ssh/config</code> и синхронизируются уже привычным вам инструментом, работают с OpenSSH, с MyXterm и с большинством других клиентов. В README Tabby, ещё одного бесплатного клиента, описано веб-приложение, которое можно развернуть у себя <a class="src" href="#s-tabby">[6]</a>.</li>
+      </ul>
+      <p>Синхронизацию в electerm и Termix мы не проверяли и не можем сравнить, насколько хорошо она работает.</p>
+
+      <h2 id="faq">Вопросы и ответы</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-tw-1">
+        <h3 id="faq-tw-1">Можно ли пользоваться Termius без аккаунта?</h3>
+        <p>Да, согласно FAQ Termius: можно выйти из аккаунта и пользоваться Termius локально. Новая установка сначала просит войти или создать аккаунт.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-tw-2">
+        <h3 id="faq-tw-2">Бесплатен ли Termius без подписки?</h3>
+        <p>Тариф Starter бесплатен, в том числе для коммерческого использования, и для него указаны локальное хранилище, SSH, SFTP и проброс портов. Синхронизация между устройствами и облачное хранилище входят в Pro за $10 в месяц.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-tw-3">
+        <h3 id="faq-tw-3">Есть ли бесплатный аналог Termius с открытым исходным кодом?</h3>
+        <p>Есть, и не один. MyXterm (Apache-2.0)&nbsp;— настольный SSH-клиент без аккаунта и платного тарифа, пока релиз-кандидат. electerm и Tabby распространяются по лицензии MIT, а Termix (Apache-2.0) размещается самостоятельно. Приложения для телефона указаны только у electerm и Termix.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-tw-4">
+        <h3 id="faq-tw-4">Синхронизирует ли MyXterm хосты между моими компьютерами?</h3>
+        <p>Нет. В MyXterm нет синхронизации и облака. Он читает ~/.ssh/config, поэтому хосты, которые вы храните в этом файле и синхронизируете сами, появляются на каждом компьютере.</p>
+      </section>
+
+      <h2 id="sources">Источники</h2>
+      <p data-i18n="fact" class="small muted">Страницы производителей прочитаны 4&nbsp;декабря 2026&nbsp;г. Производители меняют свои страницы, цены и лицензии; значение имеют страницы по ссылкам. Статусы MyXterm взяты из <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> на тот же день.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-t-faq">Справочный центр Termius, «Why am I required to create an account?»: <a href="https://docs.termius.com/help-center/faq/why-am-i-required-to-create-an-account">docs.termius.com/help-center/faq/why-am-i-required-to-create-an-account</a></li>
+        <li id="s-t-price">Цены Termius: <a href="https://termius.com/pricing">termius.com/pricing</a></li>
+        <li id="s-t-home">Главная страница Termius: <a href="https://termius.com/">termius.com</a></li>
+        <li id="s-electerm">README electerm: <a href="https://github.com/electerm/electerm">github.com/electerm/electerm</a></li>
+        <li id="s-termix">README Termix: <a href="https://github.com/Termix-SSH/Termix">github.com/Termix-SSH/Termix</a></li>
+        <li id="s-tabby">README Tabby: <a href="https://github.com/Eugeny/tabby">github.com/Eugeny/tabby</a></li>
+        <li id="s-mx-store">Новости MyXterm, отправка в Microsoft Store: <a href="/ru/news/store-submission-and-windows-11">myxterm.org/news/store-submission-and-windows-11</a></li>
+      </ol>
+      <p class="updated">Обновлено <time datetime="2026-12-04">04.12.2026</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Бесплатно и с открытым кодом навсегда. Без аккаунтов. Без телеметрии.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/ru/download">Скачать</a></li>
+            <li><a href="/ru/docs/">Документация</a></li>
+            <li><a href="/ru/alternatives">Сравнение</a></li>
+            <li><a href="/ru/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/ru/docs/guides/">Руководства</a></li>
+            <li><a href="/ru/articles/">Статьи</a></li>
+            <li><a href="/ru/termius-securecrt-alternative">Аналог Termius и SecureCRT</a></li>
+            <li><a href="/ru/faq">Вопросы</a></li>
+            <li><a href="/ru/news">Новости</a></li>
+            <li><a href="/ru/roadmap">Дорожная карта</a></li>
+            <li><a href="/ru/docs/security">Безопасность</a></li>
+            <li><a href="/ru/privacy">Конфиденциальность</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторий</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релизы</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Язык">
+          <h2 class="footer-h">Язык</h2>
+          <ul><li><a href="/articles/termius-without-account-or-subscription" hreflang="en" lang="en">English</a></li><li><a href="/de/articles/termius-without-account-or-subscription" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/articles/termius-without-account-or-subscription" hreflang="es" lang="es">Español</a></li><li><a href="/fr/articles/termius-without-account-or-subscription" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/articles/termius-without-account-or-subscription" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/articles/termius-without-account-or-subscription" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="/uk/articles/termius-without-account-or-subscription" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Этот перевод ещё не проверен носителем языка&nbsp;— помогите улучшить его на GitHub: <a href="/ru/docs/contributing#translations">как помочь с переводом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
+      <p>PuTTY, KiTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden и KeePassXC&nbsp;— товарные знаки их владельцев; MyXterm не связан с ними, не одобрен и не спонсируется ни одним из них. Они упоминаются только для описания совместимости и различий.</p>
+      <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-12-04">04.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

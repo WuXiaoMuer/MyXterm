@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Befehl auf mehreren Servern gleichzeitig ausführen | MyXterm</title>
+  <meta name="description" content="Befehl auf mehreren Servern oder Switches per SSH ausführen: pssh, Ansible, tmux, ClusterSSH, was schiefgeht, Canary zuerst und die Sicherungen in MyXterm.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <script src="/assets/theme.js"></script>
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/de/articles/run-command-on-multiple-servers">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/run-command-on-multiple-servers">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/run-command-on-multiple-servers">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/run-command-on-multiple-servers">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/run-command-on-multiple-servers">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/run-command-on-multiple-servers">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/run-command-on-multiple-servers">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/run-command-on-multiple-servers">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/run-command-on-multiple-servers">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Befehl auf mehreren Servern gleichzeitig ausführen | MyXterm">
+  <meta property="og:description" content="Befehl auf mehreren Servern oder Switches per SSH ausführen: pssh, Ansible, tmux, ClusterSSH, was schiefgeht, Canary zuerst und die Sicherungen in MyXterm.">
+  <meta property="og:url" content="https://myxterm.org/de/articles/run-command-on-multiple-servers">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Die Seite Hosts in MyXterm: Host-Karten mit den Markierungen PROD, STG und LAB (fiktive Demodaten).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Befehl auf mehreren Servern gleichzeitig ausführen | MyXterm">
+  <meta name="twitter:description" content="Befehl auf mehreren Servern oder Switches per SSH ausführen: pssh, Ansible, tmux, ClusterSSH, was schiefgeht, Canary zuerst und die Sicherungen in MyXterm.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="MyXterm-Artikel" href="/articles.xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Start", "item": "https://myxterm.org/de/"}, {"@type": "ListItem", "position": 2, "name": "Artikel", "item": "https://myxterm.org/de/articles/"}, {"@type": "ListItem", "position": 3, "name": "Ein Befehl auf vielen Hosts", "item": "https://myxterm.org/de/articles/run-command-on-multiple-servers"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Einen Befehl sicher auf vielen Servern oder Switches gleichzeitig ausführen", "description": "Befehl auf mehreren Servern oder Switches per SSH ausführen: pssh, Ansible, tmux, ClusterSSH, was schiefgeht, Canary zuerst und die Sicherungen in MyXterm.", "datePublished": "2026-12-04", "dateModified": "2026-12-04", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/de/"}, "mainEntityOfPage": "https://myxterm.org/de/articles/run-command-on-multiple-servers", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Wie führe ich einen Befehl per SSH auf mehreren Servern aus?", "acceptedAnswer": {"@type": "Answer", "text": "Aus der Shell liest pssh eine Host-Datei und führt den Befehl parallel auf jedem Host aus, und ein Ansible-Ad-hoc-Befehl tut dasselbe anhand eines Inventars. Beide laufen am reibungslosesten mit Anmeldung per Schlüssel oder Agent. Führen Sie den Befehl zuerst auf einem Host aus und lesen Sie seine Ausgabe, bevor Sie ausweiten."}}, {"@type": "Question", "name": "Wie sende ich einen Befehl gleichzeitig an mehrere Sessions?", "acceptedAnswer": {"@type": "Answer", "text": "Schalten Sie in tmux synchronize-panes für das Fenster ein, dann geht Ihre Eingabe an jeden Bereich. ClusterSSH macht dasselbe mit einem Fenster pro Host. In MyXterm tippt Multi-Input in jeden Bereich eines Tabs und lässt Produktivbereiche aus, bis Sie sie einbeziehen."}}, {"@type": "Question", "name": "Was ist ein Canary-Host?", "acceptedAnswer": {"@type": "Answer", "text": "Ein Host, der den Befehl vor den anderen bekommt. Sie lesen sein Ergebnis und lassen erst dann den Rest laufen. So wird aus einem Fehler auf vierzig Hosts ein Fehler auf einem."}}, {"@type": "Question", "name": "Kann MyXterm einen Befehl auf Switches und Routern ausführen?", "acceptedAnswer": {"@type": "Answer", "text": "Run command on hosts arbeitet per SSH mit der eingebauten Engine und sendet den Befehl ohne Terminal. Das passt zu Servern. Netzwerkgeräte gehen damit unterschiedlich um, und wir haben es nicht an echten Geräten getestet. Telnet- und serielle Sessions bleiben außen vor."}}]}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics ist in diesem Browser eingeschaltet.", "analytics_off": "Sie haben widersprochen: Google Analytics ist in diesem Browser ausgeschaltet.", "analytics_gpc": "Ihr Browser sendet Global Privacy Control, daher ist Google Analytics ausgeschaltet.", "analytics_opt_out": "Analytics deaktivieren", "analytics_opt_in": "Analytics wieder einschalten"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Zum Inhalt springen</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/de/">MyXterm</a>
+      <nav class="site-nav" aria-label="Hauptnavigation">
+        <ul>
+          <li><a href="/de/docs/">Doku</a></li>
+          <li><a href="/de/articles/" aria-current="true">Artikel</a></li>
+          <li><a href="/de/alternatives">Vergleich</a></li>
+          <li><a href="/de/faq">FAQ</a></li>
+          <li><a href="/de/roadmap">Roadmap</a></li>
+          <li><a href="/de/news">News</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <button class="theme-toggle" type="button" aria-label="Theme: System" title="Theme: System" data-label-light="Theme: Hell" data-label-dark="Theme: Dunkel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Sprache: Deutsch DE"><span class="lang-name" lang="de">Deutsch</span><span class="lang-code" aria-hidden="true">DE</span></summary><nav aria-label="Sprache"><a class="lang-link" href="/articles/run-command-on-multiple-servers" hreflang="en" lang="en">English</a><a class="lang-link" href="/es/articles/run-command-on-multiple-servers" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/run-command-on-multiple-servers" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/run-command-on-multiple-servers" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/run-command-on-multiple-servers" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/articles/run-command-on-multiple-servers" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/de/download">Download</a>
+      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/articles/">Artikel</a><a href="/de/alternatives">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/roadmap">Roadmap</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Theme: System" title="Theme: System" data-label-light="Theme: Hell" data-label-dark="Theme: Dunkel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Die Oberfläche der App und der Issue-Tracker auf GitHub sind auf Englisch. Issues lesen wir auf Englisch (auf Russisch geht es auch).</p>
+      <p class="breadcrumbs"><a href="/de/">Start</a> / <a href="/de/articles/">Artikel</a> / Ein Befehl auf vielen Hosts</p>
+      <article class="doc guide">
+      <h1>Einen Befehl sicher auf vielen Servern oder Switches gleichzeitig ausführen</h1>
+      <p class="guide-meta">Von Pavel Stegnii · Veröffentlicht: <time datetime="2026-12-04">04.12.2026</time> · <a href="/de/articles/">Alle Artikel</a></p>
+      <div class="tldr">
+        <p><strong>Kurz gesagt.</strong> Um einen Befehl aus der Shell auf mehreren Servern auszuführen, genügt eine Zeile: <code>pssh -h hosts.txt -i 'uptime'</code> oder ein Ansible-Ad-hoc-Befehl. Um in mehrere offene Sessions gleichzeitig zu tippen, hat tmux <code>synchronize-panes</code>, und ClusterSSH öffnet pro Host ein Fenster. Egal mit welchem Tool, die sichere Reihenfolge ist dieselbe: Host-Liste festschreiben, auf einem Host ausführen, seine Ausgabe lesen, dann ausweiten, und die Produktion kommt zuletzt.</p>
+      </div>
+
+      <p>Einen Befehl an vierzig Maschinen zu schicken kostet so viel Mühe wie an eine, und dasselbe gilt für einen Tippfehler. Dieser Artikel behandelt die Tools dafür, was mit ihnen schiefgeht, einen Ablauf, der einen Fehler klein hält, und wie MyXterm diesen Ablauf in die App einbaut.</p>
+
+      <nav class="on-this-page" aria-label="Auf dieser Seite"><strong>Auf dieser Seite</strong><ul><li><a href="#two">Zwei verschiedene Aufgaben</a></li><li><a href="#cli">Kommandozeilen-Tools</a></li><li><a href="#risks">Was schiefgeht</a></li><li><a href="#routine">Ein sicherer Ablauf</a></li><li><a href="#myxterm">In MyXterm</a></li><li><a href="#limits">Was MyXterm noch nicht kann</a></li><li><a href="#faq">FAQ</a></li><li><a href="#sources">Quellen</a></li></ul></nav>
+
+      <h2 id="two">Zwei verschiedene Aufgaben mit einem Namen</h2>
+      <p><q>Führ es auf allen aus</q> kann zweierlei heißen, und die Tools dafür sind verschieden.</p>
+      <ul>
+        <li><strong>Auf einer Liste ausführen.</strong> Sie geben einem Tool einen Befehl und eine Liste von Hosts. Es verbindet sich mit jedem, führt den Befehl aus und liefert ein Ergebnis pro Host zurück. Nichts daran ist interaktiv.</li>
+        <li><strong>Broadcast-Eingabe.</strong> Sie öffnen eine Session zu jedem Host, und eine Tastatur tippt in alle. Sie sehen jeden Bildschirm live, und jeder Tastendruck landet überall, auch die falschen.</li>
+      </ul>
+      <p>Nehmen Sie das Erste für alles, was einen Zustand ändert. Das Zweite heben Sie sich für interaktive Arbeit an wenigen ähnlichen Maschinen auf, die Sie gleichzeitig im Blick behalten können.</p>
+
+      <h2 id="cli">Kommandozeilen-Tools</h2>
+      <h3 id="pssh">pssh (Parallel SSH)</h3>
+      <p>pssh bietet parallele Versionen der OpenSSH-Tools <a class="src" href="#s-pssh">[1]</a>. Es liest Hosts aus einer Datei und führt auf jedem einen Befehl aus:</p>
+      <pre data-i18n="skip"><code>pssh -h hosts.txt -l admin -i 'uptime'</code></pre>
+      <p><code>-h</code> gibt die Host-Datei an, <code>-l</code> den Standardbenutzer, und <code>-i</code> gibt die Ausgabe jedes Hosts aus, sobald er fertig ist. <code>-p</code> begrenzt die Zahl gleichzeitiger Verbindungen, <code>-t</code> setzt ein Timeout, und <code>-o</code> speichert die Ausgabe jedes Hosts in einer eigenen Datei in einem Ordner <a class="src" href="#s-pssh">[1]</a>. Am reibungslosesten läuft es mit Schlüsseln oder einem Agent; <code>-A</code> fragt einmal nach einem Passwort und reicht es an jede Verbindung weiter.</p>
+      <h3 id="ansible">Ansible-Ad-hoc-Befehle</h3>
+      <p>Ein Ad-hoc-Befehl automatisiert eine einzelne Aufgabe auf einem oder mehreren Hosts, ohne dass Sie ein Playbook schreiben <a class="src" href="#s-ansible">[2]</a>. Die Hosts kommen aus Ihrem Inventar:</p>
+      <pre data-i18n="skip"><code>ansible web -m ansible.builtin.shell -a 'uptime' -f 10</code></pre>
+      <p>Ohne <code>-m</code> verwendet Ansible sein Modul <code>command</code>, das keine Pipes und Umleitungen unterstützt; das Modul <code>shell</code> kann das. Es läuft auf fünf Hosts gleichzeitig, sofern Sie das nicht mit <code>-f</code> erhöhen. Der Check-Modus (<code>-C</code>) nimmt auf den entfernten Systemen keine Änderungen vor <a class="src" href="#s-ansible">[2]</a>.</p>
+      <h3 id="tmux">tmux synchronize-panes</h3>
+      <p>Wenn Sie in einem tmux-Fenster schon einen Bereich pro Host haben, dupliziert eine Fensteroption Ihre Eingabe in alle <a class="src" href="#s-tmux">[3]</a>:</p>
+      <pre data-i18n="skip"><code>tmux set-option -w synchronize-panes on
+tmux set-option -w synchronize-panes off</code></pre>
+      <p>Die zweite Zeile ist so wichtig wie die erste. Nichts in den Bereichen selbst zeigt, dass die Option aktiv ist, und das Nächste, was Sie tippen, geht überallhin.</p>
+      <h3 id="cssh">ClusterSSH</h3>
+      <p><code>cssh server1 server2 server3</code> öffnet ein xterm zu jedem Host und dazu eine kleine Administrationskonsole. Text, den Sie in die Konsole tippen, wird in alle Fenster übertragen, und Sie können weiterhin in ein einzelnes Fenster für sich tippen <a class="src" href="#s-cssh">[4]</a>. Es basiert auf Perl/Tk und xterm und braucht daher ein X-Display.</p>
+
+      <h2 id="risks">Was schiefgeht</h2>
+      <ul>
+        <li><strong>Der Tippfehler geht überallhin.</strong> Es gibt keinen ersten Host, an dem der Fehler auffallen könnte.</li>
+        <li><strong>Niemand liest vierzig Ausgaben.</strong> Eine Textwand verdeckt die drei Hosts, die anders geantwortet haben.</li>
+        <li><strong>Die Liste ist breiter, als Sie denken.</strong> Eine Gruppe oder ein Dateimuster schließt stillschweigend einen Produktiv-Host ein oder einen Host, den jemand heute Morgen hinzugefügt hat.</li>
+        <li><strong>Rückfragen.</strong> Ein Befehl, der eine Frage stellt (ein sudo-Passwort, ein <q>[confirm]</q> auf einem Switch), hängt oder nimmt die nächste Eingabezeile als Antwort.</li>
+        <li><strong>Halb erledigte Läufe.</strong> Die Verbindung bricht mittendrin ab, und Sie wissen nicht mehr, welche Hosts den Befehl bekommen haben.</li>
+        <li><strong>Exit-Codes, die nichts sagen.</strong> Auf Netzwerkgeräten kann ein Befehl <q>erfolgreich</q> sein und trotzdem <code>% Invalid input</code> ausgeben.</li>
+        <li><strong>Broadcast bleibt an.</strong> Sie sind fertig, wechseln zu einer anderen Aufgabe und tippen weiter in jeden Bereich.</li>
+      </ul>
+
+      <h2 id="routine">Ein Ablauf, der Fehler klein hält</h2>
+      <ol>
+        <li><strong>Lesend beginnen.</strong> Führen Sie zuerst die <code>show</code>- oder <code>status</code>-Variante des Befehls aus. Sie testet die Liste, die Anmeldung und die Syntax, ohne etwas zu riskieren.</li>
+        <li><strong>Die Liste festschreiben.</strong> Notieren Sie die Ziele, bevor Sie anfangen, damit eine Änderung am Inventar mittendrin nicht ändern kann, wer den Befehl bekommt.</li>
+        <li><strong>Ein Canary.</strong> Führen Sie den Befehl auf einem einzelnen Host aus, der nicht zur Produktion gehört. Lesen Sie seine Ausgabe selbst, nicht nur seinen Exit-Code.</li>
+        <li><strong>Schrittweise ausweiten</strong> und beim ersten Fehler anhalten, statt weiterzumachen.</li>
+        <li><strong>Produktion zuletzt</strong>, mit eigenem Canary.</li>
+        <li><strong>Protokoll führen</strong>: der genaue Befehl, die Hosts und was jeder geantwortet hat.</li>
+        <li><strong>Einen Weg zurück haben</strong> für Änderungen, die Sie aussperren können. Der <a href="/de/docs/guides/network-engineer-ssh-serial-telnet#bulk">Ratgeber für Netzwerkingenieure</a> zeigt bestätigte Commits und geplante Reloads.</li>
+      </ol>
+      <p>Bei pssh heißt das: zuerst eine Host-Datei mit einer Zeile, dann die vollständige Datei. Bei Ansible begrenzt ein engeres Host-Muster den Lauf auf einen Host. Bei der Broadcast-Eingabe gibt es überhaupt keinen Canary, und genau deshalb sollte sie von Änderungen ferngehalten werden.</p>
+
+      <h2 id="myxterm">Wie MyXterm es macht</h2>
+      <p data-i18n="fact">MyXterm ist ein kostenloser Open-Source-Verbindungsmanager (Apache-2.0) und ein Terminal für macOS, Linux und Windows. <strong>Release Candidate <data class="rel" value="v0.1.0-rc.5">v0.1.0-rc.5</data>, noch kein stabiles Release. macOS-Builds sind signiert und notarisiert; Windows- und Linux-Builds sind noch nicht codesigniert.</strong></p>
+      <p data-i18n="fact">MyXterm hat beide Werkzeuge, und der Ablauf oben ist in das erste eingebaut <a class="src" href="#s-mx">[5]</a>.</p>
+      <h3 id="run-on-hosts">Run command on hosts</h3>
+      <p data-i18n="fact">Wählen Sie gespeicherte SSH-Sessions oder einen Ordner in der Seitenleiste aus und dann Tools, <q>Run command on hosts…</q> <span class="st st-partial">teilweise</span> <span class="id">AUTO-002</span>. Es öffnet sich ein Tab mit einem Befehlsfeld und diesen Schritten:</p>
+      <ul data-i18n="fact">
+        <li><strong>Preview (Vorschau).</strong> Jeder Host wird mit seiner Umgebung, <code>user@host:port</code>, seinen Jump-Hosts und der einen Anmeldemethode aufgeführt, die er verwenden wird. Hosts, die nicht teilnehmen können, werden als ausgeschlossen aufgeführt, jeder mit dem Grund. Zwei Sessions, die auf denselben Host zeigen, laufen einmal. Der Befehl wird angezeigt, wobei unsichtbare Zeichen sichtbar gemacht sind.</li>
+        <li><strong>Canary zuerst.</strong> Ein Host läuft vor den anderen. Sie lesen sein Ergebnis und drücken Continue (Fortfahren); die Schaltfläche ist gesperrt, wenn der Canary fehlgeschlagen ist, und in der ersten Sekunde, nachdem das Ergebnis erscheint.</li>
+        <li><strong>Produktion zuletzt und nie aus Versehen.</strong> Hosts, die nicht zur Produktion gehören, laufen vor den Produktiv-Hosts. Jeder PROD-Host und jeder Host ohne gesetzte Umgebung braucht ein eigenes Häkchen; bei mehr als zehn tippen Sie ihre Anzahl ein. Die Produktion bekommt einen eigenen Canary.</li>
+        <li><strong>Keine versehentlichen Tasten.</strong> Enter und Space starten nie einen Lauf, und ein gehaltenes Tastenkürzel rückt nur einen Schritt weiter.</li>
+        <li><strong>Keine Rückfragen.</strong> Jeder Host bekommt eine eigene Verbindung ohne Terminal und ohne Weiterleitung. Ein Host, dessen Schlüssel noch nicht vertrauenswürdig ist, schlägt fehl, statt zu fragen. Der Lauf stoppt standardmäßig nach dem ersten Fehler und immer nach drei fehlgeschlagenen Anmeldungen in Folge.</li>
+        <li><strong>Ergebnisse, die sich lesen lassen.</strong> Hosts werden nach identischem Zustand, Exit-Code und Ausgabe gruppiert, damit die Ausreißer auffallen. Ein Ergebnis sagt, ob ein Befehl nie gestartet wurde, mit unbekanntem Ausgang gesendet wurde oder beendet wurde. Sie können es als TSV oder JSON exportieren.</li>
+        <li><strong>Ein Protokoll.</strong> Bevor irgendetwas gesendet wird, schreibt MyXterm eine Audit-Datei, die nur Sie lesen können: die Ziele, den Befehl und dann pro Host das Ergebnis, die Adresse, mit der die Verbindung bestand, und den Fingerprint des Host-Keys. Kann die Datei nicht geschrieben werden, wird ein Lauf, der Produktion einschließt, blockiert.</li>
+      </ul>
+      <h3 id="multi-input">Multi-Input</h3>
+      <p data-i18n="fact">Für interaktive Arbeit sendet Multi-Input (⌘⌥I unter macOS, Ctrl+Shift+I unter Windows und Linux), was Sie tippen, an jeden Bereich eines Tabs <span class="st st-partial">teilweise</span> <span class="id">AUTO-003</span>. Jeder teilnehmende Bereich bekommt einen Rahmen und eine Plakette MULTI-INPUT, sodass der Modus nie unsichtbar ist. PROD-Bereiche bleiben ausgenommen, bis Sie sie mit einem zweiten Klick einbeziehen, und ein Einfügen mit Zeilenumbruch, das in einen PROD-Bereich gespiegelt wird, fragt in diesem Bereich trotzdem nach <span class="st st-partial">teilweise</span> <span class="id">TERM-009</span>.</p>
+
+      <h2 id="limits">Was MyXterm noch nicht kann</h2>
+      <ul data-i18n="fact">
+        <li><strong>SSH nur mit der eingebauten Engine.</strong> Run command on hosts lässt Sessions aus, die die OpenSSH-Engine des Systems verwenden, außerdem Hosts, die eine getippte Anmeldung bräuchten, sowie Telnet- und serielle Sessions. Sie erscheinen im Schritt Preview als ausgeschlossen.</li>
+        <li><strong>Eine Zeile.</strong> Mehrzeilige Befehle werden nicht unterstützt, Wellen ebenso wenig: Es läuft der Canary, dann der Rest.</li>
+        <li><strong>Switches und Router.</strong> Der Befehl wird ohne Terminal gesendet, was zu Servern passt. Netzwerkgeräte gehen damit unterschiedlich um, und wir haben es nicht an echten Geräten getestet.</li>
+        <li><strong>Multi-Input bleibt innerhalb eines Tabs.</strong> Bereiche einzeln auszuwählen oder Sessions über Tabs hinweg ist <span class="st st-planned">geplant</span> <span class="id">AUTO-108</span>. Von Hand geprüft wurde es mit drei Bereichen auf einer Labor-VM.</li>
+        <li><strong>Nicht auf dem Bildschirm geprüft</strong> in den drei Themes, und es gibt noch keinen Nachweis eines Handtests unter Windows oder Linux.</li>
+        <li><strong>Keine Skripte.</strong> Wenn Sie Schleifen, Bedingungen oder Vorlagen brauchen, ist das die Aufgabe von Ansible, nicht die eines Terminals.</li>
+      </ul>
+      <p class="actions"><a class="btn btn-primary" href="/de/download">MyXterm herunterladen</a> <a class="btn" href="/de/docs/features">Funktionen und Stand</a></p>
+
+      <h2 id="faq">FAQ</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-rc-1">
+        <h3 id="faq-rc-1">Wie führe ich einen Befehl per SSH auf mehreren Servern aus?</h3>
+        <p>Aus der Shell liest pssh eine Host-Datei und führt den Befehl parallel auf jedem Host aus, und ein Ansible-Ad-hoc-Befehl tut dasselbe anhand eines Inventars. Beide laufen am reibungslosesten mit Anmeldung per Schlüssel oder Agent. Führen Sie den Befehl zuerst auf einem Host aus und lesen Sie seine Ausgabe, bevor Sie ausweiten.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-rc-2">
+        <h3 id="faq-rc-2">Wie sende ich einen Befehl gleichzeitig an mehrere Sessions?</h3>
+        <p>Schalten Sie in tmux synchronize-panes für das Fenster ein, dann geht Ihre Eingabe an jeden Bereich. ClusterSSH macht dasselbe mit einem Fenster pro Host. In MyXterm tippt Multi-Input in jeden Bereich eines Tabs und lässt Produktivbereiche aus, bis Sie sie einbeziehen.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-rc-3">
+        <h3 id="faq-rc-3">Was ist ein Canary-Host?</h3>
+        <p>Ein Host, der den Befehl vor den anderen bekommt. Sie lesen sein Ergebnis und lassen erst dann den Rest laufen. So wird aus einem Fehler auf vierzig Hosts ein Fehler auf einem.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-rc-4">
+        <h3 id="faq-rc-4">Kann MyXterm einen Befehl auf Switches und Routern ausführen?</h3>
+        <p>Run command on hosts arbeitet per SSH mit der eingebauten Engine und sendet den Befehl ohne Terminal. Das passt zu Servern. Netzwerkgeräte gehen damit unterschiedlich um, und wir haben es nicht an echten Geräten getestet. Telnet- und serielle Sessions bleiben außen vor.</p>
+      </section>
+
+      <h2 id="sources">Quellen</h2>
+      <p data-i18n="fact" class="small muted">Alles gelesen am 4.&nbsp;Dezember 2026. Projekte ändern ihre Optionen; prüfen Sie die Quelle, bevor Sie sich darauf verlassen. Die MyXterm-Status stammen aus <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> vom selben Tag; <q>teilweise</q> bedeutet, dass die Funktion in der App läuft, aber ihre Abnahmekriterien noch nicht vollständig erfüllt.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-pssh">pssh (Parallel SSH Tools), README und die Manpage <code>pssh</code>: <a href="https://github.com/lilydjwg/pssh">github.com/lilydjwg/pssh</a>, <a href="https://github.com/lilydjwg/pssh/blob/master/man/man1/pssh.1">man/man1/pssh.1</a></li>
+        <li id="s-ansible">Ansible, Introduction to ad hoc commands: <a href="https://docs.ansible.com/ansible/latest/command_guide/intro_adhoc.html">docs.ansible.com/ansible/latest/command_guide/intro_adhoc.html</a></li>
+        <li id="s-tmux">tmux-Manpage (<code>synchronize-panes</code>, <code>set-option</code>): <a href="https://man.openbsd.org/tmux">man.openbsd.org/tmux</a></li>
+        <li id="s-cssh">ClusterSSH-Repository und README: <a href="https://github.com/duncs/clusterssh">github.com/duncs/clusterssh</a></li>
+        <li id="s-mx">MyXterm: die Einträge <q>Run command on hosts</q> und Multi-Input in <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, die Regeln in <a href="https://github.com/adramelech/MyXterm/blob/main/crates/runon/src/lib.rs">crates/runon/src/lib.rs</a> sowie AUTO-002 und AUTO-003 in <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a></li>
+      </ol>
+      <p class="updated">Zuletzt aktualisiert: <time datetime="2026-12-04">04.12.2026</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Für immer kostenlos und Open Source. Keine Konten. Keine Telemetrie.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Website">
+          <h2 class="footer-h">Website</h2>
+          <ul>
+            <li><a href="/de/download">Download</a></li>
+            <li><a href="/de/docs/">Doku</a></li>
+            <li><a href="/de/alternatives">Vergleich</a></li>
+            <li><a href="/de/mobaxterm-alternative">MobaXterm-Alternative</a></li>
+            <li><a href="/de/docs/guides/">Ratgeber</a></li>
+            <li><a href="/de/articles/">Artikel</a></li>
+            <li><a href="/de/termius-securecrt-alternative">Alternative zu Termius, SecureCRT</a></li>
+            <li><a href="/de/faq">FAQ</a></li>
+            <li><a href="/de/news">News</a></li>
+            <li><a href="/de/roadmap">Roadmap</a></li>
+            <li><a href="/de/docs/security">Sicherheit</a></li>
+            <li><a href="/de/privacy">Datenschutz</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Sicherheitsrichtlinie</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Sprache">
+          <h2 class="footer-h">Sprache</h2>
+          <ul><li><a href="/articles/run-command-on-multiple-servers" hreflang="en" lang="en">English</a></li><li><a href="/de/articles/run-command-on-multiple-servers" hreflang="de" lang="de" aria-current="true">Deutsch</a></li><li><a href="/es/articles/run-command-on-multiple-servers" hreflang="es" lang="es">Español</a></li><li><a href="/fr/articles/run-command-on-multiple-servers" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/articles/run-command-on-multiple-servers" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/articles/run-command-on-multiple-servers" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/articles/run-command-on-multiple-servers" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <p class="small lang-credits">Diese Übersetzung hat noch kein Muttersprachler geprüft. Helfen Sie mit, sie auf GitHub zu verbessern: <a href="/de/docs/contributing#translations">So helfen Sie bei der Übersetzung</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii und die Mitwirkenden von MyXterm · Lizenziert unter <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Entwickelt von Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
+      <p>Rust und Cargo sind Marken der Rust Foundation. Docker ist eine Marke von Docker, Inc.</p>
+      <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-04">04.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

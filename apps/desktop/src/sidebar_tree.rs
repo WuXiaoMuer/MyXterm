@@ -180,7 +180,7 @@ pub(super) fn secondary(m: &gpui::Modifiers) -> bool {
 }
 
 impl Workspace {
-    fn saved_entries(&self) -> &[Entry] {
+    pub(super) fn saved_entries(&self) -> &[Entry] {
         self.store.as_ref().map(|s| s.entries()).unwrap_or(&[])
     }
 
@@ -1397,6 +1397,12 @@ impl Workspace {
                     window.focus(&ws.tree.focus, cx);
                     if ev.click_count >= 2 && !secondary(&ev.modifiers) {
                         ws.open_selected(ev.modifiers.shift, window, cx);
+                        // Opening is the user's act, so the opened tab keeps the keyboard (BUG-078). The list's
+                        // `track_focus` runs after this row's handler in the same mouse-down and would take focus
+                        // back to the tree, sending the next typed keys to its filter; stop it here. Nothing else
+                        // moves: without a tab yet (a keychain read first, a system client) focus stays on the tree,
+                        // where it was put above.
+                        window.prevent_default();
                     }
                     cx.notify();
                 }),
@@ -3270,6 +3276,164 @@ mod tests {
         assert!(
             !arm.contains(".update("),
             "a rename outside the undo history"
+        );
+    }
+
+    /// BUG-078: a double-click on a session row opens it and stops the event there, so the session list's
+    /// `track_focus` (which runs after the row's handler in the same mouse-down) can't take the keyboard back from the
+    /// tab that just opened. Single clicks, folder rows and Enter are unchanged.
+    #[test]
+    fn opening_a_session_row_by_double_click_keeps_focus_on_the_opened_tab() {
+        let src = include_str!("sidebar_tree.rs");
+        let list = src
+            .split("fn tree_list(")
+            .nth(1)
+            .and_then(|b| b.split("\n    pub(super) fn ").next())
+            .expect("fn tree_list");
+        assert!(
+            list.contains(".track_focus(&self.tree.focus)"),
+            "the rule below exists because the list tracks focus"
+        );
+        // Built from parts so this test's own text never matches.
+        let open = &["ws.open_selected(", "ev.modifiers.shift, window, cx);"].concat();
+        assert_eq!(
+            src.matches(open.as_str()).count(),
+            1,
+            "one double-click open path in the tree"
+        );
+        let after = src.split(open.as_str()).nth(1).expect("the open call");
+        let block = &after[..after
+            .find("\n                    }")
+            .expect("end of the if")];
+        assert!(
+            block.contains("window.prevent_default();"),
+            "the list would take focus back from the opened tab"
+        );
+        // The handler still puts focus on the tree first (single click, or an open that made no tab yet).
+        let before = src.split(open.as_str()).next().expect("the handler");
+        let handler = &before[before.rfind(".on_mouse_down(").expect("the row's handler")..];
+        assert!(handler.contains("window.focus(&ws.tree.focus, cx);"));
+        // Enter goes to the same opener; key handling never moves focus back afterwards.
+        let key = src
+            .split("fn tree_key(")
+            .nth(1)
+            .and_then(|b| b.split("\n    fn ").next())
+            .expect("fn tree_key");
+        assert!(key.contains("Some(_) => self.open_selected(m.shift, window, cx),"));
+    }
+}
+
+/// BUG-078 on GPUI's test platform: the mechanism, with the tree's shape (a focus-tracking list, a row whose
+/// double-click opens a tab and focuses its pane). Fails if GPUI stops letting a child keep focus with
+/// `prevent_default`, or if a parent stops taking focus on mouse-down (then the rule above is moot).
+#[cfg(test)]
+mod focus_tests {
+    use gpui::{
+        Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, Modifiers,
+        MouseButton, MouseDownEvent, MouseUpEvent, ParentElement, Render, Styled, TestAppContext,
+        VisualTestContext, Window, div, point, px,
+    };
+
+    struct Tree {
+        list: FocusHandle,
+        pane: FocusHandle,
+        /// What the fix does: the row's open path stops the list's focus-on-mouse-down.
+        guard: bool,
+        filter: String,
+        shell: String,
+    }
+
+    impl Render for Tree {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .flex()
+                .child(
+                    div()
+                        .id("list")
+                        .w(px(200.0))
+                        .h_full()
+                        .track_focus(&self.list)
+                        // "A printable key returns to the filter and types there."
+                        .on_key_down(cx.listener(|t, ev: &KeyDownEvent, _, _| {
+                            t.filter.push_str(&ev.keystroke.key);
+                        }))
+                        .child(div().id("row").w_full().h(px(24.0)).on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|t, ev: &MouseDownEvent, window, cx| {
+                                window.focus(&t.list, cx);
+                                if ev.click_count >= 2 {
+                                    // open_selected → activate(): the new tab's pane gets the keyboard.
+                                    window.focus(&t.pane, cx);
+                                    if t.guard {
+                                        window.prevent_default();
+                                    }
+                                }
+                            }),
+                        )),
+                )
+                .child(
+                    div()
+                        .id("pane")
+                        .flex_1()
+                        .h_full()
+                        .track_focus(&self.pane)
+                        .on_key_down(cx.listener(|t, ev: &KeyDownEvent, _, _| {
+                            t.shell.push_str(&ev.keystroke.key);
+                        })),
+                )
+        }
+    }
+
+    fn double_click(cx: &mut VisualTestContext) {
+        let at = point(px(20.0), px(10.0));
+        for n in 1..=2 {
+            cx.simulate_event(MouseDownEvent {
+                button: MouseButton::Left,
+                position: at,
+                modifiers: Modifiers::default(),
+                click_count: n,
+                first_mouse: false,
+            });
+            cx.simulate_event(MouseUpEvent {
+                button: MouseButton::Left,
+                position: at,
+                modifiers: Modifiers::default(),
+                click_count: n,
+            });
+        }
+        cx.run_until_parked();
+    }
+
+    fn typed_after_double_click(cx: &mut TestAppContext, guard: bool) -> (String, String, bool) {
+        let (view, cx) = cx.add_window_view(|_, cx| Tree {
+            list: cx.focus_handle(),
+            pane: cx.focus_handle(),
+            guard,
+            filter: String::new(),
+            shell: String::new(),
+        });
+        cx.run_until_parked();
+        double_click(cx);
+        cx.simulate_keystrokes("l s");
+        let pane_focused = cx.update(|window, cx| view.read(cx).pane.is_focused(window));
+        view.read_with(cx, |t, _| (t.filter.clone(), t.shell.clone(), pane_focused))
+    }
+
+    #[gpui::test]
+    fn the_list_takes_focus_back_unless_the_open_path_stops_it(cx: &mut TestAppContext) {
+        // Before the fix: the keys typed after the double-click went to the tree's filter.
+        assert_eq!(
+            typed_after_double_click(cx, false),
+            ("ls".to_string(), String::new(), false)
+        );
+    }
+
+    #[gpui::test]
+    fn after_a_double_click_open_typing_goes_to_the_opened_pane(cx: &mut TestAppContext) {
+        assert_eq!(
+            typed_after_double_click(cx, true),
+            (String::new(), "ls".to_string(), true)
         );
     }
 }

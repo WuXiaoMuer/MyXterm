@@ -7,6 +7,27 @@
 pub const IS_MAC: bool = cfg!(target_os = "macos");
 pub const IS_WINDOWS: bool = cfg!(target_os = "windows");
 
+/// AltGr (BUG-067). Windows reports the AltGr key as Ctrl+Alt (left Ctrl + right Alt); GPUI's keystroke has no
+/// left/right flag. GPUI's Windows backend sets `key_char` from `ToUnicode` with the whole keyboard state, so an AltGr
+/// chord carries the layout's character (German AltGr+Q "@", AltGr+7 "{", Polish programmer AltGr+A "ą"), and a
+/// Ctrl+Alt chord the layout has no character for carries none (US Ctrl+Alt+Q; control codes are dropped).
+///
+/// The rule, like Windows Terminal's: a Ctrl+Alt key-down with a printable `key_char` is text.
+/// - Terminal panes ([`crate::keys::route`]) leave it to the OS text input (WM_CHAR, the same path as any typed
+///   character, dead keys included) instead of sending ESC + a control byte. Without a character, Ctrl+Alt+key stays
+///   the xterm chord (US Ctrl+Alt+Q: ESC ^Q). Left Ctrl + left Alt counts as AltGr too (GPUI can't tell the sides).
+/// - App key bindings: GPUI marks such a key-down `prefer_character_input` and skips key bindings for it while the
+///   focused element accepts text (a live terminal pane, a text field, the find bar), so AltGr text wins over any
+///   `ctrl-alt-…` binding there. Outside text (a list, the session tree) the binding may still fire. Off-mac
+///   `ctrl-alt-<digit or punctuation>` bindings are not allowed at all (keymap test in `main.rs`): those are the
+///   AltGr keys of most European layouts.
+/// - Ctrl+Shift app shortcuts carry no Alt and are unaffected.
+///
+/// macOS: Option is separate (Option-as-Meta) and Ctrl+Option is unchanged. Linux: AltGr arrives as the level-3
+/// shift, neither Ctrl nor Alt, so its text already takes the plain-text path; Ctrl+Alt stays a chord there. The RDP
+/// pane sends scancodes and doesn't use this.
+pub const CTRL_ALT_IS_ALTGR: bool = IS_WINDOWS;
+
 /// Picks the macOS or the Windows/Linux variant of a key binding.
 pub const fn key(mac: &'static str, other: &'static str) -> &'static str {
     if IS_MAC { mac } else { other }
@@ -313,6 +334,25 @@ pub fn program_files() -> Vec<std::path::PathBuf> {
             }
             v
         })
+}
+
+/// The folders Scoop installs into (Windows): `%SCOOP%` or `%USERPROFILE%\scoop` per user, `%SCOOP_GLOBAL%` or
+/// `%ProgramData%\scoop` for `scoop install -g`. Apps are under `<root>\apps\<app>\<version>\`.
+pub fn scoop_roots() -> Vec<std::path::PathBuf> {
+    let var = |name: &str| {
+        std::env::var_os(name)
+            .filter(|v| !v.is_empty())
+            .map(std::path::PathBuf::from)
+    };
+    [
+        var("SCOOP"),
+        myxterm_paths::home_dir().map(|p| p.join("scoop")),
+        var("SCOOP_GLOBAL"),
+        var("ProgramData").map(|p| p.join("scoop")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// `%SystemRoot%\System32` (Windows), for programs Windows ships (mstsc, wsl, cmd).

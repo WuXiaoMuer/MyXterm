@@ -420,6 +420,40 @@ pub fn plan(files: &[RemoteFile]) -> Plan {
     p
 }
 
+/// The size of all of `files` together: the true total, never a wrapped one. The sizes are the remote's own words
+/// (any 64-bit number): two files of 2^63 bytes are "more than anything", not 0 (BUG-069).
+pub fn total_size(files: &[Planned]) -> u64 {
+    files.iter().fold(0u64, |t, f| t.saturating_add(f.size))
+}
+
+/// What a copy of the remote's files to the local clipboard does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClipboardCopy {
+    /// Within the limits: download into the staging folder.
+    Start,
+    /// More than an automatic copy takes ([`AUTO_COPY_MAX_BYTES`], [`AUTO_COPY_MAX_FILES`]): only on a click.
+    NeedsClick,
+    /// More than the clipboard takes at all ([`CLICK_COPY_MAX_BYTES`]): "Save remote files…" instead.
+    TooLarge,
+}
+
+/// The gate for staging remote files for the local clipboard. `clicked`: the user pressed "Copy to clipboard"
+/// (otherwise the copy follows a ⌘C/Ctrl+C in the tab). Every file and the true total are held to the limit: no
+/// set of sizes the remote can name gets more than [`CLICK_COPY_MAX_BYTES`] staged, or more than
+/// [`AUTO_COPY_MAX_BYTES`] without a click.
+pub fn clipboard_copy(files: &[Planned], clicked: bool) -> ClipboardCopy {
+    let total = total_size(files);
+    if total > CLICK_COPY_MAX_BYTES || files.iter().any(|f| f.size > CLICK_COPY_MAX_BYTES) {
+        return ClipboardCopy::TooLarge;
+    }
+    let automatic = total <= AUTO_COPY_MAX_BYTES && files.len() <= AUTO_COPY_MAX_FILES;
+    if clicked || automatic {
+        ClipboardCopy::Start
+    } else {
+        ClipboardCopy::NeedsClick
+    }
+}
+
 /// Saving a remote file list into a folder, one piece at a time. Moved to a background task for each write and
 /// back (the UI thread never touches the disk).
 #[derive(Debug)]
@@ -436,6 +470,10 @@ pub struct Download {
     pub failed: Vec<(String, String)>,
     pub total: u64,
     pub done: u64,
+    /// The most this download writes in all (the clipboard's staging folder), whatever sizes the remote named.
+    limit: Option<u64>,
+    /// Bytes written so far, over all files.
+    written: u64,
 }
 
 /// What to do after a write.
@@ -448,7 +486,7 @@ pub enum Next {
 
 impl Download {
     pub fn new(list: u32, dir: PathBuf, plan: Plan) -> Download {
-        let total = plan.files.iter().map(|f| f.size).sum();
+        let total = total_size(&plan.files);
         Download {
             list,
             dir,
@@ -461,7 +499,16 @@ impl Download {
             failed: Vec::new(),
             total,
             done: 0,
+            limit: None,
+            written: 0,
         }
+    }
+
+    /// The same download, writing at most `limit` bytes in all: the backstop under [`clipboard_copy`], counted on
+    /// the bytes that really arrive, not on the sizes the remote named.
+    pub fn limited(mut self, limit: u64) -> Download {
+        self.limit = Some(limit);
+        self
     }
 
     /// The next piece to ask for (opening the next file's `.part` when needed), finishing empty files on the way.
@@ -492,11 +539,19 @@ impl Download {
         let Some(f) = self.files.get(self.current).cloned() else {
             return;
         };
-        if data.len() > asked as usize || self.offset + data.len() as u64 > f.size {
+        let len = data.len() as u64;
+        let past_size = self.offset.checked_add(len).is_none_or(|end| end > f.size);
+        if data.len() > asked as usize || past_size {
             return self.fail_current("the remote sent more than the file's size".into());
         }
         if data.is_empty() {
             return self.fail_current("the remote file ended early".into());
+        }
+        if self
+            .limit
+            .is_some_and(|limit| self.written.saturating_add(len) > limit)
+        {
+            return self.fail_current("it is more than the clipboard takes".into());
         }
         let Some((file, _)) = self.part.as_mut() else {
             return;
@@ -504,8 +559,10 @@ impl Download {
         if let Err(e) = file.write_all(data) {
             return self.fail_current(e.to_string());
         }
-        self.offset += data.len() as u64;
-        self.done += data.len() as u64;
+        // `offset + len <= f.size` was checked above; the totals are for the progress line and the limit.
+        self.offset += len;
+        self.done = self.done.saturating_add(len);
+        self.written = self.written.saturating_add(len);
     }
 
     /// The remote refused or lost the current file.
@@ -546,7 +603,7 @@ impl Download {
     fn fail_current(&mut self, why: String) {
         if let Some(f) = self.files.get(self.current) {
             self.failed.push((f.name.clone(), why));
-            self.done += f.size.saturating_sub(self.offset);
+            self.done = self.done.saturating_add(f.size.saturating_sub(self.offset));
         }
         self.drop_part();
         self.current += 1;
@@ -673,8 +730,12 @@ impl Sending {
 
     /// Bytes read so far and in all, over the files the remote has started reading.
     pub fn totals(&self) -> (u64, u64) {
-        self.started()
-            .fold((0, 0), |(d, t), i| (d + self.done(i), t + self.sizes[i]))
+        self.started().fold((0u64, 0u64), |(d, t), i| {
+            (
+                d.saturating_add(self.done(i)),
+                t.saturating_add(self.sizes[i]),
+            )
+        })
     }
 
     /// "Copying a.zip to the remote: 4.0 MB of 16 MB" / "Copied a.zip to the remote (16 MB)", over the files the remote
@@ -1008,6 +1069,123 @@ mod tests {
             .filter(|e| e.file_name().to_string_lossy().ends_with(".part"))
             .collect();
         assert!(leftovers.is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    fn planned(sizes: &[u64]) -> Vec<Planned> {
+        sizes
+            .iter()
+            .enumerate()
+            .map(|(i, size)| Planned {
+                index: i as u32,
+                name: format!("f{i}"),
+                size: *size,
+            })
+            .collect()
+    }
+
+    /// BUG-069: the sizes are the remote's own words. Sums that pass 2^64 used to wrap in release builds (two files
+    /// of 2^63 bytes "totalled" 0), which passed both limits and started an automatic download with no end.
+    #[test]
+    fn sizes_near_u64_max_never_wrap_past_the_clipboard_limits() {
+        const HALF: u64 = 1 << 63;
+        let wrapping: [&[u64]; 6] = [
+            &[HALF, HALF],                 // wrapped to 0
+            &[u64::MAX, 1],                // wrapped to 0
+            &[u64::MAX, u64::MAX],         // wrapped to u64::MAX - 1
+            &[u64::MAX, 2, 5],             // wrapped to 6
+            &[HALF, HALF, 100],            // wrapped to 100
+            &[u64::MAX - 10, 10, 1, 4096], // wrapped to 4096
+        ];
+        for sizes in wrapping {
+            let files = planned(sizes);
+            assert_eq!(total_size(&files), u64::MAX, "{sizes:?}");
+            for clicked in [false, true] {
+                assert_eq!(
+                    clipboard_copy(&files, clicked),
+                    ClipboardCopy::TooLarge,
+                    "{sizes:?} clicked={clicked}"
+                );
+            }
+            // The progress total doesn't wrap either.
+            let d = Download::new(
+                1,
+                PathBuf::new(),
+                Plan {
+                    files,
+                    skipped: Vec::new(),
+                },
+            );
+            assert_eq!(d.total, u64::MAX, "{sizes:?}");
+        }
+        // One file alone, at and around every limit: (size, after a copy in the tab, after a click).
+        use ClipboardCopy::{NeedsClick, Start, TooLarge};
+        for (size, auto, click) in [
+            (0, Start, Start),
+            (AUTO_COPY_MAX_BYTES, Start, Start),
+            (AUTO_COPY_MAX_BYTES + 1, NeedsClick, Start),
+            (CLICK_COPY_MAX_BYTES, NeedsClick, Start),
+            (CLICK_COPY_MAX_BYTES + 1, TooLarge, TooLarge),
+            (u64::MAX, TooLarge, TooLarge),
+        ] {
+            let files = planned(&[size]);
+            assert_eq!(clipboard_copy(&files, false), auto, "{size}");
+            assert_eq!(clipboard_copy(&files, true), click, "{size}");
+        }
+        // The total counts, not only each file; and many small files need a click.
+        let files = planned(&[CLICK_COPY_MAX_BYTES / 2, CLICK_COPY_MAX_BYTES / 2, 1]);
+        assert_eq!(clipboard_copy(&files, true), TooLarge);
+        let files = planned(&vec![1; AUTO_COPY_MAX_FILES + 1]);
+        assert_eq!(clipboard_copy(&files, false), NeedsClick);
+        assert_eq!(clipboard_copy(&files, true), Start);
+    }
+
+    /// The backstop under the gate: a clipboard download stops writing at its limit, counted on the bytes that
+    /// arrive, and a piece that would pass the end of a file of almost 2^64 bytes is refused without wrapping.
+    #[test]
+    fn a_limited_download_never_writes_past_its_limit() {
+        let dir = tmp("limit");
+        let p = Plan {
+            files: planned(&[u64::MAX, 6, 3]),
+            skipped: Vec::new(),
+        };
+        let mut d = Download::new(1, dir.clone(), p).limited(8);
+        assert_eq!(d.next(), Next::Fetch(0, 0, FETCH_CHUNK));
+        d.write(b"12345", FETCH_CHUNK);
+        assert_eq!(d.next(), Next::Fetch(0, 5, FETCH_CHUNK));
+        d.write(b"6789", FETCH_CHUNK); // 9 > 8: the file fails, its part file goes
+        assert_eq!(d.failed.len(), 1);
+        assert_eq!(d.done, u64::MAX, "the failed file's rest counts as done");
+        assert_eq!(d.next(), Next::Fetch(1, 0, 6));
+        d.write(b"abc", 6); // 5 + 3 = 8: exactly the limit
+        assert_eq!(d.next(), Next::Fetch(1, 3, 3));
+        d.write(b"def", 3); // past it
+        assert_eq!(d.next(), Next::Fetch(2, 0, 3));
+        d.write(b"x", 3);
+        assert_eq!(d.next(), Next::Finished);
+        assert_eq!(d.failed.len(), 3);
+        assert!(d.saved.is_empty());
+        assert_eq!(
+            std::fs::read_dir(&dir).unwrap().count(),
+            0,
+            "nothing staged"
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+
+        // Without wrapping at the end of the number line: an offset near u64::MAX plus a piece.
+        let dir = tmp("limit-end");
+        let mut d = Download::new(
+            1,
+            dir.clone(),
+            Plan {
+                files: planned(&[u64::MAX]),
+                skipped: Vec::new(),
+            },
+        );
+        assert!(matches!(d.next(), Next::Fetch(0, 0, _)));
+        d.offset = u64::MAX - 2;
+        d.write(b"12345", FETCH_CHUNK);
+        assert_eq!(d.failed.len(), 1, "5 bytes from MAX - 2 pass the size");
         std::fs::remove_dir_all(dir).unwrap();
     }
 

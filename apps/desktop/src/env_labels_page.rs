@@ -123,7 +123,8 @@ impl Workspace {
             Ok(()) => {
                 env_labels::install(next);
                 self.envl.notice = Some((done, false));
-                // Plates, bands and guards everywhere follow at once.
+                // Plates, bands and guards everywhere follow at once; open panes re-read their PROD state (BUG-072).
+                self.sync_safety(cx);
                 cx.refresh_windows();
                 true
             }

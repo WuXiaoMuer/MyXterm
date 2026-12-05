@@ -10,6 +10,7 @@
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <script src="/assets/theme.js"></script>
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -60,9 +61,10 @@
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
+      <button class="theme-toggle" type="button" aria-label="Tema: sistema" title="Tema: sistema" data-label-light="Tema: claro" data-label-dark="Tema: escuro"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Português (Brasil) PT-BR"><span class="lang-name" lang="pt-BR">Português (Brasil)</span><span class="lang-code" aria-hidden="true">PT-BR</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/news" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/news" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/news" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/news" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/ru/news" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/news" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/pt-br/download">Baixar</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/articles/">Artigos</a><a href="/pt-br/alternatives">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/roadmap">Roadmap</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/articles/">Artigos</a><a href="/pt-br/alternatives">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/roadmap">Roadmap</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Tema: sistema" title="Tema: sistema" data-label-light="Tema: claro" data-label-dark="Tema: escuro"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -74,6 +76,7 @@
 <section class="news-index" aria-labelledby="posts" data-i18n="skip">
 <h2 id="posts">Publicações</h2>
 <ul class="news-list">
+<li><article><h3><a href="/pt-br/news/windows-scoop-install">Instale o MyXterm no Windows com o Scoop</a></h3><p class="news-date"><time datetime="2026-12-04">4 de dezembro de 2026</time></p><p>O MyXterm tem seu próprio bucket do Scoop: dois comandos instalam o release candidate no Windows, o download é conferido e seus dados são mantidos.</p></article></li>
 <li><article><h3><a href="/pt-br/news/store-submission-and-windows-11">MyXterm vai para a Microsoft Store, e o RC5 encontra o Windows 11</a></h3><p class="news-date"><time datetime="2026-12-04">4 de dezembro de 2026</time></p><p>O MyXterm 0.1.0-rc.5 foi enviado à Microsoft Store e aguarda a análise. Também testamos o RC5 à mão no Windows 11: o que funciona e o que vamos corrigir.</p></article></li>
 <li><article><h3><a href="/pt-br/news/release-candidate-5">MyXterm 0.1.0-rc.5: atalhos com Shift no Windows e no Linux, comandos inteiros nos logs de sessão e uma verificação de atualizações que encontra o próximo RC</a></h3><p class="news-date"><time datetime="2026-12-04">4 de dezembro de 2026</time></p><p>O RC5 corrige atalhos com Shift no Windows e no Linux, comandos longos em logs de texto e a busca de atualizações. RC1 a RC4 não veem o RC5: baixe uma vez.</p></article></li>
 <li><article><h3><a href="/pt-br/news/release-candidate-4">MyXterm 0.1.0-rc.4: dezenas de abas sem &quot;Too many open files&quot; e Open all de quatro em quatro</a></h3><p class="news-date"><time datetime="2026-12-04">4 de dezembro de 2026</time></p><p>O RC4 eleva o limite de arquivos abertos: dezenas de abas não falham mais com &quot;Too many open files&quot;, e o Open all faz login de fato em quatro hosts por vez.</p></article></li>

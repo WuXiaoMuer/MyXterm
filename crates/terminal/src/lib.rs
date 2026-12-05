@@ -15,6 +15,7 @@ mod feed;
 mod filter;
 pub mod links;
 pub mod marks;
+mod notice;
 mod osc7;
 pub mod osc_filter;
 mod palette;
@@ -26,6 +27,7 @@ pub use feed::Feeder;
 pub use filter::{OutputFilter, RawWriter};
 pub use links::{LinkAction, LinkTable, Why};
 pub use marks::{ExitStatus, RowMark};
+pub use notice::{ClipboardRequest, MAX_TITLE_CHARS, Notice, NoticeInbox, NoticeSet, Recv};
 pub use osc7::{
     CwdSlot, MAX_OSC7_LEN, Osc7Scanner, Osc7Watcher, WorkingDir, parse_osc7, parse_osc7_into,
     same_host,
@@ -47,12 +49,13 @@ use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::cell::{Flags, Hyperlink};
 use alacritty_terminal::term::{Config, Term, TermMode};
 use alacritty_terminal::tty;
+use notice::{Pending, clip_title};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// What to run in the session. Arguments are passed as a vector, never through a shell (ENGINEERING_RULES §5).
 #[derive(Debug, Clone, Default)]
@@ -96,23 +99,6 @@ impl Dimensions for Size {
     }
 }
 
-/// Notifications from the session's I/O thread. Delivered through the callback given to [`Session::spawn`];
-/// the callback must be cheap and non-blocking (it runs on the PTY thread).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Notice {
-    /// New output arrived; the UI should redraw (coalesce these).
-    Damage,
-    Title(String),
-    /// The shell reported a new working directory with OSC 7; read it with [`Session::take_cwd`] (validated: see
-    /// [`parse_osc7`]). Reports are coalesced: at most one of these is pending until it is taken. The host is what the
-    /// shell claims; whoever acts on it must check it against the bound host ([`same_host`]). PTY sessions on Unix only.
-    Cwd,
-    Bell,
-    /// The child exited (or the PTY closed); for a stream backend, the stream ended or failed to open
-    /// ([`Session::exit_reason`] says why).
-    Exited,
-}
-
 type Notify = Arc<dyn Fn(Notice) + Send + Sync>;
 
 /// Where the terminal's own replies (DSR, DA, …) go: the PTY event loop or a stream backend's input queue.
@@ -125,7 +111,8 @@ enum ReplySink {
 struct Listener {
     notify: Notify,
     sender: Arc<OnceLock<ReplySink>>,
-    clipboard: Arc<Mutex<Option<String>>>,
+    /// Edge flags and latest-only slots behind the notices (damage, title, bell, clipboard).
+    pending: Arc<Pending>,
     /// Set on every output wakeup; tells an active find that its match count may be stale.
     output: Arc<AtomicBool>,
     /// How the child exited (PTY sessions): "exit code 255", "killed by signal 9".
@@ -151,16 +138,33 @@ fn describe_exit(status: std::process::ExitStatus) -> String {
     "exited".into()
 }
 
+impl Listener {
+    /// The latest title wins; one notice until the UI takes it.
+    fn title(&self, t: String) {
+        let p = &self.pending;
+        if Pending::put(&p.title_text, &p.title, t) {
+            (self.notify)(Notice::Title)
+        }
+    }
+}
+
 impl EventListener for Listener {
     fn send_event(&self, event: Event) {
         match event {
             Event::Wakeup => {
                 self.output.store(true, Ordering::Relaxed);
-                (self.notify)(Notice::Damage)
+                // Edge-triggered: one notice until the UI takes the damage, however many chunks arrive.
+                if Pending::raise(&self.pending.damage) {
+                    (self.notify)(Notice::Damage)
+                }
             }
-            Event::Title(t) => (self.notify)(Notice::Title(t)),
-            Event::ResetTitle => (self.notify)(Notice::Title(String::new())),
-            Event::Bell => (self.notify)(Notice::Bell),
+            Event::Title(t) => self.title(clip_title(t)),
+            Event::ResetTitle => self.title(String::new()),
+            Event::Bell => {
+                if Pending::raise(&self.pending.bell) {
+                    (self.notify)(Notice::Bell)
+                }
+            }
             Event::ChildExit(status) => {
                 if let Ok(mut e) = self.exit.lock() {
                     *e = Some(describe_exit(status));
@@ -180,9 +184,15 @@ impl EventListener for Listener {
                 None => {}
             },
             // OSC 52 clipboard *writes* from remote programs are held for the UI to confirm; they're never applied silently.
+            // Its own notice, not tied to drawing: a tab that isn't shown still has its request judged when it arrives.
             Event::ClipboardStore(_, text) => {
-                if let Ok(mut c) = self.clipboard.lock() {
-                    *c = Some(text);
+                let p = &self.pending;
+                let request = ClipboardRequest {
+                    text,
+                    at: Instant::now(),
+                };
+                if Pending::put(&p.clipboard_request, &p.clipboard, request) {
+                    (self.notify)(Notice::Clipboard)
                 }
             }
             // OSC 52 *reads*, colour queries and size queries are deliberately not answered (REG-014: no data leaks to remote output).
@@ -327,6 +337,10 @@ impl myxterm_pty_tap::Observer for PtyObserver {
             let mut feeder = f.feeder.lock().unwrap_or_else(|e| e.into_inner());
             // Data lock only: alacritty holds this thread's lease (see myxterm-pty-tap).
             let mut t = f.term.lock_unfair();
+            // A synchronized update left open past its deadline is applied before more output goes in. The UI's
+            // timer does this for a pane it draws; a pane nobody draws gets one output notice and no timer, and
+            // its update must not wait (and hold up to vte's 2 MiB) until the pane is shown.
+            feeder.flush_sync(&mut *t, false);
             feeder.feed(&mut *t, rest);
         }));
         if ok.is_err() {
@@ -378,7 +392,8 @@ pub struct Session {
     term: Arc<FairMutex<Term<Listener>>>,
     io: Io,
     size: Size,
-    clipboard: Arc<Mutex<Option<String>>>,
+    /// Edge flags and latest-only slots behind the notices; shared with the listener.
+    pending: Arc<Pending>,
     /// Find-bar search state (TERM-006). Lock order: `term`, then `find`.
     find: Mutex<Option<search::Find>>,
     output_since_find: Arc<AtomicBool>,
@@ -427,7 +442,7 @@ impl Session {
     ) -> std::io::Result<Session> {
         let notify: Notify = Arc::new(notify);
         let sender_cell = Arc::new(OnceLock::new());
-        let clipboard = Arc::new(Mutex::new(None));
+        let pending = Arc::new(Pending::default());
         let output_since_find = Arc::new(AtomicBool::new(false));
         let exit = Arc::new(Mutex::new(None));
         let input_lock = InputLock::default();
@@ -435,7 +450,7 @@ impl Session {
         let listener = Listener {
             notify,
             sender: sender_cell.clone(),
-            clipboard: clipboard.clone(),
+            pending: pending.clone(),
             output: output_since_find.clone(),
             exit: exit.clone(),
             input_lock: input_lock.clone(),
@@ -529,7 +544,7 @@ impl Session {
                 io: Mutex::new(Some(io)),
             },
             size,
-            clipboard,
+            pending,
             find: Mutex::new(None),
             output_since_find,
             cwd,
@@ -565,7 +580,7 @@ impl Session {
     ) -> std::io::Result<Session> {
         let notify: Notify = Arc::new(notify);
         let sender_cell = Arc::new(OnceLock::new());
-        let clipboard = Arc::new(Mutex::new(None));
+        let pending = Arc::new(Pending::default());
         let output_since_find = Arc::new(AtomicBool::new(false));
         let exit = Arc::new(Mutex::new(None));
         let input_lock = InputLock::default();
@@ -573,7 +588,7 @@ impl Session {
         let listener = Listener {
             notify,
             sender: sender_cell.clone(),
-            clipboard: clipboard.clone(),
+            pending: pending.clone(),
             output: output_since_find.clone(),
             exit: exit.clone(),
             input_lock: input_lock.clone(),
@@ -610,7 +625,7 @@ impl Session {
             term,
             io: Io::Stream(handle),
             size,
-            clipboard,
+            pending,
             find: Mutex::new(None),
             output_since_find,
             cwd: CwdSlot::new(),
@@ -869,9 +884,28 @@ impl Session {
             .filter(|s| !s.is_empty())
     }
 
-    /// Text a remote program asked to put on the clipboard (OSC 52), if any; the UI decides whether to apply it.
-    pub fn take_clipboard_request(&self) -> Option<String> {
-        self.clipboard.lock().ok().and_then(|mut c| c.take())
+    /// What a remote program asked to put on the clipboard (OSC 52) and when, if anything (after a
+    /// [`Notice::Clipboard`]); the UI decides whether to apply it. Only the latest request is kept. Re-arms the notice.
+    pub fn take_clipboard_request(&self) -> Option<ClipboardRequest> {
+        Pending::take(&self.pending.clipboard_request, &self.pending.clipboard)
+    }
+
+    /// Whether output arrived since the last call; re-arms [`Notice::Damage`]. The UI calls this right before it
+    /// reads the screen for a frame (never after: output in between would then be neither drawn nor announced). So
+    /// a tab that isn't drawn wakes the UI once for all its output, and a drawn one at most once per frame.
+    pub fn take_damage(&self) -> bool {
+        Pending::lower(&self.pending.damage)
+    }
+
+    /// The latest window title since the last call (after a [`Notice::Title`]), at most [`MAX_TITLE_CHARS`]
+    /// characters; empty = back to the default. Re-arms the notice.
+    pub fn take_title(&self) -> Option<String> {
+        Pending::take(&self.pending.title_text, &self.pending.title)
+    }
+
+    /// Whether a BEL arrived since the last call (after a [`Notice::Bell`]). Re-arms the notice.
+    pub fn take_bell(&self) -> bool {
+        Pending::lower(&self.pending.bell)
     }
 
     /// Visible screen as styled lines, resolved against `palette`. While a find is active, its matches near the view are
@@ -1352,6 +1386,28 @@ mod tests {
         assert_eq!(s.visible_links().len(), 1);
         // Transcript and copy never carry sentinels.
         assert!(!s.transcript().chars().any(marks::is_sentinel));
+    }
+
+    /// A pane nobody draws has no UI timer: its open synchronized update is applied when output arrives after the
+    /// deadline. No `flush_sync` here; `wait_for` only reads the screen.
+    #[cfg(unix)]
+    #[test]
+    fn later_output_applies_a_synchronized_update_left_open_past_its_deadline() {
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec![
+                "-c".into(),
+                "printf 'before\\r\\n\\033[?2026hinside-sync'; sleep 0.5; printf ' later'; sleep 5"
+                    .into(),
+            ],
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), |_| {}).expect("spawn");
+        assert!(wait_for(&s, "before"));
+        assert!(
+            wait_for(&s, "inside-sync"),
+            "applied by the I/O thread when the next output came"
+        );
     }
 
     /// R1 M4: a synchronized update left open on a local PTY is flushed by the UI's one-shot timer (here: by hand).

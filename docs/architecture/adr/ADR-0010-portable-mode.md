@@ -21,8 +21,8 @@ macOS cache path used on Linux for SSH control sockets).
 2. **Switch**: portable mode is on when a file `MyXterm.portable` sits next to the executable. Its contents are ignored.
    A `data/` folder alone does **not** switch it on: a stray folder beside an installed binary must never redirect
    where data goes. The Windows `.zip` and the Linux `.tar.gz` ship the marker; the `.msi`, `.deb`, `.rpm`, AppImage,
-   macOS `.zip` and `.dmg` never do, and the release workflow checks both. (macOS honours a marker too, since the code
-   is the same, but no macOS package ships one and it is not a supported layout.)
+   macOS `.zip` and `.dmg` never do, and the release workflow checks both. (macOS: see the amendment of 2026-12-04
+   below; the first version honoured a marker next to the executable, which for an app is inside its bundle.)
 3. **Layout**: `<exe dir>/data/config` (settings, sessions, tunnels, credential index, pins), `data/logs`,
    `data/cache` (temporary `.rdp` launch files), `data/ssh/known_hosts`, later `data/vault` (VAULT-002; only the path
    exists today). `config/` holds exactly what `%APPDATA%\MyXterm` holds, so moving between installed and portable is
@@ -49,6 +49,40 @@ macOS cache path used on Linux for SSH control sockets).
    only sets the process AppUserModelID in memory). Windows itself may record that a program ran (Explorer's
    UserAssist/MUICache, Prefetch); no program can prevent that. The `.msi` (not portable) writes one HKCU value as its
    Start-menu shortcut key path.
+
+## Amendment 2026-12-04: macOS app bundles (BUG-071)
+
+Manual QA on RC4/RC5: a marker next to the executable of a Mac app is `MyXterm.app/Contents/MacOS/MyXterm.portable`.
+Adding it invalidates the code signature (`codesign`: "a sealed resource is missing or invalid") and the copy no
+longer opens a usable window; `data/` would have been written into the bundle as well.
+
+1. **Next to the bundle.** When the executable is inside an app bundle (the outermost `*.app` folder that has it
+   under `Contents/`), the marker is `<folder of the bundle>/MyXterm.portable` and the data folder is
+   `<folder of the bundle>/MyXterm Data/` (same `config/`, `logs/`, `cache/`, `ssh/`, `vault/`). Named, not `data`:
+   on Windows and Linux the archive unpacks into a folder of MyXterm's own, on a Mac the folder around the app is
+   whatever the user dropped it into. Nothing is ever read as a switch from, or written into, the bundle.
+2. **The in-bundle marker is dropped**, not kept as a fallback: honouring it would mean either writing `data/` into
+   the bundle or keeping a layout that only works with a broken signature. It is detected only to say so (banner,
+   About, Settings › Security, `--paths`), and the copy runs installed.
+3. **`/Applications`, `~/Applications` and `~/Downloads` are never portable.** The marker lives in a folder that is
+   not MyXterm's own, so a third party can create it: a browser can save `MyXterm.portable` and (unpacked) a
+   `MyXterm Data` folder with prepared sessions and known hosts into Downloads. Applications is where the `.dmg`
+   and the Homebrew cask install: a packaged copy stays installed, as the Store copy does. A folder of the user's
+   own inside them is fine. A marker in one of the three is ignored and reported like the in-bundle one.
+4. **App Translocation** (a quarantined app opened where it was unpacked runs from
+   `/private/var/folders/…/AppTranslocation/<id>/d/X.app`): the real folder can't be seen without private API, so the
+   copy is installed and the data-location rows and `--paths` say why and what to do (move the app with Finder).
+   No banner: most first launches from Downloads are translocated and never asked for portable mode.
+5. **Read-only volume** (still in the mounted `.dmg`, a write-protected stick) with a marker beside the bundle:
+   decision 4 applies unchanged (portable, read-only, never the profile).
+6. A bare executable on macOS (development builds) keeps the rule of decision 2.
+
+No macOS package ships the marker: an unpacked, quarantined download is translocated at first launch, so a shipped
+marker would not take effect until the user moves the app anyway. The release workflow's "no marker in the macOS
+.zip and .dmg" checks stay.
+
+Not verified: a signed, notarized `MyXterm.app` run by hand in each of these places (unit tests cover the rules with
+bundle-shaped paths on every OS).
 
 ## Alternatives considered
 

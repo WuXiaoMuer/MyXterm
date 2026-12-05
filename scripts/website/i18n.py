@@ -12,7 +12,7 @@ Usage (from the repository root):
 How it works
 - The English page is the template. Every translatable piece of it is a *segment*: a run of text and inline markup
   inside a block element (heading, paragraph, list item, table cell, ...), the <title>, the text attributes `alt`,
-  `aria-label`, `title`, `data-formats`, `data-label`, the text <meta> tags (description, og:/twitter: title, description and
+  `aria-label`, `title`, `data-formats`, `data-label`, `data-label-light`, `data-label-dark`, the text <meta> tags (description, og:/twitter: title, description and
   image alt), the human-readable strings of JSON-LD blocks, and the UI strings of assets/releases.js and os.js.
 - A segment's key is the first 12 hex digits of the SHA-256 of its normalized English source (`canonical()`), so
   identical text on several pages is one catalog entry. The catalog shows the source with only the attributes that
@@ -115,7 +115,15 @@ TEMPLATES = {
     "articles/ssh-flow-control": ("articles/ssh-flow-control", "articles/ssh-flow-control.html"),
     "articles/free-ssh-client-windows": ("articles/free-ssh-client-windows", "articles/free-ssh-client-windows.html"),
     "articles/is-mobaxterm-free-for-work": ("articles/is-mobaxterm-free-for-work", "articles/is-mobaxterm-free-for-work.html"),
+    "articles/mobaxterm-for-mac": ("articles/mobaxterm-for-mac", "articles/mobaxterm-for-mac.html"),
+    "articles/move-mobaxterm-sessions-to-mac-linux": ("articles/move-mobaxterm-sessions-to-mac-linux", "articles/move-mobaxterm-sessions-to-mac-linux.html"),
+    "articles/termius-without-account-or-subscription": ("articles/termius-without-account-or-subscription", "articles/termius-without-account-or-subscription.html"),
+    "articles/free-rdp-client-mac": ("articles/free-rdp-client-mac", "articles/free-rdp-client-mac.html"),
     "articles/securecrt-alternatives-network-engineers": ("articles/securecrt-alternatives-network-engineers", "articles/securecrt-alternatives-network-engineers.html"),
+    "articles/cisco-console-mac-usb-serial": ("articles/cisco-console-mac-usb-serial", "articles/cisco-console-mac-usb-serial.html"),
+    "articles/run-command-on-multiple-servers": ("articles/run-command-on-multiple-servers", "articles/run-command-on-multiple-servers.html"),
+    "articles/move-putty-sessions-to-mac-linux": ("articles/move-putty-sessions-to-mac-linux", "articles/move-putty-sessions-to-mac-linux.html"),
+    "articles/ssh-tunnel-port-forwarding-mac": ("articles/ssh-tunnel-port-forwarding-mac", "articles/ssh-tunnel-port-forwarding-mac.html"),
     "articles/ssh-no-matching-host-key-type-ssh-rsa": ("articles/ssh-no-matching-host-key-type-ssh-rsa", "articles/ssh-no-matching-host-key-type-ssh-rsa.html"),
     "articles/openssh-post-quantum-key-exchange-warning": ("articles/openssh-post-quantum-key-exchange-warning", "articles/openssh-post-quantum-key-exchange-warning.html"),
     "articles/putty-alternatives-fake-putty-downloads": ("articles/putty-alternatives-fake-putty-downloads", "articles/putty-alternatives-fake-putty-downloads.html"),
@@ -141,7 +149,8 @@ VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "met
 SKIP = {"script", "style", "pre", "template", "svg", "textarea"}
 SVG_TEXT = {"text", "tspan", "title", "desc"}  # text elements of a <svg data-i18n="diagram">
 SIG_ATTRS = ("href", "class", "datetime")
-TEXT_ATTRS = ("alt", "aria-label", "title", "placeholder", "data-formats", "data-label")
+TEXT_ATTRS = ("alt", "aria-label", "title", "placeholder", "data-formats", "data-label",
+              "data-label-light", "data-label-dark")  # the last two: the theme button's other two states
 META_TEXT = {"description", "og:title", "og:description", "og:image:alt", "twitter:title", "twitter:description"}
 JSON_TEXT_KEYS = {"description", "text", "headline", "keywords", "caption", "alternativeHeadline"}
 JSON_NAME_TYPES = {"Question", "ListItem", "HowToStep"}

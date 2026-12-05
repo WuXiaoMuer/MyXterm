@@ -406,6 +406,7 @@ impl Workspace {
                             .is_some_and(|c| !c.trim().is_empty())
                     }),
                     unsaved: false,
+                    system_client: e.is_some_and(|e| self.desktop_leaves_app(e)),
                 }
             }
         }
@@ -599,7 +600,7 @@ impl Workspace {
             return;
         }
         self.wsp.queue.push(eligible);
-        self.ensure_queue_task(window, cx);
+        self.queue_run(window, cx);
     }
 
     /// "Connect all eligible tabs" (restore bar, palette): the visible window's cold tabs that may connect in bulk.
@@ -612,57 +613,89 @@ impl Workspace {
         }
         self.wsp.queue.resume();
         self.wsp.queue.push(s.eligible);
-        self.ensure_queue_task(window, cx);
+        self.queue_run(window, cx);
         cx.notify();
     }
 
-    /// One timer while the queue has work; it stops by itself when the queue is empty (idle stays at zero).
-    fn ensure_queue_task(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.wsp.queue_task.is_some() || !self.wsp.queue.is_active() {
+    /// Something that can change the queue happened: a pane's sign-in moved or it ended, a tab closed. Nothing to
+    /// do, and nothing looked at, unless the queue has work.
+    pub(super) fn queue_event(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.wsp.queue.is_active() {
+            self.queue_run(window, cx);
+        }
+    }
+
+    /// The render-time safety net of [`Self::queue_run`]: a place is free, tabs wait, and nothing is armed (a place
+    /// freed outside a pane event). Two comparisons per frame; the look itself runs after the frame.
+    pub(super) fn queue_stalled(&self) -> bool {
+        self.wsp.queue_task.is_none() && self.wsp.queue.has_room()
+    }
+
+    /// Looks at the queue once: frees finished places, starts the tabs whose turn it is, and arms at most one
+    /// one-shot timer for the next moment that time alone changes something (`cold::ConnectQueue::wake`). The queue
+    /// is driven by pane events ([`Self::queue_event`]); while sign-in cards wait for the user there is no timer at
+    /// all, and nothing redraws (BUG-076: this was a 250 ms tick that notified the workspace for as long as any
+    /// card waited).
+    pub(super) fn queue_run(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.wsp.queue_task = None;
+        if !self.wsp.queue.is_active() {
             return;
         }
+        let to_start = self.queue_step(cx);
+        if !to_start.is_empty() {
+            self.start_queued(to_start, window, cx);
+            cx.notify();
+        }
+        let Some(wait) = self.queue_wake(cx) else {
+            return;
+        };
         self.wsp.queue_task = Some(cx.spawn_in(window, async move |ws, cx| {
-            loop {
-                cx.background_executor().timer(cold::TICK).await;
-                let more = ws
-                    .update_in(cx, |ws, window, cx| {
-                        let to_start = ws.queue_step(cx);
-                        ws.start_queued(to_start, window, cx);
-                        let more = ws.wsp.queue.is_active();
-                        if !more {
-                            ws.wsp.queue_task = None;
-                        }
-                        cx.notify();
-                        more
-                    })
-                    .unwrap_or(false);
-                if !more {
-                    break;
-                }
-            }
+            cx.background_executor().timer(wait).await;
+            let _ = ws.update_in(cx, |ws, window, cx| {
+                ws.queue_run(window, cx);
+                // The restore bar counts the tabs still waiting.
+                cx.notify();
+            });
         }));
     }
 
-    fn queue_step(&mut self, cx: &mut Context<Self>) -> Vec<u64> {
-        let now = std::time::Instant::now();
-        let mut states: std::collections::HashMap<u64, (Slot, String)> = Default::default();
+    /// How each started tab holds its place, with its name for the pause message.
+    fn queue_holds(
+        &self,
+        cx: &App,
+    ) -> std::collections::HashMap<u64, ((Slot, Option<std::time::Duration>), String)> {
+        let mut holds = std::collections::HashMap::new();
         for tab in &self.tabs {
             if let Tab::Terminal(t) = tab {
                 // RC2 S12.07: a tab holds its slot until every pane is signed in (not just until its first card
                 // is answered), and a pane that fails or ends before signing in pauses the queue.
-                let slot = cold::tab_slot(
+                let hold = cold::tab_hold(
                     t.panes
                         .iter()
-                        .map(|p| cold::pane_slot(&p.view.read(cx).queue_state(cx))),
+                        .map(|p| cold::pane_hold(&p.view.read(cx).queue_state(cx))),
                 );
-                states.insert(t.uid, (slot, self.tab_label(tab, cx)));
+                holds.insert(t.uid, (hold, self.tab_label(tab, cx)));
             }
         }
+        holds
+    }
+
+    fn queue_step(&mut self, cx: &mut Context<Self>) -> Vec<u64> {
+        let now = std::time::Instant::now();
+        let holds = self.queue_holds(cx);
         self.wsp.queue.step(
             now,
-            |k| states.get(&k).map_or(Slot::Done, |s| s.0),
-            |k| states.get(&k).map(|s| s.1.clone()).unwrap_or_default(),
+            |k| holds.get(&k).map_or(Slot::Done, |h| h.0.0),
+            |k| holds.get(&k).map(|h| h.1.clone()).unwrap_or_default(),
         )
+    }
+
+    /// When the queue next needs a look by itself, if ever (read after the step, with the tabs it just started).
+    fn queue_wake(&self, cx: &App) -> Option<std::time::Duration> {
+        let holds = self.queue_holds(cx);
+        self.wsp.queue.wake(std::time::Instant::now(), |k| {
+            holds.get(&k).map_or((Slot::Done, None), |h| h.0)
+        })
     }
 
     /// Starts queued tabs; eligibility is checked again now (R1 M3). A background conversion never moves the keyboard.
@@ -808,6 +841,10 @@ impl Workspace {
                 .cloned()
             && matches!(e.kind, Kind::Rdp | Kind::Vnc)
         {
+            if why == Why::Queue {
+                // In the background: the tab takes the cold tab's place without being shown or focused.
+                return self.queue_desktop(uid, e, window, cx);
+            }
             let before = self.tabs.len();
             self.tabs.remove(i);
             self.forget_tab(uid);
@@ -897,11 +934,94 @@ impl Workspace {
         });
         // The keyboard follows only if it was on this tab's card (or the user asked for this tab): a queued
         // conversion in the background never moves it (R1 Q9).
-        if i == self.active && (had_focus || why != Why::Queue) {
+        if cold::keyboard_follows(trigger, i == self.active, had_focus) {
             window.focus(&focus, cx);
             if self.dock_visible(cx) {
                 self.ensure_files(window, cx);
             }
+        }
+        if !self.tabs.iter().any(|t| matches!(t, Tab::Cold(_))) {
+            self.wsp.bar = false;
+        }
+        self.tabs_changed(cx);
+        cx.notify();
+        true
+    }
+
+    /// The queue connects cold remote-desktop tab `uid` (session `e`): its RDP tab takes the cold tab's place, in the
+    /// background. The credential's keychain record is read off the UI thread first, as for every open (BUG-019);
+    /// the cold tab stays until that is done. Returns whether it started.
+    fn queue_desktop(
+        &mut self,
+        uid: u64,
+        e: Entry,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let jumps = self.jump_sessions(e.jump.as_deref());
+        let unread = crate::vault_io::uncached_for(&e, &jumps);
+        if unread.is_empty() {
+            return self.desktop_into_cold(uid, &e.id, window, cx);
+        }
+        self.read_credentials_then(e, unread, window, cx, move |ws, e, window, cx| {
+            if !ws.desktop_into_cold(uid, &e.id, window, cx) {
+                ws.wsp.queue.release(uid);
+            }
+        });
+        true
+    }
+
+    /// Puts the built-in RDP tab of saved session `id` where cold tab `uid` is, for the queue: the active tab stays
+    /// the active tab, and the keyboard moves only if it was on this cold tab's card (BUG-073). Everything is
+    /// checked again now, with the session as it is now: the tab may have been closed, connected by hand, or its
+    /// session edited (to PROD, to the system client) while the queue or the keychain took their time.
+    fn desktop_into_cold(
+        &mut self,
+        uid: u64,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(i) = self.tab_index(uid) else {
+            return false;
+        };
+        let Some(Tab::Cold(t)) = self.tabs.get(i) else {
+            return false;
+        };
+        if !cold::may_start(cold::Trigger::Queue, t.local_only, self.cold_exclusion(t)) {
+            return false;
+        }
+        let had_focus = t.connect_focus.is_focused(window) || t.body_focus.is_focused(window);
+        let Some(e) = self.entry_by_id(id).cloned() else {
+            return false;
+        };
+        let view = match self.new_rdp_view(&e, window, cx) {
+            Ok(v) => v,
+            Err(m) => {
+                if let Some(Tab::Cold(t)) = self.tabs.get_mut(i) {
+                    t.errors = vec![Some(m)];
+                }
+                cx.notify();
+                return false;
+            }
+        };
+        crate::app_settings::push_recent(&mut self.recent, &e.id);
+        self.save_settings();
+        let active = i == self.active;
+        if !active {
+            // Hidden RDP tabs draw nothing and ask their server to stop sending (RDP_EMBED_R1 Q4, P-10).
+            view.update(cx, |v, cx| v.set_visible(false, window, cx));
+        }
+        let focus = view.focus_handle(cx);
+        let key = view.entity_id().as_u64();
+        self.forget_tab(uid);
+        self.tabs[i] = Tab::Rdp(view);
+        // The tab keeps its place in the most-recently-used order under its new key.
+        for k in self.tab_mru.iter_mut().filter(|k| **k == uid) {
+            *k = key;
+        }
+        if cold::keyboard_follows(cold::Trigger::Queue, active, had_focus) {
+            window.focus(&focus, cx);
         }
         if !self.tabs.iter().any(|t| matches!(t, Tab::Cold(_))) {
             self.wsp.bar = false;
@@ -1719,7 +1839,7 @@ impl Workspace {
                         .h(px(22.0))
                         .on_click(cx.listener(|ws, _, window, cx| {
                             ws.wsp.queue.resume();
-                            ws.ensure_queue_task(window, cx);
+                            ws.queue_run(window, cx);
                             cx.notify();
                         })),
                 )
@@ -1941,6 +2061,9 @@ impl Workspace {
             None if missing => "Can't connect as saved: see below.".into(),
             None if prod => {
                 "PROD: Tab to Connect, then \u{21a9}. Nothing connects by itself.".into()
+            }
+            None if excl == Some(Exclusion::SystemClient) => {
+                "Opens in another app, so it never opens by itself. \u{21a9} opens it.".into()
             }
             None => "Not connected. \u{21a9} connects.".into(),
         };
