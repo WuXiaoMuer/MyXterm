@@ -147,6 +147,52 @@ pub(crate) fn open_many_lines(
     lines
 }
 
+/// Where a session that Open all / Open selected asks for already is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AlreadyOpen {
+    /// In no tab: Open all adds one.
+    No,
+    /// In a tab that is connected, connecting or showing a remote desktop: counted, not opened again.
+    Live,
+    /// Only in a tab that is not connected (restored, reopened, or opened without connecting): tab `key`.
+    Cold(u64),
+}
+
+/// What Open all does with the sessions asked for (SESS-102).
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct OpenMany {
+    /// Sessions that get a new tab, in the order asked.
+    pub new: Vec<String>,
+    /// Tabs that are already there but not connected: they join the same queue as the new ones (BUG-079), each once.
+    pub cold: Vec<u64>,
+    /// Sessions already open in a live tab.
+    pub live: usize,
+}
+
+/// Splits Open all's sessions by where they already are. BUG-079 (B14): a not-connected tab of one of the sessions
+/// counted as "already open", so Open all left it out of the queue: three tabs signed in and the fourth stayed "Not
+/// connected" with nothing to start it. The user asked for every session in the folder, so such a tab connects with
+/// the others (eligibility still decides: PROD and the other exclusions stay manual).
+pub(crate) fn open_many_split<'a>(
+    ids: impl IntoIterator<Item = &'a str>,
+    open: impl Fn(&str) -> AlreadyOpen,
+) -> OpenMany {
+    let mut out = OpenMany::default();
+    for id in ids {
+        match open(id) {
+            AlreadyOpen::No => out.new.push(id.to_string()),
+            AlreadyOpen::Live => out.live += 1,
+            // A tab with several of the sessions joins once.
+            AlreadyOpen::Cold(key) => {
+                if !out.cold.contains(&key) {
+                    out.cold.push(key);
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Whether a folder a local shell reported (OSC 7) is on this machine: no host, `localhost`, or this host's name (a
 /// remote shell inside a local one reports its own host, R1 M9).
 pub(crate) fn cwd_is_local(reported_host: &str, this_host: &str) -> bool {
@@ -448,12 +494,23 @@ impl ConnectQueue {
     /// one password was answered) and a failed sign-in was never seen, so nothing paused.
     pub fn connecting(&mut self, key: u64) {
         self.waiting.retain(|k| *k != key);
+        self.unpause_if_nothing_waits();
     }
 
     /// Forgets `key` entirely, its slot included: its tab closed.
     pub fn remove(&mut self, key: u64) {
         self.waiting.retain(|k| *k != key);
         self.slots.retain(|(k, _)| *k != key);
+        self.unpause_if_nothing_waits();
+    }
+
+    /// A pause holds back the tabs that waited when a sign-in failed. Once none of them waits any more (closed, or
+    /// connected by hand), it protects nothing: kept, it held back the next Open all, whose tabs then waited behind
+    /// a message about a tab that was gone (BUG-079).
+    fn unpause_if_nothing_waits(&mut self) {
+        if self.waiting.is_empty() {
+            self.paused = None;
+        }
     }
 
     /// Frees the slot of a tab that turned out not to start (ineligible at dequeue, R1 M3).
@@ -1408,5 +1465,129 @@ mod tests {
             .and_then(|b| b.split("\n    fn ").next())
             .expect("fn forget_tab");
         assert!(forget.contains("self.wsp.queue.remove(key);"));
+    }
+
+    /// REG-133 (BUG-079), B14 as QA saw it: Open all on a folder of four sessions where one of them already had a
+    /// tab that wasn't connected (restored, reopened, or opened without connecting). That tab counted as "already
+    /// open", so it never entered the queue: three host-key cards, and the fourth tab stayed "Not connected" for
+    /// good. Now it joins the queue with the new tabs and all four start in the first look.
+    #[test]
+    fn open_all_connects_a_waiting_tab_of_the_same_sessions() {
+        let ids = ["lab-1", "lab-2", "lab-3", "lab-4"];
+        // lab-4 is already in tab 4, not connected; the others get new tabs 1-3 (the workspace's keys).
+        let where_ = |id: &str| match id {
+            "lab-4" => AlreadyOpen::Cold(4),
+            _ => AlreadyOpen::No,
+        };
+        // The old rule (anything in a tab is already open) queued only the three new tabs: tab 4 never starts.
+        let mut old = Lab::open_all(0, &[]);
+        old.q.push(1..=3);
+        assert_eq!(old.tick(), [1, 2, 3]);
+        old.ticks(Duration::from_secs(70));
+        assert!(!old.panes.contains_key(&4) && old.q.position(4).is_none());
+        assert_eq!(old.armed, None, "nothing would ever start it");
+        // Now: the waiting tab is queued with the new ones.
+        let split = open_many_split(ids, where_);
+        assert_eq!(split.new, ["lab-1", "lab-2", "lab-3"]);
+        assert_eq!((split.cold.as_slice(), split.live), (&[4u64][..], 0));
+        let mut lab = Lab::open_all(0, &[]);
+        lab.q
+            .push([1, 2, 3].into_iter().chain(split.cold.iter().copied()));
+        assert_eq!(lab.tick(), [1, 2, 3, 4]);
+        assert_eq!(lab.signing_in(), 4, "four cards");
+        // A live tab still counts as open (never a second connection), and a tab holding two of the sessions
+        // joins once.
+        let split = open_many_split(ids, |id| match id {
+            "lab-1" => AlreadyOpen::Live,
+            "lab-2" | "lab-3" => AlreadyOpen::Cold(7),
+            _ => AlreadyOpen::No,
+        });
+        assert_eq!(
+            split,
+            OpenMany {
+                new: vec!["lab-4".into()],
+                cold: vec![7],
+                live: 1,
+            }
+        );
+    }
+
+    /// REG-133 (BUG-079): a pause outlives nothing it protects. Once every tab it held back is closed (or connected
+    /// by hand), the next Open all starts at once instead of queueing behind a message about a tab that is gone.
+    #[test]
+    fn a_pause_ends_when_nothing_it_held_back_waits() {
+        let mut lab = Lab::open_all(8, &[]);
+        assert_eq!(lab.tick(), [1, 2, 3, 4]);
+        lab.set(1, |a| {
+            a.card = false;
+            a.failed = true;
+        });
+        assert!(lab.tick().is_empty());
+        assert!(lab.q.paused().is_some());
+        for k in 2..=4 {
+            lab.sign_in(k);
+        }
+        // Closing some of the held-back tabs keeps the pause for the rest.
+        for k in 5..=7 {
+            lab.close(k);
+        }
+        assert!(lab.q.paused().is_some(), "tab 8 still waits behind it");
+        // Tab 8 connected by its own Connect: nothing waits, the pause is over.
+        lab.q.connecting(8);
+        assert!(lab.q.paused().is_none());
+        lab.ticks(MIN_SLOT * 2);
+        // The next Open all: four start in the first look.
+        lab.q.push(9..=12);
+        lab.event = true;
+        assert_eq!(lab.tick(), [9, 10, 11, 12]);
+        // Closing the last waiting tab ends a pause too.
+        let mut q = ConnectQueue::default();
+        q.push(1..=5);
+        let t0 = Instant::now();
+        q.step(t0, |_| Slot::Busy, |_| String::new());
+        q.step(
+            t0,
+            |k| if k == 1 { Slot::Failed } else { Slot::Busy },
+            |_| "x".into(),
+        );
+        assert!(q.paused().is_some());
+        q.remove(5);
+        assert!(q.paused().is_none());
+    }
+
+    /// REG-133 (BUG-079): every way a place frees outside a pane event looks at the queue (a pane closed in a split
+    /// tab; a remote desktop that turned out not to start after its keychain read), and Open all queues the waiting
+    /// tabs of the same sessions with its new ones.
+    #[test]
+    fn places_freed_outside_pane_events_look_at_the_queue() {
+        let ws = include_str!("workspace.rs");
+        let pane = ws
+            .split("fn close_pane_of(")
+            .nth(1)
+            .and_then(|b| b.split("self.close(ti, window, cx);").next())
+            .expect("fn close_pane_of");
+        assert!(pane.contains("self.queue_event(window, cx);"));
+        let src = include_str!("workspaces_view.rs");
+        let desktop = src
+            .split("fn queue_desktop(")
+            .nth(1)
+            .and_then(|b| b.split("\n    fn ").next())
+            .expect("fn queue_desktop");
+        let after_release = desktop
+            .split("ws.wsp.queue.release(uid);")
+            .nth(1)
+            .expect("release");
+        assert!(after_release.contains("ws.queue_event(window, cx);"));
+        let many = src
+            .split("pub(super) fn open_many(")
+            .nth(1)
+            .and_then(|b| b.split("\n    pub(super) fn ").next())
+            .expect("fn open_many");
+        assert!(many.contains("cold::open_many_split("));
+        assert!(many.contains("keys.iter().chain(&split.cold)"));
+        assert!(
+            !many.contains("self.is_open(id)"),
+            "a waiting tab is not already open"
+        );
     }
 }
