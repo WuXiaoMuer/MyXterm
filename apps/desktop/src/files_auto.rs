@@ -3,8 +3,24 @@
 //! With "Open Files automatically" on, every SSH pane quietly tries SFTP on its own connection once its shell is up
 //! (built-in engine: after the shell opens; system ssh: after the terminal's first frame, then the engine waits for
 //! the signed-in control master). SFTP availability is the only signal: nothing is inferred from prompt or banner
-//! text (ENGINEERING_RULES §5). The dock then follows the active tab: open where SFTP is up, closed on local, telnet, serial
-//! and tool tabs and on SSH tabs whose server has no SFTP (network devices), unless the user toggled it on that tab.
+//! text (ENGINEERING_RULES §5).
+//!
+//! **The dock never appears or disappears behind a running program (BUG-075, UI_SPEC §2).** The answer to "does
+//! this server have SFTP" arrives a moment *after* the shell started, and the dock is a layout column: showing it
+//! then made the terminal narrower under whatever was already running (vim, top, a router's pager) and sent it a
+//! window-size change. So the automatic rule is read only at moments the user acts, never when SFTP answers:
+//! - **At tab open the column is reserved** if this saved session had SFTP the last time it answered
+//!   ([`seen_after`]). The terminal gets its final width before the shell exists; Files fills in beside it
+//!   ("Waiting for the terminal to sign in", then the listing).
+//! - A session that never answered, or answered "no SFTP" (switch, router, firewall), opens with **no column**, so a
+//!   device never shows an empty one. If SFTP then comes up (a server's first connection), the status bar says
+//!   "Files ready" and the dock opens the next time the user comes to the tab, or at once with the Files shortcut.
+//! - A reserved column whose SFTP turns out missing or failed stays (it says why, with Try again) until the user
+//!   comes to the tab again; then it closes.
+//!
+//! "The user acts" = the tab is activated, another pane of a split takes the keyboard, or the setting is switched
+//! ([`decide`]). The dock still follows the active tab: closed on local, telnet, serial and tool tabs, unless the
+//! user toggled it on that tab.
 
 /// A pane's SFTP, as far as the dock is concerned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,8 +46,63 @@ pub enum ActiveTab {
     Terminal {
         /// The user toggled the dock on this pane (wins over the automatic rule).
         choice: Option<bool>,
-        sftp: Sftp,
+        /// What the automatic rule said the last time the user acted on this pane ([`decide`]). SFTP's own state
+        /// is deliberately not here: it changes in the background, and the dock must not.
+        decided: bool,
     },
+}
+
+/// The automatic rule, read when a pane opens (`sftp` is [`Sftp::None`]) and whenever the user acts on it (module
+/// docs). `had_sftp`: the pane's saved session had SFTP the last time it answered.
+pub fn decide(sftp: Sftp, had_sftp: bool) -> bool {
+    match sftp {
+        Sftp::Up | Sftp::Lost => true,
+        // Not known yet: the column is kept for a server that had it, so the answer changes nothing.
+        Sftp::None | Sftp::Pending => had_sftp,
+        Sftp::Failed | Sftp::Missing => false,
+    }
+}
+
+/// SFTP is up on a pane whose dock is closed only because the rule hasn't been read since: the status bar says
+/// "Files ready" (a text change in a fixed row, no layout change).
+pub fn ready_hint(auto: bool, tab: ActiveTab, sftp: Sftp) -> bool {
+    auto && sftp == Sftp::Up
+        && matches!(
+            tab,
+            ActiveTab::Terminal {
+                choice: None,
+                decided: false
+            }
+        )
+}
+
+/// What the dock takes from the terminal's column in a window `vw` wide: nothing while closed.
+pub fn dock_width(vw: f32, open: bool) -> f32 {
+    if open { (vw * 0.45).min(380.0) } else { 0.0 }
+}
+
+/// At most this many sessions are remembered as having SFTP (ids only; the oldest is forgotten first).
+pub const SEEN_MAX: usize = 4096;
+
+/// What an SFTP answer teaches about saved session `id`: up = it has SFTP, refused = it doesn't; anything else
+/// (pending, a failed sign-in, a lost connection) says nothing. Returns whether `seen` changed (then it is saved).
+pub fn seen_after(seen: &mut Vec<String>, id: &str, sftp: Sftp) -> bool {
+    let known = seen.iter().any(|s| s == id);
+    match sftp {
+        Sftp::Up if !known => {
+            seen.push(id.to_string());
+            if seen.len() > SEEN_MAX {
+                let extra = seen.len() - SEEN_MAX;
+                seen.drain(..extra);
+            }
+            true
+        }
+        Sftp::Missing if known => {
+            seen.retain(|s| s != id);
+            true
+        }
+        _ => false,
+    }
 }
 
 /// Whether the dock is shown. `auto` = the "Open Files automatically" setting; `manual` = the user's global toggle,
@@ -45,7 +116,10 @@ pub fn dock_open(auto: bool, manual: bool, tab: ActiveTab) -> bool {
         ActiveTab::Terminal {
             choice: Some(open), ..
         } => open,
-        ActiveTab::Terminal { choice: None, sftp } => matches!(sftp, Sftp::Up | Sftp::Lost),
+        ActiveTab::Terminal {
+            choice: None,
+            decided,
+        } => decided,
     }
 }
 
@@ -58,8 +132,206 @@ pub fn tries_sftp(identity: &crate::terminal_view::Identity) -> bool {
 mod tests {
     use super::*;
 
+    /// A pane the user is looking at for the first time since `sftp` became what it is.
     fn term(sftp: Sftp) -> ActiveTab {
-        ActiveTab::Terminal { choice: None, sftp }
+        ActiveTab::Terminal {
+            choice: None,
+            decided: decide(sftp, false),
+        }
+    }
+
+    const ALL: [Sftp; 6] = [
+        Sftp::None,
+        Sftp::Pending,
+        Sftp::Up,
+        Sftp::Lost,
+        Sftp::Failed,
+        Sftp::Missing,
+    ];
+
+    /// The terminal's columns in a 1440 px window with the sidebar closed and 8 px cells, from the width
+    /// `Workspace::main_width` leaves it.
+    fn cols(dock: bool) -> u32 {
+        ((1440.0 - dock_width(1440.0, dock)) / 8.0) as u32
+    }
+
+    /// One SSH pane as the workspace keeps it: `decided` is written when the pane opens and when the user acts,
+    /// never when SFTP answers.
+    struct PaneModel {
+        had_sftp: bool,
+        decided: bool,
+        sftp: Sftp,
+    }
+
+    impl PaneModel {
+        /// `Workspace::wire_pane`.
+        fn open(had_sftp: bool) -> PaneModel {
+            PaneModel {
+                had_sftp,
+                decided: decide(Sftp::None, had_sftp),
+                sftp: Sftp::None,
+            }
+        }
+        /// `FilesEvent::SftpChanged`: the workspace only learns from it (`Workspace::sftp_changed`).
+        fn sftp_answers(&mut self, sftp: Sftp) {
+            self.sftp = sftp;
+        }
+        /// `Workspace::settle_dock`: the user came to this tab.
+        fn user_acts(&mut self) {
+            self.decided = decide(self.sftp, self.had_sftp);
+        }
+        fn dock(&self) -> bool {
+            dock_open(
+                true,
+                false,
+                ActiveTab::Terminal {
+                    choice: None,
+                    decided: self.decided,
+                },
+            )
+        }
+    }
+
+    /// BUG-075: the dock used to open by itself a moment after the shell started, which made the terminal narrower
+    /// under vim, top or a router's pager. Whatever SFTP answers, in whatever order, the terminal keeps the columns
+    /// it had when the tab opened, until the user acts.
+    #[test]
+    fn auto_open_never_changes_the_terminal_size_after_the_shell_starts() {
+        for had_sftp in [false, true] {
+            // Every chain of three background answers after the shell is up (216 per case).
+            for a in ALL {
+                for b in ALL {
+                    for c in ALL {
+                        let mut pane = PaneModel::open(had_sftp);
+                        let at_open = cols(pane.dock());
+                        for answer in [Sftp::Pending, a, b, c] {
+                            pane.sftp_answers(answer);
+                            assert_eq!(
+                                cols(pane.dock()),
+                                at_open,
+                                "had_sftp={had_sftp}: {answer:?} (of {a:?}, {b:?}, {c:?}) resized the terminal"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        assert_ne!(cols(true), cols(false), "the dock does take columns");
+    }
+
+    #[test]
+    fn a_session_that_had_sftp_gets_its_column_when_the_tab_opens() {
+        // A Linux server opened before: the dock is there from the first frame, and SFTP coming up changes nothing.
+        let mut pane = PaneModel::open(true);
+        assert!(pane.dock());
+        pane.sftp_answers(Sftp::Up);
+        assert!(pane.dock());
+        pane.user_acts();
+        assert!(pane.dock());
+        // It lost SFTP since (rebuilt as an appliance): the column stays, saying why, until the user comes back.
+        let mut pane = PaneModel::open(true);
+        pane.sftp_answers(Sftp::Missing);
+        assert!(pane.dock());
+        pane.user_acts();
+        assert!(!pane.dock());
+    }
+
+    #[test]
+    fn a_device_never_gets_an_empty_column_and_a_new_server_gets_files_on_the_next_visit() {
+        // A switch, first connection or tenth: no column at open, none after it refused SFTP, none on a later visit.
+        let mut pane = PaneModel::open(false);
+        assert!(!pane.dock());
+        pane.sftp_answers(Sftp::Missing);
+        pane.user_acts();
+        assert!(!pane.dock());
+        // A server's first connection: nothing moves when SFTP comes up; the status bar says Files are ready...
+        let mut pane = PaneModel::open(false);
+        pane.sftp_answers(Sftp::Up);
+        assert!(!pane.dock());
+        let tab = ActiveTab::Terminal {
+            choice: None,
+            decided: pane.decided,
+        };
+        assert!(ready_hint(true, tab, pane.sftp));
+        // ...and the dock opens when the user comes to the tab again.
+        pane.user_acts();
+        assert!(pane.dock());
+        let tab = ActiveTab::Terminal {
+            choice: None,
+            decided: pane.decided,
+        };
+        assert!(!ready_hint(true, tab, pane.sftp), "open: nothing to hint");
+        // No hint with the setting off, where the user closed the dock on this tab, or before SFTP is up.
+        let closed = ActiveTab::Terminal {
+            choice: None,
+            decided: false,
+        };
+        assert!(!ready_hint(false, closed, Sftp::Up));
+        assert!(!ready_hint(true, closed, Sftp::Pending));
+        assert!(!ready_hint(true, ActiveTab::Other, Sftp::Up));
+        let by_hand = ActiveTab::Terminal {
+            choice: Some(false),
+            decided: false,
+        };
+        assert!(!ready_hint(true, by_hand, Sftp::Up));
+    }
+
+    #[test]
+    fn sessions_with_sftp_are_remembered_by_id_and_capped() {
+        let mut seen = Vec::new();
+        for quiet in [Sftp::None, Sftp::Pending, Sftp::Failed, Sftp::Lost] {
+            assert!(!seen_after(&mut seen, "web01", quiet), "{quiet:?}");
+        }
+        assert!(seen.is_empty());
+        assert!(seen_after(&mut seen, "web01", Sftp::Up));
+        assert!(!seen_after(&mut seen, "web01", Sftp::Up), "known: no write");
+        // A failed sign-in or a dropped connection is not "no SFTP".
+        assert!(!seen_after(&mut seen, "web01", Sftp::Failed));
+        assert!(!seen_after(&mut seen, "web01", Sftp::Lost));
+        assert_eq!(seen, ["web01"]);
+        // The server refused the subsystem: forgotten, so the next tab opens without a column.
+        assert!(seen_after(&mut seen, "web01", Sftp::Missing));
+        assert!(seen.is_empty());
+        assert!(!seen_after(&mut seen, "sw01", Sftp::Missing), "never known");
+        for i in 0..SEEN_MAX + 3 {
+            seen_after(&mut seen, &format!("s{i}"), Sftp::Up);
+        }
+        assert_eq!(seen.len(), SEEN_MAX);
+        assert_eq!(seen[0], "s3", "the oldest go first");
+    }
+
+    /// The workspace's part of BUG-075: an SFTP answer only teaches the session and repaints; the automatic rule is
+    /// written where the user acts.
+    #[test]
+    fn the_workspace_reads_the_rule_only_when_the_user_acts() {
+        let ws = include_str!("workspace.rs");
+        let body = |name: &str| {
+            ws.split(&format!("fn {name}("))
+                .nth(1)
+                .and_then(|b| b.split("\n    fn ").next())
+                .unwrap_or_else(|| panic!("fn {name}"))
+                .to_string()
+        };
+        assert!(body("wire_files").contains("FilesEvent::SftpChanged => ws.sftp_changed("));
+        let changed = body("sftp_changed");
+        assert!(
+            !changed.contains("auto_dock"),
+            "an answer never moves the dock"
+        );
+        assert!(!changed.contains("settle_dock"));
+        assert!(body("settle_dock").contains("crate::files_auto::decide("));
+        assert_eq!(
+            ws.matches("crate::files_auto::decide(").count(),
+            2,
+            "the rule is read when a pane opens (wire_pane) and when the user acts (settle_dock)"
+        );
+        assert!(body("wire_pane").contains("crate::files_auto::decide("));
+        assert!(body("activate").contains("self.settle_dock(cx);"));
+        assert!(body("focus_pane").contains("self.settle_dock(cx);"));
+        assert!(
+            body("main_width").contains("crate::files_auto::dock_width("),
+            "the terminal's width is the one the test measures"
+        );
     }
 
     #[test]
@@ -78,6 +350,17 @@ mod tests {
                 "{quiet:?} keeps it closed"
             );
         }
+        // A server that had SFTP last time keeps its column while the answer is on its way, and only then.
+        for (sftp, open) in [
+            (Sftp::None, true),
+            (Sftp::Pending, true),
+            (Sftp::Up, true),
+            (Sftp::Lost, true),
+            (Sftp::Failed, false),
+            (Sftp::Missing, false),
+        ] {
+            assert_eq!(decide(sftp, true), open, "{sftp:?}");
+        }
         assert!(
             !dock_open(true, false, ActiveTab::Other),
             "tool tabs: closed"
@@ -93,7 +376,7 @@ mod tests {
         // Only an explicit toggle on that tab opens it (and then the panel shows its calm "no SFTP" state).
         let chosen = ActiveTab::Terminal {
             choice: Some(true),
-            sftp: Sftp::Missing,
+            decided: false,
         };
         assert!(dock_open(true, false, chosen));
     }
@@ -102,7 +385,7 @@ mod tests {
     fn an_explicit_choice_on_a_tab_wins() {
         let closed = ActiveTab::Terminal {
             choice: Some(false),
-            sftp: Sftp::Up,
+            decided: true,
         };
         assert!(
             !dock_open(true, false, closed),
@@ -110,7 +393,7 @@ mod tests {
         );
         let open_local = ActiveTab::Terminal {
             choice: Some(true),
-            sftp: Sftp::None,
+            decided: false,
         };
         assert!(
             dock_open(true, false, open_local),
@@ -130,7 +413,7 @@ mod tests {
         }
         let chosen = ActiveTab::Terminal {
             choice: Some(true),
-            sftp: Sftp::Up,
+            decided: true,
         };
         assert!(
             !dock_open(false, false, chosen),

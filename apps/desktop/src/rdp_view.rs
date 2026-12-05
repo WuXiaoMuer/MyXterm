@@ -319,12 +319,66 @@ pub(crate) fn nla_policy(e: &Entry) -> NlaPolicy {
     }
 }
 
-fn stored_pin(host: &str, port: u16) -> Option<[u8; 32]> {
-    let p = pins_path()?;
-    myxterm_tlstrust::pins::PinStore::open(&p)
-        .ok()?
-        .get(myxterm_rdp::PIN_SCOPE, host, port)
-        .map(|p| p.0)
+/// The certificate pinned for `host:port` in the pin file at `path`: `Ok(None)` only when the file says nothing is
+/// pinned (or doesn't exist yet: first use). A file that can't be read, or a line that may have been this host's pin
+/// and can't be read, is an error with the card's text, never "no pin" (BUG-068: that turned every pinned host into
+/// "whatever the system trusts" and a changed certificate into a first-use prompt).
+pub(crate) fn pin_in(
+    path: &std::path::Path,
+    host: &str,
+    port: u16,
+) -> Result<Option<[u8; 32]>, String> {
+    use myxterm_tlstrust::pins::{Lookup, PinStore};
+    let file = path.display();
+    let store = PinStore::open(path).map_err(|e| {
+        format!(
+            "MyXterm can't read its list of trusted certificates ({file}): {e}. Without it the certificate of \
+             {host}:{port} can't be checked, so nothing was sent. Repair the file, or remove it to start over \
+             (every server will ask to be trusted again), then press Connect."
+        )
+    })?;
+    match store.lookup(myxterm_rdp::PIN_SCOPE, host, port) {
+        Lookup::Pinned(p) => Ok(Some(p.0)),
+        Lookup::Unpinned => Ok(None),
+        Lookup::Damaged { line } => Err(format!(
+            "Line {line} of MyXterm's list of trusted certificates ({file}) can't be read, so MyXterm can't tell \
+             which certificate you trusted for {host}:{port}. Nothing was sent. Correct or remove that line, then \
+             press Connect."
+        )),
+    }
+}
+
+/// See [`pin_in`]. Demo mode and a machine without a data folder have no pin file: the system's trust only.
+fn stored_pin(host: &str, port: u16) -> Result<Option<[u8; 32]>, String> {
+    match pins_path() {
+        Some(p) => pin_in(&p, host, port),
+        None => Ok(None),
+    }
+}
+
+/// How a user's Disconnect ends the helper.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Hangup {
+    /// No helper is running.
+    Nothing,
+    /// Still connecting: kill the helper and show the ended card now.
+    Abandon,
+    /// Input was still waiting behind a full queue (a paste being typed): the helper is behind by more than the
+    /// app can take back, so it is killed at once instead of being asked.
+    Kill,
+    /// Ask the helper to say goodbye to the server ([`Client::disconnect`]: the queue is wiped, nothing more is
+    /// typed, and the helper is killed if it doesn't take the request or doesn't go).
+    Clean,
+}
+
+/// BUG-070: Disconnect must never wait behind input. `waiting`: frames in the pane's outbox when the user asked.
+pub(crate) fn hangup_for(connected: bool, has_client: bool, waiting: usize) -> Hangup {
+    match (has_client, connected) {
+        (false, _) => Hangup::Nothing,
+        (true, false) => Hangup::Abandon,
+        (true, true) if waiting > 0 => Hangup::Kill,
+        (true, true) => Hangup::Clean,
+    }
 }
 
 pub enum RdpEvent {
@@ -1277,7 +1331,8 @@ impl RdpView {
             return;
         }
         let plan = crate::rdp_files::plan(files);
-        let total: u64 = plan.files.iter().map(|f| f.size).sum();
+        // The true total (the sizes are the remote's words; a wrapped sum passed every limit, BUG-069).
+        let total = crate::rdp_files::total_size(&plan.files);
         if plan.files.is_empty() {
             if clicked {
                 self.notice = Some((
@@ -1288,9 +1343,8 @@ impl RdpView {
             }
             return;
         }
-        let automatic_ok = total <= crate::rdp_files::AUTO_COPY_MAX_BYTES
-            && plan.files.len() <= crate::rdp_files::AUTO_COPY_MAX_FILES;
-        if !clicked && !automatic_ok {
+        let gate = crate::rdp_files::clipboard_copy(&plan.files, clicked);
+        if gate == crate::rdp_files::ClipboardCopy::NeedsClick {
             self.notice = Some((
                 format!(
                     "The remote copied {} files ({}): click \u{201c}Copy to clipboard\u{201d} or \u{201c}Save remote files\u{2026}\u{201d}.",
@@ -1302,7 +1356,7 @@ impl RdpView {
             cx.notify();
             return;
         }
-        if total > crate::rdp_files::CLICK_COPY_MAX_BYTES {
+        if gate == crate::rdp_files::ClipboardCopy::TooLarge {
             self.notice = Some((
                 format!(
                     "{} is too much for the clipboard: use \u{201c}Save remote files\u{2026}\u{201d}.",
@@ -1322,7 +1376,9 @@ impl RdpView {
             let dir = task.await;
             let _ = this.update(cx, |v, cx| match dir {
                 Ok(dir) if v.remote_files.as_ref().map(|r| r.0) == Some(list) && !v.dl_cancel => {
-                    let d = Download::new(list, dir, plan);
+                    // The gate held the named sizes to the limit; the download holds the bytes that arrive to it.
+                    let d = Download::new(list, dir, plan)
+                        .limited(crate::rdp_files::CLICK_COPY_MAX_BYTES);
                     v.download_advance(d, None, cx);
                 }
                 Ok(_) => {
@@ -1827,6 +1883,16 @@ impl RdpView {
             cx.notify();
             return;
         }
+        // Before anything is started or dialled: a pin file that can't be read stops here (BUG-068).
+        let pin = match stored_pin(&self.host, self.port) {
+            Ok(pin) => pin,
+            Err(e) => {
+                self.armed = None;
+                self.card_error = Some(e);
+                cx.notify();
+                return;
+            }
+        };
         if self.prod && !prod_confirmed(self.armed, std::time::Instant::now()) {
             self.armed = Some(std::time::Instant::now());
             self.card_error = Some(format!(
@@ -1883,7 +1949,6 @@ impl RdpView {
         let (domain, username) = split_domain(&user);
         let (width, height) = self.pane_size();
         self.requested = (width, height);
-        let pin = stored_pin(&self.host, self.port);
         self.sequence = Some(myxterm_rdp::Sequence::new(policy, pin));
         let legacy_graphics = self.legacy_graphics || std::mem::take(&mut self.legacy_once);
         let request = ConnectRequest {
@@ -2233,25 +2298,46 @@ impl RdpView {
     }
 
     /// Ends the connection (strip button, tab menu Disconnect); the ended card offers Reconnect.
+    ///
+    /// Disconnect wins over anything still waiting to be typed (BUG-070): the outbox is dropped before anything
+    /// else, and the helper is told in a way that can't queue behind a paste (see [`hangup_for`]).
     pub(crate) fn disconnect(&mut self, cx: &mut Context<Self>) {
+        let waiting = self.outbox.len();
+        self.outbox.clear();
         self.release_keyboard(cx);
-        if !matches!(self.phase, Phase::Connected) && self.client.is_some() {
-            // Still connecting (TCP, TLS, CredSSP, capabilities, a handover, or a card waiting for an answer): the
-            // helper reads commands only at a few points of the connection sequence, so a Disconnect would be heard
-            // after the sign-in finished. Stop now, as the card's Cancel does (RDP_LAND_R1 L-2).
-            self.pending_remember = None;
-            self.end_attempt();
-            self.phase = Phase::Ended {
-                text: "Disconnected.".into(),
-                error: false,
-                summary: None,
-            };
-            cx.notify();
-            return;
+        match hangup_for(
+            matches!(self.phase, Phase::Connected),
+            self.client.is_some(),
+            waiting,
+        ) {
+            Hangup::Nothing => {}
+            Hangup::Abandon => {
+                // Still connecting (TCP, TLS, CredSSP, capabilities, a handover, or a card waiting for an answer):
+                // the helper reads commands only at a few points of the connection sequence, so a Disconnect would
+                // be heard after the sign-in finished. Stop now, as the card's Cancel does (RDP_LAND_R1 L-2).
+                self.pending_remember = None;
+                self.end_attempt();
+                self.phase = Phase::Ended {
+                    text: "Disconnected.".into(),
+                    error: false,
+                    summary: None,
+                };
+                cx.notify();
+            }
+            Hangup::Kill => {
+                // The helper reports its exit as a clean one after this ("Disconnected.").
+                if let Some(cl) = &self.client {
+                    cl.kill();
+                }
+            }
+            Hangup::Clean => {
+                if let Some(cl) = &self.client {
+                    cl.disconnect();
+                }
+            }
         }
-        if let Some(cl) = &self.client {
-            cl.disconnect();
-        }
+        // Nothing queued while letting go of the keyboard stays behind for a later connection.
+        self.outbox.clear();
     }
 
     fn trust(&mut self, cx: &mut Context<Self>) {
@@ -3808,6 +3894,84 @@ mod tests {
             shift,
             platform,
         }
+    }
+
+    /// BUG-070: a Disconnect while a paste is still waiting to be typed kills the helper instead of queueing a
+    /// request behind the paste; without a backlog the helper is asked (and watched by the client).
+    #[test]
+    fn disconnect_never_waits_behind_input() {
+        use super::{Hangup, hangup_for};
+        assert_eq!(hangup_for(true, true, 0), Hangup::Clean);
+        assert_eq!(hangup_for(true, true, 1), Hangup::Kill);
+        assert_eq!(hangup_for(true, true, 60_000), Hangup::Kill);
+        // Still connecting: stopped at once, whatever waits.
+        assert_eq!(hangup_for(false, true, 0), Hangup::Abandon);
+        assert_eq!(hangup_for(false, true, 9), Hangup::Abandon);
+        assert_eq!(hangup_for(true, false, 9), Hangup::Nothing);
+        assert_eq!(hangup_for(false, false, 0), Hangup::Nothing);
+        // The outbox is dropped before the keyboard is let go and before the helper is told.
+        let src = include_str!("rdp_view.rs");
+        let body = src
+            .split("pub(crate) fn disconnect(&mut self, cx: &mut Context<Self>) {")
+            .nth(1)
+            .and_then(|s| s.split("\n    }\n").next())
+            .expect("disconnect()");
+        let clear = body
+            .find("self.outbox.clear();")
+            .expect("clears the outbox");
+        assert!(clear < body.find("self.release_keyboard(cx);").unwrap());
+        assert!(clear < body.find("cl.disconnect();").unwrap());
+    }
+
+    /// BUG-068: a pin file that can't be read, or a damaged line that may have been this host's pin, is an error
+    /// for the card, never "nothing pinned"; a missing file is first use.
+    #[test]
+    fn an_unreadable_pin_file_is_never_no_pin() {
+        use super::pin_in;
+        let dir = std::env::temp_dir().join(format!("myxterm-rdp-pins-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("cert_pins.txt");
+        // First use: no file yet.
+        assert_eq!(pin_in(&file, "192.0.2.10", 3389), Ok(None));
+        let fp = myxterm_tlstrust::fingerprint_hex(&[7; 32]);
+        std::fs::write(&file, format!("rdp 192.0.2.10:3389 {fp}\n")).unwrap();
+        assert_eq!(pin_in(&file, "192.0.2.10", 3389), Ok(Some([7; 32])));
+        assert_eq!(pin_in(&file, "192.0.2.11", 3389), Ok(None));
+        // The host's line lost its last characters (a torn write, a bad edit).
+        std::fs::write(
+            &file,
+            format!("rdp 192.0.2.10:3389 {}\n", &fp[..fp.len() - 3]),
+        )
+        .unwrap();
+        let e = pin_in(&file, "192.0.2.10", 3389).unwrap_err();
+        assert!(e.contains("Line 1") && e.contains("192.0.2.10:3389"), "{e}");
+        assert!(e.contains("Nothing was sent"), "{e}");
+        assert_eq!(pin_in(&file, "192.0.2.11", 3389), Ok(None));
+        // Bytes that aren't text: nobody's pin can be told apart, pinned hosts are still held to their pin.
+        let mut bytes = format!("rdp 192.0.2.10:3389 {fp}\n").into_bytes();
+        bytes.extend_from_slice(b"\xff\xfe\x00garbage\n");
+        std::fs::write(&file, bytes).unwrap();
+        assert_eq!(pin_in(&file, "192.0.2.10", 3389), Ok(Some([7; 32])));
+        assert!(pin_in(&file, "192.0.2.11", 3389).is_err());
+        // The file itself can't be read (a folder in its place).
+        std::fs::remove_file(&file).unwrap();
+        std::fs::create_dir(&file).unwrap();
+        let e = pin_in(&file, "192.0.2.10", 3389).unwrap_err();
+        assert!(
+            e.contains("can't read") && e.contains("nothing was sent"),
+            "{e}"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+        // connect() asks before the PROD arm, the engine and anything else, and stops on an error.
+        let src = include_str!("rdp_view.rs");
+        let body = src
+            .split("fn connect(&mut self, window: &mut Window, cx: &mut Context<Self>) {")
+            .nth(1)
+            .expect("connect()");
+        let pin = body.find("stored_pin(&self.host, self.port)").unwrap();
+        assert!(pin < body.find("myxterm_rdp::engine_path()").unwrap());
+        assert!(pin < body.find("Client::spawn(").unwrap());
     }
 
     fn rdp(id: &str, host: &str, port: Option<u16>, user: Option<&str>) -> myxterm_sessions::Entry {
