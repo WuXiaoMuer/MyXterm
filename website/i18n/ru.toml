@@ -1209,11 +1209,11 @@ pages = ["download"]
 src = "Download for Windows, macOS and Linux | MyXterm"
 tgt = "Скачать для Windows, macOS и Linux | MyXterm"
 
-[segments.d59e5f3877b4]
+[segments.b8d921495da7]
 pages = ["download"]
 fact = true
-src = "Download MyXterm, the free SSH client and connection manager, for Windows, macOS and Linux: preview builds with SHA-256 (notarized on macOS), or source."
-tgt = "Скачайте MyXterm, бесплатный SSH-клиент и менеджер подключений, для Windows, macOS и Linux: сборки с SHA-256 (macOS нотаризована) или исходный код."
+src = "Download MyXterm, the free SSH client and connection manager, for Windows, macOS and Linux: release candidates with SHA-256 (notarized on macOS), or source."
+tgt = "Скачайте MyXterm, бесплатный SSH-клиент и менеджер подключений, для Windows, macOS и Linux: релиз-кандидаты с SHA-256 (macOS нотаризована) или исходники."
 
 [segments.baefd458d62b]
 pages = ["download"]
@@ -1361,11 +1361,11 @@ pages = ["download"]
 src = "Before you run it"
 tgt = "Перед запуском"
 
-[segments.62aeff256137]
+[segments.27860f789d9e]
 pages = ["download"]
 fact = true
-src = "<strong>Release candidate <data/>, no stable release yet.</strong> A button lights up when the newest stable release on GitHub has a file for it; until a stable release exists, it offers the newest pre-release (the release candidate or a newer preview build) instead, labelled <q>Download preview</q>. <strong>macOS builds are signed with an Apple Developer ID and notarized by Apple</strong> (since 3 December 2026), so they open without a Gatekeeper warning. Windows and Linux builds are <strong>unsigned</strong> (no Windows Authenticode yet), so Windows SmartScreen may warn before the app opens. Do not use preview builds against production hosts."
-tgt = "<strong>Релиз-кандидат <data/>, стабильного релиза пока нет.</strong> Кнопка становится активной, когда в новейшем стабильном релизе на GitHub есть файл для неё; пока стабильного релиза нет, вместо него предлагается новейший предварительный выпуск (релиз-кандидат или более новая предварительная сборка) с подписью <q>Скачать предварительную сборку</q>. <strong>Сборки для macOS подписаны Apple Developer ID и нотаризованы Apple</strong> (с 3&nbsp;декабря 2026&nbsp;г.), поэтому открываются без предупреждения Gatekeeper. Сборки для Windows и Linux <strong>не подписаны</strong> (Windows Authenticode пока нет), поэтому Windows SmartScreen может предупредить перед запуском приложения. Не используйте предварительные сборки для работы с боевыми хостами."
+src = '''<strong>Release candidate <data/>, no stable release yet.</strong> The buttons offer published releases only: the newest stable release that has a file for them, and until a stable release exists, the newest release candidate, marked <q>RC</q>. They never offer the automatic build of every change (see <a href="#preview">Preview builds</a>). <strong>macOS builds are signed with an Apple Developer ID and notarized by Apple</strong> (since 3 December 2026), so they open without a Gatekeeper warning. Windows and Linux builds are <strong>unsigned</strong> (no Windows Authenticode yet), so Windows SmartScreen may warn before the app opens. Do not use release candidates or preview builds against production hosts.'''
+tgt = '''<strong>Релиз-кандидат <data/>, стабильного релиза пока нет.</strong> Кнопки предлагают только опубликованные релизы: новейший стабильный релиз, в котором есть файл для кнопки, а пока стабильного релиза нет, новейший релиз-кандидат с пометкой <q>RC</q>. Автоматическую сборку каждого изменения они не предлагают никогда (см. <a href="#preview">Предварительные сборки</a>). <strong>Сборки для macOS подписаны Apple Developer ID и нотаризованы Apple</strong> (с 3&nbsp;декабря 2026&nbsp;г.), поэтому открываются без предупреждения Gatekeeper. Сборки для Windows и Linux <strong>не подписаны</strong> (Windows Authenticode пока нет), поэтому Windows SmartScreen может предупредить перед запуском приложения. Не используйте релиз-кандидаты и предварительные сборки для работы с боевыми хостами.'''
 
 [segments.c3580f2cb17b]
 pages = ["download"]
@@ -1373,16 +1373,32 @@ fact = true
 src = "When a release has a <code>SHA256SUMS</code> file it is linked above, and each file's SHA-256 is shown when GitHub provides it. The hash comes from the same GitHub API as the file, so it detects a corrupted download, not a compromised account. Check it with <code>shasum -a 256 &lt;file&gt;</code> (macOS), <code>sha256sum &lt;file&gt;</code> (Linux) or <code>Get-FileHash &lt;file&gt;</code> (PowerShell)."
 tgt = "Если у релиза есть файл <code>SHA256SUMS</code>, ссылка на него стоит выше, а SHA-256 каждого файла показывается, когда GitHub его сообщает. Хеш приходит из того же API GitHub, что и файл, поэтому он выявляет повреждённую загрузку, но не взломанный аккаунт. Проверить его можно командой <code>shasum -a 256 &lt;file&gt;</code> (macOS), <code>sha256sum &lt;file&gt;</code> (Linux) или <code>Get-FileHash &lt;file&gt;</code> (PowerShell)."
 
-[segments.99c05387f1b2]
+[segments.185fe51662c7]
 pages = ["download"]
-src = "CI preview builds"
-tgt = "Предварительные сборки из CI"
+src = "Preview builds (untested, every commit)"
+tgt = "Предварительные сборки (не проверены, каждый коммит)"
 
-[segments.2de9433775bf]
+[segments.3609eaf6240e]
 pages = ["download"]
 fact = true
-src = '''Every change merged into <code>main</code> (website-only changes excepted) runs the <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">release workflow</a> in GitHub Actions. Only when every package on every system has built and passed its checks are all eight files and <code>SHA256SUMS</code> published together as a GitHub pre-release named <code>preview-</code> plus the commit, so the buttons above always offer the newest complete set: Windows <code>.msi</code> and <code>.zip</code>, macOS <code>.dmg</code> and <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage and <code>.tar.gz</code>. The newest five previews are kept. These are <strong>test builds</strong> with the release profile, checked by a launch test on each system. The macOS app and <code>.dmg</code> are signed with the Developer ID of Pavel Stegnii and notarized by Apple; the Windows and Linux files are unsigned. The in-app update check never offers them. Do not use them against production hosts.'''
-tgt = '''Каждое изменение, слитое в <code>main</code> (кроме изменений только сайта), запускает <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">workflow релиза</a> в GitHub Actions. Только когда все пакеты для всех систем собраны и прошли проверки, все восемь файлов и <code>SHA256SUMS</code> публикуются вместе как пре-релиз GitHub с именем <code>preview-</code> и коммитом, так что кнопки выше всегда предлагают самый новый полный набор: Windows <code>.msi</code> и <code>.zip</code>, macOS <code>.dmg</code> и <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage и <code>.tar.gz</code>. Хранятся пять самых новых предварительных сборок. Это <strong>тестовые сборки</strong> с профилем релиза, проверенные тестом запуска на каждой системе. Приложение для macOS и <code>.dmg</code> подписаны Developer ID Павла Стегния и нотаризованы Apple; файлы для Windows и Linux не подписаны. Встроенная проверка обновлений никогда их не предлагает. Не используйте их с боевыми хостами.'''
+src = "<strong>Not a release, and never what the buttons above offer.</strong> A preview build is made automatically from every change merged into <code>main</code>. Nobody has tried it by hand, it can be broken, and the in-app update check never offers it. Use one only to test a specific fix, and never against production hosts."
+tgt = "<strong>Это не релиз, и кнопки выше никогда её не предлагают.</strong> Предварительная сборка создаётся автоматически из каждого изменения, слитого в <code>main</code>. Никто не проверял её вручную, она может не работать, и встроенная проверка обновлений никогда её не предлагает. Используйте её только для проверки конкретного исправления и никогда не используйте с боевыми хостами."
+
+[segments.40dfaa24ccd3]
+pages = ["download"]
+fact = true
+src = '''Every change merged into <code>main</code> (website-only changes excepted) runs the <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">release workflow</a> in GitHub Actions. Only when every package on every system has built and passed its automatic checks are all eight files and <code>SHA256SUMS</code> published together as a GitHub pre-release named <code>preview-</code> plus the commit: Windows <code>.msi</code> and <code>.zip</code>, macOS <code>.dmg</code> and <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage and <code>.tar.gz</code>. The newest five previews are kept. They are built with the release profile and checked by a launch test on each system. The macOS app and <code>.dmg</code> are signed with the Developer ID of Pavel Stegnii and notarized by Apple; the Windows and Linux files are unsigned.'''
+tgt = '''Каждое изменение, слитое в <code>main</code> (кроме изменений только сайта), запускает <a href="https://github.com/adramelech/MyXterm/actions/workflows/release-build.yml">workflow релиза</a> в GitHub Actions. Только когда все пакеты для всех систем собраны и прошли автоматические проверки, все восемь файлов и <code>SHA256SUMS</code> публикуются вместе как пре-релиз GitHub с именем <code>preview-</code> и коммитом: Windows <code>.msi</code> и <code>.zip</code>, macOS <code>.dmg</code> и <code>.zip</code> (Apple silicon), Linux <code>.deb</code>, <code>.rpm</code>, AppImage и <code>.tar.gz</code>. Хранятся пять самых новых предварительных сборок. Они собираются с профилем релиза и проверяются тестом запуска на каждой системе. Приложение для macOS и <code>.dmg</code> подписаны Developer ID Павла Стегния и нотаризованы Apple; файлы для Windows и Linux не подписаны.'''
+
+[segments.63618318178f]
+pages = ["download"]
+src = "Show the files of the newest preview build"
+tgt = "Показать файлы новейшей предварительной сборки"
+
+[segments.71ad4941a85d]
+pages = ["download"]
+src = "Checking GitHub Releases…"
+tgt = "Проверяем GitHub Releases…"
 
 [segments.5419a05e0398]
 pages = ["download"]
@@ -2912,11 +2928,11 @@ fact = true
 src = "Nobody has run MyXterm by hand on a Linux desktop yet. Wayland vs X11, GPU drivers and distributions other than the CI's Ubuntu are not checked."
 tgt = "Вручную MyXterm на рабочем столе Linux ещё никто не запускал. Wayland и X11, драйверы GPU и дистрибутивы, кроме Ubuntu из CI, не проверялись."
 
-[segments.7c523fb33f32]
+[segments.c5c81adc7bb0]
 pages = ["download-linux"]
 fact = true
-src = "Every preview build on GitHub Releases includes the .deb, .rpm, AppImage and .tar.gz, all unsigned; the card above always offers the newest."
-tgt = "Каждая предварительная сборка на GitHub Releases включает .deb, .rpm, AppImage и .tar.gz, все без подписи; карточка выше всегда предлагает самую новую."
+src = '''Every release candidate and every preview build on GitHub Releases includes the .deb, .rpm, AppImage and .tar.gz, all unsigned. The card above offers the newest published release; the automatic build of every change is only under <a href="/download#preview">Preview builds</a>.'''
+tgt = '''Каждый релиз-кандидат и каждая предварительная сборка на GitHub Releases включают .deb, .rpm, AppImage и .tar.gz, все без подписи. Карточка выше предлагает новейший опубликованный релиз; автоматическая сборка каждого изменения есть только в разделе <a href="/download#preview">Предварительные сборки</a>.'''
 
 [segments.aa90fd78962d]
 pages = ["download-linux"]
@@ -28688,23 +28704,11 @@ name = "download"
 src = "Download"
 tgt = "Скачать"
 
-[segments.d0f155af17a4]
-pages = ["scripts"]
-name = "download_preview"
-src = "Download preview"
-tgt = "Скачать предварительную сборку"
-
 [segments.644ad01e9a57]
 pages = ["scripts"]
 name = "download_aria"
 src = "Download {name}"
 tgt = "Скачать {name}"
-
-[segments.a347c96fb8a1]
-pages = ["scripts"]
-name = "download_preview_aria"
-src = "Download preview {name}"
-tgt = "Скачать предварительную сборку {name}"
 
 [segments.cd5a23e0264e]
 pages = ["scripts"]
@@ -28712,11 +28716,17 @@ name = "preview_plate"
 src = "PREVIEW"
 tgt = "PREVIEW"
 
-[segments.38193ee0fbf5]
+[segments.c3fc25a24f27]
 pages = ["scripts"]
-name = "preview_note"
-src = "Preview build (not a release)"
-tgt = "Предварительная сборка (не релиз)"
+name = "candidate_plate"
+src = "RC"
+tgt = "RC"
+
+[segments.3de08a5d471c]
+pages = ["scripts"]
+name = "candidate_note"
+src = "Release candidate (pre-release): no stable release has this file yet"
+tgt = "Релиз-кандидат (пре-релиз): ни в одном стабильном релизе этого файла пока нет"
 
 [segments.8c13c523e0c9]
 pages = ["scripts"]
@@ -28754,17 +28764,17 @@ name = "card_error"
 src = "Couldn't check GitHub for files. {link}"
 tgt = "Не удалось проверить файлы на GitHub. {link}"
 
-[segments.bafb3a1f2158]
+[segments.7722a8d07559]
 pages = ["scripts"]
 name = "card_empty"
-src = "No preview build yet. {link}"
-tgt = "Предварительной сборки пока нет. {link}"
+src = "Not released yet. {link}"
+tgt = "Пока не выпущено. {link}"
 
-[segments.98a13564eefe]
+[segments.de34ed4a70a2]
 pages = ["scripts"]
 name = "card_empty_formats"
-src = "No preview build yet. Formats when released: {formats}. {link}"
-tgt = "Предварительной сборки пока нет. Форматы после выпуска: {formats}. {link}"
+src = "Not released yet. Formats when released: {formats}. {link}"
+tgt = "Пока не выпущено. Форматы после выпуска: {formats}. {link}"
 
 [segments.a5cdacc6312f]
 pages = ["scripts"]
@@ -28814,11 +28824,23 @@ name = "no_stable"
 src = "No stable release yet."
 tgt = "Стабильного релиза пока нет."
 
-[segments.144245f5127f]
+[segments.ace5f35e92d7]
 pages = ["scripts"]
-name = "newest_preview"
-src = "Newest preview build (not a release): {name}"
-tgt = "Новейшая предварительная сборка (не релиз): {name}"
+name = "newest_candidate"
+src = "Newest release candidate: {name}"
+tgt = "Новейший релиз-кандидат: {name}"
+
+[segments.0627fde8aaa7]
+pages = ["scripts"]
+name = "preview_newest"
+src = "Newest preview build (untested, not a release): {name}"
+tgt = "Новейшая предварительная сборка (не проверена, не релиз): {name}"
+
+[segments.5717b1501e69]
+pages = ["scripts"]
+name = "preview_none"
+src = "No preview build on GitHub Releases right now."
+tgt = "Сейчас на GitHub Releases нет предварительной сборки."
 
 [segments.8e4ba58354e8]
 pages = ["scripts"]

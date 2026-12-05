@@ -1,5 +1,8 @@
 // MyXterm website: reads the public GitHub Releases API (no token) and fills
-//  - the per-platform download buttons on /download (#platforms), and
+//  - the per-platform download buttons on /download and the per-system pages (#platforms): only PUBLISHED releases,
+//    the newest stable one, or while none has the file, the newest release candidate (a v* pre-release);
+//  - the "Preview builds" section on /download (#preview-list): the newest per-commit `preview-<sha>` build, the
+//    only place those builds are offered;
 //  - the release list on /releases (#release-list).
 // Remote data is untrusted: it is only ever inserted with textContent, and links are accepted only
 // when they point into this repository's GitHub releases.
@@ -14,19 +17,18 @@
   // i18n:strings:begin
   var STRINGS = {
     "download": "Download",
-    "download_preview": "Download preview",
     "download_aria": "Download {name}",
-    "download_preview_aria": "Download preview {name}",
     "preview_plate": "PREVIEW",
-    "preview_note": "Preview build (not a release)",
+    "candidate_plate": "RC",
+    "candidate_note": "Release candidate (pre-release): no stable release has this file yet",
     "sha256": "SHA-256 {hash}",
     "check_failed": "Couldn't check GitHub.",
     "open_releases": "Open GitHub Releases",
     "not_released": "Not released yet",
     "see_build": "see build from source",
     "card_error": "Couldn't check GitHub for files. {link}",
-    "card_empty": "No preview build yet. {link}",
-    "card_empty_formats": "No preview build yet. Formats when released: {formats}. {link}",
+    "card_empty": "Not released yet. {link}",
+    "card_empty_formats": "Not released yet. Formats when released: {formats}. {link}",
     "build_from_source": "Build from source",
     "card_missing": "Not published yet: {list}.",
     "nothing_published": "Nothing published on GitHub Releases yet.",
@@ -35,7 +37,9 @@
     "latest_release": "Latest release: {name}",
     "release_meta": "({tag}, {date})",
     "no_stable": "No stable release yet.",
-    "newest_preview": "Newest preview build (not a release): {name}",
+    "newest_candidate": "Newest release candidate: {name}",
+    "preview_newest": "Newest preview build (untested, not a release): {name}",
+    "preview_none": "No preview build on GitHub Releases right now.",
     "release_notes": "release notes",
     "release_fallback": "release",
     "rate_limited": "GitHub's API limit for your network was reached; try again in a few minutes.",
@@ -159,9 +163,24 @@
     return null;
   }
 
+  // Every file of a preview build for the "Preview builds" list: this repository's download links only, no symbol or
+  // signature files, SHA256SUMS left out (the status line links it).
+  function previewFiles(release) {
+    var assets = release && Array.isArray(release.assets) ? release.assets : [];
+    return assets.filter(function (a) {
+      return a && typeof a.name === "string" && safeDownload(a.browser_download_url) && !EXCLUDE.test(a.name) && !SUMS.test(a.name);
+    });
+  }
+
   function time(rel) {
     var t = Date.parse((rel && (rel.published_at || rel.created_at)) || "");
     return isNaN(t) ? 0 : t;
+  }
+
+  // The automatic per-commit builds (release-build.yml, job publish-preview) are pre-releases tagged preview-<sha>.
+  // They are never a download button; only the "Preview builds" section lists them.
+  function isPreviewBuild(rel) {
+    return !!rel && typeof rel.tag_name === "string" && /^preview-/i.test(rel.tag_name);
   }
 
   function sorted(list) {
@@ -170,29 +189,42 @@
       .sort(function (a, b) { return time(b) - time(a); });
   }
 
-  // plan(list) -> { stable, preview, slots: { slot: { kind: "stable"|"preview"|"none", asset, release } } }
-  // plan(null, error) -> every slot { kind: "error" }
+  // plan(list) -> { stable, candidate, preview, slots: { slot: { kind: "stable"|"candidate"|"none", asset, release } },
+  //                 previewSlots: { slot: { kind: "preview"|"none", asset, release } } }
+  // Download buttons (slots): the newest stable release with the file, else the newest release candidate (a published
+  // pre-release that is not a preview-<sha> build) with it, else none. Per-commit preview builds never fill a button;
+  // previewSlots holds the files of the newest one for the separate "Preview builds" section.
+  // plan(null, error) -> every slot and preview slot { kind: "error" }
   function plan(list, error) {
-    var slots = {};
+    var slots = {}, previewSlots = {};
     var names = Object.keys(SLOTS);
     if (error) {
-      names.forEach(function (s) { slots[s] = { kind: "error" }; });
-      return { error: error, slots: slots, stable: null, preview: null };
+      names.forEach(function (s) { slots[s] = { kind: "error" }; previewSlots[s] = { kind: "error" }; });
+      return { error: error, slots: slots, previewSlots: previewSlots, stable: null, candidate: null, preview: null };
     }
     var rels = sorted(list);
-    var stables = rels.filter(function (r) { return !r.prerelease; });
-    var previews = rels.filter(function (r) { return !!r.prerelease; });
+    var published = rels.filter(function (r) { return !isPreviewBuild(r); });
+    var stables = published.filter(function (r) { return !r.prerelease; });
+    var candidates = published.filter(function (r) { return !!r.prerelease; });
+    var builds = rels.filter(isPreviewBuild);
     var stable = stables[0] || null;
+    var preview = builds[0] || null;
     names.forEach(function (s) {
       var a = stable ? pickAsset(stable, s) : null;
-      if (a) { slots[s] = { kind: "stable", asset: a, release: stable }; return; }
-      for (var i = 0; i < previews.length; i++) {
-        var p = pickAsset(previews[i], s);
-        if (p) { slots[s] = { kind: "preview", asset: p, release: previews[i] }; return; }
+      if (a) {
+        slots[s] = { kind: "stable", asset: a, release: stable };
+      } else {
+        slots[s] = { kind: "none" };
+        for (var i = 0; i < candidates.length; i++) {
+          var c = pickAsset(candidates[i], s);
+          if (c) { slots[s] = { kind: "candidate", asset: c, release: candidates[i] }; break; }
+        }
       }
-      slots[s] = { kind: "none" };
+      var b = preview ? pickAsset(preview, s) : null;
+      previewSlots[s] = b ? { kind: "preview", asset: b, release: preview } : { kind: "none" };
     });
-    return { slots: slots, stable: stable, preview: previews[0] || null, releases: rels };
+    return { slots: slots, previewSlots: previewSlots, stable: stable, candidate: candidates[0] || null, preview: preview,
+      releases: rels };
   }
 
   function size(bytes) {
@@ -222,14 +254,15 @@
     (slotNames || []).forEach(function (s) {
       var k = p && p.slots && p.slots[s] ? p.slots[s].kind : "none";
       if (k === "error") error = true;
-      else if (k === "stable" || k === "preview") available.push(s);
+      else if (k === "stable" || k === "candidate") available.push(s);
       else missing.push(s);
     });
     var kind = error ? "error" : !available.length ? "empty" : missing.length ? "some" : "all";
     return { kind: kind, available: available, missing: missing };
   }
 
-  var api = { plan: plan, pickAsset: pickAsset, sorted: sorted, sha256: sha256, safeDownload: safeDownload, cardSummary: cardSummary, SLOTS: SLOTS,
+  var api = { plan: plan, pickAsset: pickAsset, sorted: sorted, sha256: sha256, safeDownload: safeDownload, cardSummary: cardSummary,
+    isPreviewBuild: isPreviewBuild, sumsAsset: sumsAsset, previewFiles: previewFiles, SLOTS: SLOTS,
     STRINGS: STRINGS, setStrings: setStrings, parts: parts, t: t, plural: plural, size: size, day: day };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   if (typeof document === "undefined") return;
@@ -309,16 +342,16 @@
     var old = li.querySelectorAll(".dl-action, .dl-meta");
     for (var k = 0; k < old.length; k++) old[k].remove();
     var row = el("span", "dl-action");
-    if (s.kind === "stable" || s.kind === "preview") {
-      var preview = s.kind === "preview";
-      var a = link(s.asset.browser_download_url, t(preview ? "download_preview" : "download"), preview ? "btn" : "btn btn-primary");
-      a.setAttribute("aria-label", t(preview ? "download_preview_aria" : "download_aria", { name: s.asset.name }));
+    if (s.kind === "stable" || s.kind === "candidate") {
+      var candidate = s.kind === "candidate";
+      var a = link(s.asset.browser_download_url, t("download"), "btn btn-primary");
+      a.setAttribute("aria-label", t("download_aria", { name: s.asset.name }));
       row.appendChild(a);
-      if (preview) row.appendChild(el("span", "plate plate-warn", t("preview_plate")));
+      if (candidate) row.appendChild(el("span", "plate plate-muted", t("candidate_plate")));
       li.appendChild(row);
       var meta = [s.asset.name, size(s.asset.size), s.release.tag_name || "", day(s.release.published_at)].filter(Boolean).join(" · ");
       li.appendChild(el("span", "dl-meta mono", meta));
-      if (preview) li.appendChild(el("span", "dl-meta", t("preview_note")));
+      if (candidate) li.appendChild(el("span", "dl-meta", t("candidate_note")));
       var h = sha256(s.asset);
       if (h) li.appendChild(el("span", "dl-meta mono", t("sha256", { hash: h })));
     } else if (s.kind === "error") {
@@ -363,7 +396,31 @@
     if (sum.kind !== "all") list.parentNode.insertBefore(line, list.nextSibling);
   }
 
-  function fillPlatforms(root, status) {
+  // /download "Preview builds": the files of the newest preview-<sha> build, as plain links with size and SHA-256.
+  function fillPreviews(list, status, p) {
+    list.textContent = "";
+    if (p.error) {
+      put(status, [t("check_failed") + " " + errorText(p.error) + " ", link(RELEASES_PAGE, t("open_releases"))]);
+      return;
+    }
+    var rel = p.preview;
+    if (!rel) { put(status, [t("preview_none")]); return; }
+    var out = [t("preview_newest", { name: rel.name || rel.tag_name || "" }) + " " +
+      t("release_meta", { tag: rel.tag_name || "", date: day(rel.published_at) }), " · ",
+      link(safeReleasePage(rel.html_url), t("release_notes"))];
+    var sums = sumsAsset(rel);
+    if (sums) { out.push(" · "); out.push(link(sums.browser_download_url, "SHA256SUMS")); }
+    put(status, out);
+    previewFiles(rel).forEach(function (a) {
+      var li = el("li");
+      li.appendChild(link(a.browser_download_url, a.name));
+      var h = sha256(a);
+      li.appendChild(el("span", "mono", size(a.size) + (h ? " · " + t("sha256", { hash: h }) : "")));
+      list.appendChild(li);
+    });
+  }
+
+  function fillPlatforms(root, status, previews) {
     var os = visitorOs();
     var mine = os ? root.querySelector('[data-os="' + os + '"]') : null;
     if (mine) {
@@ -380,7 +437,8 @@
     load().then(function (list) {
       var p = plan(list);
       apply(p);
-      var rel = p.stable || p.preview;
+      if (previews) fillPreviews(previews.list, previews.status, p);
+      var rel = p.stable || p.candidate;
       if (!rel) {
         put(status, [el("strong", null, t("nothing_published")), " "].concat(parts("use_build", { link: link("#build", t("build_from_source_lower")) })));
         return;
@@ -388,14 +446,16 @@
       var meta = " " + t("release_meta", { tag: rel.tag_name || "", date: day(rel.published_at) });
       var out = p.stable
         ? [el("strong", null, t("latest_release", { name: p.stable.name || p.stable.tag_name || t("release_fallback") })), meta]
-        : [el("strong", null, t("no_stable")), " " + t("newest_preview", { name: rel.name || rel.tag_name || "" }) + meta];
+        : [el("strong", null, t("no_stable")), " " + t("newest_candidate", { name: rel.name || rel.tag_name || "" }) + meta];
       out.push(" · ");
       out.push(link(safeReleasePage(rel.html_url), t("release_notes")));
       var sums = sumsAsset(rel);
       if (sums) { out.push(" · "); out.push(link(sums.browser_download_url, "SHA256SUMS")); }
       put(status, out);
     }).catch(function (err) {
-      apply(plan(null, err));
+      var p = plan(null, err);
+      apply(p);
+      if (previews) fillPreviews(previews.list, previews.status, p);
       put(status, [el("strong", null, t("check_failed")), " " + errorText(err) + " ", link(RELEASES_PAGE, t("open_releases"))]);
     });
   }
@@ -414,7 +474,8 @@
         var card = el("article", "card release");
         var h = el("h2");
         h.appendChild(link(safeReleasePage(rel.html_url), rel.name || rel.tag_name || t("release_title_fallback")));
-        if (rel.prerelease) h.appendChild(el("span", "plate plate-warn", t("preview_plate")));
+        if (isPreviewBuild(rel)) h.appendChild(el("span", "plate plate-warn", t("preview_plate")));
+        else if (rel.prerelease) h.appendChild(el("span", "plate plate-muted", t("candidate_plate")));
         card.appendChild(h);
         card.appendChild(el("p", "muted small mono", (rel.tag_name || "") + " · " + day(rel.published_at)));
         if (typeof rel.body === "string" && rel.body.trim()) card.appendChild(el("div", "release-body", rel.body.slice(0, 20000)));
@@ -455,7 +516,9 @@
       put(status, parts("no_fetch", { link: link(RELEASES_PAGE, t("open_releases")) }));
       return;
     }
-    if (platforms) fillPlatforms(platforms, status);
+    var previewList = document.getElementById("preview-list");
+    var previewStatus = document.getElementById("preview-status");
+    if (platforms) fillPlatforms(platforms, status, previewList && previewStatus ? { list: previewList, status: previewStatus } : null);
     if (list) renderList(list, status);
   }
 
