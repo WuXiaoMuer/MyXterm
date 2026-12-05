@@ -126,7 +126,9 @@ class NewsBuild(unittest.TestCase):
             [
                 "first-user-feedback-and-plans.html",
                 "hosts-page-and-sessions-tree.html",
+                "listed-in-awesome-mac.html",
                 "mac-signed-and-notarized.html",
+                "not-a-terminal-a-connection-manager.html",
                 "production-safety.html",
                 "rdp-clipboard-and-linux-packages.html",
                 "rdp-in-a-tab.html",
