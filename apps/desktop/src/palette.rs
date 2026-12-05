@@ -344,7 +344,7 @@ pub fn commands() -> Vec<Cmd> {
             "Pane",
             "split-right",
             "Split right",
-            key("⌘D", "Alt+Shift+="),
+            crate::tab_menu::SPLIT_RIGHT_SHORTCUT,
             SplitRight
         ),
         c!(
@@ -352,7 +352,7 @@ pub fn commands() -> Vec<Cmd> {
             "Pane",
             "split-down",
             "Split down",
-            key("⌘⇧D", "Alt+Shift+-"),
+            crate::tab_menu::SPLIT_DOWN_SHORTCUT,
             SplitDown
         ),
         c!(
