@@ -3146,21 +3146,82 @@ impl Workspace {
         })
     }
 
-    /// Where saved session `id` is open, for Open all: a live tab wins over a tab that waits for Connect.
-    fn already_open(&self, id: &str) -> crate::cold::AlreadyOpen {
+    /// Where saved session `id` is open, for Open all: a live tab wins over one whose panes of it have ended, which
+    /// wins over a tab that waits for Connect. A terminal tab is live while any pane of the session is running or
+    /// connecting; once all of them ended (refused, sign-in cancelled or failed, disconnected) Open all connects
+    /// them again in that tab (BUG-085: it said "already open" and left the failed tab as it was).
+    fn already_open(&self, id: &str, cx: &App) -> crate::cold::AlreadyOpen {
         use crate::cold::AlreadyOpen;
-        let mut cold = None;
+        let (mut ended, mut cold) = (None, None);
         for t in &self.tabs {
             match t {
-                Tab::Terminal(tt) if tt.panes.iter().any(|p| p.session.as_deref() == Some(id)) => {
-                    return AlreadyOpen::Live;
+                Tab::Terminal(tt) => {
+                    let mut mine = tt
+                        .panes
+                        .iter()
+                        .filter(|p| p.session.as_deref() == Some(id))
+                        .peekable();
+                    if mine.peek().is_none() {
+                        continue;
+                    }
+                    if mine.any(|p| !p.view.read(cx).link().is_down()) {
+                        return AlreadyOpen::Live;
+                    }
+                    ended.get_or_insert(tt.uid);
                 }
                 Tab::Rdp(v) if self.rdp_session_is(v, id) => return AlreadyOpen::Live,
                 Tab::Cold(c) if cold.is_none() && c.has_session(id) => cold = Some(c.uid),
                 _ => {}
             }
         }
-        cold.map_or(AlreadyOpen::No, AlreadyOpen::Cold)
+        match (ended, cold) {
+            (Some(k), _) => AlreadyOpen::Ended(k),
+            (None, Some(k)) => AlreadyOpen::Cold(k),
+            (None, None) => AlreadyOpen::No,
+        }
+    }
+
+    /// Open all: the ended panes of session `id` in tab `key` connect again in place, as their reconnect bar's
+    /// Reconnect would (BUG-085). Never a PROD pane: Open all never connects PROD by itself (R1 S3, S7.06); it is
+    /// counted and its bar stays.
+    fn reconnect_ended(
+        &mut self,
+        key: u64,
+        id: &str,
+        cx: &mut Context<Self>,
+    ) -> crate::cold::Retried {
+        let mut done = crate::cold::Retried::default();
+        let Some(Tab::Terminal(tt)) = self.tab_index(key).and_then(|i| self.tabs.get(i)) else {
+            return done;
+        };
+        let views: Vec<Entity<TerminalView>> = tt
+            .panes
+            .iter()
+            .filter(|p| p.session.as_deref() == Some(id))
+            .map(|p| p.view.clone())
+            .collect();
+        let prod = self.session_is_prod(Some(id));
+        for view in views {
+            if !view.read(cx).link().is_down() {
+                continue;
+            }
+            if prod || view.read(cx).link().prod() {
+                done.prod += 1;
+                continue;
+            }
+            let req = view.update(cx, |v, cx| v.begin_reconnect(cx));
+            if let Some(req) = req {
+                self.reconnect_pane(&view, &req, cx);
+                // A reconnect that couldn't start (the saved session is gone or points elsewhere) says why on the
+                // pane's bar, as after its own Reconnect.
+                if view.read(cx).link().is_down() {
+                    done.failed += 1;
+                } else {
+                    done.started += 1;
+                }
+            }
+        }
+        done
     }
 
     /// "Remember this password" saved `credential` (already in the OS store): the saved session `session` now signs
@@ -4016,9 +4077,12 @@ impl Workspace {
                 if let Some(env) = self.cold_env(t) {
                     left = left.child(env_plate(&env, true));
                 }
-                left = left
-                    .child(mono_fact(self.cold_hosts(t)))
-                    .child("Not connected");
+                // A tab Open all queued says so, not "Not connected" (B15: QA read a queued tab as stuck).
+                let state = match self.wsp.queue.position(t.uid) {
+                    Some((n, of)) => format!("Queued: {n} of {of}"),
+                    None => "Not connected".into(),
+                };
+                left = left.child(mono_fact(self.cold_hosts(t))).child(state);
             }
             Some(Tab::Home) => {
                 // DES-007 R2 S1: the selected host's identity, drawn like an identity strip.
