@@ -1,6 +1,10 @@
 /* MyXterm website. Plain CSS, no build step, no external fonts.
    Colours follow the app's theme roles (apps/desktop/src/theme.rs):
-   graphite dark is the default identity, warm-paper light follows prefers-color-scheme. */
+   graphite dark is the default identity, warm-paper light follows prefers-color-scheme.
+   The header's theme button (assets/theme.js) sets <html data-theme="system|light|dark">; without JavaScript the
+   attribute is absent. "light" and "dark" override the system setting, so every light rule exists twice: in
+   @media (prefers-color-scheme: light) for :root:not([data-theme="dark"]), and for :root[data-theme="light"].
+   Keep the two copies of each block identical. */
 
 :root {
   color-scheme: dark light;
@@ -39,7 +43,8 @@
 }
 
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
     /* light (theme.rs Light roles) */
     --page: #FCFCFA;
     --app: #EDECE8;
@@ -66,6 +71,34 @@
     --shadow: 0 1px 2px rgba(27, 26, 24, .08), 0 1px 1px rgba(27, 26, 24, .04);
   }
 }
+:root[data-theme="light"] {
+  color-scheme: light;
+  /* light (theme.rs Light roles) */
+  --page: #FCFCFA;
+  --app: #EDECE8;
+  --surface: #F5F4F1;
+  --raised: #FFFFFF;
+  --separator: #E3E1DB;
+  --border: #D6D3CC;
+  --control-border: #7D7A73;
+  --text: #1B1A18;
+  --text-2: #4E4B46;
+  --text-3: #66635D;
+  --accent: #3451C7;
+  --accent-fill: #3B5BDB;
+  --on-accent: #FFFFFF;
+  --selected: #DFE5FA;
+  --ok: #146C36;
+  --warn: #815400;
+  --error: #B3261E;
+  --prod: #B3271E;
+  --prod-mark: #D9363C;
+  --stg: #855800;
+  --lab: #0A6B5F;
+  --local: #77746D;
+  --shadow: 0 1px 2px rgba(27, 26, 24, .08), 0 1px 1px rgba(27, 26, 24, .04);
+}
+:root[data-theme="dark"] { color-scheme: dark; }
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -483,11 +516,15 @@ a.src { font-size: .8rem; white-space: nowrap; }
   --measure: 68ch;
 }
 @media (prefers-color-scheme: light) {
-  :root { --page: #faf9f6; --app: #f1efea; --surface: #fff; --raised: #f1efea;
+  :root:not([data-theme="dark"]) { --page: #faf9f6; --app: #f1efea; --surface: #fff; --raised: #f1efea;
     --separator: #e6e3dc; --border: #d8d5cd; --text: #24231f;
     --text-2: #55524c; --text-3: #6a675f; --accent: #2f4bc0;
     --accent-fill: #3b5bdb; }
 }
+:root[data-theme="light"] { --page: #faf9f6; --app: #f1efea; --surface: #fff; --raised: #f1efea;
+  --separator: #e6e3dc; --border: #d8d5cd; --text: #24231f;
+  --text-2: #55524c; --text-3: #6a675f; --accent: #2f4bc0;
+  --accent-fill: #3b5bdb; }
 html { scroll-padding-top: 76px; }
 body { font-size: 17px; line-height: 1.65; }
 main { padding: 0 0 72px; }
@@ -633,7 +670,6 @@ html:has(.lightbox[open]) { overflow: hidden; }
 .faq-group .faq h3 { font-size: 1.1875rem; }
 @media (max-width: 959px) { .docs-layout { grid-template-columns: minmax(0,1fr); gap: 16px; } .docs-nav { position: static; margin: 16px 0; } .docs-nav ul { display: flex; flex-wrap: wrap; } .docs-nav a { width: auto; } }
 @media (max-width: 600px) { .faq-index ul { columns: 1; } }
-@media (prefers-color-scheme: light) and (min-width: 1152px) { .hero-window { display: none; } .hero-detail { display: block; } }
 /* Comparison: stable columns and status metadata that does not crowd prose. */
 table.stack { table-layout: fixed; }
 table.stack thead th:first-child { width: 20%; }
@@ -670,11 +706,15 @@ table.stack:has(thead th:nth-child(4)) thead th:first-child { width: 14%; }
 .devlog-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--separator); margin: 0; }
 .devlog-scope { min-width: 6rem; }
 .devlog-sha { margin-left: auto; }
+/* Hero screenshot: the whole window from 1152 px, the readable detail below that (.hero-window / .hero-detail
+   above); the dark or the light capture of it follows the theme. */
 .hero-light { display: none; }
-@media (prefers-color-scheme: light) { .hero-dark { display: none; } .hero-window.hero-light { display: block; } }
-@media (max-width: 1151px) { .hero-window.hero-light { display: none; } .hero-detail.hero-dark { display: block; } }
-@media (prefers-color-scheme: light) and (max-width: 1151px) { .hero-detail.hero-dark { display: none; } .hero-detail.hero-light { display: block; } }
-@media (prefers-color-scheme: light) and (min-width: 1152px) { .hero-detail.hero-light { display: none; } }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .hero-dark { display: none; } }
+@media (prefers-color-scheme: light) and (min-width: 1152px) { :root:not([data-theme="dark"]) .hero-window.hero-light { display: block; } }
+@media (prefers-color-scheme: light) and (max-width: 1151px) { :root:not([data-theme="dark"]) .hero-detail.hero-light { display: block; } }
+:root[data-theme="light"] .hero-dark { display: none; }
+@media (min-width: 1152px) { :root[data-theme="light"] .hero-window.hero-light { display: block; } }
+@media (max-width: 1151px) { :root[data-theme="light"] .hero-detail.hero-light { display: block; } }
 .view-hint { color: var(--accent); font-weight: 600; margin-left: .4em; }
 .docs-mobile { display: none; }
 @media (max-width: 959px) {
@@ -696,6 +736,9 @@ main > .wrap > h1 { margin-top: 48px; }
 .devlog { border-top: 1px solid var(--border); padding-top: 8px; }
 .devlog-intro { color: var(--text-2); }
 .post-figure { margin: 8px 0 32px; }
+/* Screenshots inside a post (a lone ![alt](/assets/...) line): as wide as the column, never wider than the PNG. */
+.post-shot .detail-frame { width: 100%; }
+.post-shot .detail-frame img { width: 100%; max-width: 100%; height: auto; }
 .post h2 { margin-top: 1.6em; }
 .post-nav { border-top: 1px solid var(--separator); margin-top: 48px; padding-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .post-nav a { display: inline-flex; align-items: center; min-height: 24px; font-weight: 600; }
@@ -754,6 +797,26 @@ table.stack.stack-4 thead th:nth-child(4) { width: 36%; }
   .lang-menu .lang-code { display: inline; }
 }
 @media (max-width: 400px) { .site-header .wrap { gap: 6px; } .header-download { padding: 6px 10px; } }
+/* Theme button (assets/theme.js): system, light, dark. Hidden until the script has set <html data-theme>, so
+   without JavaScript there is no dead button. Every page has two: one in the header and, up to 480 px, where the
+   header has no room left in every language, one in the Menu panel, labelled with its accessible name. */
+.theme-toggle { display: none; flex: 0 0 auto; align-items: center; justify-content: center; gap: 10px; width: 40px; min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-2); font: inherit; cursor: pointer; }
+.theme-toggle:hover { color: var(--text); background: var(--raised); }
+.theme-toggle svg { flex: 0 0 auto; }
+.theme-toggle path { display: none; }
+:root[data-theme="system"] .ti-system, :root[data-theme="light"] .ti-light, :root[data-theme="dark"] .ti-dark { display: inline; }
+:root[data-theme] .site-header .wrap > .theme-toggle { display: inline-flex; }
+.mobile-menu .theme-toggle { width: 100%; justify-content: flex-start; padding: 9px 12px; border-top: 1px solid var(--separator); border-radius: 0; color: var(--text); text-align: left; white-space: nowrap; }
+.mobile-menu .theme-toggle::after { content: attr(aria-label); }
+@media (min-width: 481px) and (max-width: 1151px) {
+  /* The button is the first item of the right-hand group here, so it takes the auto margin from those after it. */
+  :root[data-theme] .site-header .wrap > .theme-toggle { margin-left: auto; }
+  :root[data-theme] .theme-toggle ~ .lang-menu, :root[data-theme] .theme-toggle ~ .header-download { margin-left: 0; }
+}
+@media (max-width: 480px) {
+  :root[data-theme] .site-header .wrap > .theme-toggle { display: none; }
+  :root[data-theme] .mobile-menu .theme-toggle { display: flex; }
+}
 .lang-switch a[aria-current] { color: var(--text); font-weight: 600; text-decoration: none; }
 /* Guides (/guides/): drawn diagrams are inline SVG with these classes, so they follow the light and dark tokens.
    Their text is translated by scripts/website/i18n.py (<svg data-i18n="diagram">). */
@@ -791,9 +854,10 @@ table.stack.stack-4 thead th:nth-child(4) { width: 36%; }
 .guide-list li { margin: 0; max-width: none; padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
 .guide-list h2 { margin: 0 0 .3em; font-size: 1.2rem; }
 .guide-list p { margin: .3em 0 0; color: var(--text-2); }
-/* Header: seven nav items don't fit one row below about 1080 px in every language (Spanish is the widest), and a
-   wrapped sticky header grows to two or three rows. Below that width the nav moves into the Menu button. */
-@media (max-width: 1079px) {
+/* Header: seven nav items and the theme button don't fit one row below about 1135 px in every language (Spanish is
+   the widest), and a wrapped sticky header grows to two or three rows. Below 1152 px, where the hero changes too, the
+   nav moves into the Menu button. */
+@media (max-width: 1151px) {
   .site-nav { display: none; }
   .lang-menu { margin-left: auto; }
   .lang-menu + .header-download { margin-left: 0; }

@@ -10,9 +10,14 @@
 //! It also reads which Option key is held on macOS ([`option_keys`], `CGEventSourceFlagsState`) for the terminal's
 //! "Option as Meta: Left / Right" setting.
 //!
+//! And it turns macOS Secure Keyboard Entry on while a secret field has the keyboard ([`SecureEntry`],
+//! `EnableSecureEventInput` / `DisableSecureEventInput`), so other processes' event taps don't see a password being
+//! typed.
+//!
 //! This crate exists so that the `unsafe` these OS calls need lives in one small reviewed file and the app stays
 //! `#![forbid(unsafe_code)]` (the same arrangement as `myxterm-pty-tap`). Call [`current`] on the UI thread (macOS
-//! requires the main thread for Text Input Sources). It reads state only: it never changes the input source.
+//! requires the main thread for Text Input Sources). It never changes the input source; the only state it changes
+//! is the process's secure-event-input count, always paired.
 
 #![deny(unsafe_code)]
 
@@ -159,6 +164,143 @@ mod meta {
     pub fn flags() -> Option<u64> {
         None
     }
+}
+
+/// The OS switch behind [`SecureEntry`] (a trait so the pairing of the calls is tested without an OS).
+pub trait SecureEventInput {
+    /// Raises this process's secure-event-input count. `false` when the OS refused: then nothing is owed.
+    fn enable(&self) -> bool;
+    /// Lowers the count raised by one successful [`SecureEventInput::enable`].
+    fn disable(&self);
+}
+
+/// The real switch: Carbon `EnableSecureEventInput` / `DisableSecureEventInput` on macOS. On Windows and Linux both
+/// calls do nothing and `enable` reports `false`: Windows has no per-application equivalent (low-level hooks of
+/// the same desktop see keys; only a separate secure desktop hides them), X11 has none either (`XGrabKeyboard` does
+/// not stop `XRecord`/XInput2 listeners) and Wayland compositors already keep keys from unfocused clients.
+pub struct SystemSecureEventInput;
+
+impl SecureEventInput for SystemSecureEventInput {
+    fn enable(&self) -> bool {
+        secure::enable()
+    }
+
+    fn disable(&self) {
+        secure::disable()
+    }
+}
+
+/// Secure keyboard entry for one secret field: on exactly while the field has the keyboard focus *and* its window is
+/// the active (key) window.
+///
+/// macOS counts enables per process and keeps key events from every other process's event taps while the count is
+/// above zero, also when the enabling application is in the background (which is how a forgotten enable breaks
+/// text expanders and shortcut tools system-wide). So this type:
+/// - holds at most one count, raised by one `enable` that succeeded, and lowers it with exactly one `disable`;
+/// - lowers it as soon as the field is blurred or its window stops being active (another window or application,
+///   hide, close), the same rule Terminal, iTerm2 and browsers follow for password fields;
+/// - lowers it in `Drop`, so a closed form, a closed window and a panic unwinding through the owner all release it.
+///
+/// If the process dies without unwinding, the OS drops its count with it. Use it on the UI thread only.
+pub struct SecureEntry {
+    os: Box<dyn SecureEventInput>,
+    focused: bool,
+    window_active: bool,
+    held: bool,
+}
+
+impl SecureEntry {
+    pub fn new(os: Box<dyn SecureEventInput>) -> SecureEntry {
+        SecureEntry {
+            os,
+            focused: false,
+            window_active: false,
+            held: false,
+        }
+    }
+
+    /// With the operating system's switch.
+    pub fn system() -> SecureEntry {
+        SecureEntry::new(Box::new(SystemSecureEventInput))
+    }
+
+    /// The field gained or lost the keyboard focus.
+    pub fn set_focused(&mut self, focused: bool) {
+        self.focused = focused;
+        self.apply();
+    }
+
+    /// The field's window became, or stopped being, the active window.
+    pub fn set_window_active(&mut self, active: bool) {
+        self.window_active = active;
+        self.apply();
+    }
+
+    /// Both at once (what a frame knows).
+    pub fn set(&mut self, focused: bool, window_active: bool) {
+        self.focused = focused;
+        self.window_active = window_active;
+        self.apply();
+    }
+
+    /// Whether this field currently holds the OS switch on.
+    pub fn is_on(&self) -> bool {
+        self.held
+    }
+
+    fn apply(&mut self) {
+        let want = self.focused && self.window_active;
+        if want && !self.held {
+            // A refusal leaves nothing held, so nothing is disabled later; the next change tries again.
+            self.held = self.os.enable();
+        } else if !want && self.held {
+            // Cleared first: if the call unwinds, Drop must not disable a second time.
+            self.held = false;
+            self.os.disable();
+        }
+    }
+}
+
+impl Drop for SecureEntry {
+    fn drop(&mut self) {
+        if self.held {
+            self.held = false;
+            self.os.disable();
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+mod secure {
+    #[link(name = "Carbon", kind = "framework")]
+    unsafe extern "C" {
+        /// `OSStatus EnableSecureEventInput(void)`: raises the process's count (HIToolbox, CarbonEventsCore.h).
+        fn EnableSecureEventInput() -> i32;
+        /// `OSStatus DisableSecureEventInput(void)`: lowers it.
+        fn DisableSecureEventInput() -> i32;
+    }
+
+    pub fn enable() -> bool {
+        // SAFETY: no arguments, no pointers; the call only changes this process's secure-input count.
+        unsafe { EnableSecureEventInput() == 0 }
+    }
+
+    pub fn disable() {
+        // SAFETY: as above. Only called after an enable that returned noErr, so the count never goes below zero.
+        unsafe {
+            DisableSecureEventInput();
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+mod secure {
+    pub fn enable() -> bool {
+        false
+    }
+
+    pub fn disable() {}
 }
 
 #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
@@ -315,6 +457,171 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    /// Counts the OS calls; `refuse` makes `enable` fail.
+    #[derive(Default)]
+    struct Calls {
+        enables: Cell<u32>,
+        disables: Cell<u32>,
+        refuse: Cell<bool>,
+        /// The process count as macOS would keep it; a disable at zero is the bug this guards against.
+        depth: Cell<i64>,
+        underflow: Cell<bool>,
+    }
+
+    struct FakeOs(Rc<Calls>);
+
+    impl SecureEventInput for FakeOs {
+        fn enable(&self) -> bool {
+            if self.0.refuse.get() {
+                return false;
+            }
+            self.0.enables.set(self.0.enables.get() + 1);
+            self.0.depth.set(self.0.depth.get() + 1);
+            true
+        }
+
+        fn disable(&self) {
+            self.0.disables.set(self.0.disables.get() + 1);
+            if self.0.depth.get() == 0 {
+                self.0.underflow.set(true);
+            }
+            self.0.depth.set(self.0.depth.get() - 1);
+        }
+    }
+
+    fn entry() -> (SecureEntry, Rc<Calls>) {
+        let calls = Rc::new(Calls::default());
+        (SecureEntry::new(Box::new(FakeOs(calls.clone()))), calls)
+    }
+
+    #[test]
+    fn secure_entry_is_on_only_while_focused_in_the_active_window() {
+        let (mut e, c) = entry();
+        e.set_focused(true); // focus in a background window: not yet
+        assert!(!e.is_on());
+        assert_eq!(c.depth.get(), 0);
+        e.set_window_active(true);
+        assert!(e.is_on());
+        assert_eq!(c.depth.get(), 1);
+        // Repeats (every frame, every key) never stack.
+        e.set(true, true);
+        e.set_focused(true);
+        e.set_window_active(true);
+        assert_eq!((c.enables.get(), c.disables.get()), (1, 0));
+        e.set_window_active(false); // another application or window took the keyboard
+        assert!(!e.is_on());
+        assert_eq!(c.depth.get(), 0);
+        e.set_window_active(true); // back: on again
+        assert_eq!(c.depth.get(), 1);
+        e.set_focused(false); // Tab to the next field
+        e.set_focused(false);
+        e.set_window_active(false);
+        assert_eq!((c.enables.get(), c.disables.get()), (2, 2));
+        assert!(!c.underflow.get());
+    }
+
+    #[test]
+    fn secure_entry_stays_balanced_through_any_sequence() {
+        // Every sequence of 6 focus / window / frame events: the OS count is 0 or 1, equals `is_on`, matches
+        // "focused and active", and is 0 after the drop.
+        for seq in 0u32..(1 << 12) {
+            let (mut e, c) = entry();
+            let (mut focused, mut active) = (false, false);
+            for step in 0..6 {
+                let bits = (seq >> (step * 2)) & 3;
+                match bits {
+                    0 => {
+                        focused = !focused;
+                        e.set_focused(focused);
+                    }
+                    1 => {
+                        active = !active;
+                        e.set_window_active(active);
+                    }
+                    2 => e.set(focused, active),
+                    _ => {
+                        (focused, active) = (false, !active);
+                        e.set(focused, active);
+                    }
+                }
+                assert_eq!(e.is_on(), focused && active, "sequence {seq:#x}");
+                assert_eq!(c.depth.get(), i64::from(e.is_on()), "sequence {seq:#x}");
+            }
+            drop(e);
+            assert_eq!(c.depth.get(), 0, "sequence {seq:#x}");
+            assert_eq!(c.enables.get(), c.disables.get());
+            assert!(!c.underflow.get());
+        }
+    }
+
+    #[test]
+    fn secure_entry_is_released_on_drop_and_on_unwind() {
+        let (mut e, c) = entry();
+        e.set(true, true);
+        drop(e); // the form or window closed with the field focused
+        assert_eq!((c.enables.get(), c.disables.get()), (1, 1));
+
+        let (mut e, c) = entry();
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+            e.set(true, true);
+            panic!("a task died while the field was focused");
+        }));
+        assert!(r.is_err());
+        assert_eq!((c.enables.get(), c.disables.get()), (1, 1));
+        assert_eq!(c.depth.get(), 0);
+    }
+
+    #[test]
+    fn a_refused_enable_owes_no_disable() {
+        let (mut e, c) = entry();
+        c.refuse.set(true);
+        e.set(true, true);
+        assert!(!e.is_on());
+        e.set_focused(false);
+        e.set_window_active(false);
+        assert_eq!((c.enables.get(), c.disables.get()), (0, 0));
+        // Once the OS accepts again, the next change turns it on.
+        c.refuse.set(false);
+        e.set(true, true);
+        assert!(e.is_on());
+        drop(e);
+        assert_eq!(c.depth.get(), 0);
+        assert!(!c.underflow.get());
+    }
+
+    #[test]
+    fn two_fields_hold_one_count_each() {
+        // Tab from "password" to "type it again": the second field's focus event may arrive before the first one's
+        // blur; the process count never drops below what is held and ends at zero.
+        let calls = Rc::new(Calls::default());
+        let mut a = SecureEntry::new(Box::new(FakeOs(calls.clone())));
+        let mut b = SecureEntry::new(Box::new(FakeOs(calls.clone())));
+        a.set(true, true);
+        b.set(true, true);
+        assert_eq!(calls.depth.get(), 2);
+        a.set_focused(false);
+        assert_eq!(calls.depth.get(), 1);
+        drop(b);
+        drop(a);
+        assert_eq!(calls.depth.get(), 0);
+        assert!(!calls.underflow.get());
+    }
+
+    #[test]
+    fn the_system_switch_pairs_up() {
+        // The real calls, once: on macOS this raises and lowers the process count (a session without a window
+        // server may refuse, which is fine); elsewhere it is a no-op that reports "not on".
+        let mut e = SecureEntry::system();
+        e.set(true, true);
+        if !cfg!(target_os = "macos") {
+            assert!(!e.is_on());
+        }
+        e.set_focused(false);
+        assert!(!e.is_on());
+    }
 
     #[test]
     fn windows_languages_by_script() {

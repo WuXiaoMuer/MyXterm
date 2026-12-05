@@ -7,6 +7,11 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
+[features]
+# Lets UI tests build a card and read the pane's answer (`Card::for_test`). Never enabled in a shipped build: only
+# the desktop crate's dev-dependencies turn it on.
+test-cards = []
+
 [dependencies]
 myxterm-ssh = { path = "../ssh" }
 # The Files engine's channel seam (SFTP over the tab's own connection).

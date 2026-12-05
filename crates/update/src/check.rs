@@ -158,14 +158,55 @@ impl fmt::Display for Failure {
 pub enum Outcome {
     UpToDate {
         latest: Version,
+        /// This copy's version (for the wording: "MyXterm 0.1.0-rc.5 is up to date").
+        installed: Version,
         source: String,
         /// Root-signed key rotation accepted in this file: persist it even though nothing is offered.
         key_state: Option<KeyState>,
         /// The verified signing date (for "newest seen").
         date: Secs,
     },
+    /// Every public source answered "not found": nothing is published on the channel this copy follows (today: no
+    /// stable release yet, BUG-059). An answer, not a failure: no backoff, no error line. Never used in mirror mode,
+    /// where a missing file is the administrator's to fix and stays a failure.
+    NothingPublished {
+        installed: Version,
+        /// Pre-releases were looked for too.
+        previews: bool,
+    },
     Available(Box<Found>),
     Failed(Failure),
+}
+
+/// The "Last check" line of a found update (also how [`forget_installed_offer`] recognises it).
+pub fn available_text(v: &Version) -> String {
+    format!("{v} is available. Verified.")
+}
+
+/// The "Last check" line when nothing newer was found (DES-002 §5.3: "1.2.4 is the latest").
+pub fn up_to_date_text(installed: &Version, latest: &Version) -> String {
+    if version::is_unversioned(installed) {
+        return format!(
+            "This build ({installed}) is not a release, so no release is offered to it. The newest release is {latest}. Verified."
+        );
+    }
+    match version::compare(installed, latest) {
+        std::cmp::Ordering::Less => {
+            format!("MyXterm {installed} is up to date (newest release: {latest}). Verified.")
+        }
+        _ => format!("MyXterm {installed} is up to date. Verified."),
+    }
+}
+
+/// The "Last check" line when no source has update information (BUG-059): calm, never "not found".
+pub fn nothing_published_text(installed: &Version, previews: bool) -> String {
+    if previews {
+        format!("MyXterm {installed} is up to date: no release is published yet.")
+    } else if version::is_prerelease(installed) || version::is_unversioned(installed) {
+        "No stable release yet. Release candidates come with Include preview builds.".into()
+    } else {
+        format!("You have the newest stable release ({installed}).")
+    }
 }
 
 impl Outcome {
@@ -174,7 +215,7 @@ impl Outcome {
         match self {
             Outcome::UpToDate { key_state, .. } => key_state.as_ref(),
             Outcome::Available(f) => f.verified.new_key_state.as_ref(),
-            Outcome::Failed(_) => None,
+            Outcome::NothingPublished { .. } | Outcome::Failed(_) => None,
         }
     }
 }
@@ -218,7 +259,9 @@ pub fn evaluate(
         });
     }
     let channel_ok = v.release.channel == Channel::Stable || ctx.previews;
-    let newer = version::is_newer(&ctx.installed, &v.release.version);
+    // Never a downgrade, and nothing for a build that is not a release (BUG-065: a per-commit `0.0.0-dev` build is
+    // usually newer than every release, whatever SemVer says).
+    let newer = version::is_update(&ctx.installed, &v.release.version);
     if !channel_ok || !newer {
         return Outcome::UpToDate {
             latest: if channel_ok {
@@ -226,6 +269,7 @@ pub fn evaluate(
             } else {
                 ctx.installed.clone()
             },
+            installed: ctx.installed.clone(),
             source: source.into(),
             key_state: v.new_key_state,
             date: v.release.date,
@@ -270,12 +314,31 @@ pub fn begin(
 }
 
 /// Worker thread: the network part.
+///
+/// Sources are tried in order. A signed answer from any of them ends the check. When none answers, the result is the
+/// most telling failure, not merely the last one: a "not found" from a later fallback (the stable `latest.json`, the
+/// website) must not hide why an earlier source failed (BUG-060: a failed release-list request to api.github.com was
+/// reported as "github.com, myxterm.org: no update information there (not found)"). When every public source says
+/// "not found", nothing is published on this channel: [`Outcome::NothingPublished`], not an error (BUG-059).
 pub fn check(client: &Client, permit: &Permit, ctx: &Context, state: &State, now: Secs) -> Outcome {
     let plan = source::plan(&ctx.policy, ctx.previews);
     if plan.sources.is_empty() {
         return Outcome::Failed(Failure::NoSource);
     }
-    let mut last = Failure::NoSource;
+    // The first failure that is not "not found" (the informative one), if any.
+    let mut first_error: Option<Failure> = None;
+    let mut fail = |f: Failure| {
+        let not_found = matches!(
+            f,
+            Failure::Network {
+                error: NetError::NotFound,
+                ..
+            }
+        );
+        if !not_found && first_error.is_none() {
+            first_error = Some(f);
+        }
+    };
     for src in &plan.sources {
         let label = src.label();
         let urls = match src {
@@ -284,17 +347,25 @@ pub fn check(client: &Client, permit: &Permit, ctx: &Context, state: &State, now
             }
             Source::GithubNewest => {
                 let api = HttpsUrl::parse(source::GITHUB_RELEASES_API).expect("constant URL");
+                let api_label = api.host().to_string();
                 match client.get(permit, &api, &plan.allow, source::RELEASES_API_MAX) {
                     Ok(json) => match source::newest_from_api(&json) {
                         Ok(Some(pair)) => Ok(pair),
-                        Ok(None) => Err("no release with signed update data".into()),
-                        Err(e) => Err(e),
+                        // No release with signed update data: "not found" on this source.
+                        Ok(None) => continue,
+                        Err(e) => {
+                            fail(Failure::Network {
+                                source: api_label,
+                                error: NetError::BadResponse(e),
+                            });
+                            continue;
+                        }
                     },
                     Err(error) => {
-                        last = Failure::Network {
-                            source: label,
+                        fail(Failure::Network {
+                            source: api_label,
                             error,
-                        };
+                        });
                         continue;
                     }
                 }
@@ -303,10 +374,10 @@ pub fn check(client: &Client, permit: &Permit, ctx: &Context, state: &State, now
         let (meta_url, sig_url) = match urls {
             Ok(p) => p,
             Err(e) => {
-                last = Failure::Network {
+                fail(Failure::Network {
                     source: label,
                     error: NetError::BadResponse(e),
-                };
+                });
                 continue;
             }
         };
@@ -321,28 +392,58 @@ pub fn check(client: &Client, permit: &Permit, ctx: &Context, state: &State, now
                 let sig = String::from_utf8_lossy(&sig).into_owned();
                 return evaluate(&meta, &sig, &label, ctx, state, now);
             }
-            Err(error) => {
-                last = Failure::Network {
-                    source: label,
-                    error,
-                }
-            }
+            Err(error) => fail(Failure::Network {
+                source: label,
+                error,
+            }),
         }
     }
-    // "Not found" everywhere: name every source, not only the last one tried.
-    if let Failure::Network {
-        error: NetError::NotFound,
-        ..
-    } = &last
-    {
-        let mut hosts: Vec<String> = plan.sources.iter().map(Source::label).collect();
-        hosts.dedup();
-        last = Failure::Network {
-            source: hosts.join(", "),
-            error: NetError::NotFound,
+    if let Some(f) = first_error {
+        return Outcome::Failed(f);
+    }
+    // "Not found" everywhere.
+    if !plan.mirror_only {
+        return Outcome::NothingPublished {
+            installed: ctx.installed.clone(),
+            previews: ctx.previews && ctx.policy.allow_previews != Some(false),
         };
     }
-    Outcome::Failed(last)
+    // A mirror without the files: name every mirror, not only the last one tried.
+    let mut hosts: Vec<String> = plan.sources.iter().map(Source::label).collect();
+    hosts.dedup();
+    Outcome::Failed(Failure::Network {
+        source: hosts.join(", "),
+        error: NetError::NotFound,
+    })
+}
+
+/// At start: a saved offer of a version this copy already is (or has passed) is dropped, and with it the "is
+/// available" line of the last check that found it (BUG-061: after updating to 0.1.0-rc.5 the Updates page still said
+/// "0.1.0-rc.5 is available" until the next check). The offer is only parsed here, not verified: dropping needs no
+/// trust. Returns whether the state changed (the caller saves it).
+pub fn forget_installed_offer(state: &mut State, installed: &Version) -> bool {
+    let Some(offered) = state
+        .offer
+        .as_ref()
+        .and_then(|o| crate::metadata::parse(o.metadata.as_bytes()).ok())
+        .map(|r| r.version)
+    else {
+        return false;
+    };
+    if version::is_update(installed, &offered) {
+        return false;
+    }
+    state.offer = None;
+    if let Some(r) = state.last_result.as_mut()
+        && r.text == available_text(&offered)
+    {
+        r.text = if version::compare(installed, &offered) == std::cmp::Ordering::Equal {
+            format!("Found {offered}, which is now installed.")
+        } else {
+            format!("Found {offered}, which is not an update for this copy ({installed}).")
+        };
+    }
+    true
 }
 
 /// UI thread, after the worker: record the result in the state (persist it afterwards).
@@ -354,7 +455,7 @@ pub fn finish(state: &mut State, outcome: &Outcome, now: Secs) {
     let date = match outcome {
         Outcome::UpToDate { date, .. } => Some(*date),
         Outcome::Available(f) => Some(f.verified.release.date),
-        Outcome::Failed(_) => None,
+        Outcome::NothingPublished { .. } | Outcome::Failed(_) => None,
     };
     if let Some(d) = date
         && state.newest_seen.as_ref().is_none_or(|(s, _)| d > *s)
@@ -362,21 +463,26 @@ pub fn finish(state: &mut State, outcome: &Outcome, now: Secs) {
         let v = match outcome {
             Outcome::UpToDate { latest, .. } => latest.to_string(),
             Outcome::Available(f) => f.version().to_string(),
-            Outcome::Failed(_) => String::new(),
+            Outcome::NothingPublished { .. } | Outcome::Failed(_) => String::new(),
         };
         state.newest_seen = Some((d, v));
     }
     let (text, ok, source) = match outcome {
-        Outcome::UpToDate { latest, source, .. } => (
-            format!("Up to date (newest: {latest}). Verified."),
+        Outcome::UpToDate {
+            latest,
+            installed,
+            source,
+            ..
+        } => (up_to_date_text(installed, latest), true, source.clone()),
+        Outcome::NothingPublished {
+            installed,
+            previews,
+        } => (
+            nothing_published_text(installed, *previews),
             true,
-            source.clone(),
+            String::new(),
         ),
-        Outcome::Available(f) => (
-            format!("{} is available. Verified.", f.version()),
-            true,
-            f.source.clone(),
-        ),
+        Outcome::Available(f) => (available_text(f.version()), true, f.source.clone()),
         Outcome::Failed(e) => (e.to_string(), false, String::new()),
     };
     if ok {
@@ -393,7 +499,7 @@ pub fn finish(state: &mut State, outcome: &Outcome, now: Secs) {
                 verified_at: now,
             });
         }
-        Outcome::UpToDate { .. } => state.offer = None,
+        Outcome::UpToDate { .. } | Outcome::NothingPublished { .. } => state.offer = None,
         Outcome::Failed(_) => {}
     }
     state.last_result = Some(LastResult {
@@ -847,6 +953,224 @@ mod tests {
             !s.requests().iter().any(|r| r.contains("/releases HTTP")),
             "the release list is never read with previews off"
         );
+    }
+
+    /// The text a finished check leaves on the Updates page ("Last check").
+    fn last_text(out: &Outcome) -> (String, bool) {
+        let mut st = State::default();
+        finish(&mut st, out, NOW);
+        let r = st.last_result.expect("recorded");
+        (r.text, r.ok)
+    }
+
+    /// BUG-059: no stable release exists yet (`releases/latest` and the website answer 404). An RC with "Include
+    /// preview builds" off, and a stable copy, get a calm answer, not "no update information there (not found)".
+    #[test]
+    fn nothing_published_is_an_answer_not_a_not_found_error() {
+        let w = world();
+        let s = rc_only_server(&w);
+        let c = client(&s, ProxyMode::Direct);
+        let mut off = State {
+            consent: Consent::On,
+            ..State::default()
+        };
+        off.set_previews(false);
+        let cx = app_ctx(&w, "0.1.0-rc.4", Policy::default(), &off);
+        let out = check(&c, &Permit::test(), &cx, &off, NOW);
+        assert!(
+            matches!(
+                out,
+                Outcome::NothingPublished {
+                    previews: false,
+                    ..
+                }
+            ),
+            "{out:?}"
+        );
+        let mut st = off.clone();
+        finish(&mut st, &out, NOW);
+        let r = st.last_result.as_ref().expect("recorded");
+        assert_eq!(
+            r.text,
+            "No stable release yet. Release candidates come with Include preview builds."
+        );
+        assert!(r.ok && !r.attention);
+        assert_eq!(st.schedule.last_success, Some(NOW), "an answer: no backoff");
+        // A stable copy.
+        let stable = app_ctx(&w, "0.0.9", Policy::default(), &State::default());
+        let out = check(&c, &Permit::test(), &stable, &State::default(), NOW);
+        assert_eq!(
+            last_text(&out),
+            (
+                "You have the newest stable release (0.0.9).".to_string(),
+                true
+            )
+        );
+        // A mirror without the files is still the administrator's error, naming the mirror.
+        let mirror = ctx(
+            &w,
+            "0.1.0-rc.4",
+            Policy {
+                mirrors: vec!["https://mirror.corp.test/myxterm/".into()],
+                ..Policy::default()
+            },
+            false,
+        );
+        let out = check(&c, &Permit::test(), &mirror, &State::default(), NOW);
+        assert!(
+            matches!(&out, Outcome::Failed(Failure::Network { source, error: NetError::NotFound }) if source == "mirror.corp.test"),
+            "{out:?}"
+        );
+    }
+
+    /// BUG-060 (QA, RC5 with previews on): the newest RC is installed. With the release list readable it is "up to
+    /// date"; when the release list fails (here: GitHub's rate limit), the check reports that failure, not the 404s
+    /// of the stable `latest.json` and the website that are tried after it.
+    #[test]
+    fn the_newest_rc_is_up_to_date_and_a_failed_release_list_is_not_reported_as_not_found() {
+        let w = world();
+        let s = rc_only_server(&w);
+        let c = client(&s, ProxyMode::Direct);
+        let st = State {
+            consent: Consent::On,
+            ..State::default()
+        };
+        let cx = app_ctx(&w, "0.1.0-rc.4", Policy::default(), &st);
+        assert!(cx.previews);
+        let out = check(&c, &Permit::test(), &cx, &st, NOW);
+        assert!(matches!(out, Outcome::UpToDate { .. }), "{out:?}");
+        assert_eq!(
+            last_text(&out),
+            (
+                "MyXterm 0.1.0-rc.4 is up to date. Verified.".to_string(),
+                true
+            )
+        );
+
+        // The release list is rate-limited (403 with X-RateLimit-Remaining: 0); the other URLs are 404 as today.
+        let limited = Server::start(|r| {
+            if r.path == "/repos/adramelech/MyXterm/releases" {
+                Reply::status(403).header("X-RateLimit-Remaining", "0")
+            } else {
+                Reply::status(404)
+            }
+        });
+        let c = client(&limited, ProxyMode::Direct);
+        let out = check(&c, &Permit::test(), &cx, &st, NOW);
+        let Outcome::Failed(f) = &out else {
+            panic!("{out:?}")
+        };
+        assert_eq!(
+            f,
+            &Failure::Network {
+                source: "api.github.com".into(),
+                error: NetError::RateLimited
+            }
+        );
+        let (text, ok) = last_text(&out);
+        assert!(!ok);
+        assert!(!text.contains("not found"), "{text}");
+        assert!(text.starts_with("api.github.com: "), "{text}");
+        // Every source was still tried (a stable release would have been found).
+        let reqs = limited.requests();
+        assert!(
+            reqs.iter()
+                .any(|r| r.contains("/releases/latest/download/latest.json"))
+        );
+        assert!(limited.resolved().iter().any(|h| h == "myxterm.org"));
+
+        // Any other failure of the release list is reported the same way.
+        let down = Server::start(|r| {
+            if r.path == "/repos/adramelech/MyXterm/releases" {
+                Reply::status(502)
+            } else {
+                Reply::status(404)
+            }
+        });
+        let c = client(&down, ProxyMode::Direct);
+        let out = check(&c, &Permit::test(), &cx, &st, NOW);
+        assert!(
+            matches!(&out, Outcome::Failed(Failure::Network { source, error: NetError::Status(502) }) if source == "api.github.com"),
+            "{out:?}"
+        );
+    }
+
+    /// BUG-061: after the update is installed, the saved offer and its "is available" line go at the next start.
+    #[test]
+    fn an_offer_of_the_installed_version_is_forgotten_at_start() {
+        let w = world();
+        let s = rc_only_server(&w);
+        let c = client(&s, ProxyMode::Direct);
+        let mut st = State {
+            consent: Consent::On,
+            ..State::default()
+        };
+        let old = app_ctx(&w, "0.1.0-rc.3", Policy::default(), &st);
+        let out = check(&c, &Permit::test(), &old, &st, NOW);
+        finish(&mut st, &out, NOW);
+        assert!(st.offer.is_some());
+        let rc4 = version::parse("0.1.0-rc.4").expect("v");
+        assert_eq!(
+            st.last_result.as_ref().map(|r| r.text.as_str()),
+            Some(available_text(&rc4).as_str())
+        );
+        // Still on rc.3: nothing changes.
+        let mut same = st.clone();
+        assert!(!forget_installed_offer(&mut same, &old.installed));
+        assert_eq!(same, st);
+        // Now rc.4 runs.
+        let mut after = st.clone();
+        assert!(forget_installed_offer(&mut after, &rc4));
+        assert!(after.offer.is_none());
+        let r = after.last_result.as_ref().expect("kept");
+        assert_eq!(r.text, "Found 0.1.0-rc.4, which is now installed.");
+        assert_eq!(r.at, NOW);
+        assert!(!forget_installed_offer(&mut after, &rc4), "once");
+        // A copy past the offer.
+        let mut past = st.clone();
+        assert!(forget_installed_offer(
+            &mut past,
+            &version::parse("0.1.0").expect("v")
+        ));
+        assert!(past.offer.is_none());
+        // A last-check line about something else is left alone.
+        let mut other = st.clone();
+        if let Some(r) = other.last_result.as_mut() {
+            r.text = "github.com: no answer in time".into();
+        }
+        assert!(forget_installed_offer(&mut other, &rc4));
+        assert_eq!(
+            other.last_result.as_ref().map(|r| r.text.as_str()),
+            Some("github.com: no answer in time")
+        );
+    }
+
+    /// BUG-065: a per-commit preview build (`0.0.0-dev+<commit>`) is never offered a release (it is usually newer
+    /// than all of them), from the network or from a saved offer; the page names the newest release instead.
+    #[test]
+    fn a_per_commit_build_is_never_offered_a_release() {
+        let w = world();
+        let s = rc_only_server(&w);
+        let c = client(&s, ProxyMode::Direct);
+        let st = State {
+            consent: Consent::On,
+            ..State::default()
+        };
+        let dev = app_ctx(&w, "0.0.0-dev+ef426f8", Policy::default(), &st);
+        let out = check(&c, &Permit::test(), &dev, &st, NOW);
+        assert!(matches!(out, Outcome::UpToDate { .. }), "{out:?}");
+        assert_eq!(
+            last_text(&out).0,
+            "This build (0.0.0-dev+ef426f8) is not a release, so no release is offered to it. The newest release is 0.1.0-rc.4. Verified."
+        );
+        // An offer saved by an older release copy in the same data folder.
+        let rc3 = app_ctx(&w, "0.1.0-rc.3", Policy::default(), &st);
+        let mut saved = st.clone();
+        finish(&mut saved, &check(&c, &Permit::test(), &rc3, &st, NOW), NOW);
+        assert!(restore(&saved, &rc3, NOW).is_some());
+        assert!(restore(&saved, &dev, NOW).is_none());
+        assert!(forget_installed_offer(&mut saved, &dev.installed));
+        assert!(saved.offer.is_none());
     }
 
     #[test]

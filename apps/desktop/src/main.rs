@@ -19,6 +19,9 @@ mod file_conn;
 mod file_list;
 mod files_auto;
 mod files_panel;
+mod host_index;
+#[cfg(test)]
+mod host_index_reference;
 mod keys;
 mod keys_view;
 mod nettools_view;
@@ -199,16 +202,17 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
         // the remote program inside a terminal). Shift-qualified, so a terminal never loses a chord (UI_SPEC §6).
         KeyBinding::new(k("cmd-shift-r", "ctrl-shift-f2"), RenameTab, None),
         // Move the active tab (UI_SPEC §18: the keyboard route of dragging a tab). Not in text fields, where ⌘⇧←/→
-        // select to the line's ends; off-mac Ctrl+Shift+PgUp/PgDn are the terminal's prompt jumps (TERM-010).
+        // select to the line's ends, nor in secret fields (no tab moves while a password is typed); off-mac
+        // Ctrl+Shift+PgUp/PgDn are the terminal's prompt jumps (TERM-010).
         KeyBinding::new(
             k("cmd-shift-left", "ctrl-shift-alt-pageup"),
             MoveTabLeft,
-            Some("Workspace && !TextInput"),
+            Some("Workspace && !TextInput && !SecureInput"),
         ),
         KeyBinding::new(
             k("cmd-shift-right", "ctrl-shift-alt-pagedown"),
             MoveTabRight,
-            Some("Workspace && !TextInput"),
+            Some("Workspace && !TextInput && !SecureInput"),
         ),
         KeyBinding::new(k("cmd-f", "ctrl-shift-f"), Find, None),
         // The Sessions tree (SESSION_TREE_R1 §1.8): its own keys while it has focus, never in a terminal.
@@ -228,16 +232,21 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-v", "ctrl-v"), TreePaste, Some("SessionTree")),
         KeyBinding::new(k("cmd-shift-p", "ctrl-shift-p"), OpenPalette, None),
         KeyBinding::new(k("cmd-,", "ctrl-shift-,"), OpenSettings, None),
-        // Tab moves between controls everywhere except where Tab is input (terminal, text fields, file list).
+        // Tab moves between controls everywhere except where Tab is input (terminal, text fields, file list). Secret
+        // fields count as text fields: Tab there goes to the form around them, as from the field above (BUG-074).
         KeyBinding::new(
             "tab",
             FocusNextControl,
-            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar && !UpdateSheet"),
+            Some(
+                "Workspace && !Terminal && !TextInput && !SecureInput && !FilesList && !FindBar && !UpdateSheet",
+            ),
         ),
         KeyBinding::new(
             "shift-tab",
             FocusPrevControl,
-            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar && !UpdateSheet"),
+            Some(
+                "Workspace && !Terminal && !TextInput && !SecureInput && !FilesList && !FindBar && !UpdateSheet",
+            ),
         ),
         // Shell-integration prompts (TERM-010): ⌘↑/⌘↓ like Terminal.app and iTerm2; Ctrl+Shift+PgUp/PgDn elsewhere
         // (Ghostty's choice: Ctrl+Shift+↑/↓ scroll by line in Windows Terminal and GNOME Terminal; Ctrl+PgUp/PgDn
@@ -636,6 +645,25 @@ mod tests {
                 "{typed} in a field: {got:?}"
             );
         }
+        // A secret field (a password being typed) behaves like a text field for the app's chords: no tab moves, and
+        // Tab / Shift+Tab stay with the form around it instead of the workspace's control cycle (BUG-074).
+        for field in [
+            stack(&["Workspace", "SecureInput"]),
+            stack(&["Workspace", "TextInput"]),
+        ] {
+            for typed in [left, right, "tab", "shift-tab"] {
+                let got = winner(typed, &field);
+                assert!(
+                    !got.as_deref().is_some_and(|n| n.contains("MoveTab")
+                        || n.contains("FocusNextControl")
+                        || n.contains("FocusPrevControl")),
+                    "{typed} in a field: {got:?}"
+                );
+            }
+        }
+        let on_tab = stack(&["Workspace"]);
+        assert!(winner("tab", &on_tab).is_some_and(|n| n.ends_with("FocusNextControl")));
+        assert!(winner("shift-tab", &on_tab).is_some_and(|n| n.ends_with("FocusPrevControl")));
         if super::platform::IS_MAC {
             let on_tab = stack(&["Workspace"]);
             assert!(winner(left, &on_tab).is_some_and(|n| n.ends_with("MoveTabLeft")));
@@ -770,6 +798,37 @@ mod tests {
             .first()
             .map(|b| b.action().name().to_string());
         assert!(got.is_some_and(|n| n.ends_with("PrevPrompt")));
+    }
+
+    /// BUG-067 (`platform::CTRL_ALT_IS_ALTGR`): Windows reports AltGr as Ctrl+Alt, so an off-mac `ctrl-alt-<key>`
+    /// binding is the same keystroke as AltGr+key. On digits and punctuation that is @ { [ ] } \ | ~ on German, French,
+    /// Nordic, Swiss … layouts: such bindings are not allowed. A Ctrl+Alt letter binding is listed here on purpose:
+    /// GPUI skips it wherever the focused element takes text and the layout types a character for it (a terminal,
+    /// a field), so it only acts where nothing is typed. Adding one fails this test until it is reviewed.
+    #[test]
+    fn off_mac_ctrl_alt_bindings_leave_altgr_keys_alone() {
+        const REVIEWED_LETTERS: &[&str] = &["k"]; // Clear scrollback.
+        let mut b = super::key_bindings_for(false);
+        b.extend(super::text_input::key_bindings());
+        for kb in &b {
+            for ks in kb.keystrokes() {
+                let ks = ks.inner();
+                let m = ks.modifiers;
+                if !(m.control && m.alt) || m.shift || m.platform {
+                    continue;
+                }
+                let mut chars = ks.key.chars();
+                let (Some(c), None) = (chars.next(), chars.next()) else {
+                    continue; // A named key (pageup, f5 …): no AltGr character.
+                };
+                assert!(
+                    c.is_ascii_alphabetic() && REVIEWED_LETTERS.contains(&ks.key.as_str()),
+                    "ctrl-alt-{} ({}) is an AltGr key on common layouts",
+                    ks.key,
+                    kb.action().name()
+                );
+            }
+        }
     }
 
     /// macOS reports ⌘, with the unshifted key: its keymap is unchanged and gets no off-mac alias.

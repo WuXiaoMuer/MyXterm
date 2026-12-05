@@ -7,6 +7,27 @@
 pub const IS_MAC: bool = cfg!(target_os = "macos");
 pub const IS_WINDOWS: bool = cfg!(target_os = "windows");
 
+/// AltGr (BUG-067). Windows reports the AltGr key as Ctrl+Alt (left Ctrl + right Alt); GPUI's keystroke has no
+/// left/right flag. GPUI's Windows backend sets `key_char` from `ToUnicode` with the whole keyboard state, so an AltGr
+/// chord carries the layout's character (German AltGr+Q "@", AltGr+7 "{", Polish programmer AltGr+A "ą"), and a
+/// Ctrl+Alt chord the layout has no character for carries none (US Ctrl+Alt+Q; control codes are dropped).
+///
+/// The rule, like Windows Terminal's: a Ctrl+Alt key-down with a printable `key_char` is text.
+/// - Terminal panes ([`crate::keys::route`]) leave it to the OS text input (WM_CHAR, the same path as any typed
+///   character, dead keys included) instead of sending ESC + a control byte. Without a character, Ctrl+Alt+key stays
+///   the xterm chord (US Ctrl+Alt+Q: ESC ^Q). Left Ctrl + left Alt counts as AltGr too (GPUI can't tell the sides).
+/// - App key bindings: GPUI marks such a key-down `prefer_character_input` and skips key bindings for it while the
+///   focused element accepts text (a live terminal pane, a text field, the find bar), so AltGr text wins over any
+///   `ctrl-alt-…` binding there. Outside text (a list, the session tree) the binding may still fire. Off-mac
+///   `ctrl-alt-<digit or punctuation>` bindings are not allowed at all (keymap test in `main.rs`): those are the
+///   AltGr keys of most European layouts.
+/// - Ctrl+Shift app shortcuts carry no Alt and are unaffected.
+///
+/// macOS: Option is separate (Option-as-Meta) and Ctrl+Option is unchanged. Linux: AltGr arrives as the level-3
+/// shift, neither Ctrl nor Alt, so its text already takes the plain-text path; Ctrl+Alt stays a chord there. The RDP
+/// pane sends scancodes and doesn't use this.
+pub const CTRL_ALT_IS_ALTGR: bool = IS_WINDOWS;
+
 /// Picks the macOS or the Windows/Linux variant of a key binding.
 pub const fn key(mac: &'static str, other: &'static str) -> &'static str {
     if IS_MAC { mac } else { other }
@@ -152,6 +173,25 @@ pub fn start_failed_message(e: &std::io::Error, open_terminals: usize) -> String
     )
 }
 
+/// Windows: draws the window's native title bar dark or light to match the app's theme (BUG-058). Windows alone
+/// would follow its own app mode (GPUI sets that when the window opens and when the mode changes), so the bar stayed
+/// light over a dark app and the other way round. macOS and Linux: nothing to do (macOS draws the bar from the window
+/// appearance, Linux window managers draw their own).
+pub fn match_title_bar(window: &gpui::Window, dark: bool) {
+    #[cfg(windows)]
+    {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        // Spelled out: `Window` also has an inherent `window_handle()` (GPUI's own handle type).
+        if let Ok(handle) = HasWindowHandle::window_handle(window)
+            && let RawWindowHandle::Win32(h) = handle.as_raw()
+        {
+            myxterm_title_bar::set_dark(h.hwnd.get(), dark);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (window, dark);
+}
+
 /// The user's home directory (`HOME`, or `USERPROFILE` on Windows).
 pub fn home_dir() -> Option<std::path::PathBuf> {
     myxterm_paths::home_dir()
@@ -294,6 +334,25 @@ pub fn program_files() -> Vec<std::path::PathBuf> {
             }
             v
         })
+}
+
+/// The folders Scoop installs into (Windows): `%SCOOP%` or `%USERPROFILE%\scoop` per user, `%SCOOP_GLOBAL%` or
+/// `%ProgramData%\scoop` for `scoop install -g`. Apps are under `<root>\apps\<app>\<version>\`.
+pub fn scoop_roots() -> Vec<std::path::PathBuf> {
+    let var = |name: &str| {
+        std::env::var_os(name)
+            .filter(|v| !v.is_empty())
+            .map(std::path::PathBuf::from)
+    };
+    [
+        var("SCOOP"),
+        myxterm_paths::home_dir().map(|p| p.join("scoop")),
+        var("SCOOP_GLOBAL"),
+        var("ProgramData").map(|p| p.join("scoop")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// `%SystemRoot%\System32` (Windows), for programs Windows ships (mstsc, wsl, cmd).

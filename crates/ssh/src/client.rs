@@ -1,8 +1,9 @@
 //! Connection setup: TCP or jump channel, key exchange with host-key verification, authentication through the broker.
 
 use crate::broker::{
-    Answer, AuthOutcome, ConnectPhase, DynBroker, HopLabel, HostKeyStatus, KbdPrompt, MAX_ATTEMPTS,
-    MAX_KBD_PROMPTS, Notice, Prompt, PromptKind, PromptKindTag, Unverified,
+    Answer, AuthOutcome, ConnectPhase, DynBroker, HopLabel, HostKeyStatus, KbdPrompt,
+    KeyFileProblem, MAX_ATTEMPTS, MAX_KBD_PROMPTS, Notice, Prompt, PromptKind, PromptKindTag,
+    Unverified,
 };
 use crate::channel::ChannelStream;
 use crate::config::{AgentSource, ConnectConfig, HopConfig};
@@ -1040,11 +1041,17 @@ async fn authenticate(
         return done("publickey", st);
     }
     if hop.methods.key_files {
-        for path in &hop.identity_files {
+        let configured = hop.identity_files.iter().map(|p| (p, true));
+        let defaults = hop
+            .default_identity_files
+            .iter()
+            .filter(|p| !hop.identity_files.contains(p))
+            .map(|p| (p, false));
+        for (path, explicit) in configured.chain(defaults) {
             if !st.can_offer_key() {
                 break;
             }
-            if let Step::Done = auth_key_file(handle, hop, path, asker, &mut st).await? {
+            if let Step::Done = auth_key_file(handle, hop, path, explicit, asker, &mut st).await? {
                 return done("publickey", st);
             }
         }
@@ -1394,17 +1401,41 @@ fn display_name(path: &Path) -> String {
         .unwrap_or_else(|| path.display().to_string())
 }
 
+/// Why a key file couldn't be read, for the user: missing, or anything else (permissions, not a regular file, too large,
+/// not text).
+fn key_file_problem(e: &std::io::Error) -> KeyFileProblem {
+    if e.kind() == std::io::ErrorKind::NotFound {
+        KeyFileProblem::NotFound
+    } else {
+        KeyFileProblem::Unreadable
+    }
+}
+
+/// `explicit`: the user configured this file (reported when it can't be read); otherwise it is one of OpenSSH's
+/// default identities, skipped silently when missing or unreadable, as OpenSSH does.
 async fn auth_key_file(
     handle: &mut SshHandle,
     hop: &HopConfig,
     path: &Path,
+    explicit: bool,
     asker: &mut Asker,
     st: &mut AuthState,
 ) -> Result<Step> {
     let owned = path.to_path_buf();
-    let Ok(Ok(text)) = tokio::task::spawn_blocking(move || read_key_file(&owned)).await else {
-        // Missing or unreadable key files are skipped, as OpenSSH does for default identities.
-        return Ok(Step::Continue);
+    let text = match tokio::task::spawn_blocking(move || read_key_file(&owned)).await {
+        Ok(Ok(text)) => text,
+        failed => {
+            if explicit {
+                let problem = match &failed {
+                    Ok(Err(e)) => key_file_problem(e),
+                    _ => KeyFileProblem::Unreadable,
+                };
+                let name = display_name(path);
+                st.tried.push(format!("key {name} ({})", problem.phrase()));
+                asker.notice(Notice::KeyFileUnavailable { name, problem });
+            }
+            return Ok(Step::Continue);
+        }
     };
     let text = Arc::new(text);
     let key: PrivateKey = match russh::keys::decode_secret_key(&text, None) {

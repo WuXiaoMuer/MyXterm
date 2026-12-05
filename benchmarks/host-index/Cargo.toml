@@ -1,0 +1,11 @@
+[package]
+name = "host-index"
+version = "0.1.0"
+publish = false
+description = "Hosts page and palette benchmark: 10,000 sessions, page order and host scoring per frame and per keystroke, before and after the cached index"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+myxterm-sessions = { path = "../../crates/sessions" }
