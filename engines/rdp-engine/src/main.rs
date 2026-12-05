@@ -80,6 +80,23 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(45);
 const PASSWORD_TIMEOUT: Duration = Duration::from_secs(120);
 /// Input commands waiting for the session loop.
 const COMMAND_QUEUE: usize = 1024;
+
+/// The app's `Disconnect` has been read from stdin (this process serves one session). It may still be behind up to
+/// [`COMMAND_QUEUE`] commands in the queue (a paste the server is slow to take): the session loop drops those
+/// instead of acting on them, so nothing is typed between the user's Disconnect and the goodbye (BUG-070).
+static DISCONNECTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Called by the stdin thread for every command, before it is queued.
+fn note_disconnect(c: &Command) {
+    if matches!(c, Command::Disconnect) {
+        DISCONNECTING.store(true, std::sync::atomic::Ordering::Release);
+    }
+}
+
+/// Whether a queued command is dropped unacted: everything that waits in front of a `Disconnect` already read.
+fn superseded(c: &Command, disconnecting: bool) -> bool {
+    disconnecting && !matches!(c, Command::Disconnect)
+}
 /// More graphics resets than this within [`RESET_WINDOW`] end the session (RDP_TLS_GFX_R1 B-4).
 const MAX_RESETS: usize = 8;
 const RESET_WINDOW: Duration = Duration::from_secs(1);
@@ -197,6 +214,7 @@ fn main() {
                 // Until EOF, garbage, or a queue that stays full: this thread never blocks on the queue, so it
                 // always gets back to reading stdin and sees EOF.
                 while let Ok(Some(c)) = proto::read_command(&mut stdin, &mut scratch) {
+                    note_disconnect(&c);
                     if !forward(&tx, c) {
                         break;
                     }
@@ -1477,8 +1495,14 @@ async fn session_loop(mut s: Session, rx: &mut mpsc::Receiver<Command>, out: &mu
                     let _ = shutdown(&mut s).await;
                     return;
                 };
+                if superseded(&cmd, DISCONNECTING.load(std::sync::atomic::Ordering::Acquire)) {
+                    continue;
+                }
                 let r = match cmd {
                     Command::Disconnect => {
+                        // Whatever was queued in front of this was dropped, the pane's own key releases included:
+                        // no key or button stays down in the session that is left behind.
+                        let _ = input(&mut s, &mut db, Command::ReleaseAll, out).await;
                         let _ = shutdown(&mut s).await;
                         closing = Some(Instant::now());
                         Ok(())
@@ -2294,6 +2318,49 @@ mod tests {
             .ok(),
             Some(7)
         );
+    }
+
+    /// BUG-070: once the app's Disconnect has been read from stdin, the commands still queued in front of it (a
+    /// paste the server was slow to take) are dropped, not typed; the Disconnect itself is acted on.
+    #[test]
+    fn input_queued_in_front_of_a_disconnect_is_dropped() {
+        let (tx, mut rx) = mpsc::channel::<Command>(COMMAND_QUEUE);
+        let paste = |i: u32| Command::Unicode {
+            ch: char::from_u32(u32::from(b'a') + i % 26).unwrap(),
+            down: i.is_multiple_of(2),
+        };
+        let acted = |rx: &mut mpsc::Receiver<Command>, disconnecting: bool| {
+            let mut acted = Vec::new();
+            while let Ok(c) = rx.try_recv() {
+                if !superseded(&c, disconnecting) {
+                    acted.push(c);
+                }
+            }
+            acted
+        };
+        // Before a Disconnect everything is acted on.
+        for i in 0..10 {
+            assert!(forward_within(&tx, paste(i), Duration::ZERO));
+        }
+        assert_eq!(acted(&mut rx, false).len(), 10);
+        // A full queue of typing, then the Disconnect is read from stdin while the queue is still full.
+        for i in 0..COMMAND_QUEUE as u32 - 1 {
+            assert!(forward_within(&tx, paste(i), Duration::ZERO));
+        }
+        let was = DISCONNECTING.load(std::sync::atomic::Ordering::Acquire);
+        note_disconnect(&paste(0));
+        assert_eq!(
+            DISCONNECTING.load(std::sync::atomic::Ordering::Acquire),
+            was,
+            "only a Disconnect sets it"
+        );
+        note_disconnect(&Command::Disconnect);
+        assert!(DISCONNECTING.load(std::sync::atomic::Ordering::Acquire));
+        assert!(forward_within(&tx, Command::Disconnect, Duration::ZERO));
+        let left = acted(&mut rx, true);
+        assert!(matches!(left[..], [Command::Disconnect]), "{left:?}");
+        // Nothing else in this test binary runs a session: put the flag back.
+        DISCONNECTING.store(was, std::sync::atomic::Ordering::Release);
     }
 
     #[test]
