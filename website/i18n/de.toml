@@ -1953,11 +1953,11 @@ pages = ["download-windows"]
 src = "What's different on Windows"
 tgt = "Was unter Windows anders ist"
 
-[segments.592a5e6d2ad9]
+[segments.3f9702be282a]
 pages = ["download-windows"]
 fact = true
-src = "<strong>Shortcuts:</strong> plain <kbd>Ctrl</kbd>+letter belongs to the shell, so app shortcuts use <kbd>Ctrl+Shift</kbd>, as in Windows Terminal: <kbd>Ctrl+Shift+T</kbd> new tab, <kbd>Ctrl+Shift+W</kbd> close tab, <kbd>Ctrl+Shift+K</kbd> command palette, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> copy and paste (also <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Alt+Shift+=</kbd> split, <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd> switch tabs."
-tgt = "<strong>Tastenkürzel:</strong> Ein einfaches <kbd>Ctrl</kbd>+Buchstabe gehört der Shell, daher nutzen App-Kürzel <kbd>Ctrl+Shift</kbd>, wie im Windows Terminal: <kbd>Ctrl+Shift+T</kbd> neuer Tab, <kbd>Ctrl+Shift+W</kbd> Tab schließen, <kbd>Ctrl+Shift+K</kbd> Befehlspalette, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> Kopieren und Einfügen (auch <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Alt+Shift+=</kbd> teilen, <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd> Tabs wechseln."
+src = "<strong>Shortcuts:</strong> plain <kbd>Ctrl</kbd>+letter belongs to the shell, so app shortcuts use <kbd>Ctrl+Shift</kbd>, as in Windows Terminal: <kbd>Ctrl+Shift+T</kbd> new tab, <kbd>Ctrl+Shift+W</kbd> close tab, <kbd>Ctrl+Shift+K</kbd> command palette, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> copy and paste (also <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Ctrl+Shift+D</kbd> / <kbd>Ctrl+Shift+S</kbd> split right / down, <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd> switch tabs."
+tgt = "<strong>Tastenkürzel:</strong> Ein einfaches <kbd>Ctrl</kbd>+Buchstabe gehört der Shell, daher nutzen App-Kürzel <kbd>Ctrl+Shift</kbd>, wie im Windows Terminal: <kbd>Ctrl+Shift+T</kbd> neuer Tab, <kbd>Ctrl+Shift+W</kbd> Tab schließen, <kbd>Ctrl+Shift+K</kbd> Befehlspalette, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> Kopieren und Einfügen (auch <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Ctrl+Shift+D</kbd> / <kbd>Ctrl+Shift+S</kbd> rechts / unten teilen, <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd> Tabs wechseln."
 
 [segments.ebdab063879b]
 pages = ["download-windows"]
@@ -10233,11 +10233,11 @@ fact = true
 src = "Tabs: menu, rename, reorder"
 tgt = "Tabs: Menü, umbenennen, umsortieren"
 
-[segments.896346f552a3]
+[segments.2f04e6f41f22]
 pages = ["docs/getting-started"]
 fact = true
-src = '''Right-click a tab, or press <kbd>Shift+F10</kbd> on a focused tab, for what applies to it: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect and the close commands <span class="st st-partial">partial</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> ends the remote session but keeps the tab and its output; only <kbd>R</kbd> or the Reconnect button connects again. Drag a tab along the strip to reorder it, or use <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Shift+Alt+PgUp</kbd> / <kbd>PgDn</kbd> on Windows and Linux). A renamed tab keeps its PROD tag and real host name.'''
-tgt = '''Klicken Sie mit der rechten Maustaste auf einen Tab oder drücken Sie <kbd>Shift+F10</kbd> auf einem fokussierten Tab, um zu sehen, was für ihn gilt: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect und die Befehle zum Schließen <span class="st st-partial">teilweise</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> beendet die Remote-Session, behält aber den Tab und seine Ausgabe; nur <kbd>R</kbd> oder die Schaltfläche Reconnect verbindet erneut. Ziehen Sie einen Tab entlang der Leiste, um ihn umzusortieren, oder verwenden Sie <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Shift+Alt+PgUp</kbd> / <kbd>PgDn</kbd> unter Windows und Linux). Ein umbenannter Tab behält seine PROD-Markierung und den echten Hostnamen.'''
+src = '''Right-click a tab, or press <kbd>Shift+F10</kbd> on a focused tab, for what applies to it: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect and the close commands <span class="st st-partial">partial</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> ends the remote session but keeps the tab and its output; only <kbd>R</kbd> or the Reconnect button connects again. Drag a tab along the strip to reorder it, or use <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Alt+PgUp</kbd> / <kbd>PgDn</kbd> on Windows and Linux). A renamed tab keeps its PROD tag and real host name.'''
+tgt = '''Klicken Sie mit der rechten Maustaste auf einen Tab oder drücken Sie <kbd>Shift+F10</kbd> auf einem fokussierten Tab, um zu sehen, was für ihn gilt: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect und die Befehle zum Schließen <span class="st st-partial">teilweise</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> beendet die Remote-Session, behält aber den Tab und seine Ausgabe; nur <kbd>R</kbd> oder die Schaltfläche Reconnect verbindet erneut. Ziehen Sie einen Tab entlang der Leiste, um ihn umzusortieren, oder verwenden Sie <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Alt+PgUp</kbd> / <kbd>PgDn</kbd> unter Windows und Linux). Ein umbenannter Tab behält seine PROD-Markierung und den echten Hostnamen.'''
 
 [segments.b2f932e1bc90]
 pages = ["docs/getting-started"]

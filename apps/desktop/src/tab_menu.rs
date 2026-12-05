@@ -154,10 +154,15 @@ fn row(action: Action, label: impl Into<String>, k: &'static str, group: u8) -> 
 pub(crate) const RENAME_SHORTCUT: &str = key("⌘⇧R", "Ctrl+Shift+F2");
 
 /// Move the active tab one place (owner request 2026-12-01; UI_SPEC §18: every drag has a keyboard route).
-/// macOS ⌘⇧← / ⌘⇧→ (not in text fields, where they select to the line's ends). Windows/Linux Ctrl+Shift+Alt+PgUp /
-/// PgDn: Ctrl+Shift+PgUp/PgDn are the terminal's prompt jumps (TERM-010) and Ctrl+PgUp/PgDn switch tabs.
-pub(crate) const MOVE_LEFT_SHORTCUT: &str = key("⌘⇧←", "Ctrl+Shift+Alt+PgUp");
-pub(crate) const MOVE_RIGHT_SHORTCUT: &str = key("⌘⇧→", "Ctrl+Shift+Alt+PgDn");
+/// macOS ⌘⇧← / ⌘⇧→ (not in text fields, where they select to the line's ends). Windows/Linux Ctrl+Alt+PgUp / PgDn:
+/// Ctrl+Shift+PgUp/PgDn are the terminal's prompt jumps (TERM-010), Ctrl+PgUp/PgDn switch tabs, and Alt+Shift switches
+/// the keyboard layout (BUG-048).
+pub(crate) const MOVE_LEFT_SHORTCUT: &str = key("⌘⇧←", "Ctrl+Alt+PgUp");
+pub(crate) const MOVE_RIGHT_SHORTCUT: &str = key("⌘⇧→", "Ctrl+Alt+PgDn");
+
+/// Split the pane (`main.rs` bindings). Windows/Linux Ctrl+Shift+D / Ctrl+Shift+S: no Alt+Shift (BUG-048).
+pub(crate) const SPLIT_RIGHT_SHORTCUT: &str = key("⌘D", "Ctrl+Shift+D");
+pub(crate) const SPLIT_DOWN_SHORTCUT: &str = key("⌘⇧D", "Ctrl+Shift+S");
 
 /// Where the tab at `from` goes when moved one place (`left`: towards the start): `None` at an end, for Hosts, and
 /// never past Hosts (it stays where it is pinned).
@@ -288,7 +293,7 @@ pub(crate) fn rows(f: &Facts) -> Vec<Row> {
     }
     if terminal {
         out.push(Row {
-            shortcut: shortcut(key("⌘D", "Alt+Shift+=")),
+            shortcut: shortcut(SPLIT_RIGHT_SHORTCUT),
             ..row(Action::SplitRight, "Split right", "s", 3)
         });
     }
@@ -916,7 +921,7 @@ mod tests {
         } else {
             assert_eq!(
                 (MOVE_LEFT_SHORTCUT, MOVE_RIGHT_SHORTCUT),
-                ("Ctrl+Shift+Alt+PgUp", "Ctrl+Shift+Alt+PgDn")
+                ("Ctrl+Alt+PgUp", "Ctrl+Alt+PgDn")
             );
         }
         let cmds = crate::palette::commands();
