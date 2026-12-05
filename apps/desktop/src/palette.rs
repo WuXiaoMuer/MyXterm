@@ -363,6 +363,15 @@ pub fn commands() -> Vec<Cmd> {
             "",
             CycleLayout
         ),
+        // Palette only: the Pane menu is at its 12-row cap; double-click on a divider is the pointer route.
+        p!(
+            "a-size-eq",
+            "Pane",
+            "columns",
+            "Equal pane sizes",
+            "",
+            EqualPaneSizes
+        ),
         c!(
             "a-next",
             "Pane",
