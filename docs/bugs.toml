@@ -3806,3 +3806,36 @@ title = "The PROD mouse-paste note is inside the identity strip of a narrow pane
 expected = "In a PROD SSH pane about 640 px wide, a right or middle click (with Paste with the mouse on Both) draws the whole note \"Mouse paste is off in PROD sessions: use ...\" inside the strip, after user@host, which is never cut. That nothing is pasted stays covered by terminal_view::tests::mouse_paste_follows_the_setting_and_is_refused_in_prod."
 status = "passing"
 test = "myxterm-desktop: terminal_view::strip_ui_tests::the_prod_mouse_paste_note_is_inside_a_narrow_pane"
+
+[[bug]]
+id = "BUG-082"
+title = "RDP sign-in card: Tab did not walk the card (user name, password, Remember, Connect, Open in system client)"
+source = "Owner, macOS, release build of main after BUG-053: Tab from the user name field did not reach the password field"
+report_date = "2026-12-05"
+affected_version = "0.1.0-rc.1 .. 0.0.0-dev+a631af3"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-136"
+# The BUG-053 fix knew two stops (user name, password) and only saw Tab when it bubbled up from one of the two text
+# fields to the pane's key handler. Everywhere else on the card (the Remember and saved-credential checkboxes, Connect,
+# Open in system client, and the pane itself, which has the keyboard when the card opens with a saved credential
+# ticked or after a tree double-click before BUG-078) Tab is the workspace's FocusNextControl action, which ran GPUI's
+# window-wide focus_next: the keyboard left the card for the sidebar or the tab strip and never came back to the
+# fields in order. From the password field Tab went back to the user name, so Remember, Connect and the system-client
+# button were never reached. The exact owner step (user name field to password field) was not reproduced on GPUI's
+# test platform: through the real Workspace and the app keymap, with typed keys, a click into the field and a
+# platform-shaped Tab key (key character "\t"), the BUG-053 path did move to the password; the real macOS window was
+# not driven in this change. Fix: one explicit order for the card (card_stops: user name, saved-credential checkbox,
+# password, Remember, Connect, Open in system client) that wraps inside it; Tab in a text field is taken in the
+# pane's capture phase (before the field), Tab on any other control or on the pane is taken from the workspace's
+# FocusNextControl / FocusPrevControl while the card is up, and goes on to the workspace otherwise (a connected
+# desktop with the keyboard captured still sends Tab to the server: the keystroke interceptor runs first). Enter on a
+# focused button presses that button only (on PROD, Connect still needs its two presses).
+
+[[regression]]
+id = "REG-136"
+title = "Tab and Shift+Tab cycle the RDP sign-in card in screen order"
+expected = "On the sign-in card, Tab goes user name, password, Remember, Connect, Open in system client and back to the user name; Shift+Tab the other way; nothing is typed into the fields. A platform Tab (key character \"\\t\") from a clicked user name field reaches the password field. From the pane itself Tab enters the card at the user name."
+status = "passing"
+test = "myxterm-desktop: rdp_view::card_ui_tests::tab_and_shift_tab_cycle_the_sign_in_card, rdp_view::card_ui_tests::the_platforms_tab_moves_from_a_clicked_user_name_to_the_password, rdp_view::card_ui_tests::tab_from_the_pane_enters_the_card, rdp_view::tests::tab_walks_the_sign_in_card_in_screen_order"
