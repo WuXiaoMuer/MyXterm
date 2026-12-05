@@ -252,6 +252,9 @@ pub struct TerminalView {
     marked: Option<String>,
     /// Cursor cell from the last frame, for placing the IME candidate window.
     last_cursor: Option<(u16, u16)>,
+    /// Per painted frame: the grid size of the screen drawn and the session's grid size then (tests only).
+    #[cfg(test)]
+    drawn_frames: Vec<((u16, u16), (u16, u16))>,
     /// Multi-input: report typed bytes and pastes as events so the workspace can mirror them.
     broadcast: bool,
     /// Device-pixel-snapped padding from the last layout.
@@ -597,6 +600,8 @@ impl TerminalView {
             sync_timer: None,
             marked: None,
             last_cursor: None,
+            #[cfg(test)]
+            drawn_frames: Vec::new(),
             broadcast: false,
             pad: (px(PAD_X), px(PAD_Y)),
             find: None,
@@ -1283,6 +1288,12 @@ impl TerminalView {
         self.session.paste(text);
     }
 
+    /// The frames painted since the last call: (grid size of the screen drawn, session grid size then).
+    #[cfg(test)]
+    pub(crate) fn take_drawn_frames(&mut self) -> Vec<((u16, u16), (u16, u16))> {
+        std::mem::take(&mut self.drawn_frames)
+    }
+
     pub fn grid_size(&self) -> (u16, u16) {
         let s = self.session.size();
         (s.cols, s.rows)
@@ -1430,15 +1441,18 @@ impl TerminalView {
         }));
     }
 
-    /// Called from the canvas prepaint with the real bounds: fits the grid to the pane.
+    /// Called from the canvas prepaint with the real bounds: fits the grid to the pane. When that resized the grid,
+    /// returns the resized screen for this frame to draw (BUG-086): the frame read the screen in `render`, before
+    /// the resize, and GPUI drops a `notify` made while a frame is drawn, so drawing the earlier screen would leave
+    /// the old size's rows and cursor in the new bounds until more output arrived. One extra read per size change;
+    /// none in steady state.
     fn layout(
         &mut self,
         bounds: Bounds<Pixels>,
         cell_w: Pixels,
         line_h: Pixels,
         scale: f32,
-        cx: &mut Context<Self>,
-    ) {
+    ) -> Option<Snapshot> {
         self.bounds = Some(bounds);
         self.cell = (cell_w, line_h);
         let (pad_x, pad_y) = padding(scale);
@@ -1456,13 +1470,20 @@ impl TerminalView {
             cell_width: f32::from(cell_w) as u16,
             cell_height: f32::from(line_h) as u16,
         };
-        if new != self.session.size() && !self.resize_held {
-            self.session.resize(new);
-            if let Some(l) = &self.log {
-                l.logger.set_columns(self.session.size().cols);
-            }
-            cx.notify();
+        if new == self.session.size() || self.resize_held {
+            return None;
         }
+        self.session.resize(new);
+        if let Some(l) = &self.log {
+            l.logger.set_columns(self.session.size().cols);
+        }
+        // Too small to apply (the session keeps its size): the screen read in `render` is still the right one.
+        if self.session.size() != new {
+            return None;
+        }
+        let snapshot = self.session.snapshot(&self.palette);
+        self.last_cursor = snapshot.cursor.map(|c| (c.col, c.row));
+        Some(snapshot)
     }
 
     /// Holds the grid at its current size while a split divider is dragged; releasing applies the final size on the
@@ -3055,10 +3076,11 @@ impl Render for TerminalView {
         let focused = self.focus.is_focused(window);
         let entity = cx.entity();
         let input_entity = cx.entity();
+        #[cfg(test)]
+        let entity_for_tests = cx.entity();
         let input_focus = self.focus.clone();
         self.last_cursor = snapshot.cursor.map(|c| (c.col, c.row));
         let marked = self.marked.clone();
-        let pad = self.pad;
         // A sign-in card takes focus only from this pane's own terminal, never from another tab or pane: the card is
         // this pane's own connection asking, and a keyboard user must be able to answer it. Typing that was meant
         // for the terminal then lands on the card, so the card's guard (auth_card.rs, BUG-066) lets no such key
@@ -3120,19 +3142,30 @@ impl Render for TerminalView {
                     .on_action(cx.listener(|this, _: &ZoomReset, _, cx| this.zoom(0.0, cx)))
                     .child(
                         canvas(
+                            // The fit runs here, with the real bounds; a size change draws the resized
+                            // screen in this same frame (BUG-086), with the padding of this layout.
                             move |bounds, _window, cx| {
-                                entity.update(cx, |view, cx| {
-                                    view.layout(bounds, cell_w, line_h, scale, cx)
-                                });
+                                entity.update(cx, |view, _| {
+                                    (view.layout(bounds, cell_w, line_h, scale), view.pad)
+                                })
                             },
-                            move |bounds, (), window, cx| {
+                            move |bounds, (resized, pad), window, cx| {
+                                let snapshot = resized.as_ref().unwrap_or(&snapshot);
+                                #[cfg(test)]
+                                {
+                                    let drawn = (snapshot.cols, snapshot.rows);
+                                    entity_for_tests.update(cx, |v, _| {
+                                        let grid = v.grid_size();
+                                        v.drawn_frames.push((drawn, grid));
+                                    });
+                                }
                                 window.handle_input(
                                     &input_focus,
                                     ElementInputHandler::new(bounds, input_entity),
                                     cx,
                                 );
                                 paint_grid(
-                                    &snapshot,
+                                    snapshot,
                                     &palette,
                                     bounds,
                                     pad,
@@ -3146,7 +3179,7 @@ impl Render for TerminalView {
                                 );
                                 if let Some(text) = marked.filter(|t| !t.is_empty()) {
                                     paint_marked(
-                                        &snapshot, &palette, bounds, pad, mono, font_size, cell_w,
+                                        snapshot, &palette, bounds, pad, mono, font_size, cell_w,
                                         line_h, &text, window, cx,
                                     );
                                 }
@@ -4803,7 +4836,9 @@ mod pane_tests {
     fn a_held_resize_skips_the_grid_fit() {
         let src = include_str!("terminal_view.rs");
         let src = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
-        assert!(src.contains("if new != self.session.size() && !self.resize_held {"));
+        assert!(src.contains(
+            "if new == self.session.size() || self.resize_held {\n            return None;"
+        ));
         let at = src.find("pub fn cols_at(").expect("cols_at");
         let body = &src[at..at + 600];
         assert!(body.contains("self.pad.0") && body.contains("+ 1e-3).floor().clamp(2.0, 1000.0)"));
