@@ -202,16 +202,17 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
         // the remote program inside a terminal). Shift-qualified, so a terminal never loses a chord (UI_SPEC §6).
         KeyBinding::new(k("cmd-shift-r", "ctrl-shift-f2"), RenameTab, None),
         // Move the active tab (UI_SPEC §18: the keyboard route of dragging a tab). Not in text fields, where ⌘⇧←/→
-        // select to the line's ends; off-mac Ctrl+Shift+PgUp/PgDn are the terminal's prompt jumps (TERM-010).
+        // select to the line's ends, nor in secret fields (no tab moves while a password is typed); off-mac
+        // Ctrl+Shift+PgUp/PgDn are the terminal's prompt jumps (TERM-010).
         KeyBinding::new(
             k("cmd-shift-left", "ctrl-shift-alt-pageup"),
             MoveTabLeft,
-            Some("Workspace && !TextInput"),
+            Some("Workspace && !TextInput && !SecureInput"),
         ),
         KeyBinding::new(
             k("cmd-shift-right", "ctrl-shift-alt-pagedown"),
             MoveTabRight,
-            Some("Workspace && !TextInput"),
+            Some("Workspace && !TextInput && !SecureInput"),
         ),
         KeyBinding::new(k("cmd-f", "ctrl-shift-f"), Find, None),
         // The Sessions tree (SESSION_TREE_R1 §1.8): its own keys while it has focus, never in a terminal.
@@ -231,16 +232,21 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-v", "ctrl-v"), TreePaste, Some("SessionTree")),
         KeyBinding::new(k("cmd-shift-p", "ctrl-shift-p"), OpenPalette, None),
         KeyBinding::new(k("cmd-,", "ctrl-shift-,"), OpenSettings, None),
-        // Tab moves between controls everywhere except where Tab is input (terminal, text fields, file list).
+        // Tab moves between controls everywhere except where Tab is input (terminal, text fields, file list). Secret
+        // fields count as text fields: Tab there goes to the form around them, as from the field above (BUG-074).
         KeyBinding::new(
             "tab",
             FocusNextControl,
-            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar && !UpdateSheet"),
+            Some(
+                "Workspace && !Terminal && !TextInput && !SecureInput && !FilesList && !FindBar && !UpdateSheet",
+            ),
         ),
         KeyBinding::new(
             "shift-tab",
             FocusPrevControl,
-            Some("Workspace && !Terminal && !TextInput && !FilesList && !FindBar && !UpdateSheet"),
+            Some(
+                "Workspace && !Terminal && !TextInput && !SecureInput && !FilesList && !FindBar && !UpdateSheet",
+            ),
         ),
         // Shell-integration prompts (TERM-010): ⌘↑/⌘↓ like Terminal.app and iTerm2; Ctrl+Shift+PgUp/PgDn elsewhere
         // (Ghostty's choice: Ctrl+Shift+↑/↓ scroll by line in Windows Terminal and GNOME Terminal; Ctrl+PgUp/PgDn
@@ -639,6 +645,25 @@ mod tests {
                 "{typed} in a field: {got:?}"
             );
         }
+        // A secret field (a password being typed) behaves like a text field for the app's chords: no tab moves, and
+        // Tab / Shift+Tab stay with the form around it instead of the workspace's control cycle (BUG-074).
+        for field in [
+            stack(&["Workspace", "SecureInput"]),
+            stack(&["Workspace", "TextInput"]),
+        ] {
+            for typed in [left, right, "tab", "shift-tab"] {
+                let got = winner(typed, &field);
+                assert!(
+                    !got.as_deref().is_some_and(|n| n.contains("MoveTab")
+                        || n.contains("FocusNextControl")
+                        || n.contains("FocusPrevControl")),
+                    "{typed} in a field: {got:?}"
+                );
+            }
+        }
+        let on_tab = stack(&["Workspace"]);
+        assert!(winner("tab", &on_tab).is_some_and(|n| n.ends_with("FocusNextControl")));
+        assert!(winner("shift-tab", &on_tab).is_some_and(|n| n.ends_with("FocusPrevControl")));
         if super::platform::IS_MAC {
             let on_tab = stack(&["Workspace"]);
             assert!(winner(left, &on_tab).is_some_and(|n| n.ends_with("MoveTabLeft")));

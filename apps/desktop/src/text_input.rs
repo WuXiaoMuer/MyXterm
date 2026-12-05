@@ -37,7 +37,6 @@ actions!(
 );
 
 const CONTEXT: &str = "TextInput";
-const BULLET: &str = "•";
 
 /// Key bindings scoped to focused text fields (they win over the app-wide ones while a field has focus).
 pub fn bind_keys(cx: &mut App) {
@@ -98,8 +97,6 @@ pub struct TextInput {
     mono: bool,
     max_len: usize,
     first_line_paste: bool,
-    /// Secret entry: drawn as bullets, never copied or cut.
-    masked: bool,
     /// No box of its own: the caller draws the field (search fields with an icon and a clear button).
     bare: bool,
     /// Text size in px (13 everywhere except the palette's 15 px input row, R3 P2).
@@ -241,14 +238,14 @@ impl TextInput {
     }
 
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.selected_range.is_empty() && !self.masked {
+        if !self.selected_range.is_empty() {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.content[self.selected_range.clone()].to_string(),
             ));
         }
     }
     fn cut(&mut self, _: &Cut, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.selected_range.is_empty() && !self.masked {
+        if !self.selected_range.is_empty() {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.content[self.selected_range.clone()].to_string(),
             ));
@@ -286,28 +283,7 @@ impl TextInput {
         if position.y > bounds.bottom() {
             return self.content.len();
         }
-        self.content_offset(line.closest_index_for_x(position.x - bounds.left()))
-    }
-
-    /// Masked fields draw one bullet (3 UTF-8 bytes) per character: content offset → drawn offset.
-    fn display_offset(&self, off: usize) -> usize {
-        if self.masked {
-            self.content[..off.min(self.content.len())].chars().count() * BULLET.len()
-        } else {
-            off
-        }
-    }
-
-    /// Drawn offset → content offset (inverse of [`Self::display_offset`]).
-    fn content_offset(&self, off: usize) -> usize {
-        if self.masked {
-            self.content
-                .char_indices()
-                .nth(off / BULLET.len())
-                .map_or(self.content.len(), |(i, _)| i)
-        } else {
-            off
-        }
+        line.closest_index_for_x(position.x - bounds.left())
     }
 
     fn select_to(&mut self, offset: usize, window: &Window, cx: &mut Context<Self>) {
@@ -521,11 +497,11 @@ impl EntityInputHandler for TextInput {
         _cx: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
         let last_layout = self.last_layout.as_ref()?;
-        if !self.masked && last_layout.text != self.content {
+        if last_layout.text != self.content {
             return None;
         }
         let range = self.range_from_utf16(&range_utf16);
-        let range = self.display_offset(range.start)..self.display_offset(range.end);
+        let range = range.start..range.end;
         Some(Bounds::from_corners(
             point(
                 bounds.left() + last_layout.x_for_index(range.start),
@@ -559,10 +535,10 @@ impl EntityInputHandler for TextInput {
         let line_point = self.last_bounds?.localize(&point)?;
         let last_layout = self.last_layout.as_ref()?;
 
-        if !self.masked && last_layout.text != self.content {
+        if last_layout.text != self.content {
             return None;
         }
-        let utf8_index = self.content_offset(last_layout.closest_index_for_x(line_point.x));
+        let utf8_index = last_layout.closest_index_for_x(line_point.x);
         Some(self.offset_to_utf16(utf8_index))
     }
 }
@@ -613,22 +589,13 @@ impl Element for TextElement {
     ) -> Self::PrepaintState {
         let input = self.input.read(cx);
         let content = input.content.clone();
-        let selected_range = input.display_offset(input.selected_range.start)
-            ..input.display_offset(input.selected_range.end);
-        let cursor = input.display_offset(input.cursor_offset());
-        let marked = input
-            .marked_range
-            .as_ref()
-            .map(|r| input.display_offset(r.start)..input.display_offset(r.end));
+        let selected_range = input.selected_range.start..input.selected_range.end;
+        let cursor = input.cursor_offset();
+        let marked = input.marked_range.as_ref().map(|r| r.start..r.end);
         let style = window.text_style();
 
         let (display_text, text_color) = if content.is_empty() {
             (input.placeholder.clone(), c(color::TEXT_TERTIARY))
-        } else if input.masked {
-            (
-                SharedString::from(BULLET.repeat(content.chars().count())),
-                style.color,
-            )
         } else {
             (content, style.color)
         };
@@ -777,7 +744,6 @@ impl TextInput {
             mono: false,
             max_len: 1024,
             first_line_paste: false,
-            masked: false,
             bare: false,
             text_px: size::UI_TEXT,
             ring: false,
@@ -803,13 +769,8 @@ impl TextInput {
         self
     }
 
-    /// Secret entry (passwords, passphrases): bullets on screen, copy and cut disabled.
-    pub fn masked(mut self) -> Self {
-        self.masked = true;
-        self
-    }
-
-    /// Returns the text and clears the field (secret fields hand their value over once).
+    /// Returns the text and clears the field: a visible one-time answer (a keyboard-interactive prompt the server asked
+    /// to echo). Passwords and passphrases are never typed here; they go into [`crate::secure_input::SecureInput`].
     pub fn take_text(&mut self, cx: &mut Context<Self>) -> String {
         let text = self.content.to_string();
         self.content = SharedString::default();

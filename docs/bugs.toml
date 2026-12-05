@@ -3433,3 +3433,72 @@ regression = "REG-127"
 # cold::Exclusion::SystemClient and are never queued; the restore bar says "N opening in another app stay manual" and
 # the card says why. An explicit open (double-click, the card's Connect) is unchanged.
 # Confirmed by reading the code and by the unit tests; not reproduced by hand in the running app.
+
+
+
+[[regression]]
+id = "REG-128"
+title = "Secrets are typed only into wiped secret fields, with macOS Secure Keyboard Entry while one has focus"
+expected = "Every field that takes a password, passphrase or other secret (sign-in cards, RDP password, Credentials: secret, confirmation and the KeePassXC test password, Keys: passphrase and confirmation, session editor: Change password and confirmation) is a SecureInput: a fixed buffer wiped on every removal, on clear, take and drop, never a String. The value leaves only as a zeroizing type; a 'type it again' field is compared in place. There is no masked text field. On macOS, Secure Keyboard Entry is on exactly while a secret field has the keyboard focus in the active window: one enable per field, one disable on blur, when the window or the app stops being active, when the field is dropped and when a panic unwinds; a refused enable owes no disable. Nothing is done on Windows and Linux."
+status = "passing"
+test = "myxterm-kbd-probe: tests::secure_entry_is_on_only_while_focused_in_the_active_window, tests::secure_entry_stays_balanced_through_any_sequence, tests::secure_entry_is_released_on_drop_and_on_unwind, tests::a_refused_enable_owes_no_disable, tests::two_fields_hold_one_count_each; apps/desktop: secure_input::tests::no_secret_is_typed_into_a_text_input, secure_input::tests::take_with_lends_the_value_once_and_wipes_the_buffer, secure_input::tests::type_it_again_is_compared_in_place, secure_input::tests::secure_keyboard_entry_follows_focus_and_the_window, secure_input::tests::wiped_on_drop"
+
+[[bug]]
+id = "BUG-074"
+title = "Passwords and passphrases typed in Credentials, Keys and the session editor went through ordinary strings; macOS Secure Keyboard Entry was never on"
+source = "Code review 2026-12-04 (finding P1-5; first noted as F-SEC-6 on 2026-12-02)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-128"
+# Root cause: seven fields (Credentials: secret, "type it again" and the KeePassXC test password; Keys: passphrase and
+# "again"; session editor: Change password and "type it again") were TextInput::masked(). Its text is a SharedString
+# rebuilt on every keystroke, so each prefix of the password stayed in freed heap memory unwiped, and take_text handed
+# the value out as a plain String (wrapped in a wiping type only afterwards, or compared as two Strings). The field
+# also registered with the input method. SecureInput, written for the sign-in cards, was not used there. And no secret
+# field turned on macOS Secure Keyboard Entry, so a process with event-tap rights could read the keys.
+# Fix: all seven fields are SecureInput. The value leaves through take_with / take_zeroizing straight into the vault's
+# Secret or the Zeroizing<String> key generation takes; the confirmation is compared inside the two buffers (same_as) and
+# the minimum length is counted there, so the second entry never leaves its field. TextInput lost masked(); a test
+# reads the app's sources so it doesn't come back (take_text stays for the one visible field, a keyboard-interactive
+# answer the server asked to echo). myxterm-kbd-probe gained SecureEntry: each
+# SecureInput owns one, fed by its frame, its focus and blur listeners and the window's activation; it holds at most
+# one EnableSecureEventInput and pairs it with one DisableSecureEventInput on blur, window or app deactivation, drop
+# and unwind (the OS drops the count if the process dies). No-op on Windows and Linux (no per-application equivalent).
+# Changes with it: these fields now take keys only (no input method or dead keys, no selection or caret movement,
+# Backspace deletes the last character), paste keeps the first line instead of turning line breaks into spaces, and
+# they show the keyboard-layout / Caps Lock hint like the sign-in cards.
+# Not part of this fix: "Send saved password" (Telnet, serial) still copies the secret into a buffer that is not wiped.
+# Not verified by hand: the forms on screen, and Secure Keyboard Entry with an event-tap tool running.
+
+[[regression]]
+id = "REG-131"
+title = "Tab and Shift+Tab move through every field of the Generate-key and Credentials forms"
+expected = "In Keys > Generate key and in Credentials (new credential, change secret, password-manager sources), Tab and Shift+Tab move to the next / previous control in visual order (text and secret fields, chips, checkboxes, Test and confirmation buttons, Cancel, Save / Generate) and wrap within the form, both from inside a field (where the app's Tab binding is off) and from a control. Passphrase -> Again and Secret -> Again work. Nothing uses GPUI's window-wide focus_next; Enter on a focused control clicks it and does not also submit."
+status = "passing"
+test = "myxterm-desktop: keys_view::tests::tab_walks_the_generate_key_form, keys_view::tests::generate_key_tab_goes_through_the_explicit_order, credentials_view::tests::tab_walks_the_credential_form, credentials_view::tests::tab_reaches_the_password_manager_fields, credentials_view::tests::credential_tab_goes_through_the_explicit_order"
+
+[[bug]]
+id = "BUG-077"
+title = "Tab did nothing in the Generate-key form and skipped the secret fields in Credentials"
+source = "Windows QA (pre-existing on main)"
+report_date = "2026-12-05"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-131"
+# Root cause: the app's Tab / Shift+Tab bindings (FocusNextControl / FocusPrevControl) are off inside TextInput and
+# SecureInput on purpose, so in a field the key reaches the form's own key handler. The Generate-key form's handler
+# took only Escape and Enter, so Tab in Passphrase did nothing and Again was reachable only with the mouse. The
+# Credentials form passed Tab to GPUI's window-wide focus_next / focus_prev, but text and secret field focus handles
+# are not GPUI tab stops, so Tab skipped Secret, Again and the password-manager fields.
+# Fix: both forms have an explicit Tab order (gen_tab_order, cred_tab_order) built from what the form shows, and Tab /
+# Shift+Tab, in a field or on a control (FocusNextControl / FocusPrevControl taken by the form), move to the next stop
+# with session_editor::step, wrapping within the form, as the session editor does. Each chip, checkbox and button tracks
+# a focus handle the form keeps. In Credentials the type and source chips and "Ask me to confirm" are now reachable
+# with the keyboard, and Enter on a focused control clicks it instead of also saving. SecureInput is unchanged (its
+# value is still wiped; focus moves never read it).
+# Not verified by hand on screen yet, on Windows or macOS; no scroll-into-view (both forms fit in the tool page).
