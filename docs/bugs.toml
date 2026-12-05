@@ -3948,3 +3948,39 @@ title = "Open all reconnects a failed tab of its sessions in place and starts ev
 expected = "Folder of four sessions to 127.0.0.1 port 1 plus a PROD one; lab-1 and the PROD session already open and refused. Open all: five tabs (no second tab for lab-1), lab-1 reconnects in place, the three new tabs all start at once (none left waiting), the PROD tab is not reconnected and the note says so. A second Open all reconnects every ended non-PROD tab in place again."
 status = "passing"
 test = "myxterm-desktop: workspace::workspaces_view::open_all_ui_tests::open_all_reconnects_ended_tabs_in_place, cold::tests::open_all_reconnects_ended_tabs_and_counts_prod"
+
+
+[[bug]]
+id = "BUG-086"
+title = "After \"Change split layout\" a pane drew its old screen in its new size until more output arrived"
+source = "Linux QA (Ubuntu 26.04, Xfce over xrdp, software rendering), build 0.0.0-dev+a631af3; also rc.4 B4 S5.06: 3 to 4 panes, Pane > Change split layout twice"
+report_date = "2026-12-05"
+affected_version = "0.1.0-rc.1 .. 0.0.0-dev+a631af3"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-141"
+# Root cause: a terminal pane fits its grid in the canvas prepaint (TerminalView::layout), the first moment its real
+# bounds are known, but the frame had already read the screen in render. After the resize, layout called cx.notify()
+# to get a frame with the new screen, and GPUI ignores that while a frame is being drawn (WindowInvalidator::
+# invalidate_view only marks the window dirty in DrawPhase::None). So the frame drew the old size's rows and cursor
+# into the new bounds and no further frame was asked for: the pane kept that picture until some other event drew the
+# window again (usually the shell's own redraw after the window change, one round trip later on SSH; otherwise a key
+# echo or the pointer). A layout change resizes every pane at once and by a lot (a narrow tall column becomes a wide
+# short row), so it showed there; a window resize keeps the platform drawing frames while it lasts, which hid it; a
+# divider drag hit it once, on release. Fix: when layout resized the grid it reads the resized screen and that same
+# frame draws it (and the padding of this layout); one extra read per size change, none in steady state.
+# Separate, not changed here, and the likelier cause of prompt fragments that stay: a shell redraws its prompt on
+# SIGWINCH as if the terminal had not rewrapped it, so when the wrapping of the line being edited changes (a command
+# line longer than a narrow column, then a wide row, then a grid) bash and zsh leave a copy of the prompt start on the
+# row above, or overwrite the row above. Reproduced with /bin/bash 3.2 and /bin/zsh on a session alone (no UI); the
+# grid itself then holds those rows, so they stay until scrolled away. Alacritty and other rewrapping terminals do the
+# same without shell integration; avoiding it needs a prompt-aware redraw on resize (OSC 133 marks plus shell
+# integration), a terminal-engine change for its own card. Verified by tests only; not checked by hand on Linux.
+
+[[regression]]
+id = "REG-141"
+title = "Every pane draws its new size in the frame that resizes it"
+expected = "Four panes; switch the layout columns, rows, grid, columns, rows, drawing one frame each: in every frame every pane draws a screen of exactly its new grid size."
+status = "passing"
+test = "myxterm-desktop: pane_split::hit_tests::every_pane_draws_its_new_size_in_the_frame_that_resizes_it"
