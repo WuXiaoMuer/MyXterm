@@ -145,7 +145,11 @@ impl Lang {
 
 #[cfg(windows)]
 #[link(name = "kernel32")]
-extern "system" {
+unsafe extern "system" {
+    /// The Windows UI language (a language identifier such as 0x0804 for zh-CN).
+    ///
+    /// # Safety
+    /// Takes no arguments and returns a value: there is nothing for the caller to get wrong.
     fn GetUserDefaultUILanguage() -> u16;
 }
 
@@ -351,12 +355,11 @@ pub fn set(lang: Lang) {
 /// The result borrows the catalogue's string when there is one (no copy), and owns the key only in the
 /// fallback case. Callers that need a `&'static str` for a literal key use [`t_static_in`].
 pub fn t_in(lang: Lang, key: &str) -> std::borrow::Cow<'static, str> {
-    if lang != Lang::En {
-        if let Some(cat) = translated_catalogue(lang) {
-            if let Some(text) = cat.strings.get(key) {
-                return (*text).into();
-            }
-        }
+    if lang != Lang::En
+        && let Some(cat) = translated_catalogue(lang)
+        && let Some(text) = cat.strings.get(key)
+    {
+        return (*text).into();
     }
     // The English catalogue owns its strings for the life of the program, so the borrow is 'static.
     if let Some(text) = en_catalogue().strings.get(key) {
@@ -367,12 +370,11 @@ pub fn t_in(lang: Lang, key: &str) -> std::borrow::Cow<'static, str> {
 
 /// The translated text of a literal key, in a given language, without copying it.
 pub fn t_static_in(lang: Lang, key: &'static str) -> &'static str {
-    if lang != Lang::En {
-        if let Some(cat) = translated_catalogue(lang) {
-            if let Some(text) = cat.strings.get(key) {
-                return text;
-            }
-        }
+    if lang != Lang::En
+        && let Some(cat) = translated_catalogue(lang)
+        && let Some(text) = cat.strings.get(key)
+    {
+        return text;
     }
     // The English catalogue owns its strings for the life of the program, so the borrow is 'static.
     en_catalogue().strings.get(key).copied().unwrap_or(key)
