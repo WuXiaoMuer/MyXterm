@@ -4004,6 +4004,7 @@ dependencies = [
  "jiff",
  "myxterm-files",
  "myxterm-highlight",
+ "myxterm-i18n",
  "myxterm-kbd-probe",
  "myxterm-nettools",
  "myxterm-package-identity",
@@ -4060,6 +4061,10 @@ dependencies = [
  "tokio-rustls",
  "zeroize",
 ]
+
+[[package]]
+name = "myxterm-i18n"
+version = "0.1.0"
 
 [[package]]
 name = "myxterm-highlight"
