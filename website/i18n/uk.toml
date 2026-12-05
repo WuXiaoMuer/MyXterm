@@ -289,11 +289,11 @@ pages = ["index"]
 src = '''<a href="https://github.com/adramelech/MyXterm" class="text-action">View on GitHub</a> · <a href="/download#build">Build from source</a>'''
 tgt = '''<a href="https://github.com/adramelech/MyXterm" class="text-action">Переглянути на GitHub</a> · <a href="/download#build">Зібрати з вихідного коду</a>'''
 
-[segments.cdef76536dde]
+[segments.6f2ae57149e8]
 pages = ["index"]
 fact = true
-src = "<data/> Release candidate <data/>, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop."
-tgt = "<data/> Реліз-кандидат <data/>, стабільного релізу ще немає. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані. Розробляється на macOS (Apple silicon); Windows перевірено на чистому Windows Server 2022 і в CI; встановлення пакетів для Linux перевірено в CI на 10 дистрибутивах, але не вручну на робочому столі."
+src = "<data/> Release candidate <data/>, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. Release candidates are tested on macOS (Apple silicon), Windows 11 and Ubuntu Linux; the Linux packages are also install-tested on 10 distributions."
+tgt = "<data/> Реліз-кандидат <data/>, стабільного релізу ще немає. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані. Реліз-кандидати тестуються на macOS (Apple silicon), Windows 11 і Ubuntu Linux; встановлення пакетів для Linux також перевіряється на 10 дистрибутивах."
 
 [segments.ca4124417678]
 pages = ["index"]
@@ -2609,11 +2609,11 @@ fact = true
 src = "MyXterm is a free, open-source (Apache-2.0) SSH client and connection manager for Linux desktops on Wayland or X11, with tabbed terminals and SFTP. Saved hosts, jump hosts, tunnels, serial consoles and file transfers sit in one keyboard-first app, with secrets in the Secret Service. It imports MobaXterm, PuTTY and <code>~/.ssh/config</code> sessions. Packages: .deb, .rpm, AppImage and .tar.gz."
 tgt = "MyXterm&nbsp;— безкоштовний SSH-клієнт для Linux з відкритим кодом (Apache-2.0) і менеджер підключень для робочих середовищ на Wayland або X11, з терміналами у вкладках і SFTP. Збережені хости, jump-хости, тунелі, serial-консолі й передавання файлів зібрано в одному застосунку, орієнтованому на клавіатуру, а секрети зберігаються в Secret Service. Він імпортує сесії MobaXterm, PuTTY і <code>~/.ssh/config</code>. Пакети: .deb, .rpm, AppImage і .tar.gz."
 
-[segments.a34844c399a4]
+[segments.a8921ea18dba]
 pages = ["download-linux"]
 fact = true
-src = "<data/> <span><strong>Release candidate <data/>, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></span> <span>Linux packages install-tested in CI on 10 distributions, not by hand on a desktop</span>"
-tgt = "<data/> <span><strong>Реліз-кандидат <data/>, стабільного релізу ще немає. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></span> <span>Встановлення пакетів для Linux перевірено в CI на 10 дистрибутивах, не вручну на робочому столі</span>"
+src = "<data/> <span><strong>Release candidate <data/>, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></span> <span>Linux tested on Ubuntu and install-tested on 10 distributions</span>"
+tgt = "<data/> <span><strong>Реліз-кандидат <data/>, стабільного релізу ще немає. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></span> <span>Linux протестовано на Ubuntu, встановлення перевірено на 10 дистрибутивах</span>"
 
 [segments.e2f0eed3a82e]
 pages = ["download-linux"]
@@ -3630,11 +3630,11 @@ fact = true
 src = "MyXterm is a free, open-source SSH client and connection manager for macOS, Linux and Windows. This page puts it next to the tools people usually compare it with: Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY and Tabby. What each vendor says about itself is quoted from its own site, with the date it was read; where MyXterm is behind, it says so."
 tgt = "MyXterm&nbsp;— безкоштовна альтернатива Termius і SecureCRT з відкритим кодом: SSH-клієнт і менеджер підключень для macOS, Linux і Windows. На цій сторінці його поставлено поруч з інструментами, з якими його зазвичай порівнюють: Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY і Tabby. Те, що кожен постачальник каже про себе, процитовано з його власного сайту із датою прочитання; там, де MyXterm відстає, це сказано прямо."
 
-[segments.200736c01653]
+[segments.d88cb2b11e93]
 pages = ["termius-securecrt-alternative", "alternatives", "putty-alternative", "termius-alternative", "securecrt-alternative", "xshell-alternative", "royal-ts-alternative", "remote-desktop-manager-alternative", "tabby-alternative", "mremoteng-alternative", "remmina-alternative", "windterm-alternative", "electerm-alternative"]
 fact = true
-src = "<data/> <span><strong>Release candidate <data/>, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></span> <span>Developed on macOS (Apple silicon); Windows checked on a clean Windows Server 2022 and in CI; Linux packages install-tested in CI on 10 distributions, not by hand on a desktop</span>"
-tgt = "<data/> <span><strong>Реліз-кандидат <data/>, стабільного релізу ще немає. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></span> <span>Розробляється на macOS (Apple silicon); Windows перевірено на чистому Windows Server 2022 і в CI; встановлення пакетів для Linux перевірено в CI на 10 дистрибутивах, але не вручну на робочому столі</span>"
+src = "<data/> <span><strong>Release candidate <data/>, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></span> <span>Release candidates are tested on macOS (Apple silicon), Windows 11 and Ubuntu Linux; the Linux packages are also install-tested on 10 distributions</span>"
+tgt = "<data/> <span><strong>Реліз-кандидат <data/>, стабільного релізу ще немає. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></span> <span>Реліз-кандидати тестуються на macOS (Apple silicon), Windows 11 і Ubuntu Linux; встановлення пакетів для Linux також перевіряється на 10 дистрибутивах</span>"
 
 [segments.cb0143ca88da]
 pages = ["termius-securecrt-alternative"]
@@ -4111,11 +4111,11 @@ fact = true
 src = "MyXterm is a free, open-source SSH client and SSH manager for the Mac and Linux, and Windows too: a multi-session terminal with tabs, split panes and SFTP. It keeps your saved hosts, jump hosts, tunnels, serial consoles and file transfers in one keyboard-first app, so you don't need a Windows tool under Wine or five separate utilities."
 tgt = "MyXterm&nbsp;— безкоштовний SSH-клієнт для Mac і Linux з відкритим кодом (і для Windows теж) та SSH-менеджер: багатосесійний термінал із вкладками, розділенням на панелі та SFTP. Збережені хости, jump-хости, тунелі, serial-консолі й передавання файлів зібрано в одному застосунку, орієнтованому на клавіатуру, тож вам не потрібні ні Windows-інструмент під Wine, ні п’ять окремих утиліт."
 
-[segments.69eec92d984c]
+[segments.7de283af498a]
 pages = ["ssh-client-mac-linux"]
 fact = true
-src = "<data/> <span><strong>Release candidate <data/>, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></span> <span>Developed and run on macOS (Apple silicon)</span> <span>Linux packages install-tested in CI on 10 distributions, not by hand on a desktop</span>"
-tgt = "<data/> <span><strong>Реліз-кандидат <data/>, стабільного релізу ще немає. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></span> <span>Розробляється й запускається на macOS (Apple silicon)</span> <span>Встановлення пакетів для Linux перевірено в CI на 10 дистрибутивах, не вручну на робочому столі</span>"
+src = "<data/> <span><strong>Release candidate <data/>, no stable release yet. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></span> <span>Developed and run on macOS (Apple silicon)</span> <span>Linux tested on Ubuntu and install-tested on 10 distributions</span>"
+tgt = "<data/> <span><strong>Реліз-кандидат <data/>, стабільного релізу ще немає. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></span> <span>Розробляється й запускається на macOS (Apple silicon)</span> <span>Linux протестовано на Ubuntu, встановлення перевірено на 10 дистрибутивах</span>"
 
 [segments.a4184a7ee689]
 pages = ["ssh-client-mac-linux"]
@@ -4400,11 +4400,11 @@ fact = true
 src = "Which platforms does it run on?"
 tgt = "На яких платформах він працює?"
 
-[segments.52568c3f27ec]
+[segments.9295ff39d3bf]
 pages = ["faq"]
 fact = true
-src = "macOS, Windows and Linux, as one native app. Today it is developed and run on macOS with Apple silicon. Windows and Linux builds compile and pass CI; a Windows build has started and passed its self-check on a clean Windows Server 2022, Linux packages are install-tested in CI on 10 distributions but not by hand on a desktop yet, and Intel Macs have not been checked."
-tgt = "macOS, Windows і Linux, як один нативний застосунок. Наразі його розробляють і запускають на macOS з Apple silicon. Збірки для Windows і Linux компілюються й проходять CI; збірку для Windows запущено на чистому Windows Server 2022, і вона пройшла самоперевірку, встановлення пакетів для Linux перевірено в CI на 10 дистрибутивах, але вручну на робочому столі ще не тестували, а Mac з Intel не перевіряли."
+src = "macOS, Windows and Linux, as one native app. Today it is developed and run on macOS with Apple silicon. Release candidates are tested on macOS (Apple silicon), Windows 11 and Ubuntu Linux, and the Linux packages are install-tested in CI on 10 distributions. Intel Macs have not been checked yet."
+tgt = "macOS, Windows і Linux, як один нативний застосунок. Наразі його розробляють і запускають на macOS з Apple silicon. Реліз-кандидати тестуються на macOS (Apple silicon), Windows 11 і Ubuntu Linux, а встановлення пакетів для Linux перевіряється в CI на 10 дистрибутивах. Mac з Intel ще не перевіряли."
 
 [segments.c88dbdaf4a55]
 pages = ["faq"]
@@ -10839,11 +10839,11 @@ fact = true
 src = "An update check that is off until you agree; preview builds are never offered as updates."
 tgt = "Перевірка оновлень, вимкнена, доки ви не погодитеся; попередні збірки ніколи не пропонуються як оновлення."
 
-[segments.8c3d6d42bdf6]
+[segments.45cc459bb068]
 pages = ["docs/features"]
 fact = true
-src = "Portable mode for the Windows <code>.zip</code> and the Linux <code>.tar.gz</code>: data in a folder next to the program (checked in CI, not by hand)."
-tgt = "Портативний режим для <code>.zip</code> під Windows і <code>.tar.gz</code> під Linux: дані в папці поруч із програмою (перевірено в CI, не вручну)."
+src = "Portable mode for the Windows <code>.zip</code> and the Linux <code>.tar.gz</code>: data in a folder next to the program (checked in CI)."
+tgt = "Портативний режим для <code>.zip</code> під Windows і <code>.tar.gz</code> під Linux: дані в папці поруч із програмою (перевірено в CI)."
 
 [segments.4320e890e0a5]
 pages = ["docs/features"]
