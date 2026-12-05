@@ -4063,14 +4063,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-i18n"
-version = "0.1.0"
-
-[[package]]
 name = "myxterm-highlight"
 version = "0.1.0"
 dependencies = [
  "regex",
+]
+
+[[package]]
+name = "myxterm-i18n"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
 ]
 
 [[package]]
