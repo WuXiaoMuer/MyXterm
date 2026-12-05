@@ -991,6 +991,22 @@ impl RdpView {
         self.prod
     }
 
+    /// The saved session's environment as it is now (BUG-072): the strip, the Connect second press and the PROD
+    /// clipboard rules follow a session edited, or a label changed, while the tab is open. An armed Connect is
+    /// dropped when the rule changes.
+    pub fn set_environment(&mut self, environment: Option<String>, cx: &mut Context<Self>) {
+        let prod = myxterm_sessions::is_prod_tag(environment.as_deref());
+        if self.prod == prod && self.entry.environment == environment {
+            return;
+        }
+        if self.prod != prod {
+            self.armed = None;
+        }
+        self.prod = prod;
+        self.entry.environment = environment;
+        cx.notify();
+    }
+
     /// `host:port (RDP)`, for the close sheet.
     pub fn close_label(&self) -> String {
         format!("{} (RDP)", self.address())

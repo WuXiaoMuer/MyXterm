@@ -37,6 +37,9 @@
 /assets/consent-default.js
   Cache-Control: no-cache
 
+/assets/theme.js
+  Cache-Control: no-cache
+
 # Images may be cached for an hour.
 /assets/shots1120/*
   Cache-Control: public, max-age=3600

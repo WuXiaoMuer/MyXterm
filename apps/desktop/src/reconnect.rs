@@ -96,10 +96,22 @@ impl Default for Link {
 
 impl Link {
     /// The saved session this pane shows (`None` for quick connect and default local tabs) and whether it is PROD.
-    /// Set once when the pane is created; a reconnect never changes it.
+    /// The session is set once when the pane is created and a reconnect never changes it; whether it is PROD
+    /// follows the saved session ([`Link::set_prod`]).
     pub fn bind(&mut self, session: Option<String>, prod: bool) {
         self.session = session;
         self.prod = prod;
+    }
+
+    /// The bound session is PROD now, or no longer is (it was edited, or its environment label changed, while the
+    /// pane was open: BUG-072). An armed press is dropped either way, so the bar never shows "press again" for a
+    /// rule that has just changed: a pane that became PROD arms on its next press, one that stopped being PROD runs
+    /// it.
+    pub fn set_prod(&mut self, prod: bool) {
+        if self.prod != prod {
+            self.prod = prod;
+            self.armed = None;
+        }
     }
 
     pub fn phase(&self) -> Phase {
