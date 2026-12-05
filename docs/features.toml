@@ -256,7 +256,7 @@ acceptance = '''
 5. Post-update audit finds no elevation prompt, service, scheduled task, launch agent, systemd unit or auto-start entry created; DEB/RPM and per-machine MSI builds are notify-only and show the exact upgrade command. [all]
 Regression requirements: REG-024, REG-052
 '''
-notes = "ARCH-001 (2026-11-27): demoted to P1"
+notes = "ARCH-001 (2026-11-27): demoted to P1. 2026-12-04 (feat/scoop-install): a copy installed with Scoop (bucket adramelech/scoop-bucket, manifest myxterm-rc; the executable under <scoop root>\\apps\\<app>\\<version or current>\\) is notify-only: the Updates page shows 'scoop update <app>' and never downloads, stages or swaps, so Scoop's recorded version stays right. Tested: path detection as unit tests on every OS (per-user, global, custom root, current junction, look-alike folders). Not verified: on a real Windows Scoop install (the path GetModuleFileName reports through Scoop's shim and shortcut, the Updates page there)."
 
 # ---------- Terminal ----------
 [[feature]]
@@ -284,8 +284,8 @@ id = "TERM-002"
 name = "GPU renderer with damage tracking, frame pacing, software-render fallback"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M05 T5.2; PERFORMANCE_BUDGET"
 acceptance = '''
@@ -296,6 +296,7 @@ acceptance = '''
 5. NOGPU VM (WARP / llvmpipe): app starts on all 3 OSes in software-render fallback, typing frames <= 16 ms p99 (fail > 33 ms), idle <= 0.2 % core. [all]
 Regression requirements: REG-009, REG-021, REG-038
 '''
+notes = "v0.1 (2026-12-04): only the notice path is done. Notices from a session's I/O thread are edge-triggered (one per kind until the UI takes it: output until the next drawn frame, so a shown pane wakes the UI at most once per frame and a pane that isn't drawn once in all), titles are latest-only and capped at 256 characters, the OSC 52 request has its own notice and arrival time, and the UI end is a one-byte inbox with one waker (no queue, no allocation); the exit is never dropped. Tests: crates/terminal/tests/notice_flood.rs (counting allocator: 10,000 chunks or 100,000 titles/bells/clipboard writes -> one notice each and <= 16 KiB held; <= frames + 1 notices for a drawn pane; exit behind a flood) and unit tests of the inbox. Measured in the terminal crate only (M1 Pro, fast profile): 16,384 notices and 528 KB queued per 64 MiB of output before, 1 and 0 after. NOT done: the frame still rebuilds the whole grid and allocates per row (acceptance 4 fails), no row damage, no cached rows, no frame trace; acceptance 1, 2, 3 and 5 not measured on any OS; Windows and Linux not verified beyond CI."
 wave = 1
 
 [[feature]]
@@ -668,7 +669,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2"
-notes = "crates/ssh engine: password and keyboard-interactive answered only by the broker; server text sanitised and marked Unverified; at most 8 prompts per round; once per hop with a correct attempt ledger (R1 M1); never auto-retried (the UiBroker opts into fresh typed answers, up to 3); Cancel sends nothing; outcomes reported. In-pane cards for password, keyboard-interactive (one field per prompt, masked unless the server asks for echo, server text in an 'from the server, not verified' frame) and key passphrase (Skip key) on built-in-engine tabs; secrets typed into SecureInput (fixed zeroizing buffer, no IME/clipboard copy, unit-tested wipe on take/clear/drop). TOTP+password kbdint fixture passes; password and kbd cards tested headless against the in-process server. Not yet: OTP/2-prompt fixture through the UI, log-scan test over a real app log (no logging yet), macOS secure keyboard entry, visual verification."
+notes = "crates/ssh engine: password and keyboard-interactive answered only by the broker; server text sanitised and marked Unverified; at most 8 prompts per round; once per hop with a correct attempt ledger (R1 M1); never auto-retried (the UiBroker opts into fresh typed answers, up to 3); Cancel sends nothing; outcomes reported. In-pane cards for password, keyboard-interactive (one field per prompt, masked unless the server asks for echo, server text in an 'from the server, not verified' frame) and key passphrase (Skip key) on built-in-engine tabs; secrets typed into SecureInput (fixed zeroizing buffer, no IME/clipboard copy, unit-tested wipe on take/clear/drop). TOTP+password kbdint fixture passes; password and kbd cards tested headless against the in-process server. Not yet: OTP/2-prompt fixture through the UI, log-scan test over a real app log (no logging yet), visual verification. macOS Secure Keyboard Entry is on while a secret field has focus (BUG-074, REG-128; not verified against a real event tap)."
 acceptance = '''
 1. Fixtures for password, keyboard-interactive with 2 prompts and PAM OTP authenticate; every prompt renders in-pane and masked in every window state (REG-029). [all]
 2. Terminal, SFTP and a tunnel on the same connection produce exactly one prompt per credential (REG-008). [all]

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/consent-default.js"></script>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
+  <title>Виконати команду на кількох серверах одночасно | MyXterm</title>
+  <meta name="description" content="Як виконати команду на кількох серверах чи комутаторах через SSH: pssh, Ansible, tmux, ClusterSSH, що йде не так, спершу контрольний хост і захист MyXterm.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <script src="/assets/theme.js"></script>
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://myxterm.org/uk/articles/run-command-on-multiple-servers">
+  <!-- i18n:alternates:begin -->
+  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/run-command-on-multiple-servers">
+  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/run-command-on-multiple-servers">
+  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/run-command-on-multiple-servers">
+  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/run-command-on-multiple-servers">
+  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/run-command-on-multiple-servers">
+  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/run-command-on-multiple-servers">
+  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/run-command-on-multiple-servers">
+  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/run-command-on-multiple-servers">
+  <!-- i18n:alternates:end -->
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Виконати команду на кількох серверах одночасно | MyXterm">
+  <meta property="og:description" content="Як виконати команду на кількох серверах чи комутаторах через SSH: pssh, Ansible, tmux, ClusterSSH, що йде не так, спершу контрольний хост і захист MyXterm.">
+  <meta property="og:url" content="https://myxterm.org/uk/articles/run-command-on-multiple-servers">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Сторінка Hosts у MyXterm: картки хостів із мітками PROD, STG і LAB (вигадані демонстраційні дані).">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Виконати команду на кількох серверах одночасно | MyXterm">
+  <meta name="twitter:description" content="Як виконати команду на кількох серверах чи комутаторах через SSH: pssh, Ansible, tmux, ClusterSSH, що йде не так, спершу контрольний хост і захист MyXterm.">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Статті MyXterm" href="/articles.xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/analytics.js" defer></script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Статті", "item": "https://myxterm.org/uk/articles/"}, {"@type": "ListItem", "position": 3, "name": "Одна команда на багатьох хостах", "item": "https://myxterm.org/uk/articles/run-command-on-multiple-servers"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Як безпечно виконати одну команду на кількох серверах або комутаторах одночасно", "description": "Як виконати команду на кількох серверах чи комутаторах через SSH: pssh, Ansible, tmux, ClusterSSH, що йде не так, спершу контрольний хост і захист MyXterm.", "datePublished": "2026-12-04", "dateModified": "2026-12-04", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/uk/"}, "mainEntityOfPage": "https://myxterm.org/uk/articles/run-command-on-multiple-servers", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Як виконати команду на кількох серверах через SSH?", "acceptedAnswer": {"@type": "Answer", "text": "З оболонки pssh читає файл хостів і паралельно виконує команду на кожному хості, а ad hoc-команда Ansible робить те саме за інвентарем. Обидва інструменти краще працюють із входом за ключем або через агент. Спершу виконайте команду на одному хості й прочитайте вивід, а вже потім розширюйте коло."}}, {"@type": "Question", "name": "Як надіслати команду в кілька сесій одночасно?", "acceptedAnswer": {"@type": "Answer", "text": "У tmux увімкніть synchronize-panes для вікна, і ваше введення піде в усі панелі. ClusterSSH робить те саме з окремим вікном для кожного хоста. У MyXterm введення в кілька панелей друкує в усі панелі вкладки й пропускає продакшн-панелі, доки ви їх не додасте."}}, {"@type": "Question", "name": "Що таке контрольний (canary) хост?", "acceptedAnswer": {"@type": "Answer", "text": "Один хост, який отримує команду раніше за інші. Ви читаєте його результат і лише тоді дозволяєте виконання на решті. Так помилка на сорока хостах перетворюється на помилку на одному."}}, {"@type": "Question", "name": "Чи може MyXterm виконати команду на комутаторах і маршрутизаторах?", "acceptedAnswer": {"@type": "Answer", "text": "Run command on hosts працює через SSH на вбудованому рушії й надсилає команду без термінала. Це підходить для серверів. Мережеві пристрої поводяться з цим по-різному, і на реальних пристроях ми цього не тестували. Сесії Telnet і serial не враховуються."}}]}</script>
+  <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Перейти до вмісту</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/uk/">MyXterm</a>
+      <nav class="site-nav" aria-label="Основна навігація">
+        <ul>
+          <li><a href="/uk/docs/">Документація</a></li>
+          <li><a href="/uk/articles/" aria-current="true">Статті</a></li>
+          <li><a href="/uk/alternatives">Порівняння</a></li>
+          <li><a href="/uk/faq">FAQ</a></li>
+          <li><a href="/uk/roadmap">Дорожня карта</a></li>
+          <li><a href="/uk/news">Новини</a></li>
+          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+        </ul>
+      </nav>
+      <button class="theme-toggle" type="button" aria-label="Тема: системна" title="Тема: системна" data-label-light="Тема: світла" data-label-dark="Тема: темна"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/articles/run-command-on-multiple-servers" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/run-command-on-multiple-servers" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/run-command-on-multiple-servers" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/run-command-on-multiple-servers" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/run-command-on-multiple-servers" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/run-command-on-multiple-servers" hreflang="ru" lang="ru">Русский</a></nav></details><!-- i18n:lang-header:end -->
+      <a class="header-download" href="/uk/download">Завантажити</a>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системна" title="Тема: системна" data-label-light="Тема: світла" data-label-dark="Тема: темна"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="wrap">
+      <p class="i18n-note" role="note">Інтерфейс застосунку та трекер завдань (issues) на GitHub&nbsp;— англійською. Завдання ми читаємо англійською (також приймаємо російською).</p>
+      <p class="breadcrumbs"><a href="/uk/">Головна</a> / <a href="/uk/articles/">Статті</a> / Одна команда на багатьох хостах</p>
+      <article class="doc guide">
+      <h1>Як безпечно виконати одну команду на кількох серверах або комутаторах одночасно</h1>
+      <p class="guide-meta">Автор: Pavel Stegnii · Опубліковано <time datetime="2026-12-04">04.12.2026</time> · <a href="/uk/articles/">Усі статті</a></p>
+      <div class="tldr">
+        <p><strong>Коротко.</strong> Щоб виконати команду на кількох серверах з оболонки, вистачить одного рядка: <code>pssh -h hosts.txt -i 'uptime'</code> або ad hoc-команди Ansible. Щоб вводити текст одразу в кілька відкритих сесій, у tmux є <code>synchronize-panes</code>, а ClusterSSH відкриває вікно для кожного хоста. Хоч би який інструмент ви вибрали, безпечний порядок той самий: зафіксуйте список хостів, виконайте команду на одному хості, прочитайте його вивід, потім розширюйте коло, а продакшн залишайте наостанок.</p>
+      </div>
+
+      <p>Надіслати одну команду на сорок машин так само легко, як на одну, і так само легко надіслати друкарську помилку. У цій статті розглянуто інструменти, які це роблять, що з ними йде не так, порядок дій, за якого помилка залишається малою, і як MyXterm вбудовує цей порядок у застосунок.</p>
+
+      <nav class="on-this-page" aria-label="На цій сторінці"><strong>На цій сторінці</strong><ul><li><a href="#two">Два різні завдання</a></li><li><a href="#cli">Інструменти командного рядка</a></li><li><a href="#risks">Що йде не так</a></li><li><a href="#routine">Безпечний порядок дій</a></li><li><a href="#myxterm">У MyXterm</a></li><li><a href="#limits">Чого MyXterm поки не вміє</a></li><li><a href="#faq">Питання й відповіді</a></li><li><a href="#sources">Джерела</a></li></ul></nav>
+
+      <h2 id="two">Два різні завдання під однією назвою</h2>
+      <p><q>Виконати на всіх</q> може означати дві речі, і для кожної потрібні різні інструменти.</p>
+      <ul>
+        <li><strong>Виконання за списком.</strong> Ви даєте інструменту команду й список хостів. Він підключається до кожного, виконує команду й повертає результат окремо для кожного хоста. Нічого інтерактивного.</li>
+        <li><strong>Трансляція введення.</strong> Ви відкриваєте сесію до кожного хоста, і одна клавіатура друкує в усі одразу. Ви бачите кожен екран наживо, і кожне натискання клавіші потрапляє всюди, зокрема хибне.</li>
+      </ul>
+      <p>Для всього, що змінює стан, використовуйте перше. Друге залишайте для інтерактивної роботи на кількох схожих машинах, за якими ви можете стежити одночасно.</p>
+
+      <h2 id="cli">Інструменти командного рядка</h2>
+      <h3 id="pssh">pssh (Parallel SSH)</h3>
+      <p>pssh надає паралельні версії інструментів OpenSSH <a class="src" href="#s-pssh">[1]</a>. Він читає хости з файлу й виконує одну команду на кожному:</p>
+      <pre data-i18n="skip"><code>pssh -h hosts.txt -l admin -i 'uptime'</code></pre>
+      <p><code>-h</code> задає файл хостів, <code>-l</code>&nbsp;— користувача за замовчуванням, а <code>-i</code> виводить результат кожного хоста, щойно той завершить роботу. <code>-p</code> обмежує кількість одночасних підключень, <code>-t</code> задає тайм-аут, а <code>-o</code> зберігає вивід кожного хоста в окремий файл у теці <a class="src" href="#s-pssh">[1]</a>. З ним краще використовувати ключі або агент; <code>-A</code> запитує один пароль і передає його кожному підключенню.</p>
+      <h3 id="ansible">Ad hoc-команди Ansible</h3>
+      <p>Ad hoc-команда автоматизує одне завдання на одному або кількох хостах без написання playbook <a class="src" href="#s-ansible">[2]</a>. Хости беруться з вашого інвентарю (inventory):</p>
+      <pre data-i18n="skip"><code>ansible web -m ansible.builtin.shell -a 'uptime' -f 10</code></pre>
+      <p>Без <code>-m</code> Ansible використовує модуль <code>command</code>, який не підтримує конвеєри й перенаправлення; модуль <code>shell</code> їх підтримує. Команда виконується на п’яти хостах одночасно, якщо не збільшити це число через <code>-f</code>. Режим перевірки (<code>-C</code>) не вносить змін на віддалених системах <a class="src" href="#s-ansible">[2]</a>.</p>
+      <h3 id="tmux">tmux synchronize-panes</h3>
+      <p>Якщо у вікні tmux у вас уже є по панелі на кожен хост, один параметр вікна дублює ваше введення в усі панелі <a class="src" href="#s-tmux">[3]</a>:</p>
+      <pre data-i18n="skip"><code>tmux set-option -w synchronize-panes on
+tmux set-option -w synchronize-panes off</code></pre>
+      <p>Другий рядок важить не менше за перший. У самих панелях ніщо не показує, що параметр увімкнено, і наступне, що ви введете, піде всюди.</p>
+      <h3 id="cssh">ClusterSSH</h3>
+      <p><code>cssh server1 server2 server3</code> відкриває xterm для кожного хоста плюс невелику консоль адміністрування. Текст, введений у консоль, дублюється в усі вікна, і ви все одно можете друкувати в одне окреме вікно <a class="src" href="#s-cssh">[4]</a>. ClusterSSH побудований на Perl/Tk і xterm, тому йому потрібен X-дисплей.</p>
+
+      <h2 id="risks">Що йде не так</h2>
+      <ul>
+        <li><strong>Помилка в команді йде всюди.</strong> Немає першого хоста, на якому її можна помітити.</li>
+        <li><strong>Сорок виводів ніхто не читає.</strong> Стіна тексту ховає три хости, які відповіли інакше.</li>
+        <li><strong>Список ширший, ніж ви думаєте.</strong> Група або шаблон у файлі непомітно охоплює продакшн-хост або хост, який хтось додав сьогодні вранці.</li>
+        <li><strong>Запити.</strong> Команда, яка ставить запитання (пароль sudo, <q>[confirm]</q> на комутаторі), зависає або сприймає наступний рядок введення як відповідь.</li>
+        <li><strong>Недовиконані запуски.</strong> Підключення обривається посередині, і ви вже не знаєте, які хости отримали команду.</li>
+        <li><strong>Коди виходу, які нічого не кажуть.</strong> На мережевих пристроях команда може <q>успішно виконатися</q> і все одно вивести <code>% Invalid input</code>.</li>
+        <li><strong>Трансляцію забули вимкнути.</strong> Ви закінчуєте, перемикаєтеся на інше завдання й далі друкуєте в усі панелі.</li>
+      </ul>
+
+      <h2 id="routine">Порядок дій, за якого помилки залишаються малими</h2>
+      <ol>
+        <li><strong>Почніть із читання.</strong> Спершу виконайте версію команди <code>show</code> або <code>status</code>. Вона без жодного ризику перевіряє список, вхід і синтаксис.</li>
+        <li><strong>Зафіксуйте список.</strong> Запишіть цілі до початку, щоб зміна інвентарю посеред роботи не змінила, хто отримає команду.</li>
+        <li><strong>Один контрольний хост.</strong> Виконайте команду на одному хості, який не є продакшном. Прочитайте його вивід самі, а не лише код виходу.</li>
+        <li><strong>Розширюйте поступово</strong> і зупиняйтеся на першій помилці, а не проривайтеся далі.</li>
+        <li><strong>Продакшн наостанок</strong>, зі своїм контрольним хостом.</li>
+        <li><strong>Ведіть запис</strong>: точна команда, хости і що відповів кожен із них.</li>
+        <li><strong>Майте шлях назад</strong> для змін, які можуть відрізати вам доступ. У <a href="/uk/docs/guides/network-engineer-ssh-serial-telnet#bulk">посібнику для мережевих інженерів</a> показано підтверджувані коміти (confirmed commits) і заплановані перезавантаження.</li>
+      </ol>
+      <p>Із pssh це означає спершу файл з одним хостом, а потім повний файл. В Ansible вужчий шаблон хостів обмежує запуск одним хостом. Під час трансляції введення контрольного хоста немає взагалі, і саме тому її варто тримати подалі від змін.</p>
+
+      <h2 id="myxterm">Як це робить MyXterm</h2>
+      <p data-i18n="fact">MyXterm&nbsp;— безкоштовний менеджер підключень і термінал з відкритим вихідним кодом (Apache-2.0) для macOS, Linux і Windows. <strong>Реліз-кандидат <data class="rel" value="v0.1.0-rc.5">v0.1.0-rc.5</data>, стабільного релізу ще немає. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></p>
+      <p data-i18n="fact">У ньому є обидва інструменти, і описаний вище порядок дій вбудовано в перший <a class="src" href="#s-mx">[5]</a>.</p>
+      <h3 id="run-on-hosts">Run command on hosts</h3>
+      <p data-i18n="fact">Виберіть збережені SSH-сесії або теку в бічній панелі й виберіть Tools, <q>Run command on hosts…</q> <span class="st st-partial">частково</span> <span class="id">AUTO-002</span>. Відкриється вкладка з одним полем для команди й такими кроками:</p>
+      <ul data-i18n="fact">
+        <li><strong>Preview (попередній перегляд).</strong> Кожен хост показано з його середовищем, <code>user@host:port</code>, jump-хостами та єдиним способом входу, який буде використано. Хости, які не можуть узяти участь, показано як виключені, кожен із причиною. Дві сесії, що вказують на той самий хост, виконуються один раз. Команду показано з видимими прихованими символами.</li>
+        <li><strong>Спершу контрольний хост.</strong> Один хост виконує команду раніше за інші. Ви читаєте його результат і натискаєте Continue; ця кнопка неактивна, якщо контрольний хост завершився з помилкою, а також протягом першої секунди після появи результату.</li>
+        <li><strong>Продакшн наостанок і ніколи випадково.</strong> Хости, що не є продакшном, виконують команду раніше за продакшн-хости. Кожен хост PROD і кожен хост без заданого середовища потребує окремої позначки; якщо їх понад десять, ви вводите їхню кількість. Продакшн має власний контрольний хост.</li>
+        <li><strong>Жодних випадкових клавіш.</strong> Enter і пробіл ніколи не запускають виконання, а затиснуте клавіатурне скорочення просуває лише на один крок.</li>
+        <li><strong>Жодних запитів.</strong> Кожен хост отримує власне підключення без термінала й без переадресації. Хост, ключ якого ще не довірений, завершується з помилкою, а не запитує. За замовчуванням запуск зупиняється після першої помилки і завжди&nbsp;— після трьох невдалих входів поспіль.</li>
+        <li><strong>Результати, які можна прочитати.</strong> Хости згруповано за однаковим станом, кодом виходу й виводом, тож нетипові відразу помітні. Результат показує, чи команда так і не почалася, чи була надіслана з невідомим наслідком, чи завершилася. Його можна експортувати у TSV або JSON.</li>
+        <li><strong>Запис.</strong> Перш ніж щось надіслати, MyXterm записує файл аудиту, доступний для читання лише вам: цілі, команду, а потім для кожного хоста результат, адресу, до якої виконано підключення, і відбиток ключа хоста. Якщо файл не вдається записати, запуск, що охоплює продакшн, блокується.</li>
+      </ul>
+      <h3 id="multi-input">Введення в кілька панелей (multi-input)</h3>
+      <p data-i18n="fact">Для інтерактивної роботи введення в кілька панелей (⌘⌥I на macOS, Ctrl+Shift+I у Windows і Linux) надсилає те, що ви вводите, в усі панелі вкладки <span class="st st-partial">частково</span> <span class="id">AUTO-003</span>. Кожна панель, що бере участь, отримує контур і значок MULTI-INPUT, тож режим ніколи не буває непомітним. Панелі PROD пропускаються, доки ви не додасте їх другим клацанням, а вставлення з розривом рядка, віддзеркалене в панель PROD, однаково викликає запит у цій панелі <span class="st st-partial">частково</span> <span class="id">TERM-009</span>.</p>
+
+      <h2 id="limits">Чого MyXterm поки не вміє</h2>
+      <ul data-i18n="fact">
+        <li><strong>Лише SSH на вбудованому рушії.</strong> Run command on hosts пропускає сесії, що використовують системний рушій OpenSSH, хости, для входу на які потрібно щось вводити, а також сесії Telnet і serial. У Preview їх показано як виключені.</li>
+        <li><strong>Один рядок.</strong> Багаторядкові команди не підтримуються, як і хвилі: спершу контрольний хост, потім усі інші.</li>
+        <li><strong>Комутатори й маршрутизатори.</strong> Команда надсилається без термінала, що підходить для серверів. Мережеві пристрої поводяться з цим по-різному, і на реальних пристроях ми цього не тестували.</li>
+        <li><strong>Введення в кілька панелей працює в межах однієї вкладки.</strong> Вибір окремих панелей або сесій з різних вкладок <span class="st st-planned">заплановано</span> <span class="id">AUTO-108</span>. Цю функцію перевірено вручну з трьома панелями на лабораторній віртуальній машині.</li>
+        <li><strong>На екрані не перевірено</strong> у трьох темах, і запису про ручну перевірку у Windows чи Linux ще немає.</li>
+        <li><strong>Без скриптів.</strong> Якщо вам потрібні цикли, умови чи шаблони, це робота для Ansible, а не для термінала.</li>
+      </ul>
+      <p class="actions"><a class="btn btn-primary" href="/uk/download">Завантажити MyXterm</a> <a class="btn" href="/uk/docs/features">Функції та стан</a></p>
+
+      <h2 id="faq">Поширені запитання</h2>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-rc-1">
+        <h3 id="faq-rc-1">Як виконати команду на кількох серверах через SSH?</h3>
+        <p>З оболонки pssh читає файл хостів і паралельно виконує команду на кожному хості, а ad hoc-команда Ansible робить те саме за інвентарем. Обидва інструменти краще працюють із входом за ключем або через агент. Спершу виконайте команду на одному хості й прочитайте вивід, а вже потім розширюйте коло.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-rc-2">
+        <h3 id="faq-rc-2">Як надіслати команду в кілька сесій одночасно?</h3>
+        <p>У tmux увімкніть synchronize-panes для вікна, і ваше введення піде в усі панелі. ClusterSSH робить те саме з окремим вікном для кожного хоста. У MyXterm введення в кілька панелей друкує в усі панелі вкладки й пропускає продакшн-панелі, доки ви їх не додасте.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-rc-3">
+        <h3 id="faq-rc-3">Що таке контрольний (canary) хост?</h3>
+        <p>Один хост, який отримує команду раніше за інші. Ви читаєте його результат і лише тоді дозволяєте виконання на решті. Так помилка на сорока хостах перетворюється на помилку на одному.</p>
+      </section>
+      <section data-i18n="fact" class="faq" aria-labelledby="faq-rc-4">
+        <h3 id="faq-rc-4">Чи може MyXterm виконати команду на комутаторах і маршрутизаторах?</h3>
+        <p>Run command on hosts працює через SSH на вбудованому рушії й надсилає команду без термінала. Це підходить для серверів. Мережеві пристрої поводяться з цим по-різному, і на реальних пристроях ми цього не тестували. Сесії Telnet і serial не враховуються.</p>
+      </section>
+
+      <h2 id="sources">Джерела</h2>
+      <p data-i18n="fact" class="small muted">Усе прочитано 4&nbsp;грудня 2026&nbsp;р. Проєкти змінюють свої параметри; перевірте джерело, перш ніж на нього покладатися. Статуси MyXterm взято з <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> того самого дня; <q>частково</q> означає, що функція працює в застосунку, але ще не відповідає всім критеріям приймання.</p>
+      <ol data-i18n="fact" class="small">
+        <li id="s-pssh">pssh (Parallel SSH Tools), README і сторінка посібника <code>pssh</code>: <a href="https://github.com/lilydjwg/pssh">github.com/lilydjwg/pssh</a>, <a href="https://github.com/lilydjwg/pssh/blob/master/man/man1/pssh.1">man/man1/pssh.1</a></li>
+        <li id="s-ansible">Ansible, Introduction to ad hoc commands: <a href="https://docs.ansible.com/ansible/latest/command_guide/intro_adhoc.html">docs.ansible.com/ansible/latest/command_guide/intro_adhoc.html</a></li>
+        <li id="s-tmux">Сторінка посібника tmux (<code>synchronize-panes</code>, <code>set-option</code>): <a href="https://man.openbsd.org/tmux">man.openbsd.org/tmux</a></li>
+        <li id="s-cssh">Репозиторій і README ClusterSSH: <a href="https://github.com/duncs/clusterssh">github.com/duncs/clusterssh</a></li>
+        <li id="s-mx">MyXterm: записи <q>Run command on hosts</q> і multi-input у <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, правила в <a href="https://github.com/adramelech/MyXterm/blob/main/crates/runon/src/lib.rs">crates/runon/src/lib.rs</a>, а також AUTO-002 і AUTO-003 у <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a></li>
+      </ol>
+      <p class="updated">Оновлено <time datetime="2026-12-04">04.12.2026</time></p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p data-i18n="fact"><strong>Безкоштовно й з відкритим кодом назавжди. Без облікових записів. Без телеметрії.</strong></p>
+      <div class="footer-cols">
+        <nav aria-label="Сайт">
+          <h2 class="footer-h">Сайт</h2>
+          <ul>
+            <li><a href="/uk/download">Завантажити</a></li>
+            <li><a href="/uk/docs/">Документація</a></li>
+            <li><a href="/uk/alternatives">Порівняння</a></li>
+            <li><a href="/uk/mobaxterm-alternative">Аналог MobaXterm</a></li>
+            <li><a href="/uk/docs/guides/">Посібники</a></li>
+            <li><a href="/uk/articles/">Статті</a></li>
+            <li><a href="/uk/termius-securecrt-alternative">Альтернатива Termius і SecureCRT</a></li>
+            <li><a href="/uk/faq">FAQ</a></li>
+            <li><a href="/uk/news">Новини</a></li>
+            <li><a href="/uk/roadmap">Дорожня карта</a></li>
+            <li><a href="/uk/docs/security">Безпека</a></li>
+            <li><a href="/uk/privacy">Конфіденційність</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="GitHub">
+          <h2 class="footer-h">GitHub</h2>
+          <ul>
+            <li><a href="https://github.com/adramelech/MyXterm">Репозиторій</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/issues">Завдання (issues)</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обговорення</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/releases">Релізи</a></li>
+            <li><a href="https://github.com/adramelech/MyXterm/security">Політика безпеки</a></li>
+          </ul>
+        </nav>
+        <!-- i18n:lang-footer:begin -->
+        <nav class="lang-switch" aria-label="Мова">
+          <h2 class="footer-h">Мова</h2>
+          <ul><li><a href="/articles/run-command-on-multiple-servers" hreflang="en" lang="en">English</a></li><li><a href="/de/articles/run-command-on-multiple-servers" hreflang="de" lang="de">Deutsch</a></li><li><a href="/es/articles/run-command-on-multiple-servers" hreflang="es" lang="es">Español</a></li><li><a href="/fr/articles/run-command-on-multiple-servers" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/articles/run-command-on-multiple-servers" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/articles/run-command-on-multiple-servers" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/articles/run-command-on-multiple-servers" hreflang="uk" lang="uk" aria-current="true">Українська</a></li></ul>
+          <p class="small lang-credits">Цей переклад ще не перевірив носій мови&nbsp;— допоможіть покращити його на GitHub: <a href="/uk/docs/contributing#translations">як допомогти з перекладом</a></p>
+        </nav>
+      <!-- i18n:lang-footer:end -->
+      </div>
+      <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
+      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
+      <p>Rust і Cargo&nbsp;— торговельні марки Rust Foundation. Docker&nbsp;— торговельна марка Docker, Inc.</p>
+      <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-12-04">04.12.2026</time></p>
+    </div>
+  </footer>
+</body>
+</html>

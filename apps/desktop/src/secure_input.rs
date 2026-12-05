@@ -8,27 +8,32 @@
 //! - no input method or text-input handler: characters come from key events only (so the IME and accessibility
 //!   text APIs never see the value), no selection, no copy or cut;
 //! - paste takes the first line of the clipboard text, then wipes that copy;
-//! - the value leaves only through [`SecureInput::take_secret`], which moves it into an engine [`Secret`] and wipes
-//!   the buffer.
+//! - the value leaves only through [`SecureInput::take_secret`] / [`SecureInput::take_with`] /
+//!   [`SecureInput::take_zeroizing`], which copy it straight into a zeroizing type (an engine [`Secret`], a vault
+//!   secret, a `Zeroizing<String>`) and wipe the buffer; "type it again" fields are compared in place
+//!   ([`SecureInput::same_as`]) and never leave at all;
+//! - on macOS, Secure Keyboard Entry is on while the field has the keyboard focus and its window is the active one
+//!   ([`myxterm_kbd_probe::SecureEntry`]: one paired enable/disable per field, released on blur, when the window or
+//!   application loses the keyboard, and on drop). Windows and Linux have no equivalent call; nothing is done there.
 //!
 //! - while focused, a hint under the field says when the keyboard input source is not a Latin layout or Caps Lock
 //!   is on (a password typed in Cyrillic, or in capitals, is rejected by the server); typing is never blocked. The
 //!   input source is read through [`KeyboardProbe`] when the field gains focus and on every key; Caps Lock from the
 //!   window's modifier state.
 //!
-//! Not done yet: macOS secure keyboard entry while focused (EnableSecureEventInput), dead keys and IME composition
-//! (characters that need composition can't be typed here).
+//! Not done yet: dead keys and IME composition (characters that need composition can't be typed here).
 
 use crate::theme::{self, c, color, size};
 use crate::{Copy, Paste};
 use gpui::{
-    App, Context, FocusHandle, Focusable, KeyDownEvent, ModifiersChangedEvent, Window, div,
-    prelude::*, px,
+    App, Bounds, Context, FocusHandle, Focusable, KeyDownEvent, ModifiersChangedEvent, Pixels,
+    Subscription, Window, div, prelude::*, px,
 };
-use myxterm_kbd_probe::InputSource;
+use myxterm_kbd_probe::{InputSource, SecureEntry};
 use myxterm_ssh::Secret;
+use std::cell::Cell;
 use std::rc::Rc;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 /// The secret bytes of a field. Plain data, so its wiping is unit-tested without a window.
 pub struct SecretBuf {
@@ -99,10 +104,21 @@ impl SecretBuf {
 
     /// Hands the value over as an engine secret (copied straight into its zeroizing storage) and wipes the buffer.
     pub fn take(&mut self) -> Secret {
-        // Only whole characters are ever pushed, so this is valid UTF-8; an impossible failure yields an empty secret.
-        let secret = Secret::new(std::str::from_utf8(&self.bytes[..self.len]).unwrap_or_default());
+        self.take_with(|s| Secret::new(s))
+    }
+
+    /// Lends the value once to `into`, which must copy it straight into a zeroizing type (a vault secret, a
+    /// `Zeroizing<String>`), then wipes the buffer. Never build a plain `String` or a `format!` from it.
+    pub fn take_with<T>(&mut self, into: impl FnOnce(&str) -> T) -> T {
+        // Only whole characters are ever pushed, so this is valid UTF-8; an impossible failure yields an empty value.
+        let out = into(std::str::from_utf8(&self.bytes[..self.len]).unwrap_or_default());
         self.clear();
-        secret
+        out
+    }
+
+    /// Whether two fields hold the same value ("type it again"), compared in place: neither value is copied.
+    pub fn same_as(&self, other: &SecretBuf) -> bool {
+        self.bytes[..self.len] == other.bytes[..other.len]
     }
 
     #[cfg(test)]
@@ -168,6 +184,12 @@ pub struct SecureInput {
     /// The input source as last read (on focus and on every key), for the hint.
     source: Option<InputSource>,
     was_focused: bool,
+    /// macOS Secure Keyboard Entry while this field has the keyboard (released on blur, window change and drop).
+    secure: SecureEntry,
+    /// Focus, blur and window-activation listeners, registered at the first frame (they need the window).
+    watch: Option<[Subscription; 3]>,
+    /// Where the field was drawn in the last frame, for a form that scrolls its focused field into view.
+    bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
 
 impl Focusable for SecureInput {
@@ -185,7 +207,32 @@ impl SecureInput {
             probe: Rc::new(SystemKeyboard),
             source: None,
             was_focused: false,
+            secure: SecureEntry::system(),
+            watch: None,
+            bounds: Rc::new(Cell::new(None)),
         }
+    }
+
+    /// Follows the field's focus and its window's activation for Secure Keyboard Entry. The frame alone is not
+    /// enough: a field that is hidden or whose window goes to the background may not be drawn again.
+    fn watch(&mut self, window: &mut Window, cx: &mut Context<Self>) -> [Subscription; 3] {
+        let focus = self.focus.clone();
+        [
+            cx.on_focus(&focus, window, |this, window, _| {
+                this.secure.set(true, window.is_window_active());
+            }),
+            cx.on_blur(&focus, window, |this, _, _| {
+                this.secure.set_focused(false);
+            }),
+            cx.observe_window_activation(window, |this, window, _| {
+                this.secure.set_window_active(window.is_window_active());
+            }),
+        ]
+    }
+
+    /// Where the field was drawn in the last frame (window coordinates), if it was drawn.
+    pub fn painted_bounds(&self) -> Option<Bounds<Pixels>> {
+        self.bounds.get()
     }
 
     fn probe_source(&mut self) {
@@ -212,6 +259,33 @@ impl SecureInput {
     pub fn take_secret(&mut self, cx: &mut Context<Self>) -> Secret {
         cx.notify();
         self.buf.take()
+    }
+
+    /// Lends the value once to `into` (which copies it straight into a zeroizing type) and wipes the field.
+    pub fn take_with<T>(&mut self, cx: &mut Context<Self>, into: impl FnOnce(&str) -> T) -> T {
+        cx.notify();
+        self.buf.take_with(into)
+    }
+
+    /// Moves the value out as a zeroizing string (what key generation takes) and wipes the field.
+    pub fn take_zeroizing(&mut self, cx: &mut Context<Self>) -> Zeroizing<String> {
+        self.take_with(cx, |s| Zeroizing::new(String::from(s)))
+    }
+
+    /// Wipes the field (a closed or cancelled form).
+    pub fn clear(&mut self, cx: &mut Context<Self>) {
+        self.buf.clear();
+        cx.notify();
+    }
+
+    /// Number of characters typed (a minimum-length rule). Never the characters themselves.
+    pub fn char_count(&self) -> usize {
+        self.buf.chars()
+    }
+
+    /// Whether this field and `other` hold the same value, compared in place ("type it again").
+    pub fn same_as(&self, other: &SecureInput) -> bool {
+        self.buf.same_as(&other.buf)
     }
 
     fn paste(&mut self, cx: &mut Context<Self>) {
@@ -278,6 +352,11 @@ impl Render for SecureInput {
             self.probe_source();
         }
         self.was_focused = focused;
+        if self.watch.is_none() {
+            self.watch = Some(self.watch(window, cx));
+        }
+        // A focused field being drawn is in the window; the listeners above cover the frames that don't come.
+        self.secure.set(focused, window.is_window_active());
         let hints = if focused {
             password_hints(self.source.as_ref(), window.capslock().on)
         } else {
@@ -314,6 +393,13 @@ impl Render for SecureInput {
             .text_size(px(size::UI_TEXT))
             .font_family(theme::MONO_FONT)
             .cursor(gpui::CursorStyle::IBeam)
+            .relative()
+            .child({
+                let bounds = self.bounds.clone();
+                gpui::canvas(move |b, _, _| bounds.set(Some(b)), |_, _, _, _| {})
+                    .absolute()
+                    .inset_0()
+            })
             .child(if n == 0 {
                 div()
                     .text_color(c(color::TEXT_TERTIARY))
@@ -444,6 +530,117 @@ mod tests {
         assert!(b.is_empty());
         assert!(b.raw().iter().all(|x| *x == 0), "wiped after take");
         assert_eq!(format!("{s:?}"), "Secret(<redacted>)");
+    }
+
+    #[test]
+    fn take_with_lends_the_value_once_and_wipes_the_buffer() {
+        // The vault's secret type (credentials, the session editor's Change password).
+        let mut b = filled();
+        let v = b.take_with(|s| myxterm_vault::Secret::from_slice(s.as_bytes()));
+        assert_eq!(v.expose(), CANARY.as_bytes());
+        assert!(b.is_empty());
+        assert!(b.raw().iter().all(|x| *x == 0), "wiped after take_with");
+        // A zeroizing string (key generation): exactly the value, no spare capacity holding a second copy.
+        let mut b = filled();
+        let z = b.take_with(|s| Zeroizing::new(String::from(s)));
+        assert_eq!(z.as_str(), CANARY);
+        assert_eq!(z.capacity(), CANARY.len());
+        assert!(b.raw().iter().all(|x| *x == 0));
+        // Taking from an empty field gives an empty value.
+        assert!(b.take_with(|s| s.is_empty()));
+    }
+
+    #[test]
+    fn type_it_again_is_compared_in_place() {
+        let (a, mut b) = (filled(), filled());
+        assert!(a.same_as(&b));
+        b.backspace();
+        assert!(!a.same_as(&b));
+        b.push('S'); // same length, another character
+        assert!(!a.same_as(&b));
+        b.clear();
+        assert!(!a.same_as(&b));
+        assert!(SecretBuf::new().same_as(&b));
+        // Comparing copied nothing out: both buffers still hold only what was typed.
+        assert_eq!(&a.raw()[..CANARY.len()], CANARY.as_bytes());
+        assert!(a.raw()[CANARY.len()..].iter().all(|x| *x == 0));
+    }
+
+    #[test]
+    fn no_secret_is_typed_into_a_text_input() {
+        // BUG-074: the credential, key-passphrase and Change-password fields were `TextInput::masked()`, whose text
+        // is a `SharedString` rebuilt on every keystroke and handed out as a plain `String`. The masked text field
+        // is gone; every secret field in the app is a `SecureInput`. (The one `TextInput` on a sign-in card is a
+        // keyboard-interactive answer the server asked to show.)
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let masked = [".mas", "ked()"].concat();
+        let mut seen = 0;
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|e| e == "rs") {
+                let src = std::fs::read_to_string(&path).unwrap();
+                assert!(
+                    !src.contains(&masked),
+                    "{}: a masked TextInput",
+                    path.display()
+                );
+                seen += 1;
+            }
+        }
+        assert!(seen > 20, "the app's sources were read");
+        // The fields themselves, by type, where they are declared.
+        for (file, src, fields) in [
+            (
+                "credentials_view.rs",
+                include_str!("credentials_view.rs"),
+                &[
+                    "kp_password: Entity<SecureInput>",
+                    "secret: Entity<SecureInput>",
+                    "confirm: Entity<SecureInput>",
+                ][..],
+            ),
+            (
+                "keys_view.rs",
+                include_str!("keys_view.rs"),
+                &["pass: Entity<SecureInput>", "again: Entity<SecureInput>"][..],
+            ),
+            (
+                "session_editor.rs",
+                include_str!("session_editor.rs"),
+                &["secret: Entity<SecureInput>", "again: Entity<SecureInput>"][..],
+            ),
+            (
+                "rdp_view.rs",
+                include_str!("rdp_view.rs"),
+                &["password: gpui::Entity<SecureInput>"][..],
+            ),
+            (
+                "auth_card.rs",
+                include_str!("auth_card.rs"),
+                &["Secret(Entity<SecureInput>)"][..],
+            ),
+        ] {
+            for field in fields {
+                assert!(src.contains(field), "{file}: {field}");
+            }
+        }
+    }
+
+    #[test]
+    fn secure_keyboard_entry_follows_focus_and_the_window() {
+        // The pairing itself is tested in myxterm-kbd-probe; here: the field owns one and feeds it from the frame,
+        // the focus and blur listeners and the window's activation.
+        let src = include_str!("secure_input.rs");
+        let body = &src[..src.find("mod tests {").unwrap_or(src.len())];
+        for needle in [
+            "secure: SecureEntry::system()",
+            "cx.on_focus(&focus, window",
+            "cx.on_blur(&focus, window",
+            "cx.observe_window_activation(window",
+            "self.secure.set(focused, window.is_window_active())",
+        ] {
+            assert!(body.contains(needle), "{needle}");
+        }
     }
 
     #[test]

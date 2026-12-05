@@ -29,6 +29,21 @@ pub fn is_prerelease(v: &Version) -> bool {
     !v.pre.is_empty()
 }
 
+/// A build that is not a release and names no release it follows: version `0.0.0`, with any pre-release or build
+/// part. The per-commit builds of `main` (`0.0.0-dev+<commit>`, release-build.yml, published as `preview-<commit>`)
+/// are such builds. By SemVer every release is "newer" than `0.0.0-dev`, but such a build usually holds changes made
+/// after the newest release, so offering that release would update it backwards (BUG-065). Nothing is offered to it;
+/// the newest release is only named.
+pub fn is_unversioned(v: &Version) -> bool {
+    v.major == 0 && v.minor == 0 && v.patch == 0
+}
+
+/// Whether `offered` is an update for `installed`: strictly newer, and `installed` is a real version
+/// ([`is_unversioned`] builds get no offers).
+pub fn is_update(installed: &Version, offered: &Version) -> bool {
+    !is_unversioned(installed) && is_newer(installed, offered)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -53,6 +68,31 @@ mod tests {
             "the pre-release of an installed release"
         );
         assert!(is_prerelease(&v("1.3.0-rc.1")) && !is_prerelease(&v("1.3.0")));
+    }
+
+    /// BUG-065: the per-commit preview builds (`0.0.0-dev+<commit>`) are never offered a release, which would often
+    /// be older than the build; release candidates and releases still are.
+    #[test]
+    fn per_commit_builds_are_never_offered_a_release() {
+        for dev in ["0.0.0-dev+ef426f8", "0.0.0-dev", "0.0.0", "0.0.0+abc"] {
+            assert!(is_unversioned(&v(dev)), "{dev}");
+            for rel in ["0.1.0-rc.5", "0.1.0", "1.0.0", "0.0.1"] {
+                assert!(
+                    is_newer(&v(dev), &v(rel)),
+                    "SemVer alone says {rel} > {dev}"
+                );
+                assert!(
+                    !is_update(&v(dev), &v(rel)),
+                    "{dev} must not be offered {rel}"
+                );
+            }
+        }
+        for real in ["0.1.0-rc.4", "0.0.1", "0.1.0-rc.5+rebuild"] {
+            assert!(!is_unversioned(&v(real)), "{real}");
+        }
+        assert!(is_update(&v("0.1.0-rc.4"), &v("0.1.0-rc.5")));
+        assert!(!is_update(&v("0.1.0-rc.5"), &v("0.1.0-rc.5")));
+        assert!(!is_update(&v("0.1.0-rc.5+3.ef426f8"), &v("0.1.0-rc.5")));
     }
 
     #[test]

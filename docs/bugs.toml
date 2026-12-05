@@ -3152,6 +3152,358 @@ status = "fixed"
 # HWND from GPUI via raw-window-handle; after a Windows mode change it is set again on the next frame, after GPUI's own
 # call. No-op on macOS and Linux. Not verified on a real Windows machine yet (CI compiles it).
 
+
+[[regression]]
+id = "REG-113"
+title = "Nothing published on the channel is an answer, not a \"not found\" error"
+expected = "When every public update source answers 404 (no stable release yet), a check ends calmly: a pre-release copy with Include preview builds off reads \"No stable release yet. Release candidates come with Include preview builds.\", a stable copy \"You have the newest stable release (x)\"; no backoff, no error line. A mirror that answers 404 is still an error naming the mirror."
+status = "passing"
+test = "myxterm-update: check::tests::nothing_published_is_an_answer_not_a_not_found_error"
+
+[[bug]]
+id = "BUG-059"
+title = "Check now with no stable release published reported \"github.com, myxterm.org: no update information there (not found)\""
+source = "Owner QA, v0.1.0-rc.4 MSI on Windows 11, Check for updates Off, Include preview builds Off, Check now"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-113"
+# Root cause: every release so far is a GitHub pre-release, so releases/latest/download/latest.json and
+# myxterm.org/latest.json answer 404, and check() turned "404 everywhere" into a network failure (NetError::NotFound)
+# shown as the check's error. Fix: when every public source says 404 the outcome is Outcome::NothingPublished, worded
+# by the copy's channel (check::nothing_published_text) and recorded as a successful check; mirror mode keeps the error.
+
+[[regression]]
+id = "REG-114"
+title = "A failed release list is reported as itself, not as the 404 of a later fallback; the newest RC is \"up to date\""
+expected = "With previews on and the newest RC installed, a check says \"MyXterm 0.1.0-rc.N is up to date. Verified.\" When the releases list request on api.github.com fails (rate limit 403/429, HTTP 5xx, timeout, bad JSON), the check still tries the stable latest.json and the website, and then reports the release-list failure (\"api.github.com: ...\"), never \"not found\"."
+status = "passing"
+test = "myxterm-update: check::tests::the_newest_rc_is_up_to_date_and_a_failed_release_list_is_not_reported_as_not_found"
+
+[[bug]]
+id = "BUG-060"
+title = "RC5 with Include preview builds on: Check now said \"not found\" although RC5 is the newest release"
+source = "Owner QA, v0.1.0-rc.5 on Windows 11 after the in-app update from rc.4, Include preview builds On, Check now"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-114"
+# Root cause: check() kept only the last failure. With previews on it asks api.github.com for the release list first;
+# when that request fails it goes on to releases/latest/download/latest.json and myxterm.org/latest.json, which both
+# answer 404 while no stable release exists, and the last 404 replaced the real failure, so any release-list failure
+# read "github.com, myxterm.org: no update information there (not found)". The release list is unauthenticated and
+# GitHub allows 60 such requests an hour per address (a 403 with X-RateLimit-Remaining: 0 was observed from the dev
+# machine on 2026-12-04); which failure the QA machine got is not recorded, the masking is reproduced by the test.
+# Fix: the first failure that is not a 404 is reported, labelled api.github.com; 404 everywhere is BUG-059's answer.
+
+[[regression]]
+id = "REG-115"
+title = "After an update, the Updates page no longer offers the version that is now running"
+expected = "At start, a saved offer whose version is the running version (or older) is dropped and saved, and its \"x is available\" last-check line becomes \"Found x, which is now installed.\"; an offer of a newer version stays."
+status = "passing"
+test = "myxterm-update: check::tests::an_offer_of_the_installed_version_is_forgotten_at_start"
+
+[[bug]]
+id = "BUG-061"
+title = "After updating to RC5 the Updates page still said \"0.1.0-rc.5 is available\" until the next check"
+source = "Owner QA, v0.1.0-rc.5 on Windows 11, first start after the in-app update from rc.4"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-115"
+# Root cause: restore() correctly found no offer (rc.5 is not newer than rc.5), but the saved offer and the last-check
+# line "0.1.0-rc.5 is available. Verified." stayed in state.json and the page shows that line as is. Fix:
+# check::forget_installed_offer runs in Updater::new before anything is shown, and the state is saved.
+
+[[regression]]
+id = "REG-116"
+title = "An MSI install says why it has no Revert"
+expected = "On a per-machine MSI install the Updates page shows, in place of \"Revert to x\", one line saying revert isn't available for an MSI install and how to go back (install the older .msi; uninstall first if Windows refuses). Self-replacing installs keep their Revert."
+status = "passing"
+test = "myxterm-update: target::tests::windows_portable_msi_and_zip_are_told_apart"
+
+[[bug]]
+id = "BUG-062"
+title = "After the RC4 to RC5 update of an MSI install, the Updates page showed neither Revert nor the previous version, and didn't say why"
+source = "Owner QA, v0.1.0-rc.5 MSI in Program Files on Windows 11 after the in-app update (Installed apps lists one MyXterm 0.1.0)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-116"
+# Not a lost snapshot: by design. A Program Files copy is InstallKind::WindowsMsi; its update is the verified MSI run
+# by msiexec after quit (a MajorUpgrade, hence the one 0.1.0 entry), not MyXterm's swap, so no installed.json, kept
+# copy, snapshot or probation record is written and the page had nothing to show. UPDATE_SYSTEM.md promised revert
+# without this exception. Fix: target::revert_unavailable names the reason and the page shows it; the design doc says
+# MSI installs have neither revert nor automatic rollback.
+
+[[regression]]
+id = "REG-117"
+title = "Signed release notes come from CHANGELOG.md as bounded plain text"
+expected = "cargo xtask update-metadata --changelog CHANGELOG.md fills latest.json's notes from the version's own section, else a multi-line tag message, else the Unreleased section: one line per entry (bold title or first sentence, <= 200 characters), <= 60 lines and 8 KB, no markup, no control, bidirectional or zero-width characters; the result passes the app's plain-text check."
+status = "passing"
+test = "xtask: release_notes::tests, update_meta::tests::notes_prefer_the_changelog_over_a_one_line_tag_message"
+
+[[bug]]
+id = "BUG-063"
+title = "The update card showed no release notes: latest.json's notes were only \"MyXterm 0.1.0-rc.5\""
+source = "Owner QA, v0.1.0-rc.4 on Windows 11, update card for rc.5"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-117"
+# Root cause: release-build.yml filled the notes from the annotated tag's message, which is just "MyXterm <version>".
+# Fix: xtask release_notes turns CHANGELOG.md into the notes (update-metadata --changelog); the workflow passes it. The
+# notes stay inside the signed file; signing keys and the signing procedure are unchanged. Takes effect from the next
+# tag; already published releases keep their notes.
+
+[[regression]]
+id = "REG-118"
+title = "Restart for an update and Quit ask first when tunnels, transfers or file operations are running"
+expected = "\"Restart now\" goes through the restart sheet (Enter installs at quit, never restarts) when sessions are live, the session editor is open, or a tunnel, transfer or file operation is running, and the sheet names them; Quit asks with the close sheet in the same cases (\"Quit MyXterm?\" when only tunnels or transfers run), Cancel selected first."
+status = "passing"
+test = "myxterm-desktop: updates::tests::restart_with_tunnels_or_transfers_running_asks_first, close_sheet::tests::quit_names_running_tunnels_and_transfers"
+
+[[bug]]
+id = "BUG-064"
+title = "Restart now (update) and Quit stopped running tunnels and file transfers without asking"
+source = "Independent review of main at 00d19e5 (update_view.rs updates_restart_request, workspace.rs live_panes)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-118"
+# Root cause: the restart and quit guards counted only live tabs (terminal panes, RDP tabs, Run on hosts) and the
+# session editor. Tunnels live in the Tunnels manager and the RDP/VNC launcher, transfers and file operations on the
+# connections, none of them a tab, so with no terminal open "Restart now" quit at once and Quit didn't ask. Fix:
+# Workspace::quit_work counts them; updates::restart_asks and request_quit use it; the restart sheet and the quit
+# sheet say what stops.
+
+[[regression]]
+id = "REG-119"
+title = "A per-commit preview build (0.0.0-dev+<commit>) is never offered a release"
+expected = "A copy whose version is 0.0.0 with any pre-release or build part gets no update offer, from a check or a saved offer; the Updates page names the newest release. Real versions (0.1.0-rc.4, 0.1.0-rc.5+build) still get strictly newer releases only."
+status = "passing"
+test = "myxterm-update: version::tests::per_commit_builds_are_never_offered_a_release, check::tests::a_per_commit_build_is_never_offered_a_release"
+
+[[bug]]
+id = "BUG-065"
+title = "Per-commit preview builds were offered rc.5 as an update, which can be older than the build"
+source = "Independent review of main at 00d19e5 (state.rs previews default, version comparison of preview builds)"
+report_date = "2026-12-04"
+affected_version = "preview-<commit> builds of main"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-119"
+# Root cause: release-build.yml gives every non-tag build the version 0.0.0-dev+<commit>. That is a pre-release, so
+# Include preview builds defaults to on (BUG-051), and by SemVer every release is newer than 0.0.0-dev, so a build
+# from main made after rc.5 was offered rc.5: an update backwards. Fix: version::is_update refuses offers to a 0.0.0
+# version (version::is_unversioned); the check reports up to date and names the newest release instead.
+
+
+[[regression]]
+id = "REG-120"
+title = "Keys typed for the terminal never answer a sign-in card (host key, send stored password)"
+expected = "Keys typed while a host-key card appears and is focused (a command with \"s\" / \"o\", Tab, Enter, auto-repeat) trust nothing, PROD or not, and reach neither the card nor the shell; the card says typing was paused. No card has a single-key shortcut, trust cards have no default button, nothing acts on a card in its first 500 ms, and on a trust card the Tab to a button and the Enter that presses it each need 500 ms without typing. A click after the first 500 ms answers the card."
+status = "passing"
+test = "myxterm-desktop: auth_card::ui_tests::* (GPUI test platform), auth_card::tests::{no_key_passes_in_a_cards_first_half_second, a_trust_card_takes_no_letter_and_has_no_default, a_trust_decision_key_needs_a_pause_in_typing, typing_dropped_by_the_terminal_counts_for_the_card, a_field_card_types_normally_after_its_first_moment, no_card_has_a_letter_shortcut}"
+
+[[bug]]
+id = "BUG-066"
+title = "SSH: a first-use host key could be trusted and saved by one letter typed for the terminal (type-ahead)"
+source = "Independent code review of main 00d19e5 (security), confirmed in the code"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-120"
+# Root cause: the host-key card took S (trust and save) and O (trust once) as single-key shortcuts, and Enter as
+# "trust and save" on non-PROD hosts, and the terminal view moves focus into the card as soon as it appears. A command
+# still being typed (anything with an "s", "o" or Enter) answered the card and saved an unverified host key, PROD
+# included. "Send stored password?" took Enter as Send the same way. Fix (auth_card.rs KeyGuard): no card has a
+# single-key shortcut; trust cards (host key, send stored password) have no default button; for 500 ms after any card
+# appears no key or click acts on it and auto-repeat never does; on a trust card the Tab that reaches a button and the
+# Enter / Space that presses it each need 500 ms without typing before them (keys the terminal dropped under the card
+# count); Tab into a trust card lands on its safe button first. Held-back keys reach nothing (not the card, not the
+# shell, never replayed) and the card says typing was paused. Behavioural tests on GPUI's test platform (ui_tests).
+
+
+[[regression]]
+id = "REG-121"
+title = "Windows: AltGr characters are typed in terminals, never sent as Ctrl/Alt control bytes"
+expected = "On Windows a Ctrl+Alt key-down whose layout produces a printable character (AltGr: German @ { [ ] } \\ | ~ €, French AZERTY @ [ ] { } | \\ #, Polish programmer ą ć ę ł ń ó ś ź ż and capitals) is left to the text input and reaches the PTY / SSH channel as that UTF-8 text. Ctrl+Alt+key with no character (US layout) stays ESC + the control byte; Ctrl+Shift+C / Ctrl+Shift+V still copy and paste; the find bar types AltGr text; no off-mac app binding is Ctrl+Alt on a digit or punctuation key. macOS and Linux are unchanged."
+status = "passing"
+platforms = ["windows"]
+test = "myxterm-desktop: keys::tests::windows_altgr_characters_are_text, keys::tests::windows_ctrl_alt_without_a_character_stays_a_chord, keys::tests::ctrl_alt_is_a_chord_off_windows, terminal_view::tests::altgr_letters_are_text_and_ctrl_shift_c_still_copies, tests::off_mac_ctrl_alt_bindings_leave_altgr_keys_alone"
+
+[[bug]]
+id = "BUG-067"
+title = "Windows: AltGr characters (@ { [ € … on German, French, Polish layouts) were sent as Ctrl+Alt control bytes in terminal tabs"
+source = "Manual QA, v0.1.0-rc.5 on Windows 11, German QWERTZ, AltGr via the on-screen keyboard (local PowerShell, cmd and SSH tabs); Windows' own PowerShell window typed all nine keys correctly"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-121"
+# Root cause: Windows reports AltGr as Ctrl+Alt, and GPUI's keystroke carries the layout's character in key_char
+# (ToUnicode with the full keyboard state). The terminal's key handler saw Ctrl and encoded the chord before looking at
+# key_char: keys whose base has a Ctrl code became ESC + that byte (AltGr+Q "@" -> ESC ^Q, AltGr+7 "{" -> ESC ^_,
+# AltGr+8 "[" -> ESC DEL, AltGr+E "€" -> ESC ^E), while keys without one (9, 0, ß, <, +) fell through to key_char and
+# worked. Fix: keys::route treats a Ctrl+Alt key-down with a printable key_char as text on Windows
+# (platform::CTRL_ALT_IS_ALTGR) and leaves it to the OS text input, the same path as plain typing; GPUI already skips
+# key bindings for such a key while a terminal or text field has focus. The find bar no longer reads AltGr+U as Ctrl+U.
+# Not yet verified on real Windows: QA re-tests with the on-screen keyboard.
+
+
+
+[[regression]]
+id = "REG-126"
+title = "An open pane follows its saved session into PROD and out of it"
+expected = "A terminal pane, its Files dock and Commander, and an RDP tab that are already open take the PROD state and environment of their saved session as it is now: after the session is edited to PROD, or its custom label is marked production-like, the paste card, right-click paste, the reconnect bar's second press, the saved-password offer and the identity strip all guard from the next action; after it leaves PROD they stop. A pane whose saved session can't be found keeps its guards. Every guard of the pane reads the one state the pane holds."
+status = "passing"
+platforms = ["macos", "windows", "linux"]
+test = "myxterm-desktop: terminal_view::tests::an_open_pane_follows_its_session_into_and_out_of_prod, terminal_view::tests::every_guard_of_the_pane_reads_the_link, workspace::tests::open_panes_are_rebound_when_sessions_or_labels_change, workspace::tests::safety_is_the_sessions_state_now"
+
+[[bug]]
+id = "BUG-072"
+title = "PROD safety: a session edited to PROD (or a label marked production-like) left its open panes without the paste guard and the reconnect confirmation"
+source = "Code review 2026-12-04 (finding P1-4)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-126"
+# Root cause: Workspace::new_pane derived prod/environment from the saved session once and handed them to the pane
+# (TerminalView::bind_session -> Link::bind); nothing looked again. The tab bar, status bar and multi-input read the
+# sessions file at every draw, so after an edit they said PROD while the pane's own guards (paste card, right-click
+# paste, reconnect's second press, "Send saved password") still used the value from when it opened; only a reconnect
+# noticed, and only in the PROD direction. A pane downgraded from PROD kept guarding, and an RDP tab kept the copy of
+# the session it was opened with. Right-click paste also decided PROD from the pane's environment text instead of the
+# link, a second copy of the same fact.
+# Fix: Workspace::sync_safety compares what the state derives from (sessions revision, installed labels, held by Arc)
+# after every workspace change (observe_self) and before every draw, and on a change rebind_open re-derives every open
+# terminal pane (TerminalView::rebind_safety -> Link::set_prod, which drops an armed press), its file connection
+# (FileConn::set_environment, re-read by the Files dock and Commander) and every RDP tab (RdpView::set_environment),
+# in both directions. A session that can't be found keeps its guards (Safety::now). The right-click paste reads the
+# link like every other guard. A policy that logs PROD starts the log of a pane that became PROD.
+# Not covered: a sign-in card already on screen keeps the PROD state its connection started with.
+# Confirmed by reading the code and by the unit tests; not reproduced by hand in the running app.
+
+[[regression]]
+id = "REG-127"
+title = "The background connect queue never moves the keyboard and never starts another app"
+expected = "A remote-desktop tab the queue connects (Open all, Connect all eligible, auto-connect) takes its cold tab's place without becoming the active tab; the keyboard moves only if it was on that cold tab's card. A remote desktop that would open in the system RDP/VNC client is not eligible for the queue: its tab stays cold, the restore bar counts it as staying manual and its own Connect opens it."
+status = "passing"
+platforms = ["macos", "windows", "linux"]
+test = "myxterm-desktop: cold::tests::the_queue_never_starts_another_app_and_never_moves_the_keyboard, cold::tests::a_queued_remote_desktop_never_activates_or_leaves_the_app, workspace::tests::remote_desktops_that_leave_the_app_are_known_without_probing"
+
+[[bug]]
+id = "BUG-073"
+title = "Open all: a queued RDP tab took the active tab and the keyboard, and a queued system-client session started another app in front of the user"
+source = "Code review 2026-12-04 (finding P1-14)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-127"
+# Root cause: connect_cold's remote-desktop branch called open_entry for every trigger, the queue included. That is
+# the route of an explicit open: open_rdp_tab pushes the tab and calls activate (active tab and keyboard move to it),
+# and a session set to the system client launches that app. The terminal branch already kept the keyboard still for
+# Why::Queue; the remote-desktop branch had no such check. With a credential still to be read from the keychain the
+# tab also arrived later, at the end of the tab bar instead of its cold tab's place.
+# Fix: for Why::Queue the branch goes to queue_desktop -> desktop_into_cold: the RDP view (new_rdp_view, split out of
+# open_rdp_tab) replaces the cold tab where it is, hidden unless that tab is on screen, after the keychain read and a
+# fresh eligibility check; the keyboard rule is the one function both branches use (cold::keyboard_follows). Remote
+# desktops that may open in the system client (VNC, RDP set to the system app, tunnelled RDP) get the new
+# cold::Exclusion::SystemClient and are never queued; the restore bar says "N opening in another app stay manual" and
+# the card says why. An explicit open (double-click, the card's Connect) is unchanged.
+# Confirmed by reading the code and by the unit tests; not reproduced by hand in the running app.
+
+
+
+[[regression]]
+id = "REG-128"
+title = "Secrets are typed only into wiped secret fields, with macOS Secure Keyboard Entry while one has focus"
+expected = "Every field that takes a password, passphrase or other secret (sign-in cards, RDP password, Credentials: secret, confirmation and the KeePassXC test password, Keys: passphrase and confirmation, session editor: Change password and confirmation) is a SecureInput: a fixed buffer wiped on every removal, on clear, take and drop, never a String. The value leaves only as a zeroizing type; a 'type it again' field is compared in place. There is no masked text field. On macOS, Secure Keyboard Entry is on exactly while a secret field has the keyboard focus in the active window: one enable per field, one disable on blur, when the window or the app stops being active, when the field is dropped and when a panic unwinds; a refused enable owes no disable. Nothing is done on Windows and Linux."
+status = "passing"
+test = "myxterm-kbd-probe: tests::secure_entry_is_on_only_while_focused_in_the_active_window, tests::secure_entry_stays_balanced_through_any_sequence, tests::secure_entry_is_released_on_drop_and_on_unwind, tests::a_refused_enable_owes_no_disable, tests::two_fields_hold_one_count_each; apps/desktop: secure_input::tests::no_secret_is_typed_into_a_text_input, secure_input::tests::take_with_lends_the_value_once_and_wipes_the_buffer, secure_input::tests::type_it_again_is_compared_in_place, secure_input::tests::secure_keyboard_entry_follows_focus_and_the_window, secure_input::tests::wiped_on_drop"
+
+[[bug]]
+id = "BUG-074"
+title = "Passwords and passphrases typed in Credentials, Keys and the session editor went through ordinary strings; macOS Secure Keyboard Entry was never on"
+source = "Code review 2026-12-04 (finding P1-5; first noted as F-SEC-6 on 2026-12-02)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-128"
+# Root cause: seven fields (Credentials: secret, "type it again" and the KeePassXC test password; Keys: passphrase and
+# "again"; session editor: Change password and "type it again") were TextInput::masked(). Its text is a SharedString
+# rebuilt on every keystroke, so each prefix of the password stayed in freed heap memory unwiped, and take_text handed
+# the value out as a plain String (wrapped in a wiping type only afterwards, or compared as two Strings). The field
+# also registered with the input method. SecureInput, written for the sign-in cards, was not used there. And no secret
+# field turned on macOS Secure Keyboard Entry, so a process with event-tap rights could read the keys.
+# Fix: all seven fields are SecureInput. The value leaves through take_with / take_zeroizing straight into the vault's
+# Secret or the Zeroizing<String> key generation takes; the confirmation is compared inside the two buffers (same_as) and
+# the minimum length is counted there, so the second entry never leaves its field. TextInput lost masked(); a test
+# reads the app's sources so it doesn't come back (take_text stays for the one visible field, a keyboard-interactive
+# answer the server asked to echo). myxterm-kbd-probe gained SecureEntry: each
+# SecureInput owns one, fed by its frame, its focus and blur listeners and the window's activation; it holds at most
+# one EnableSecureEventInput and pairs it with one DisableSecureEventInput on blur, window or app deactivation, drop
+# and unwind (the OS drops the count if the process dies). No-op on Windows and Linux (no per-application equivalent).
+# Changes with it: these fields now take keys only (no input method or dead keys, no selection or caret movement,
+# Backspace deletes the last character), paste keeps the first line instead of turning line breaks into spaces, and
+# they show the keyboard-layout / Caps Lock hint like the sign-in cards.
+# Not part of this fix: "Send saved password" (Telnet, serial) still copies the secret into a buffer that is not wiped.
+# Not verified by hand: the forms on screen, and Secure Keyboard Entry with an event-tap tool running.
+
+[[regression]]
+id = "REG-131"
+title = "Tab and Shift+Tab move through every field of the Generate-key and Credentials forms"
+expected = "In Keys > Generate key and in Credentials (new credential, change secret, password-manager sources), Tab and Shift+Tab move to the next / previous control in visual order (text and secret fields, chips, checkboxes, Test and confirmation buttons, Cancel, Save / Generate) and wrap within the form, both from inside a field (where the app's Tab binding is off) and from a control. Passphrase -> Again and Secret -> Again work. Nothing uses GPUI's window-wide focus_next; Enter on a focused control clicks it and does not also submit."
+status = "passing"
+test = "myxterm-desktop: keys_view::tests::tab_walks_the_generate_key_form, keys_view::tests::generate_key_tab_goes_through_the_explicit_order, credentials_view::tests::tab_walks_the_credential_form, credentials_view::tests::tab_reaches_the_password_manager_fields, credentials_view::tests::credential_tab_goes_through_the_explicit_order"
+
+[[bug]]
+id = "BUG-077"
+title = "Tab did nothing in the Generate-key form and skipped the secret fields in Credentials"
+source = "Windows QA (pre-existing on main)"
+report_date = "2026-12-05"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-131"
+# Root cause: the app's Tab / Shift+Tab bindings (FocusNextControl / FocusPrevControl) are off inside TextInput and
+# SecureInput on purpose, so in a field the key reaches the form's own key handler. The Generate-key form's handler
+# took only Escape and Enter, so Tab in Passphrase did nothing and Again was reachable only with the mouse. The
+# Credentials form passed Tab to GPUI's window-wide focus_next / focus_prev, but text and secret field focus handles
+# are not GPUI tab stops, so Tab skipped Secret, Again and the password-manager fields.
+# Fix: both forms have an explicit Tab order (gen_tab_order, cred_tab_order) built from what the form shows, and Tab /
+# Shift+Tab, in a field or on a control (FocusNextControl / FocusPrevControl taken by the form), move to the next stop
+# with session_editor::step, wrapping within the form, as the session editor does. Each chip, checkbox and button tracks
+# a focus handle the form keeps. In Credentials the type and source chips and "Ask me to confirm" are now reachable
+# with the keyboard, and Enter on a focused control clicks it instead of also saving. SecureInput is unchanged (its
+# value is still wiped; focus moves never read it).
+# Not verified by hand on screen yet, on Windows or macOS; no scroll-into-view (both forms fit in the tool page).
+
+
 [[regression]]
 id = "REG-125"
 title = "macOS: portable mode never needs a file inside the app bundle"

@@ -514,6 +514,7 @@ def render_post(post, published, all_slugs, chrome, lang=None, versions=None, lo
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <script src="/assets/theme.js"></script>
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -750,7 +751,15 @@ SITEMAP_PAGES = [
     ("articles/ssh-flow-control", "articles/ssh-flow-control.html"),
     ("articles/free-ssh-client-windows", "articles/free-ssh-client-windows.html"),
     ("articles/is-mobaxterm-free-for-work", "articles/is-mobaxterm-free-for-work.html"),
+    ("articles/mobaxterm-for-mac", "articles/mobaxterm-for-mac.html"),
+    ("articles/move-mobaxterm-sessions-to-mac-linux", "articles/move-mobaxterm-sessions-to-mac-linux.html"),
+    ("articles/termius-without-account-or-subscription", "articles/termius-without-account-or-subscription.html"),
+    ("articles/free-rdp-client-mac", "articles/free-rdp-client-mac.html"),
     ("articles/securecrt-alternatives-network-engineers", "articles/securecrt-alternatives-network-engineers.html"),
+    ("articles/cisco-console-mac-usb-serial", "articles/cisco-console-mac-usb-serial.html"),
+    ("articles/run-command-on-multiple-servers", "articles/run-command-on-multiple-servers.html"),
+    ("articles/move-putty-sessions-to-mac-linux", "articles/move-putty-sessions-to-mac-linux.html"),
+    ("articles/ssh-tunnel-port-forwarding-mac", "articles/ssh-tunnel-port-forwarding-mac.html"),
 ]
 
 

@@ -10,6 +10,7 @@
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
+  <script src="/assets/theme.js"></script>
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -62,9 +63,10 @@
           <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
         </ul>
       </nav>
+      <button class="theme-toggle" type="button" aria-label="Theme: System" title="Theme: System" data-label-light="Theme: Hell" data-label-dark="Theme: Dunkel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Sprache: Deutsch DE"><span class="lang-name" lang="de">Deutsch</span><span class="lang-code" aria-hidden="true">DE</span></summary><nav aria-label="Sprache"><a class="lang-link" href="/download-windows" hreflang="en" lang="en">English</a><a class="lang-link" href="/es/download-windows" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/download-windows" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/download-windows" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/download-windows" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/download-windows" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/de/download" aria-current="true">Download</a>
-      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/articles/">Artikel</a><a href="/de/alternatives">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/roadmap">Roadmap</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a></nav></details>
+      <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/articles/">Artikel</a><a href="/de/alternatives">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/roadmap">Roadmap</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Theme: System" title="Theme: System" data-label-light="Theme: Hell" data-label-dark="Theme: Dunkel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -131,6 +133,12 @@
         <li>Doppelklicken Sie darauf und bestätigen Sie die Administrator-Abfrage. Es gibt keinen Assistenten: Die Installation erfolgt nach <code>C:\Program Files\MyXterm</code> und fügt <strong>MyXterm</strong> zum Startmenü hinzu.</li>
         <li>Für eine stille Installation aus einer Administrator-PowerShell: <code>msiexec /i .\myxterm-windows-x86_64-&lt;tag&gt;.msi /qn</code>.</li>
       </ol>
+      <h3 id="scoop">Scoop</h3>
+      <p>Wenn Sie den Paketmanager <a href="https://scoop.sh/">Scoop</a> verwenden, lädt er das portable .zip für Sie herunter, prüft es und entpackt es. In PowerShell:</p>
+<pre><code>scoop bucket add myxterm https://github.com/adramelech/scoop-bucket
+scoop install myxterm/myxterm-rc</code></pre>
+      <p data-i18n="fact"><code>myxterm-rc</code> folgt den Release Candidates, die noch nicht codesigniert sind; Scoop prüft den Download gegen den SHA-256-Wert, der mit dem Release veröffentlicht wird. Sessions, Einstellungen, Logs und vertrauenswürdige SSH-Hosts liegen in <code>%USERPROFILE%\scoop\persist\myxterm-rc\data</code> und bleiben dort über Updates hinweg erhalten; gespeicherte Passwörter liegen in der Anmeldeinformationsverwaltung. Aktualisieren Sie mit <code>scoop update myxterm-rc</code>. <code>scoop uninstall --purge myxterm-rc</code> entfernt das Programm und diesen Datenordner; ohne <code>--purge</code> bleiben die Daten erhalten.</p>
+      <p data-i18n="fact">In Releases nach 0.1.0-rc.5 ersetzt eine mit Scoop installierte Kopie niemals ihre eigenen Dateien: Findet ihre Updateprüfung eine neue Version, zeigt sie stattdessen den Befehl <code>scoop update</code> an. Der Bucket liegt unter <a href="https://github.com/adramelech/scoop-bucket">github.com/adramelech/scoop-bucket</a> und übernimmt ein neues Release innerhalb weniger Stunden.</p>
 
       <h2 id="first-run">Erster Start: die SmartScreen-Warnung</h2>
       <div data-i18n="fact" class="callout" role="note">

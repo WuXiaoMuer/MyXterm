@@ -119,7 +119,10 @@ impl fmt::Display for NetError {
             }
             NetError::TooManyRedirects => write!(f, "too many redirects"),
             NetError::NotFound => write!(f, "no update information there (not found)"),
-            NetError::RateLimited => write!(f, "the server asked to try later"),
+            NetError::RateLimited => write!(
+                f,
+                "the server limits requests from this network address for now; try again later"
+            ),
             NetError::ProxyAuth => {
                 write!(f, "the proxy needs a sign-in (not done for update checks)")
             }

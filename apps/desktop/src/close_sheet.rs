@@ -98,15 +98,21 @@ pub(crate) struct Sharing {
     pub transfers: usize,
     /// File operations in flight (delete, move, permissions …): they stop part-way.
     pub operations: usize,
+    /// Running tunnels (only quitting stops them: they never stop with a tab; BUG-064).
+    pub tunnels: usize,
 }
 
 impl Sharing {
     pub fn is_empty(&self) -> bool {
-        self.files == 0 && self.commanders.is_empty() && self.transfers == 0 && self.operations == 0
+        self.files == 0
+            && self.commanders.is_empty()
+            && self.transfers == 0
+            && self.operations == 0
+            && self.tunnels == 0
     }
 
     /// "the Files panel, Commander “x” and 2 transfers in progress": what stops, in one phrase.
-    fn phrase(&self) -> String {
+    pub(crate) fn phrase(&self) -> String {
         let mut parts = Vec::new();
         if self.files > 0 {
             parts.push(if self.files == 1 {
@@ -128,6 +134,13 @@ impl Sharing {
             parts.push(format!(
                 "{} in progress (stops part-way)",
                 plural(self.operations, "file operation", "file operations")
+            ));
+        }
+        if self.tunnels > 0 {
+            parts.push(format!(
+                "{} (connections through {} drop)",
+                plural(self.tunnels, "running tunnel", "running tunnels"),
+                if self.tunnels == 1 { "it" } else { "them" }
             ));
         }
         match parts.len() {
@@ -206,6 +219,32 @@ pub(crate) fn sheet_with_runs(scope: &Scope, live: &[LivePane], runs: usize) -> 
         s.body = format!("{} {cancelled}", s.body);
     } else {
         s.tail = format!("{} {cancelled}", s.tail);
+    }
+    s
+}
+
+/// The Quit confirmation: [`sheet_with_runs`] plus what else quitting stops, the running tunnels, transfers and file
+/// operations (BUG-064: they stopped without a question when nothing else was live). `work` alone makes Quit ask.
+pub(crate) fn quit_sheet(live: &[LivePane], runs: usize, work: &Sharing) -> Sheet {
+    let stops = work.phrase();
+    if live.is_empty() && runs == 0 {
+        return Sheet {
+            title: "Quit MyXterm?".to_string(),
+            body: format!("Quitting stops {stops}."),
+            hosts: Vec::new(),
+            more: 0,
+            tail: String::new(),
+            prod: false,
+        };
+    }
+    let mut s = sheet_with_runs(&Scope::Quit, live, runs);
+    if !stops.is_empty() {
+        let also = format!("Also stops: {stops}.");
+        s.tail = if s.tail.is_empty() {
+            also
+        } else {
+            format!("{} {also}", s.tail)
+        };
     }
     s
 }
@@ -415,6 +454,50 @@ mod tests {
         assert!(!s.prod);
     }
 
+    /// BUG-064: quitting with only tunnels or transfers running asks too, and names them; with sessions as well, the
+    /// usual sheet gets an "Also stops" line.
+    #[test]
+    fn quit_names_running_tunnels_and_transfers() {
+        let work = Sharing {
+            tunnels: 2,
+            transfers: 1,
+            ..Sharing::default()
+        };
+        assert!(!work.is_empty());
+        assert!(
+            !Sharing {
+                tunnels: 1,
+                ..Sharing::default()
+            }
+            .is_empty()
+        );
+        let s = quit_sheet(&[], 0, &work);
+        assert_eq!(s.title, "Quit MyXterm?");
+        assert_eq!(
+            s.body,
+            "Quitting stops 1 transfer in progress (cancelled, partial files removed) and 2 running tunnels \
+             (connections through them drop)."
+        );
+        assert!(!s.prod);
+        let live = [ssh("db", "pg@db", None, Some("prod"))];
+        let s = quit_sheet(&live, 0, &work);
+        assert!(s.prod);
+        assert!(s.title.starts_with("Close MyXterm"), "{}", s.title);
+        assert!(
+            s.tail.ends_with(
+                "Also stops: 1 transfer in progress (cancelled, partial files removed) and 2 running tunnels \
+                 (connections through them drop)."
+            ),
+            "{}",
+            s.tail
+        );
+        // Nothing else running: exactly the old sheet.
+        assert_eq!(
+            quit_sheet(&live, 0, &Sharing::default()),
+            sheet_with_runs(&Scope::Quit, &live, 0)
+        );
+    }
+
     #[test]
     fn many_tabs_and_quit_are_bounded() {
         let live: Vec<LivePane> = (0..10)
@@ -469,6 +552,7 @@ mod tests {
             commanders: vec!["Commander \u{b7} pg@db".into()],
             transfers: 2,
             operations: 0,
+            tunnels: 0,
         };
         let s = disconnect_sheet("db", &[ssh("db", "pg@db", None, Some("prod"))], &sharing);
         assert_eq!(s.title, "Disconnect \u{201c}db\u{201d} (PROD)?");
