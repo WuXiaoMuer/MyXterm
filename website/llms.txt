@@ -78,6 +78,8 @@ Language: these files are in English and cover the English pages only. Translate
 
 ## News
 
+- [MyXterm is not a terminal emulator: it is a connection manager](https://myxterm.org/news/not-a-terminal-a-connection-manager) (2026-12-05): Ghostty, iTerm2 and tmux make the shell on your own computer better. MyXterm, like MobaXterm, manages your connections to many other computers.
+- [MyXterm is listed in Awesome Mac](https://myxterm.org/news/listed-in-awesome-mac) (2026-12-05): MyXterm is now in Awesome Mac, the curated list of good macOS apps with more than 120,000 stars on GitHub, under Terminal Apps.
 - [Install MyXterm on Windows with Scoop](https://myxterm.org/news/windows-scoop-install) (2026-12-04): MyXterm has its own Scoop bucket: two commands install the release candidate on Windows, the download is checked, and your data survives updates.
 - [MyXterm goes to the Microsoft Store, and RC5 meets Windows 11](https://myxterm.org/news/store-submission-and-windows-11) (2026-12-04): MyXterm 0.1.0-rc.5 is submitted to the Microsoft Store and awaits review. We also tested RC5 by hand on Windows 11: what works and what we are fixing.
 - [MyXterm 0.1.0-rc.5: Shift shortcuts on Windows and Linux, whole commands in session logs, and update checks that find the next RC](https://myxterm.org/news/release-candidate-5) (2026-12-04): RC5 fixes Shift shortcuts on Windows and Linux, long commands in plain-text logs and the update check. RC1 to RC4 are not told about RC5: download it once.
