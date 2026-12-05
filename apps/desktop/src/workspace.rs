@@ -349,6 +349,10 @@ pub struct Workspace {
     palette: Option<PaletteState>,
     /// Hosts tab layout: Some(true) = list, Some(false) = cards, None = automatic (list above 200 hosts).
     home_list: Option<bool>,
+    /// The Hosts page's rows for the current store and filter (sorted once per store change, never per frame).
+    home_order: std::cell::RefCell<crate::host_index::HomeOrder>,
+    /// The palette's host texts and the scored hosts of its last query (scored once per keystroke).
+    palette_hosts: std::cell::RefCell<crate::host_index::PaletteHosts>,
     theme_choice: crate::app_settings::ThemeChoice,
     /// Command bar (DES-006): a layout row when pinned; when unpinned it takes no space and shows as an
     /// overlay only on an explicit request (`bar_peek`), so it never resizes a terminal.
@@ -670,6 +674,8 @@ impl Workspace {
             rdp_ids: std::collections::HashMap::new(),
             palette: None,
             home_list: None,
+            home_order: Default::default(),
+            palette_hosts: Default::default(),
             theme_choice: settings.theme,
             bar_pinned: settings.command_bar_pinned,
             bar_labels: settings.command_bar_labels,
@@ -4578,9 +4584,11 @@ pub(crate) fn most_severe_env(envs: impl Iterator<Item = Option<String>>) -> Opt
 
 /// A Hosts group's environment summary: (word, colour, count), most severe first (ENV_COLOUR_R1 §3: PROD first),
 /// then in order of appearance. Plain lower-case words ("prod", "staging", "lab", custom tags).
-pub(crate) fn env_summary(entries: &[Entry]) -> Vec<(String, u32, usize)> {
+pub(crate) fn env_summary<'a>(
+    entries: impl IntoIterator<Item = &'a Entry>,
+) -> Vec<(String, u32, usize)> {
     let mut mix: Vec<(String, u32, usize, u8)> = Vec::new();
-    for env in entries.iter().filter_map(|e| e.environment.as_deref()) {
+    for env in entries.into_iter().filter_map(|e| e.environment.as_deref()) {
         let env = env.trim();
         if env.is_empty() {
             continue;
@@ -4600,6 +4608,10 @@ pub(crate) fn env_summary(entries: &[Entry]) -> Vec<(String, u32, usize)> {
     mix.sort_by_key(|(.., rank)| std::cmp::Reverse(*rank));
     mix.into_iter().map(|(w, col, n, _)| (w, col, n)).collect()
 }
+
+/// Above this many hosts the Hosts page is a list unless the user chose cards. It is also the most cards the
+/// page builds: cards are not virtualized, so a larger inventory shown as cards stops here and says so.
+const HOME_CARDS_MAX: usize = 200;
 
 /// Below this many hosts the Hosts page shows no "Recent" group (it would repeat cards already visible).
 const RECENT_SHORTCUT_MIN: usize = 8;
@@ -5084,8 +5096,8 @@ impl Workspace {
 
     /// Group header (DES-007 §5.5): name, count, and a plain-text environment summary ("1 prod · 4 staging"),
     /// most severe first (ENV_COLOUR_R1 §3).
-    fn section_header(title: String, lock: bool, entries: &[Entry]) -> gpui::Div {
-        let mix = env_summary(entries);
+    fn section_header(title: String, lock: bool, entries: &[&Entry]) -> gpui::Div {
+        let mix = env_summary(entries.iter().copied());
         let mut d = div()
             .flex()
             .items_center()
@@ -5130,73 +5142,73 @@ impl Workspace {
         let f = self.filter.trim().to_string();
         let focused = self.home_focus.is_focused(window);
         let searching = !f.is_empty();
-        let mut saved: Vec<Entry> = self
-            .store
-            .as_ref()
-            .map(|s| {
-                s.entries()
-                    .iter()
-                    .filter(|e| e.matches(&f))
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default();
-        let imported: Vec<Entry> = self
-            .imported
-            .iter()
-            .filter(|e| e.matches(&f))
-            .cloned()
-            .collect();
         let total = self.store.as_ref().map_or(0, |s| s.entries().len()) + self.imported.len();
+        // The rows come from the cache: nothing here walks, clones or sorts the inventory per frame.
+        let order = self.home_order();
+        let matched = order.len();
+        let list_mode = self.home_list.unwrap_or(total > HOME_CARDS_MAX);
 
-        // Group by top-level folder; while searching, one flat result grid with the folder path on each card.
-        saved.sort_by(|a, b| {
-            a.folder
-                .cmp(&b.folder)
-                .then(a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-        });
-        let mut groups: Vec<(String, bool, Vec<Entry>)> = Vec::new();
-        if searching {
-            let mut all = saved;
-            all.extend(imported);
-            if !all.is_empty() {
-                groups.push(("Results".into(), false, all));
-            }
-        } else {
-            // Favorites first (they also stay in their folder group, like a pinned shortcut).
-            let favs: Vec<Entry> = saved.iter().filter(|e| e.favorite).cloned().collect();
-            if !favs.is_empty() {
-                groups.push(("Favorites".into(), false, favs));
-            }
-            // Recent (DES-007 §7 #4): the page's own job next to the sidebar's tree.
-            let recent: Vec<Entry> = self
-                .recent
+        // Cards: group by top-level folder; while searching, one flat result grid with the folder path on each
+        // card. The saved sessions arrive sorted by folder, then name.
+        let mut groups: Vec<(String, bool, Vec<&Entry>)> = Vec::new();
+        if !list_mode {
+            let entries = self.saved_entries();
+            let saved: Vec<&Entry> = order
+                .saved()
                 .iter()
-                .filter_map(|id| saved.iter().find(|e| &e.id == id).cloned())
+                .map(|&i| &entries[i as usize])
                 .collect();
-            // With a handful of hosts every card is already on screen: "Recent" would only repeat them.
-            if !recent.is_empty() && saved.len() + self.imported.len() > RECENT_SHORTCUT_MIN {
-                groups.push(("Recent".into(), false, recent));
-            }
-            for e in saved {
-                let title = e
-                    .folder
-                    .first()
-                    .map_or_else(|| "Other hosts".to_string(), |f| f.clone());
-                match groups.iter_mut().find(|(t, _, _)| *t == title) {
-                    Some((_, _, v)) => v.push(e),
-                    None => groups.push((title, false, vec![e])),
+            let imported: Vec<&Entry> = order
+                .imported()
+                .iter()
+                .map(|&i| &self.imported[i as usize])
+                .collect();
+            if searching {
+                let mut all = saved;
+                all.extend(imported);
+                if !all.is_empty() {
+                    groups.push(("Results".into(), false, all));
+                }
+            } else {
+                // Favorites first (they also stay in their folder group, like a pinned shortcut).
+                let favs: Vec<&Entry> = saved.iter().copied().filter(|e| e.favorite).collect();
+                if !favs.is_empty() {
+                    groups.push(("Favorites".into(), false, favs));
+                }
+                // Recent (DES-007 §7 #4): the page's own job next to the sidebar's tree.
+                let recent: Vec<&Entry> = self
+                    .recent
+                    .iter()
+                    .filter_map(|id| saved.iter().copied().find(|e| &e.id == id))
+                    .collect();
+                // With a handful of hosts every card is already on screen: "Recent" would only repeat them.
+                if !recent.is_empty() && saved.len() + self.imported.len() > RECENT_SHORTCUT_MIN {
+                    groups.push(("Recent".into(), false, recent));
+                }
+                for e in saved {
+                    let title = e.folder.first().map_or("Other hosts", |f| f.as_str());
+                    // Sorted by folder, so a host almost always joins the group before it; the search through
+                    // all groups only runs where a new top-level folder starts.
+                    let at = match groups.last() {
+                        Some((t, _, _)) if t == title => Some(groups.len() - 1),
+                        _ => groups.iter().position(|(t, _, _)| t == title),
+                    };
+                    match at {
+                        Some(i) => groups[i].2.push(e),
+                        None => groups.push((title.to_string(), false, vec![e])),
+                    }
+                }
+                // Unfiled hosts after the folders.
+                if let Some(i) = groups.iter().position(|(t, _, _)| t == "Other hosts") {
+                    let g = groups.remove(i);
+                    groups.push(g);
+                }
+                if !imported.is_empty() {
+                    groups.push(("~/.ssh/config".into(), true, imported));
                 }
             }
-            // Unfiled hosts after the folders.
-            if let Some(i) = groups.iter().position(|(t, _, _)| t == "Other hosts") {
-                let g = groups.remove(i);
-                groups.push(g);
-            }
-            if !imported.is_empty() {
-                groups.push(("~/.ssh/config".into(), true, imported));
-            }
         }
+        drop(order);
 
         let mut body = div()
             .id("home-scroll")
@@ -5208,7 +5220,7 @@ impl Workspace {
             .flex_col();
         if total == 0 {
             body = body.child(self.first_run(cx));
-        } else if groups.is_empty() {
+        } else if matched == 0 {
             body = body.child(
                 div()
                     .pt_8()
@@ -5241,10 +5253,9 @@ impl Workspace {
                     ),
             );
         }
-        let list_mode = self.home_list.unwrap_or(total > 200);
-        if list_mode && !groups.is_empty() {
+        if list_mode && matched > 0 {
             // Dense, virtualized list (ENGINEERING_RULES §4: virtualize every list; 10k sessions stay smooth).
-            let n = self.home_flat().len();
+            let n = matched;
             // R2 #2: capped at 960 px so a wide window doesn't stretch the address column across the screen.
             let list = div()
                 .flex_1()
@@ -5301,10 +5312,15 @@ impl Workspace {
         let inner = (self.main_width(window, cx) - 48.0).max(240.0);
         let cols = ((inner + 12.0) / (264.0 + 12.0)).floor().max(1.0);
         let card_w = ((inner - 12.0 * (cols - 1.0)) / cols).clamp(240.0, 340.0);
+        let cards: usize = groups.iter().map(|(_, _, g)| g.len()).sum();
         let mut key = 0usize;
         for (title, lock, entries) in groups {
+            // Cards are not virtualized: never more than `HOME_CARDS_MAX` of them (the note below says so).
+            if key == HOME_CARDS_MAX {
+                break;
+            }
             let mut grid = div().flex().flex_wrap().gap_3();
-            for e in &entries {
+            for e in entries.iter().take(HOME_CARDS_MAX - key) {
                 grid = grid.child(self.host_card(key, e, searching, card_w, cx));
                 key += 1;
             }
@@ -5319,6 +5335,29 @@ impl Workspace {
                     .gap_3()
                     .child(Self::section_header(title, lock, &entries))
                     .child(grid),
+            );
+        }
+        if key < cards {
+            body = body.child(
+                div()
+                    .pt(px(ROW_H))
+                    .flex_none()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap_3()
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(format!(
+                        "Showing the first {key} of {cards} cards. Search to narrow them, or see every host in the list."
+                    ))
+                    .child(
+                        Self::button("home-cards-more", "list", "Show as list", false).on_click(
+                            cx.listener(|ws, _, _, cx| {
+                                ws.home_list = Some(true);
+                                cx.notify();
+                            }),
+                        ),
+                    ),
             );
         }
         // ENV_COLOUR_R1 §5.6, APP_REVIEW_R1 #9: scroll room under the last row, so the status bar never clips it.
@@ -5436,7 +5475,7 @@ impl Workspace {
                     )
                     .child(div().flex_1().h(px(1.0)))
                     .child({
-                        let list = self.home_list.unwrap_or(total > 200);
+                        let list = self.home_list.unwrap_or(total > HOME_CARDS_MAX);
                         let seg = |id: &'static str,
                                    icon_name: &'static str,
                                    on: bool,
@@ -5499,21 +5538,19 @@ impl Workspace {
     }
 
     /// Hosts in list order: saved sessions by folder then name, then ~/.ssh/config, filtered by the search.
-    fn home_flat(&self) -> Vec<&Entry> {
-        let f = self.filter.trim();
-        let mut saved: Vec<&Entry> = self
-            .store
-            .iter()
-            .flat_map(|s| s.entries())
-            .filter(|e| e.matches(f))
-            .collect();
-        saved.sort_by(|a, b| {
-            a.folder
-                .cmp(&b.folder)
-                .then(a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-        });
-        saved.extend(self.imported.iter().filter(|e| e.matches(f)));
-        saved
+    /// Rebuilt only when the store, the imports or the filter changed; a frame reads the stored rows.
+    fn home_order(&self) -> std::cell::Ref<'_, crate::host_index::HomeOrder> {
+        let key = (
+            self.store.as_ref().map_or(0, |s| s.revision()),
+            self.tree.imported_gen,
+        );
+        self.home_order.borrow_mut().refresh(
+            key,
+            &self.filter,
+            self.saved_entries(),
+            &self.imported,
+        );
+        self.home_order.borrow()
     }
 
     fn home_list_rows(
@@ -5521,9 +5558,23 @@ impl Workspace {
         range: std::ops::Range<usize>,
         cx: &mut Context<Self>,
     ) -> Vec<gpui::AnyElement> {
-        let flat = self.home_flat();
-        range
-            .filter_map(|i| flat.get(i).map(|e| (i, (*e).clone())))
+        // Only the rows on screen are cloned.
+        let visible: Vec<(usize, Entry)> = {
+            use crate::host_index::HomeRow;
+            let order = self.home_order();
+            let saved = self.saved_entries();
+            range
+                .filter_map(|i| {
+                    let e = match order.row(i)? {
+                        HomeRow::Saved(s) => saved.get(s as usize)?,
+                        HomeRow::Imported(m) => self.imported.get(m as usize)?,
+                    };
+                    Some((i, e.clone()))
+                })
+                .collect()
+        };
+        visible
+            .into_iter()
             .map(|(i, e)| {
                 let selected = self.selected.as_deref() == Some(e.id.as_str());
                 let open = self.is_open(&e.id);
@@ -6836,7 +6887,20 @@ impl Workspace {
         let cmds = crate::palette::commands();
         let hidden = |id: &str| self.command_blocked(id, cx).is_some();
         let workspaces = self.palette_workspaces();
-        crate::palette::items(
+        // The hosts are scored once per query: the input's change, every arrow key and every frame ask here,
+        // and all but the first read the stored hits.
+        let hits = if query.trim().is_empty() {
+            crate::host_index::HostHits::default()
+        } else {
+            let key = (
+                self.store.as_ref().map_or(0, |s| s.revision()),
+                self.tree.imported_gen,
+            );
+            let mut scored = self.palette_hosts.borrow_mut();
+            scored.refresh(key, hosts.iter().copied());
+            scored.hits(query, crate::palette::MAX_ROWS).clone()
+        };
+        crate::palette::items_with(
             query,
             &crate::palette::Sources {
                 tabs: &tabs,
@@ -6846,6 +6910,7 @@ impl Workspace {
                 hidden: &hidden,
                 workspaces: &workspaces,
             },
+            &hits,
         )
     }
 
