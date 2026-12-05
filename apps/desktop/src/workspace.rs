@@ -103,6 +103,9 @@ struct Pane {
     link: Option<myxterm_sshterm::EngineLink>,
     /// The user toggled the Files dock on this pane ("Open Files automatically" mode only).
     dock: Option<bool>,
+    /// What the automatic Files rule said when this pane opened or the user last acted on it (files_auto::decide).
+    /// Written nowhere else: an SFTP answer never moves the dock under a running program (BUG-075).
+    auto_dock: bool,
 }
 
 /// How a tab's panes are arranged (MobaXterm-style split layouts).
@@ -429,6 +432,9 @@ pub struct Workspace {
     files_open: bool,
     /// "Open Files automatically" (files_auto).
     files_auto: bool,
+    /// Ids of the saved sessions whose server had SFTP the last time it answered: their tabs open with the Files
+    /// column already in place (files_auto, BUG-075).
+    files_seen: Vec<String>,
     /// Keyword highlighting of terminal output (TERM-015), app-wide.
     highlight: bool,
     /// The Rich highlighting profile (ENV_COLOUR_R1 §4.2), app-wide.
@@ -720,6 +726,7 @@ impl Workspace {
             sidebar_open: true,
             files_open: false,
             files_auto: settings.files_auto_open,
+            files_seen: settings.files_seen.clone(),
             highlight: {
                 crate::terminal_view::set_highlight(settings.highlight_output);
                 settings.highlight_output
@@ -1480,7 +1487,11 @@ impl Workspace {
             &view,
             window,
             |ws, view, ev: &TerminalEvent, window, cx| match ev {
-                TerminalEvent::TitleChanged | TerminalEvent::Exited | TerminalEvent::Attention => {
+                TerminalEvent::TitleChanged => cx.notify(),
+                // A sign-in card shown or answered, signed in, failed, ended: what the bulk-connect queue waits
+                // for. These events drive it; it keeps no timer of its own for them (BUG-076).
+                TerminalEvent::Exited | TerminalEvent::Attention => {
+                    ws.queue_event(window, cx);
                     cx.notify()
                 }
                 // The pane's Files panel subscribes to this itself (ensure_files).
@@ -1521,6 +1532,13 @@ impl Workspace {
         if matches!(view.read(cx).identity(), Identity::Ssh(t) if !t.is_builtin()) {
             self.auto_files(&view, None, window, cx);
         }
+        // The Files column is decided now, before the shell exists: there from the tab's first frame for a session
+        // whose server had SFTP, absent otherwise. The SFTP answer that arrives later changes nothing (BUG-075).
+        let auto_dock = crate::files_auto::tries_sftp(view.read(cx).identity())
+            && crate::files_auto::decide(
+                crate::files_auto::Sftp::None,
+                self.had_sftp(session.as_deref()),
+            );
         Pane {
             view,
             session,
@@ -1528,7 +1546,79 @@ impl Workspace {
             conn: None,
             link: None,
             dock: None,
+            auto_dock,
         }
+    }
+
+    /// Whether saved session `id`'s server had SFTP the last time it answered.
+    fn had_sftp(&self, id: Option<&str>) -> bool {
+        id.is_some_and(|id| self.files_seen.iter().any(|s| s == id))
+    }
+
+    /// The user acted on the active tab (came to it, moved to another pane of its split, switched the setting):
+    /// the automatic Files rule is read for its focused pane now. Besides a pane's opening this is the only place
+    /// that writes it, so the dock never appears or disappears behind a running program (BUG-075).
+    fn settle_dock(&mut self, cx: &App) {
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
+            return;
+        };
+        let pane = t.pane();
+        if !crate::files_auto::tries_sftp(pane.view.read(cx).identity()) {
+            return;
+        }
+        let sftp = pane
+            .files
+            .as_ref()
+            .map_or(crate::files_auto::Sftp::None, |f| f.read(cx).sftp());
+        let decided = crate::files_auto::decide(sftp, self.had_sftp(pane.session.as_deref()));
+        if let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) {
+            t.pane_mut().auto_dock = decided;
+        }
+    }
+
+    /// SFTP answered (or went) on the pane showing `view`, in the background. The workspace only learns from it:
+    /// the session is remembered as having SFTP or not, for its next tab, and the status bar may say "Files
+    /// ready". The dock itself does not move.
+    fn sftp_changed(&mut self, view: &gpui::WeakEntity<TerminalView>, cx: &mut Context<Self>) {
+        let answer = view.upgrade().and_then(|view| {
+            self.tabs.iter().find_map(|t| match t {
+                Tab::Terminal(t) => t.panes.iter().find(|p| p.view == view),
+                _ => None,
+            })
+        });
+        let learned = answer.and_then(|p| {
+            let sftp = p.files.as_ref()?.read(cx).sftp();
+            Some((p.session.clone()?, sftp))
+        });
+        if let Some((id, sftp)) = learned
+            && !self.demo
+            && self.entry_by_id(&id).is_some()
+            && crate::files_auto::seen_after(&mut self.files_seen, &id, sftp)
+        {
+            self.save_settings();
+        }
+        cx.notify();
+    }
+
+    /// What the dock rule knows about the active tab.
+    fn dock_tab(&self) -> crate::files_auto::ActiveTab {
+        use crate::files_auto::ActiveTab;
+        match self.tabs.get(self.active) {
+            Some(Tab::Terminal(t)) => ActiveTab::Terminal {
+                choice: t.pane().dock,
+                decided: t.pane().auto_dock,
+            },
+            _ => ActiveTab::Other,
+        }
+    }
+
+    /// SFTP came up on the active pane after its tab opened without the Files column: the status bar says so.
+    fn files_ready(&self, cx: &App) -> bool {
+        let sftp = match self.tabs.get(self.active) {
+            Some(Tab::Terminal(t)) => t.pane().files.as_ref().map(|f| f.read(cx).sftp()),
+            _ => None,
+        };
+        sftp.is_some_and(|s| crate::files_auto::ready_hint(self.files_auto, self.dock_tab(), s))
     }
 
     /// "Open Files automatically": once this SSH pane's shell is up, its Files panel connects in the background
@@ -1567,20 +1657,8 @@ impl Workspace {
     }
 
     /// Whether the Files dock is shown for the active tab (files_auto::dock_open).
-    fn dock_visible(&self, cx: &App) -> bool {
-        use crate::files_auto::{ActiveTab, Sftp};
-        let tab = match self.tabs.get(self.active) {
-            Some(Tab::Terminal(t)) => ActiveTab::Terminal {
-                choice: t.pane().dock,
-                sftp: t
-                    .pane()
-                    .files
-                    .as_ref()
-                    .map_or(Sftp::None, |f| f.read(cx).sftp()),
-            },
-            _ => ActiveTab::Other,
-        };
-        crate::files_auto::dock_open(self.files_auto, self.files_open, tab)
+    fn dock_visible(&self, _cx: &App) -> bool {
+        crate::files_auto::dock_open(self.files_auto, self.files_open, self.dock_tab())
     }
 
     /// Multi-input: applies `f` to every other pane in the tab that holds `from`, if that tab is broadcasting.
@@ -1714,6 +1792,7 @@ impl Workspace {
             t.focused = ((t.focused as isize + delta).rem_euclid(n)) as usize;
             let focus = t.pane().view.focus_handle(cx);
             window.focus(&focus, cx);
+            self.settle_dock(cx);
             cx.notify();
         }
     }
@@ -2227,6 +2306,8 @@ impl Workspace {
         self.tab_mru.truncate(256);
         // Focus set by activation is automatic, not keyboard navigation (R3 C5).
         self.tab_nav = false;
+        // Coming to a tab is when the Files dock follows what SFTP answered meanwhile (BUG-075).
+        self.settle_dock(cx);
         if self.dock_visible(cx) {
             self.ensure_files(window, cx);
         }
@@ -2366,8 +2447,8 @@ impl Workspace {
                         ws.open_terminal_here(&view, dir, window, cx);
                     }
                 }
-                // The dock follows SFTP (files_auto); focus never moves.
-                FilesEvent::SftpChanged => cx.notify(),
+                // Nothing moves: not the dock (files_auto, BUG-075), not the keyboard.
+                FilesEvent::SftpChanged => ws.sftp_changed(&source, cx),
                 FilesEvent::OpenCommander => {
                     if let Some(view) = source.upgrade() {
                         ws.open_commander_for(&view, window, cx);
@@ -2662,6 +2743,8 @@ impl Workspace {
         }
         let next = self.active.min(self.tabs.len() - 1);
         self.activate(next, window, cx);
+        // A closed tab may have held a place in the bulk-connect queue.
+        self.queue_event(window, cx);
     }
 
     /// A closed tab's custom title, pill position, rename and menu go with it.
@@ -2690,6 +2773,8 @@ impl Workspace {
         }
         let next = self.active.min(self.tabs.len() - 1);
         self.activate(next, window, cx);
+        // A closed tab may have held a place in the bulk-connect queue.
+        self.queue_event(window, cx);
     }
 
     /// credential id → number of saved sessions using it (shown in the Credentials tab).
@@ -3918,7 +4003,13 @@ impl Workspace {
                         ))
                         .child(hint(
                             crate::platform::keys(&["⌘", "⇧", "L"], &["Ctrl", "⇧", "L"]),
-                            "Files",
+                            // SFTP came up after this tab opened without the Files column: said here, in a row
+                            // that never changes size; the dock itself waits for the user (BUG-075).
+                            if self.files_ready(cx) {
+                                "Files ready"
+                            } else {
+                                "Files"
+                            },
                         )),
                 )
             })
@@ -3932,12 +4023,7 @@ impl Workspace {
         } else {
             0.0
         };
-        let files = if self.dock_visible(cx) {
-            (vw * 0.45).min(380.0)
-        } else {
-            0.0
-        };
-        vw - side - files
+        vw - side - crate::files_auto::dock_width(vw, self.dock_visible(cx))
     }
 }
 
@@ -3955,6 +4041,11 @@ impl Render for Workspace {
             self.push_toast(text, cx);
         }
         self.updates_after_first_frame(cx);
+        // The bulk-connect queue is driven by pane events and has no ticking timer (BUG-076). A place freed any
+        // other way, with tabs still waiting and nothing armed, is picked up after this frame.
+        if self.queue_stalled() {
+            cx.defer_in(window, |ws, window, cx| ws.queue_run(window, cx));
+        }
         if std::mem::take(&mut self.upd_sheet_focus) && self.upd_sheet.is_some() {
             window.focus(&self.close_focus, cx);
         }
@@ -4177,6 +4268,7 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|ws, _: &ToggleFilesAuto, _, cx| {
                 ws.files_auto = !ws.files_auto;
+                ws.settle_dock(cx);
                 ws.save_settings();
                 cx.notify();
             }))
@@ -6073,6 +6165,7 @@ impl Workspace {
             command_bar_pinned: self.bar_pinned,
             command_bar_labels: self.bar_labels,
             files_auto_open: self.files_auto,
+            files_seen: self.files_seen.clone(),
             highlight_output: self.highlight,
             highlight_rich: self.highlight_rich,
             copy_on_select: self.copy_on_select,
@@ -6682,6 +6775,7 @@ impl Workspace {
                             && t.focused != pi
                         {
                             t.focused = pi;
+                            ws.settle_dock(cx);
                             cx.notify();
                         }
                     }),

@@ -3589,3 +3589,68 @@ regression = "REG-124"
 # Not closed, by design of the pipe: input the helper had already taken from the app when the user disconnected and
 # that is still in the OS pipe buffer in front of the Disconnect frame can be acted on until the helper reads the
 # frame; bounded by the pipe buffer and by the 250 ms / 2 s kills.
+
+
+
+
+[[regression]]
+id = "REG-129"
+title = "Opening Files automatically never changes a terminal's size after its shell started"
+expected = "With \"Open Files automatically\" on, an SSH terminal keeps the columns and rows it had when its tab opened, whatever SFTP answers afterwards (up, no subsystem, failed, lost) and in whatever order. The Files column is either there from the tab's first frame (a saved session whose server had SFTP the last time) or not there at all; it appears or disappears only when the user comes to the tab, moves to another pane of a split, or toggles Files or the setting. A device without SFTP never opens with an empty column."
+status = "passing"
+test = "myxterm-desktop: files_auto::tests::auto_open_never_changes_the_terminal_size_after_the_shell_starts, files_auto::tests::a_session_that_had_sftp_gets_its_column_when_the_tab_opens, files_auto::tests::a_device_never_gets_an_empty_column_and_a_new_server_gets_files_on_the_next_visit, files_auto::tests::the_workspace_reads_the_rule_only_when_the_user_acts"
+
+[[regression]]
+id = "REG-130"
+title = "The bulk-connect queue keeps no timer while a sign-in card waits"
+expected = "While tabs started by Open all / Connect all eligible wait for the user (password, passphrase, host key) no timer runs, repeating or one-shot, and nothing redraws: the queue is looked at only when a pane reports a change (card shown or answered, signed in, failed, ended) or a tab closes. A one-shot timer exists only for a finished tab's minimum slot time, for a system-ssh tab that nothing confirms, and for a place left free by a tab that didn't start; with the queue done, nothing is armed. Four sign-ins at once and the pause on a failed sign-in are unchanged."
+status = "passing"
+test = "myxterm-desktop: cold::tests::a_waiting_sign_in_card_keeps_no_timer, cold::tests::the_queue_arms_one_shot_timers_only_when_time_matters, cold::tests::the_workspace_drives_the_queue_from_pane_events, cold::tests::open_all_keeps_four_connections_until_their_sign_ins_end"
+
+[[bug]]
+id = "BUG-075"
+title = "The Files dock opened by itself seconds after login and resized the terminal under the running program"
+source = "Full code review, 2026-12-04 (finding P1-15)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-129"
+# Root cause: "Open Files automatically" (on by default) tried SFTP once the shell was up, and the dock's visibility was
+# computed from the live SFTP state on every render (files_auto::dock_open took Sftp). The answer arrives a moment after
+# the shell started, so the 380 px column was inserted then: the terminal lost about 47 columns and the PTY got a
+# window-size change under whatever was already running (vim, top, a router's pager). UI_SPEC §2: overlays and
+# background events never resize a terminal. Fix: the automatic rule is no longer a function of the live SFTP state.
+# Each pane keeps what the rule said when the pane opened or the user last acted on it (Pane::auto_dock, written only by
+# wire_pane and Workspace::settle_dock: tab activation, pane focus in a split, the setting's toggle);
+# FilesEvent::SftpChanged only records whether the saved session has SFTP (settings.toml files_seen: session ids, capped
+# at 4096) and repaints. A session that had SFTP the last time opens with the column reserved from its first frame, so
+# the terminal's first size is its final one; a session that never had it (network devices, a server's first connection,
+# unsaved quick connections) opens without the column, and when SFTP comes up the status bar's hint reads "Files ready"
+# until the user comes to the tab or presses the Files shortcut. A reserved column whose SFTP turns out missing stays,
+# with its message, until the next user action, and the session is forgotten. Not verified by hand on a real server and
+# device yet; the rule and its call sites are covered by tests.
+
+[[bug]]
+id = "BUG-076"
+title = "\"Open all\": the connect queue woke the app four times a second for as long as any sign-in card waited"
+source = "Full code review, 2026-12-04 (finding P1-12)"
+report_date = "2026-12-04"
+affected_version = "0.1.0-rc.1 .. 0.1.0-rc.5"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-130"
+# Root cause: the bulk-connect queue was polled: Workspace::ensure_queue_task looped on a 250 ms timer (cold::TICK) while
+# ConnectQueue::is_active(), and a started tab keeps its slot until its sign-in ends, so one unanswered password card
+# kept the timer alive indefinitely; every tick read every pane's state and called cx.notify() on the workspace (a full
+# re-render, including the Hosts page sort). "Idle = 0 %" was broken for as long as a card was on screen. Fix: the queue
+# is driven by events. Every change that can free or fail a slot already reaches the workspace as TerminalEvent::Exited
+# or ::Attention (AuthEvent::Changed: card shown, answered, signed in, failed); those now call Workspace::queue_event, as
+# does closing a tab. cold::pane_hold / tab_hold say, for a busy tab, whether time alone can end the wait, and
+# ConnectQueue::wake returns the one moment worth a one-shot timer: the rest of MIN_SLOT for a finished tab, the rest of
+# SETTLE for a system-ssh tab nothing confirms, RETRY when a tab didn't start and left a place free. A waiting card
+# yields None: no timer at all. Workspace::queue_run arms at most one one-shot (the previous one is dropped), and render
+# picks up a place freed outside a pane event (two comparisons per frame). Not measured with a profiler; the model test
+# counts looks and timers (ten idle minutes with four cards: one look, no timer).
