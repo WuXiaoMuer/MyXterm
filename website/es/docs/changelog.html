@@ -104,7 +104,7 @@
         <li>El reenvío X11 es parcial (SSH-018): comprobado con Xvfb en CI y desde macOS con XQuartz, no con escritorios Xorg o XWayland, VcXsrv, X410 ni WSLg, ni desde un cliente Windows.</li>
         <li>RDP a Linux: el cliente integrado todavía no tiene canal de gráficos (MS-RDPEGFX), así que GNOME Remote Desktop, el servidor RDP predeterminado del Ubuntu actual, cierra la conexión después de iniciar sesión. xrdp y los servidores Windows funcionan.</li>
         <li>Métodos de entrada: la composición para japonés, chino y otros métodos de entrada en el terminal está prevista (TERM-012) y no se ha probado en Linux.</li>
-        <li>En Linux, donde Alt+Shift cambia la distribución del teclado, los atajos con Alt y Shift no se pueden teclear (BUG-048); hay que usar el menú de la pestaña, el menú Pane o la paleta de comandos.</li>
+        <li>En Windows y Linux, los atajos con Shift y un signo de puntuación siguen la distribución de EE. UU.: donde Shift+, no da <code>&lt;</code> (en la alemana, por ejemplo), <kbd>Ctrl+Shift+,</kbd> no abre la configuración; use el menú o la paleta de comandos (BUG-047).</li>
         <li>Instalar una actualización desde dentro de la aplicación aún no se ha probado en una copia instalada real.</li>
       </ul>
       <h3 id="v0.1.0-added">Añadido</h3>
@@ -126,6 +126,7 @@
         <li><strong>Open all</strong> conecta también una pestaña en espera de la misma sesión, ya no cambia a una pestaña RDP y ya no mantiene el equipo despierto mientras un inicio de sesión espera.</li>
         <li>Las salvaguardas de PROD siguen a una sesión que se edita mientras su pestaña está abierta.</li>
         <li>La barra de título de Windows sigue el tema de MyXterm; modo portátil en macOS; RePág y AvPág en la página Hosts; el teclado pasa a la pestaña abierta con un doble clic.</li>
+        <li>Windows y Linux: ningún atajo necesita ya Alt y Shift a la vez, así que todos funcionan donde Alt+Shift cambia la distribución del teclado (BUG-048). Dividir a la derecha y Dividir abajo son ahora <kbd>Ctrl+Shift+D</kbd> y <kbd>Ctrl+Shift+S</kbd>; aún no comprobado a mano en Windows ni en Linux.</li>
       </ul>
       <h3 id="v0.1.0-performance">Rendimiento</h3>
       <ul>

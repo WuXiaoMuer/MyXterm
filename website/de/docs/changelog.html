@@ -104,7 +104,7 @@
         <li>X11-Weiterleitung ist teilweise umgesetzt (SSH-018): geprüft gegen Xvfb in der CI und von macOS aus mit XQuartz, nicht mit Xorg- oder XWayland-Desktops, VcXsrv, X410 oder WSLg und nicht von einem Windows-Client aus.</li>
         <li>RDP zu Linux: Der integrierte Client hat noch keine Grafik-Pipeline (MS-RDPEGFX), daher schließt GNOME Remote Desktop, der Standard-RDP-Server unter aktuellem Ubuntu, die Verbindung nach der Anmeldung. xrdp und Windows-Server funktionieren.</li>
         <li>Eingabemethoden: Komposition für Japanisch, Chinesisch und andere Eingabemethoden im Terminal ist geplant (TERM-012) und wurde unter Linux nicht getestet.</li>
-        <li>Unter Linux, wo Alt+Shift das Tastaturlayout umschaltet, lassen sich Kürzel mit Alt und Shift nicht eingeben (BUG-048); nutzen Sie das Tab-Menü, das Menü Pane oder die Befehlspalette.</li>
+        <li>Unter Windows und Linux folgen Kürzel mit Shift und einem Satzzeichen dem US-Layout: Wo Shift+, nicht <code>&lt;</code> ergibt (etwa im deutschen Layout), öffnet <kbd>Ctrl+Shift+,</kbd> die Einstellungen nicht; nutzen Sie das Menü oder die Befehlspalette (BUG-047).</li>
         <li>Das Installieren eines Updates aus der App heraus wurde noch nicht an einer echten installierten Kopie getestet.</li>
       </ul>
       <h3 id="v0.1.0-added">Hinzugefügt</h3>
@@ -126,6 +126,7 @@
         <li><strong>Open all</strong> verbindet auch einen wartenden Tab derselben Session, wechselt nicht mehr zu einem RDP-Tab und hält den Computer nicht mehr wach, während eine Anmeldung wartet.</li>
         <li>PROD-Schutzmaßnahmen folgen einer Session, die Sie bearbeiten, während ihr Tab offen ist.</li>
         <li>Die Windows-Titelleiste folgt dem Theme von MyXterm; portabler Modus unter macOS; PageUp und PageDown auf der Seite Hosts; ein per Doppelklick geöffneter Tab bekommt den Tastaturfokus.</li>
+        <li>Windows und Linux: Kein Kürzel braucht mehr Alt und Shift zusammen, daher funktionieren alle auch dort, wo Alt+Shift das Tastaturlayout umschaltet (BUG-048). Rechts teilen und Unten teilen sind jetzt <kbd>Ctrl+Shift+D</kbd> und <kbd>Ctrl+Shift+S</kbd>; unter Windows und Linux noch nicht von Hand geprüft.</li>
       </ul>
       <h3 id="v0.1.0-performance">Leistung</h3>
       <ul>

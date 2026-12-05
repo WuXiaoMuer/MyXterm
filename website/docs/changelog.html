@@ -100,7 +100,7 @@
         <li>X11 forwarding is partial (SSH-018): checked against Xvfb in CI and from macOS with XQuartz, not with Xorg or XWayland desktops, VcXsrv, X410 or WSLg, or from a Windows client.</li>
         <li>RDP to Linux: the built-in client has no graphics pipeline (MS-RDPEGFX) yet, so GNOME Remote Desktop, the default RDP server on current Ubuntu, closes the connection after sign-in. xrdp and Windows servers work.</li>
         <li>Input methods: composition for Japanese, Chinese and other input methods in the terminal is planned (TERM-012) and has not been tested on Linux.</li>
-        <li>On Linux, where Alt+Shift switches the keyboard layout, shortcuts with Alt and Shift can't be typed (BUG-048); use the tab menu, the Pane menu or the command palette.</li>
+        <li>On Windows and Linux, shortcuts with Shift and a punctuation key match the US layout: where Shift+, is not <code>&lt;</code> (German, for example), <kbd>Ctrl+Shift+,</kbd> does not open Settings; use the menu or the command palette (BUG-047).</li>
         <li>Installing an update from inside the app has not been tested on a real installed copy yet.</li>
       </ul>
       <h3 id="v0.1.0-added">Added</h3>
@@ -122,6 +122,7 @@
         <li><strong>Open all</strong> also connects a waiting tab of the same session, no longer switches to an RDP tab and no longer keeps the computer awake while a sign-in waits.</li>
         <li>PROD safeguards follow a session you edit while its tab is open.</li>
         <li>The Windows title bar follows MyXterm's theme; portable mode on macOS; PageUp and PageDown on the Hosts page; the keyboard goes to a tab opened by a double-click.</li>
+        <li>Windows and Linux: no shortcut needs Alt and Shift together any more, so every shortcut works where Alt+Shift switches the keyboard layout (BUG-048). Split right and Split down are now <kbd>Ctrl+Shift+D</kbd> and <kbd>Ctrl+Shift+S</kbd>; not yet checked by hand on Windows or Linux.</li>
       </ul>
       <h3 id="v0.1.0-performance">Performance</h3>
       <ul>

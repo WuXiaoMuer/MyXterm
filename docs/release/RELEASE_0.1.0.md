@@ -29,8 +29,8 @@ Background: `docs/release/SIGNING.md`, `docs/release/UPDATE_KEYS.md`, `docs/rele
    `## [Unreleased]` in `CHANGELOG.md` move into `## [0.1.0]` if they are in this release (they are, if merged
    before the tag). Add them to the 0.1.0 section of `website/docs/changelog.html` too, then
    `python3 scripts/website/i18n.py extract` and translate what it marks stale (fact segments fail the build).
-   If BUG-048 is fixed by then (PR #164), drop it from the known limitations (CHANGELOG, release notes page, news post
-   and its translations, `ROADMAP.md`).
+   A limitation fixed by then comes off the known-limitations lists (CHANGELOG, release notes page, news post and its
+   translations, `ROADMAP.md`); BUG-048 (PR #164) already has.
 3. Release date `D` (YYYY-MM-DD, the day you tag): replace `YYYY-MM-DD` in the `## [0.1.0]` heading.
 4. News post, to appear on the site with the merge (skip to keep it for a later follow-up pull request):
    ```sh

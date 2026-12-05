@@ -1778,7 +1778,7 @@ The program ends up in `target\release\myxterm.exe`. `--release` (fat LTO) is sl
 
 ### What's different on Windows
 
-- **Shortcuts:** plain `Ctrl`+letter belongs to the shell, so app shortcuts use `Ctrl+Shift`, as in Windows Terminal: `Ctrl+Shift+T` new tab, `Ctrl+Shift+W` close tab, `Ctrl+Shift+K` command palette, `Ctrl+Shift+C` / `Ctrl+Shift+V` copy and paste (also `Ctrl+Insert` / `Shift+Insert`), `Alt+Shift+=` split, `Alt+1`…`Alt+9` switch tabs.
+- **Shortcuts:** plain `Ctrl`+letter belongs to the shell, so app shortcuts use `Ctrl+Shift`, as in Windows Terminal: `Ctrl+Shift+T` new tab, `Ctrl+Shift+W` close tab, `Ctrl+Shift+K` command palette, `Ctrl+Shift+C` / `Ctrl+Shift+V` copy and paste (also `Ctrl+Insert` / `Shift+Insert`), `Ctrl+Shift+D` / `Ctrl+Shift+S` split right / down, `Alt+1`…`Alt+9` switch tabs.
 - **Local shells:** PowerShell by default; the shell picker also lists PowerShell 7 and 5, cmd, Git Bash, MSYS2, Cygwin and WSL distributions. Local tabs run over ConPTY.
 - **SSH:** new SSH sessions use the built-in SSH engine by default, because the OpenSSH client that ships with Windows can't share one connection between panes. The system OpenSSH (from `System32`) can still be chosen per session.
 - **RDP and VNC:** RDP sessions open in a MyXterm tab by default; if you choose the system app (Settings, Remote desktop, or the session's **Open in**), they open in Remote Desktop Connection (`mstsc.exe`). VNC sessions open in TigerVNC, RealVNC, TightVNC or UltraVNC if one is installed. MyXterm never passes a password to a system client; the client asks.
@@ -2195,7 +2195,7 @@ The Files dock opens by itself only where SFTP works. On a router, switch or app
 
 #### Tabs: menu, rename, reorder
 
-Right-click a tab, or press `Shift+F10` on a focused tab, for what applies to it: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect and the close commands [partial] `TERM-003`. **Disconnect** ends the remote session but keeps the tab and its output; only `R` or the Reconnect button connects again. Drag a tab along the strip to reorder it, or use `⌘⇧←` / `⌘⇧→` (`Ctrl+Shift+Alt+PgUp` / `PgDn` on Windows and Linux). A renamed tab keeps its PROD tag and real host name.
+Right-click a tab, or press `Shift+F10` on a focused tab, for what applies to it: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect and the close commands [partial] `TERM-003`. **Disconnect** ends the remote session but keeps the tab and its output; only `R` or the Reconnect button connects again. Drag a tab along the strip to reorder it, or use `⌘⇧←` / `⌘⇧→` (`Ctrl+Alt+PgUp` / `PgDn` on Windows and Linux). A renamed tab keeps its PROD tag and real host name.
 
 #### Session logs and Save output
 

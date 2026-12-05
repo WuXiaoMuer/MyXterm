@@ -104,7 +104,7 @@
         <li>O encaminhamento X11 é parcial (SSH-018): verificado com o Xvfb na CI e a partir do macOS com o XQuartz, não com desktops Xorg ou XWayland, VcXsrv, X410 ou WSLg, nem a partir de um cliente Windows.</li>
         <li>RDP para Linux: o cliente integrado ainda não tem o pipeline gráfico (MS-RDPEGFX), então o GNOME Remote Desktop, o servidor RDP padrão do Ubuntu atual, fecha a conexão depois do login. O xrdp e os servidores Windows funcionam.</li>
         <li>Métodos de entrada: a composição para japonês, chinês e outros métodos de entrada no terminal está planejada (TERM-012) e não foi testada no Linux.</li>
-        <li>No Linux, onde Alt+Shift troca o layout do teclado, atalhos com Alt e Shift não podem ser digitados (BUG-048); use o menu da aba, o menu Pane ou a paleta de comandos.</li>
+        <li>No Windows e no Linux, atalhos com Shift e um sinal de pontuação seguem o layout americano: onde Shift+, não gera <code>&lt;</code> (no layout alemão, por exemplo), <kbd>Ctrl+Shift+,</kbd> não abre as configurações; use o menu ou a paleta de comandos (BUG-047).</li>
         <li>A instalação de uma atualização de dentro do aplicativo ainda não foi testada em uma cópia realmente instalada.</li>
       </ul>
       <h3 id="v0.1.0-added">Adicionado</h3>
@@ -126,6 +126,7 @@
         <li><strong>Open all</strong> também conecta uma aba em espera da mesma sessão, não muda mais para uma aba RDP e não mantém mais o computador acordado enquanto um login aguarda.</li>
         <li>As proteções de PROD acompanham uma sessão que você edita enquanto a aba dela está aberta.</li>
         <li>A barra de título do Windows segue o tema do MyXterm; modo portátil no macOS; PageUp e PageDown na página Hosts; o teclado vai para uma aba aberta com clique duplo.</li>
+        <li>Windows e Linux: nenhum atalho precisa mais de Alt e Shift juntos, então todos funcionam onde Alt+Shift troca o layout do teclado (BUG-048). Dividir à direita e Dividir abaixo agora são <kbd>Ctrl+Shift+D</kbd> e <kbd>Ctrl+Shift+S</kbd>; ainda não verificado manualmente no Windows nem no Linux.</li>
       </ul>
       <h3 id="v0.1.0-performance">Desempenho</h3>
       <ul>

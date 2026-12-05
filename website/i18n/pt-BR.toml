@@ -1963,11 +1963,11 @@ pages = ["download-windows"]
 src = "What's different on Windows"
 tgt = "O que muda no Windows"
 
-[segments.592a5e6d2ad9]
+[segments.3f9702be282a]
 pages = ["download-windows"]
 fact = true
-src = "<strong>Shortcuts:</strong> plain <kbd>Ctrl</kbd>+letter belongs to the shell, so app shortcuts use <kbd>Ctrl+Shift</kbd>, as in Windows Terminal: <kbd>Ctrl+Shift+T</kbd> new tab, <kbd>Ctrl+Shift+W</kbd> close tab, <kbd>Ctrl+Shift+K</kbd> command palette, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> copy and paste (also <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Alt+Shift+=</kbd> split, <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd> switch tabs."
-tgt = "<strong>Atalhos:</strong> <kbd>Ctrl</kbd>+letra sozinho pertence ao shell, então os atalhos do aplicativo usam <kbd>Ctrl+Shift</kbd>, como no Windows Terminal: <kbd>Ctrl+Shift+T</kbd> nova aba, <kbd>Ctrl+Shift+W</kbd> fechar aba, <kbd>Ctrl+Shift+K</kbd> paleta de comandos, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> copiar e colar (também <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Alt+Shift+=</kbd> dividir, <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd> trocar de aba."
+src = "<strong>Shortcuts:</strong> plain <kbd>Ctrl</kbd>+letter belongs to the shell, so app shortcuts use <kbd>Ctrl+Shift</kbd>, as in Windows Terminal: <kbd>Ctrl+Shift+T</kbd> new tab, <kbd>Ctrl+Shift+W</kbd> close tab, <kbd>Ctrl+Shift+K</kbd> command palette, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> copy and paste (also <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Ctrl+Shift+D</kbd> / <kbd>Ctrl+Shift+S</kbd> split right / down, <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd> switch tabs."
+tgt = "<strong>Atalhos:</strong> <kbd>Ctrl</kbd>+letra sozinho pertence ao shell, então os atalhos do aplicativo usam <kbd>Ctrl+Shift</kbd>, como no Windows Terminal: <kbd>Ctrl+Shift+T</kbd> nova aba, <kbd>Ctrl+Shift+W</kbd> fechar aba, <kbd>Ctrl+Shift+K</kbd> paleta de comandos, <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd> copiar e colar (também <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Insert</kbd>), <kbd>Ctrl+Shift+D</kbd> / <kbd>Ctrl+Shift+S</kbd> dividir à direita / abaixo, <kbd>Alt+1</kbd>…<kbd>Alt+9</kbd> trocar de aba."
 
 [segments.ebdab063879b]
 pages = ["download-windows"]
@@ -4738,11 +4738,11 @@ fact = true
 src = '''<strong>After RC4, on 4 December (in RC5):</strong> on Windows and Linux, Ctrl+Shift+, opens Settings and Alt+Shift+= and Alt+Shift+- split the pane (<a href="https://github.com/adramelech/MyXterm/pull/133">#133</a>); plain-text session logs keep long, wrapped commands whole and have header and footer lines in every mode (<a href="https://github.com/adramelech/MyXterm/pull/135">#135</a>); a release candidate finds newer release candidates with default settings, and the highest signed version wins (<a href="https://github.com/adramelech/MyXterm/pull/136">#136</a>) (<a href="/news/release-candidate-5">news</a>)'''
 tgt = '''<strong>Depois do RC4, em 4 de dezembro (no RC5):</strong> no Windows e no Linux, Ctrl+Shift+, abre as configurações e Alt+Shift+= e Alt+Shift+- dividem o painel (<a href="https://github.com/adramelech/MyXterm/pull/133">#133</a>); os logs de sessão em texto mantêm inteiros os comandos longos quebrados em várias linhas e têm linhas de cabeçalho e rodapé em todos os modos (<a href="https://github.com/adramelech/MyXterm/pull/135">#135</a>); uma versão candidata encontra versões candidatas mais novas com as configurações padrão, e vence a versão assinada mais alta (<a href="https://github.com/adramelech/MyXterm/pull/136">#136</a>) (<a href="/news/release-candidate-5">notícia</a>)'''
 
-[segments.744ae9924d5c]
+[segments.ea42b8187c6f]
 pages = ["roadmap"]
 fact = true
-src = '''<strong>After RC5 (in 0.1.0):</strong> resizable splits with buttons on each pane (<a href="https://github.com/adramelech/MyXterm/pull/159">#159</a>); install with Scoop on Windows; typing never answers a host-key card; passwords go only through secure fields; RDP fixes for the trusted-certificates file, clipboard file sizes and Disconnect; fast output no longer queues one wake-up per chunk; fixes for Open all, PROD guards, the Files dock and update checks (<a href="/docs/changelog#v0.1.0">release notes</a>)'''
-tgt = '''<strong>Depois do RC5 (na 0.1.0):</strong> painéis divididos redimensionáveis, com botões em cada painel (<a href="https://github.com/adramelech/MyXterm/pull/159">#159</a>); instalação com Scoop no Windows; digitar nunca responde a um cartão de chave de host; senhas passam só por campos seguros; correções de RDP para o arquivo de certificados confiáveis, os tamanhos de arquivo na área de transferência e o Disconnect; saída rápida não enfileira mais um despertar por bloco; correções para Open all, as proteções de PROD, o painel Files e as verificações de atualização (<a href="/docs/changelog#v0.1.0">notas de versão</a>)'''
+src = '''<strong>After RC5 (in 0.1.0):</strong> resizable splits with buttons on each pane (<a href="https://github.com/adramelech/MyXterm/pull/159">#159</a>); install with Scoop on Windows; typing never answers a host-key card; passwords go only through secure fields; RDP fixes for the trusted-certificates file, clipboard file sizes and Disconnect; fast output no longer queues one wake-up per chunk; fixes for Open all, PROD guards, the Files dock and update checks; on Windows and Linux no shortcut needs Alt and Shift together (<a href="https://github.com/adramelech/MyXterm/pull/164">#164</a>) (<a href="/docs/changelog#v0.1.0">release notes</a>)'''
+tgt = '''<strong>Depois do RC5 (na 0.1.0):</strong> painéis divididos redimensionáveis, com botões em cada painel (<a href="https://github.com/adramelech/MyXterm/pull/159">#159</a>); instalação com Scoop no Windows; digitar nunca responde a um cartão de chave de host; senhas passam só por campos seguros; correções de RDP para o arquivo de certificados confiáveis, os tamanhos de arquivo na área de transferência e o Disconnect; saída rápida não enfileira mais um despertar por bloco; correções para Open all, as proteções de PROD, o painel Files e as verificações de atualização; no Windows e no Linux nenhum atalho precisa de Alt e Shift juntos (<a href="https://github.com/adramelech/MyXterm/pull/164">#164</a>) (<a href="/docs/changelog#v0.1.0">notas de versão</a>)'''
 
 [segments.8b9d41912c4e]
 pages = ["roadmap"]
@@ -10266,11 +10266,11 @@ fact = true
 src = "Tabs: menu, rename, reorder"
 tgt = "Abas: menu, renomear, reordenar"
 
-[segments.896346f552a3]
+[segments.2f04e6f41f22]
 pages = ["docs/getting-started"]
 fact = true
-src = '''Right-click a tab, or press <kbd>Shift+F10</kbd> on a focused tab, for what applies to it: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect and the close commands <span class="st st-partial">partial</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> ends the remote session but keeps the tab and its output; only <kbd>R</kbd> or the Reconnect button connects again. Drag a tab along the strip to reorder it, or use <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Shift+Alt+PgUp</kbd> / <kbd>PgDn</kbd> on Windows and Linux). A renamed tab keeps its PROD tag and real host name.'''
-tgt = '''Clique com o botão direito em uma aba, ou pressione <kbd>Shift+F10</kbd> em uma aba com foco, para ver o que se aplica a ela: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect e os comandos de fechar <span class="st st-partial">parcial</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> encerra a sessão remota, mas mantém a aba e a saída dela; só <kbd>R</kbd> ou o botão Reconnect conectam de novo. Arraste uma aba ao longo da faixa para reordená-la, ou use <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Shift+Alt+PgUp</kbd> / <kbd>PgDn</kbd> no Windows e no Linux). Uma aba renomeada mantém a etiqueta PROD e o nome real do host.'''
+src = '''Right-click a tab, or press <kbd>Shift+F10</kbd> on a focused tab, for what applies to it: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect and the close commands <span class="st st-partial">partial</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> ends the remote session but keeps the tab and its output; only <kbd>R</kbd> or the Reconnect button connects again. Drag a tab along the strip to reorder it, or use <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Alt+PgUp</kbd> / <kbd>PgDn</kbd> on Windows and Linux). A renamed tab keeps its PROD tag and real host name.'''
+tgt = '''Clique com o botão direito em uma aba, ou pressione <kbd>Shift+F10</kbd> em uma aba com foco, para ver o que se aplica a ela: Reconnect, Duplicate tab, Rename tab…, Move tab, Edit session…, Open Files, Split right, Copy host address, Copy SSH command, Disconnect e os comandos de fechar <span class="st st-partial">parcial</span> <span class="id">TERM-003</span>. <strong>Disconnect</strong> encerra a sessão remota, mas mantém a aba e a saída dela; só <kbd>R</kbd> ou o botão Reconnect conectam de novo. Arraste uma aba ao longo da faixa para reordená-la, ou use <kbd>⌘⇧←</kbd> / <kbd>⌘⇧→</kbd> (<kbd>Ctrl+Alt+PgUp</kbd> / <kbd>PgDn</kbd> no Windows e no Linux). Uma aba renomeada mantém a etiqueta PROD e o nome real do host.'''
 
 [segments.b2f932e1bc90]
 pages = ["docs/getting-started"]
@@ -14723,11 +14723,11 @@ fact = true
 src = "Input methods: composition for Japanese, Chinese and other input methods in the terminal is planned (TERM-012) and has not been tested on Linux."
 tgt = "Métodos de entrada: a composição para japonês, chinês e outros métodos de entrada no terminal está planejada (TERM-012) e não foi testada no Linux."
 
-[segments.34a5ebf9f930]
+[segments.17a4635efbb8]
 pages = ["docs/changelog"]
 fact = true
-src = "On Linux, where Alt+Shift switches the keyboard layout, shortcuts with Alt and Shift can't be typed (BUG-048); use the tab menu, the Pane menu or the command palette."
-tgt = "No Linux, onde Alt+Shift troca o layout do teclado, atalhos com Alt e Shift não podem ser digitados (BUG-048); use o menu da aba, o menu Pane ou a paleta de comandos."
+src = "On Windows and Linux, shortcuts with Shift and a punctuation key match the US layout: where Shift+, is not <code>&lt;</code> (German, for example), <kbd>Ctrl+Shift+,</kbd> does not open Settings; use the menu or the command palette (BUG-047)."
+tgt = "No Windows e no Linux, atalhos com Shift e um sinal de pontuação seguem o layout americano: onde Shift+, não gera <code>&lt;</code> (no layout alemão, por exemplo), <kbd>Ctrl+Shift+,</kbd> não abre as configurações; use o menu ou a paleta de comandos (BUG-047)."
 
 [segments.511e1b5ed831]
 pages = ["docs/changelog"]
@@ -14818,6 +14818,12 @@ pages = ["docs/changelog"]
 fact = true
 src = "The Windows title bar follows MyXterm's theme; portable mode on macOS; PageUp and PageDown on the Hosts page; the keyboard goes to a tab opened by a double-click."
 tgt = "A barra de título do Windows segue o tema do MyXterm; modo portátil no macOS; PageUp e PageDown na página Hosts; o teclado vai para uma aba aberta com clique duplo."
+
+[segments.0423f02fd5e0]
+pages = ["docs/changelog"]
+fact = true
+src = "Windows and Linux: no shortcut needs Alt and Shift together any more, so every shortcut works where Alt+Shift switches the keyboard layout (BUG-048). Split right and Split down are now <kbd>Ctrl+Shift+D</kbd> and <kbd>Ctrl+Shift+S</kbd>; not yet checked by hand on Windows or Linux."
+tgt = "Windows e Linux: nenhum atalho precisa mais de Alt e Shift juntos, então todos funcionam onde Alt+Shift troca o layout do teclado (BUG-048). Dividir à direita e Dividir abaixo agora são <kbd>Ctrl+Shift+D</kbd> e <kbd>Ctrl+Shift+S</kbd>; ainda não verificado manualmente no Windows nem no Linux."
 
 [segments.442aded87a55]
 pages = ["docs/changelog"]

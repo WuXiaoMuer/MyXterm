@@ -10,7 +10,8 @@ The public version of this summary is [myxterm.org/roadmap](https://myxterm.org/
 **v0.1.0, the first stable release** (prepared 2026-12-05; tagged after QA): the release candidates rc.1 to rc.5 plus
 everything merged after RC5, listed in `CHANGELOG.md` under `[0.1.0]` with its known limitations (Windows and Linux
 packages not code-signed, no Intel Mac build, no external security audit, X11 forwarding partial, no RDP graphics pipeline
-for GNOME Remote Desktop, IME composition planned, BUG-048, in-app update untested on installed copies). Release
+for GNOME Remote Desktop, IME composition planned, Shift+punctuation shortcuts that follow the US layout (BUG-047),
+in-app update untested on installed copies). Release
 candidates update to it by themselves; Homebrew `adramelech/tap/myxterm` and Scoop `myxterm/myxterm` are the stable install
 paths, `myxterm@rc` and `myxterm-rc` stay for testers of later release candidates.
 
@@ -64,7 +65,7 @@ release wins, tarball vs .deb detection on Linux (BUG-051, BUG-052, #136). Lande
 with pane buttons (TERM-004, #159); Scoop bucket (UPD-002); typed keys never answer a host-key card (BUG-066); passwords only
 in wiped secret fields (BUG-074); RDP pin file, clipboard size and Disconnect fixes (BUG-068..070); no queue of wake-ups
 for fast output (TERM-002, part); Hosts page and palette with 10,000 sessions; Open all, PROD, Files dock and update-check
-fixes (BUG-053..065, BUG-071..081).
+fixes (BUG-053..065, BUG-071..081); no shortcut needs Alt and Shift together on Windows and Linux (BUG-048, #164).
 
 **In review:** damage-tracked rendering (TERM-002, #160, #162).
 
@@ -79,7 +80,8 @@ Remember password (#101); a PROD paste-guard gap (#102); RDP redraw after a resi
 RC1 to RC3:** fixed in RC3: one-press PROD reconnect (#124), New session Tab order (#128); fixed in RC4: Open
 all starting every connection at once (#124, #130), "Too many open files" after 47 tabs (#129). **Found in testing of RC4
 (Linux):** fixed in RC5: Shift+punctuation shortcuts (#133), garbled wrapped lines in plain logs (#135), an RC not told
-about the next RC with default settings (#136); open: Alt+Shift chords where Alt+Shift switches the layout (BUG-048).
+about the next RC with default settings (#136); fixed in 0.1.0: Alt+Shift chords where Alt+Shift switches the layout
+(BUG-048, #164).
 
 **Planned (rough dates; dates may move):** done 2026-12-03: RC1; done 2026-12-04: RC2, RC3, RC4 and RC5; next: 0.1.0, the
 first stable release. December 2026: a test of signed in-app updates on installed copies (keys built in since RC1 by #94);
