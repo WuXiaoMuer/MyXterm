@@ -34,11 +34,8 @@ pub enum EditorEvent {
 }
 
 /// "Change password" for the chosen credential (GitHub Discussion #87): two secret fields (wiped fixed buffers, never
-/// a `String`; BUG-074).
-struct PasswordChange {
-    secret: Entity<SecureInput>,
-    again: Entity<SecureInput>,
-}
+/// a `String`; BUG-074), shared with the quick "Change saved password…" sheet.
+type PasswordChange = crate::password_change::PasswordFields;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Page {
@@ -2336,13 +2333,7 @@ impl SessionEditor {
     }
 
     fn open_password_change(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let field = |placeholder: &'static str, cx: &mut Context<Self>| {
-            cx.new(|cx| SecureInput::new(placeholder, cx))
-        };
-        let change = PasswordChange {
-            secret: field("new password", cx),
-            again: field("type it again", cx),
-        };
+        let change = PasswordChange::new(cx);
         window.focus(&change.secret.focus_handle(cx), cx);
         self.pw_change = Some(change);
         self.pw_forget_armed = false;
@@ -2353,9 +2344,7 @@ impl SessionEditor {
     /// Closes the Change password fields and wipes what was typed.
     fn close_password_change(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(p) = self.pw_change.take() {
-            for f in [&p.secret, &p.again] {
-                f.update(cx, |t, cx| t.clear(cx));
-            }
+            p.clear(cx);
             // Back to Change password (it shows again), else the sign-in choice: never to the sheet itself, where
             // the next Tab would start over at the top (S14.01).
             let back: Stop = if self.shape(cx).pw_listed {
@@ -2378,23 +2367,15 @@ impl SessionEditor {
         }
         let Some(p) = &self.pw_change else { return };
         // "Type it again" is compared inside the fields; the value leaves only as the vault's zeroizing secret.
-        let same = p.secret.read(cx).same_as(p.again.read(cx));
-        let secret = p.secret.update(cx, |t, cx| {
-            t.take_with(cx, |s| myxterm_vault::Secret::from_slice(s.as_bytes()))
-        });
-        p.again.update(cx, |t, cx| t.clear(cx));
-        if secret.is_empty() {
-            self.pw_notice = Some(("Type the new password.".into(), true));
-            window.focus(&p.secret.focus_handle(cx), cx);
-            cx.notify();
-            return;
-        }
-        if !same {
-            self.pw_notice = Some(("The two entries don't match. Type them again.".into(), true));
-            window.focus(&p.secret.focus_handle(cx), cx);
-            cx.notify();
-            return;
-        }
+        let secret = match p.take(cx) {
+            Ok(s) => s,
+            Err(why) => {
+                self.pw_notice = Some((why.into(), true));
+                window.focus(&p.secret.focus_handle(cx), cx);
+                cx.notify();
+                return;
+            }
+        };
         let Some((id, label, _, external)) = self.chosen_credential() else {
             self.pw_notice = Some(("This credential no longer exists.".into(), true));
             cx.notify();
@@ -2409,31 +2390,16 @@ impl SessionEditor {
             return;
         }
         let store = crate::credentials_view::store_name();
-        let job_id = id.clone();
         self.run_password_job(
             format!("Saving the new password of \u{201c}{label}\u{201d} in the {store}\u{2026}"),
-            move || {
-                let _one_at_a_time = crate::vault_io::write_lock();
-                let mut s = crate::credentials_view::open_store()?;
-                s.rotate(&job_id, &secret).map_err(|e| e.to_string())
-            },
+            move || crate::password_change::rotate_blocking(&id, &secret),
             move |this, r, window, cx| match r {
                 Ok(()) => {
-                    crate::ssh_tab::clear_rejected(&id);
                     this.close_password_change(window, cx);
-                    this.pw_notice = Some((
-                        format!(
-                            "New password saved for \u{201c}{label}\u{201d} in the {store}. Every session that uses it sends the new one from now on."
-                        ),
-                        false,
-                    ));
+                    this.pw_notice =
+                        Some((crate::password_change::saved_text(&label, store), false));
                 }
-                Err(e) => {
-                    this.pw_notice = Some((
-                        format!("Not changed: {e}. The old password is still stored; nothing was saved anywhere else."),
-                        true,
-                    ))
-                }
+                Err(e) => this.pw_notice = Some((crate::password_change::not_saved_text(&e), true)),
             },
             window,
             cx,
@@ -2504,32 +2470,24 @@ impl SessionEditor {
     ) {
         self.pw_busy = Some(busy);
         self.pw_notice = None;
-        let rx = crate::vault_io::spawn(job);
-        self._pw_task = Some(cx.spawn_in(window, async move |this, cx| {
-            let timer = cx
-                .background_executor()
-                .timer(crate::vault_io::STORE_TIMEOUT);
-            let result = match crate::vault_io::first_or_late(rx, timer).await {
-                crate::vault_io::Waited::Done(r) => r,
-                crate::vault_io::Waited::Late(rx) => {
-                    let _ = this.update(cx, |v, cx| {
-                        v.pw_busy = Some(crate::vault_io::slow_text(
-                            crate::credentials_view::store_name(),
-                        ));
-                        cx.notify();
-                    });
-                    rx.await.ok()
-                }
-            };
-            let result = result.unwrap_or_else(|| Err(crate::vault_io::LOST.to_string()));
-            let _ = this.update_in(cx, |v, window, cx| {
+        self._pw_task = Some(crate::password_change::run_job(
+            window,
+            cx,
+            job,
+            |v: &mut Self, cx| {
+                v.pw_busy = Some(crate::vault_io::slow_text(
+                    crate::credentials_view::store_name(),
+                ));
+                cx.notify();
+            },
+            move |v, result, window, cx| {
                 v.pw_busy = None;
                 v._pw_task = None;
                 done(v, result, window, cx);
                 cx.emit(EditorEvent::CredentialsChanged);
                 cx.notify();
-            });
-        }));
+            },
+        ));
         cx.notify();
     }
 
