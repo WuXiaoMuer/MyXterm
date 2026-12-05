@@ -6,8 +6,9 @@
 
 pub mod alloc;
 
-use myxterm_terminal::{NoControl, Session, Size, Stream, StreamSpec};
+use myxterm_terminal::{NoControl, Notice, Session, Size, Stream, StreamSpec};
 use std::io::{self, Read};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -54,6 +55,8 @@ impl Read for MemReader {
 /// A stream session whose remote end is this test.
 pub struct Mem {
     pub session: Session,
+    /// [`Notice::Damage`]s the session sent so far.
+    pub damage_notices: Arc<AtomicUsize>,
     tx: Option<Sender<Vec<u8>>>,
     sent: u64,
     progress: Arc<Progress>,
@@ -86,9 +89,17 @@ impl Mem {
             cell_width: 8,
             cell_height: 16,
         };
-        let session = Session::spawn_stream(spec, size, |_| {}).expect("stream session");
+        let damage_notices = Arc::new(AtomicUsize::new(0));
+        let counter = damage_notices.clone();
+        let session = Session::spawn_stream(spec, size, move |n| {
+            if n == Notice::Damage {
+                counter.fetch_add(1, Ordering::SeqCst);
+            }
+        })
+        .expect("stream session");
         Mem {
             session,
+            damage_notices,
             tx: Some(tx),
             sent: 0,
             progress,

@@ -4,7 +4,12 @@
 //!
 //! Each frame is "take the screen the renderer needs" for a 120×40 pane (by default):
 //! - `rebuild`: [`Session::snapshot`], a fresh `Snapshot` per frame: what `apps/desktop/src/terminal_view.rs` does
-//!   on every frame today. A damage-tracked mode is added together with the renderer change (TERM-002).
+//!   on every frame until the renderer switches (TERM-002 step 3).
+//! - `damage`: [`Session::snapshot_into`] on one kept `Snapshot`: only rows that may have changed are filled again.
+//!   Also records the rows filled and changed per frame.
+//!
+//! `--mode rebuild,damage` interleaves the modes (for each run, scenario and text, one session per mode, back to
+//! back), so both sides see the same machine load; each mode gets its own result.
 //!
 //! Scenarios, each with plain, colour (SGR every few cells) and CJK (wide characters) text:
 //! - `full`: the whole screen is rewritten before every frame (cursor home, every row, no scrolling);
@@ -19,7 +24,7 @@
 
 use crate::result::{BenchResult, Meta, Metric};
 use crate::stats::{Direction, summarize};
-use myxterm_terminal::{NoControl, Palette, Session, Size, Stream, StreamSpec};
+use myxterm_terminal::{NoControl, Palette, Session, Size, Snapshot, Stream, StreamSpec};
 use std::collections::BTreeMap;
 use std::io::{self, Read};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -27,7 +32,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 pub struct Options {
-    pub mode: Mode,
+    /// One result per mode, measured interleaved.
+    pub modes: Vec<Mode>,
     pub cols: u16,
     pub rows: u16,
     pub frames: usize,
@@ -38,22 +44,38 @@ pub struct Options {
     pub notes: Option<String>,
 }
 
-/// How a frame takes the screen from the session. Only the current renderer's way exists yet.
+/// How a frame takes the screen from the session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Rebuild,
+    Damage,
 }
 
 impl Mode {
     pub fn parse(s: &str) -> Option<Mode> {
         match s {
             "rebuild" => Some(Mode::Rebuild),
+            "damage" => Some(Mode::Damage),
             _ => None,
         }
     }
-    fn name(self) -> &'static str {
+
+    /// A comma-separated list of modes, each once.
+    pub fn parse_list(s: &str) -> Option<Vec<Mode>> {
+        let mut out = Vec::new();
+        for part in s.split(',') {
+            let m = Mode::parse(part.trim())?;
+            if !out.contains(&m) {
+                out.push(m);
+            }
+        }
+        (!out.is_empty()).then_some(out)
+    }
+
+    pub fn name(self) -> &'static str {
         match self {
             Mode::Rebuild => "rebuild",
+            Mode::Damage => "damage",
         }
     }
 }
@@ -322,9 +344,12 @@ fn open(cols: u16, rows: u16) -> Result<(Session, Feed), String> {
 struct Samples {
     micros: Vec<f64>,
     allocs: Vec<f64>,
+    /// Rows filled and changed per frame (`damage` mode only).
+    filled: Vec<f64>,
+    changed: Vec<f64>,
 }
 
-fn run_one(opts: &Options, s: Scenario, text: Text) -> Result<Samples, String> {
+fn run_one(opts: &Options, mode: Mode, s: Scenario, text: Text) -> Result<Samples, String> {
     let (session, mut feed) = open(opts.cols, opts.rows)?;
     let palette = Palette::default();
     // Setup: a full screen; the scroll scenario starts with the cursor on the last row.
@@ -333,27 +358,40 @@ fn run_one(opts: &Options, s: Scenario, text: Text) -> Result<Samples, String> {
     let inputs: Vec<Vec<u8>> = (0..total)
         .map(|f| frame_input(s, text, opts.cols, opts.rows, f))
         .collect();
-    let frame = || match opts.mode {
+    let mut kept = Snapshot::default();
+    let mut frame = || match mode {
         Mode::Rebuild => {
             let snap = session.snapshot(&palette);
             std::hint::black_box(&snap);
+            None
+        }
+        Mode::Damage => {
+            let stats = session.snapshot_into(&palette, &mut kept);
+            std::hint::black_box(&kept);
+            Some(stats)
         }
     };
     frame();
     let mut samples = Samples {
         micros: Vec::with_capacity(opts.frames),
         allocs: Vec::with_capacity(opts.frames),
+        filled: Vec::with_capacity(opts.frames),
+        changed: Vec::with_capacity(opts.frames),
     };
     for (i, input) in inputs.into_iter().enumerate() {
         feed.write(input)?;
         let a0 = crate::alloc::count();
         let t0 = Instant::now();
-        frame();
+        let stats = frame();
         let dt = t0.elapsed();
         let a = crate::alloc::count() - a0;
         if i >= opts.warmup {
             samples.micros.push(dt.as_secs_f64() * 1e6);
             samples.allocs.push(a as f64);
+            if let Some(st) = stats {
+                samples.filled.push(st.filled as f64);
+                samples.changed.push(st.changed as f64);
+            }
         }
     }
     drop(feed);
@@ -364,73 +402,115 @@ fn median(v: &[f64]) -> f64 {
     summarize(v).map(|s| s.median).unwrap_or(f64::NAN)
 }
 
-pub fn run(opts: &Options) -> Result<BenchResult, String> {
-    let mut per_metric: BTreeMap<String, (&'static str, Vec<f64>)> = BTreeMap::new();
+type PerMetric = BTreeMap<String, (&'static str, Vec<f64>)>;
+
+fn push(per: &mut PerMetric, name: String, unit: &'static str, value: f64) {
+    per.entry(name).or_insert((unit, Vec::new())).1.push(value);
+}
+
+/// One result per mode in `opts.modes`, measured interleaved.
+pub fn run(opts: &Options) -> Result<Vec<BenchResult>, String> {
+    let mut per_mode: Vec<PerMetric> = opts.modes.iter().map(|_| BTreeMap::new()).collect();
     for run in 0..opts.runs {
         for s in Scenario::ALL {
             for text in Text::ALL {
-                let samples = run_one(opts, s, text)?;
-                let key = format!("{}-{}", s.name(), text.name());
-                let us = median(&samples.micros);
-                let al = median(&samples.allocs);
-                eprintln!(
-                    "run {run}: {key:<14} median {us:>9.2} µs  p95 {:>9.2} µs  allocs/frame median {al:>6.0} max {:>6.0}",
-                    summarize(&samples.micros)
-                        .map(|s| s.p95)
-                        .unwrap_or(f64::NAN),
-                    samples.allocs.iter().copied().fold(0.0, f64::max),
-                );
-                per_metric
-                    .entry(format!("{key}-us"))
-                    .or_insert(("us", Vec::new()))
-                    .1
-                    .push(us);
-                per_metric
-                    .entry(format!("{key}-allocs"))
-                    .or_insert(("allocs", Vec::new()))
-                    .1
-                    .push(al);
+                for (mode, per_metric) in opts.modes.iter().zip(per_mode.iter_mut()) {
+                    let samples = run_one(opts, *mode, s, text)?;
+                    let key = format!("{}-{}", s.name(), text.name());
+                    let us = median(&samples.micros);
+                    let al = median(&samples.allocs);
+                    eprintln!(
+                        "run {run}: {:<7} {key:<14} median {us:>9.2} µs  p95 {:>9.2} µs  allocs/frame median {al:>6.0} max {:>6.0}{}",
+                        mode.name(),
+                        summarize(&samples.micros)
+                            .map(|s| s.p95)
+                            .unwrap_or(f64::NAN),
+                        samples.allocs.iter().copied().fold(0.0, f64::max),
+                        if samples.filled.is_empty() {
+                            String::new()
+                        } else {
+                            format!(
+                                "  rows filled median {:.0} changed median {:.0}",
+                                median(&samples.filled),
+                                median(&samples.changed)
+                            )
+                        }
+                    );
+                    push(per_metric, format!("{key}-us"), "us", us);
+                    push(per_metric, format!("{key}-allocs"), "allocs", al);
+                    if !samples.filled.is_empty() {
+                        push(
+                            per_metric,
+                            format!("{key}-filled"),
+                            "rows",
+                            median(&samples.filled),
+                        );
+                        push(
+                            per_metric,
+                            format!("{key}-changed"),
+                            "rows",
+                            median(&samples.changed),
+                        );
+                    }
+                }
             }
         }
     }
-    let mut metrics = BTreeMap::new();
-    for (name, (unit, samples)) in per_metric {
-        metrics.insert(
-            name,
-            Metric {
-                unit: unit.into(),
-                direction: Direction::LowerIsBetter,
-                summary: summarize(&samples).ok_or("no valid samples")?,
-                samples,
-            },
-        );
+    let mut results = Vec::new();
+    for (mode, per_metric) in opts.modes.iter().zip(per_mode) {
+        let mut metrics = BTreeMap::new();
+        for (name, (unit, samples)) in per_metric {
+            metrics.insert(
+                name,
+                Metric {
+                    unit: unit.into(),
+                    direction: Direction::LowerIsBetter,
+                    summary: summarize(&samples).ok_or("no valid samples")?,
+                    samples,
+                },
+            );
+        }
+        let mut meta = Meta::collect(&opts.subject, opts.commit.clone(), opts.notes.clone());
+        let interleaved: Vec<&str> = opts.modes.iter().map(|m| m.name()).collect();
+        for (k, v) in [
+            ("mode", mode.name().to_string()),
+            ("interleaved_with", interleaved.join(",")),
+            ("grid", format!("{}x{}", opts.cols, opts.rows)),
+            ("frames", opts.frames.to_string()),
+            ("warmup", opts.warmup.to_string()),
+            ("runs", opts.runs.to_string()),
+            (
+                "method",
+                "in-process stream session; each metric's samples are per-run medians".to_string(),
+            ),
+        ] {
+            meta.params.insert(k.to_string(), v);
+        }
+        results.push(BenchResult {
+            schema: crate::result::SCHEMA,
+            tool: format!("mxbench {}", env!("CARGO_PKG_VERSION")),
+            benchmark: format!("frame/{}", mode.name()),
+            meta,
+            metrics,
+        });
     }
-    let mut meta = Meta::collect(&opts.subject, opts.commit.clone(), opts.notes.clone());
-    for (k, v) in [
-        ("mode", opts.mode.name().to_string()),
-        ("grid", format!("{}x{}", opts.cols, opts.rows)),
-        ("frames", opts.frames.to_string()),
-        ("warmup", opts.warmup.to_string()),
-        ("runs", opts.runs.to_string()),
-        (
-            "method",
-            "in-process stream session; each metric's samples are per-run medians".to_string(),
-        ),
-    ] {
-        meta.params.insert(k.to_string(), v);
-    }
-    Ok(BenchResult {
-        schema: crate::result::SCHEMA,
-        tool: format!("mxbench {}", env!("CARGO_PKG_VERSION")),
-        benchmark: format!("frame/{}", opts.mode.name()),
-        meta,
-        metrics,
-    })
+    Ok(results)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mode_lists_parse() {
+        assert_eq!(
+            Mode::parse_list("rebuild, damage,rebuild"),
+            Some(vec![Mode::Rebuild, Mode::Damage])
+        );
+        assert_eq!(Mode::parse_list("damage"), Some(vec![Mode::Damage]));
+        assert_eq!(Mode::parse_list("fast"), None);
+        assert_eq!(Mode::parse_list(""), None);
+    }
 
     #[test]
     fn rows_fill_the_width_without_wrapping() {

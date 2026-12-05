@@ -30,14 +30,15 @@ USAGE
                      [--commit SHA] [--notes TEXT] [--json FILE]
   mxbench sample     --pid <PID> --subject <NAME> [--seconds S] [--interval-ms MS] [--tree]
                      [--commit SHA] [--notes TEXT] [--json FILE]
-  mxbench frame      --subject <NAME> [--mode rebuild] [--cols 120] [--rows 40] [--frames N] [--warmup N]
+  mxbench frame      --subject <NAME> [--mode rebuild|damage|rebuild,damage] [--cols 120] [--rows 40] [--frames N] [--warmup N]
                      [--runs N] [--commit SHA] [--notes TEXT] [--json FILE]
   mxbench compare    <BASE.json> <HEAD.json> [--threshold PCT]
   mxbench show       <RESULT.json>
 
   K     ascii | sgr | unicode | scroll | longlines
   SIZE  bytes with optional K/M/G suffix (binary), e.g. 64M
-  frame runs in process (no window): time and allocations of the terminal side of one frame.
+  frame runs in process (no window): time and allocations of the terminal side of one frame. Several modes are
+        measured interleaved; with --json FILE each mode is written to FILE with `-<mode>` before the extension.
   throughput must run INSIDE the terminal under test. compare exits 1 on any regression beyond the threshold (default 5 %).
 ";
 
@@ -100,7 +101,8 @@ fn dispatch(args: &[String]) -> Result<ExitCode, String> {
         "frame" => {
             let mode = flags.get("mode").unwrap_or("rebuild");
             let opts = frame::Options {
-                mode: frame::Mode::parse(mode).ok_or_else(|| format!("unknown mode `{mode}`"))?,
+                modes: frame::Mode::parse_list(mode)
+                    .ok_or_else(|| format!("unknown mode `{mode}`"))?,
                 cols: u16::try_from(flags.u64_or("cols", 120)?).map_err(|_| "--cols too large")?,
                 rows: u16::try_from(flags.u64_or("rows", 40)?).map_err(|_| "--rows too large")?,
                 frames: flags.u64_or("frames", 300)? as usize,
@@ -110,8 +112,23 @@ fn dispatch(args: &[String]) -> Result<ExitCode, String> {
                 commit: flags.get("commit").map(str::to_string),
                 notes: flags.get("notes").map(str::to_string),
             };
-            let result = frame::run(&opts)?;
-            finish(&result, flags.get("json"))
+            let results = frame::run(&opts)?;
+            let several = results.len() > 1;
+            for result in &results {
+                let json = flags.get("json").map(|path| {
+                    if several {
+                        let mode = result.benchmark.trim_start_matches("frame/");
+                        match path.rsplit_once('.') {
+                            Some((stem, ext)) => format!("{stem}-{mode}.{ext}"),
+                            None => format!("{path}-{mode}"),
+                        }
+                    } else {
+                        path.to_string()
+                    }
+                });
+                let _ = finish(result, json.as_deref())?;
+            }
+            Ok(ExitCode::SUCCESS)
         }
         "sample" => {
             let opts = sample::Options {
