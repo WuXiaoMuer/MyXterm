@@ -1154,11 +1154,11 @@ impl Workspace {
         let already = split.live;
         // A tab of one of these sessions that ended (refused, sign-in cancelled, disconnected) connects again in
         // place, at once, like its own Reconnect (BUG-085); PROD stays as it is.
-        let (mut retried, mut prod_held) = (0, 0);
-        for (key, id) in &split.ended {
-            let (r, p) = self.reconnect_ended(*key, id, cx);
-            retried += r;
-            prod_held += p;
+        let mut retried = cold::Retried::default();
+        if !self.open_many_cold {
+            for (key, id) in &split.ended {
+                retried += self.reconnect_ended(*key, id, cx);
+            }
         }
         let mut tabs = Vec::new();
         for id in &split.new {
@@ -1175,7 +1175,7 @@ impl Workspace {
             self.enqueue_eligible(&split.cold, window, cx);
         }
         if tabs.is_empty() {
-            let notes = cold::open_many_notes(already, retried, prod_held, 0);
+            let notes = cold::open_many_notes(already, retried, 0);
             if !notes.is_empty() {
                 self.info = Some(notes);
                 cx.notify();
@@ -1207,7 +1207,7 @@ impl Workspace {
             })
             .count();
         let prod = if self.open_many_cold { 0 } else { prod };
-        let notes = cold::open_many_notes(already, retried, prod_held, prod);
+        let notes = cold::open_many_notes(already, retried, prod);
         if !notes.is_empty() {
             self.info = Some(notes);
         }
@@ -2726,7 +2726,7 @@ mod open_all_ui_tests {
         })
     }
 
-    /// Real connections on real threads: wait for `done`, at most 10 s.
+    /// Real connections on real threads: wait for `done`, at most 20 s (a refused connect takes about 2 s on Windows).
     fn wait(
         ws: &Entity<Workspace>,
         cx: &mut VisualTestContext,
@@ -2740,7 +2740,7 @@ mod open_all_ui_tests {
             if done(&t) {
                 return;
             }
-            assert!(start.elapsed() < Duration::from_secs(10), "{what}: {t:?}");
+            assert!(start.elapsed() < Duration::from_secs(20), "{what}: {t:?}");
             std::thread::sleep(Duration::from_millis(20));
         }
     }
@@ -2756,6 +2756,8 @@ mod open_all_ui_tests {
     #[gpui::test]
     #[ignore = "runs in a throw-away profile, started by open_all_reconnects_ended_tabs_in_place"]
     fn open_all_ended(cx: &mut TestAppContext) {
+        // Real sockets: the sessions' I/O threads wake the views' tasks from their own threads.
+        cx.executor().allow_parking();
         profile();
         let (ws, cx) = cx.add_window_view(Workspace::new);
         cx.simulate_resize(gpui::size(px(1280.0), px(800.0)));

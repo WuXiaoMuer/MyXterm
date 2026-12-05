@@ -207,14 +207,33 @@ pub(crate) fn queued_text(n: usize, of: usize) -> String {
     )
 }
 
-/// The line Open all leaves after it ran: sessions already open (live), ended tabs connected again in place, ended
-/// PROD tabs left as they were, and new PROD tabs opened without connecting. Empty when there is nothing to say.
-pub(crate) fn open_many_notes(
-    live: usize,
-    retried: usize,
-    prod_held: usize,
-    prod_new: usize,
-) -> String {
+/// What Open all did with tabs of its sessions that had ended (BUG-085).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Retried {
+    /// Panes connecting again in place.
+    pub started: usize,
+    /// Panes whose reconnect couldn't start (the reason is on their reconnect bar).
+    pub failed: usize,
+    /// PROD panes left as they were.
+    pub prod: usize,
+}
+
+impl std::ops::AddAssign for Retried {
+    fn add_assign(&mut self, o: Retried) {
+        self.started += o.started;
+        self.failed += o.failed;
+        self.prod += o.prod;
+    }
+}
+
+fn tabs(n: usize) -> &'static str {
+    if n == 1 { "tab" } else { "tabs" }
+}
+
+/// The line Open all leaves after it ran: sessions already open (live), ended tabs connected again in place (or that
+/// couldn't be), ended PROD tabs left as they were, and new PROD tabs opened without connecting. Empty when there is
+/// nothing to say.
+pub(crate) fn open_many_notes(live: usize, retried: Retried, prod_new: usize) -> String {
     let mut notes = Vec::new();
     if live > 0 {
         notes.push(format!(
@@ -222,25 +241,32 @@ pub(crate) fn open_many_notes(
             if live == 1 { "was" } else { "were" }
         ));
     }
-    if retried > 0 {
+    let Retried {
+        started,
+        failed,
+        prod,
+    } = retried;
+    if started > 0 {
         notes.push(format!(
-            "{retried} ended {} again",
-            if retried == 1 {
+            "{started} ended {} again",
+            if started == 1 {
                 "tab connects"
             } else {
                 "tabs connect"
             }
         ));
     }
-    if prod_held > 0 {
+    if failed > 0 {
         notes.push(format!(
-            "{prod_held} ended PROD {} not reconnected: press Reconnect in {}",
-            if prod_held == 1 {
-                "tab was"
-            } else {
-                "tabs were"
-            },
-            if prod_held == 1 { "it" } else { "each" }
+            "{failed} ended {} couldn't reconnect (see the tab)",
+            tabs(failed)
+        ));
+    }
+    if prod > 0 {
+        notes.push(format!(
+            "{prod} ended PROD {} not reconnected: press Reconnect in {}",
+            if prod == 1 { "tab was" } else { "tabs were" },
+            if prod == 1 { "it" } else { "each" }
         ));
     }
     if prod_new > 0 {
@@ -1600,15 +1626,20 @@ mod tests {
                 ended: vec![(9, "lab-1".into()), (9, "lab-3".into())],
             }
         );
-        assert_eq!(open_many_notes(0, 0, 0, 0), "");
+        let r = |started, failed, prod| Retried {
+            started,
+            failed,
+            prod,
+        };
+        assert_eq!(open_many_notes(0, Retried::default(), 0), "");
         assert_eq!(
-            open_many_notes(1, 1, 0, 0),
+            open_many_notes(1, r(1, 0, 0), 0),
             "1 was already open; 1 ended tab connects again."
         );
         assert_eq!(
-            open_many_notes(0, 2, 1, 1),
-            "2 ended tabs connect again; 1 ended PROD tab was not reconnected: press Reconnect in it; \
-             1 PROD tab opened without connecting."
+            open_many_notes(0, r(2, 1, 1), 1),
+            "2 ended tabs connect again; 1 ended tab couldn't reconnect (see the tab); 1 ended PROD tab was not \
+             reconnected: press Reconnect in it; 1 PROD tab opened without connecting."
         );
         // The workspace: a terminal tab is live while any pane of the session runs or connects.
         let ws = include_str!("workspace.rs");

@@ -3162,10 +3162,16 @@ impl Workspace {
 
     /// Open all: the ended panes of session `id` in tab `key` connect again in place, as their reconnect bar's
     /// Reconnect would (BUG-085). Never a PROD pane: Open all never connects PROD by itself (R1 S3, S7.06); it is
-    /// counted and its bar stays. Returns (reconnected, PROD left as it was).
-    fn reconnect_ended(&mut self, key: u64, id: &str, cx: &mut Context<Self>) -> (usize, usize) {
+    /// counted and its bar stays.
+    fn reconnect_ended(
+        &mut self,
+        key: u64,
+        id: &str,
+        cx: &mut Context<Self>,
+    ) -> crate::cold::Retried {
+        let mut done = crate::cold::Retried::default();
         let Some(Tab::Terminal(tt)) = self.tab_index(key).and_then(|i| self.tabs.get(i)) else {
-            return (0, 0);
+            return done;
         };
         let views: Vec<Entity<TerminalView>> = tt
             .panes
@@ -3174,22 +3180,27 @@ impl Workspace {
             .map(|p| p.view.clone())
             .collect();
         let prod = self.session_is_prod(Some(id));
-        let (mut started, mut held) = (0, 0);
         for view in views {
             if !view.read(cx).link().is_down() {
                 continue;
             }
             if prod || view.read(cx).link().prod() {
-                held += 1;
+                done.prod += 1;
                 continue;
             }
             let req = view.update(cx, |v, cx| v.begin_reconnect(cx));
             if let Some(req) = req {
                 self.reconnect_pane(&view, &req, cx);
-                started += 1;
+                // A reconnect that couldn't start (the saved session is gone or points elsewhere) says why on the
+                // pane's bar, as after its own Reconnect.
+                if view.read(cx).link().is_down() {
+                    done.failed += 1;
+                } else {
+                    done.started += 1;
+                }
             }
         }
-        (started, held)
+        done
     }
 
     /// "Remember this password" saved `credential` (already in the OS store): the saved session `session` now signs
