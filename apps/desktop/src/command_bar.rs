@@ -27,9 +27,8 @@ pub(super) const MENU_IDS: [&str; 6] = [
 struct Btn {
     cmd: &'static str,
     id: &'static str,
-    /// The English label, used when the catalogue has no text for this button.
-    label: &'static str,
-    /// The translation key of the button's label ("action.bar.new_session").
+    /// The translation key of the button's label ("action.bar.new_session"). The English text lives in the
+    /// catalogue under the same key, so one table serves both.
     key: &'static str,
     group: usize,
 }
@@ -45,70 +44,60 @@ const BUTTONS: [Btn; 10] = [
     Btn {
         cmd: "a-new",
         id: "cb-new",
-        label: "New session",
         key: "action.bar.new_session",
         group: 0,
     },
     Btn {
         cmd: "a-connect",
         id: "cb-connect",
-        label: "Connect",
         key: "action.bar.connect",
         group: 0,
     },
     Btn {
         cmd: "a-local",
         id: "cb-local",
-        label: "Local",
         key: "action.bar.local",
         group: 0,
     },
     Btn {
         cmd: "a-split-r",
         id: "cb-split",
-        label: "Split",
         key: "action.bar.split",
         group: 1,
     },
     Btn {
         cmd: "a-multi",
         id: "cb-multi",
-        label: "Multi-input",
         key: "action.bar.multi_input",
         group: 1,
     },
     Btn {
         cmd: "a-files",
         id: "cb-files",
-        label: "Files",
         key: "action.bar.files",
         group: 2,
     },
     Btn {
         cmd: "a-find",
         id: "cb-find",
-        label: "Find",
         key: "action.bar.find",
         group: 2,
     },
     Btn {
         cmd: "a-tunnels",
         id: "cb-tunnels",
-        label: "Tunnels",
         key: "action.bar.tunnels",
         group: 3,
     },
     Btn {
         cmd: "a-nettools",
         id: "cb-network",
-        label: "Network",
         key: "action.bar.network",
         group: 3,
     },
     Btn {
         cmd: "a-creds",
         id: "cb-creds",
-        label: "Credentials",
         key: "action.bar.credentials",
         group: 3,
     },

@@ -421,10 +421,12 @@ const SECTIONS: [&str; 9] = [
 ///
 /// The English heading is the fallback, so a section without a translation keeps its English name.
 fn section_key(section: &str) -> String {
-    let slug = section
+    // "Remote desktop" -> "remote_desktop": one pass over the lowercase name.
+    let slug: String = section
         .to_ascii_lowercase()
-        .replace(' ', "_")
-        .replace('-', "_");
+        .chars()
+        .map(|ch| if ch == ' ' || ch == '-' { '_' } else { ch })
+        .collect();
     format!("settings.section.{slug}")
 }
 
