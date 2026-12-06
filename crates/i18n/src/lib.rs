@@ -169,6 +169,11 @@ pub const EN: &[(&str, &str)] = &[
     ("settings.section.security", "Security"),
     ("settings.section.updates", "Updates"),
     // --- Settings page: the rows -------------------------------------------------
+    ("settings.language.label", "Language"),
+    (
+        "settings.language.help",
+        "The language of the interface. Terminal output, host names and commands are never translated.",
+    ),
     ("settings.theme.label", "Theme"),
     (
         "settings.theme.help",

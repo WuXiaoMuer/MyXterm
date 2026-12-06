@@ -34,6 +34,11 @@ mod zh_cn {
         ("settings.section.security", "安全"),
         ("settings.section.updates", "更新"),
         // --- Settings page: the rows ---------------------------------------------
+        ("settings.language.label", "语言"),
+        (
+            "settings.language.help",
+            "界面显示的语言。终端输出、主机名和命令永远不翻译。",
+        ),
         ("settings.theme.label", "主题"),
         (
             "settings.theme.help",
@@ -154,6 +159,11 @@ mod de {
         ("settings.section.remote_desktop", "Remote Desktop"),
         ("settings.section.security", "Sicherheit"),
         ("settings.section.updates", "Updates"),
+        ("settings.language.label", "Sprache"),
+        (
+            "settings.language.help",
+            "Die Sprache der Oberfläche. Terminalausgabe, Hostnamen und Befehle werden nie übersetzt.",
+        ),
         ("settings.theme.label", "Design"),
         (
             "settings.theme.help",
@@ -200,6 +210,11 @@ mod fr {
         ("settings.section.remote_desktop", "Bureau à distance"),
         ("settings.section.security", "Sécurité"),
         ("settings.section.updates", "Mises à jour"),
+        ("settings.language.label", "Langue"),
+        (
+            "settings.language.help",
+            "La langue de l'interface. La sortie du terminal, les noms d'hôtes et les commandes ne sont jamais traduits.",
+        ),
         ("settings.theme.label", "Thème"),
         (
             "settings.theme.help",
@@ -246,6 +261,16 @@ mod ru {
         ("settings.section.remote_desktop", "Удалённый рабочий стол"),
         ("settings.section.security", "Безопасность"),
         ("settings.section.updates", "Обновления"),
+        ("settings.language.label", "Язык"),
+        (
+            "settings.language.help",
+            "Язык интерфейса. Вывод терминала, имена узлов и команды никогда не переводятся.",
+        ),
+        ("settings.language.label", "Мова"),
+        (
+            "settings.language.help",
+            "Мова інтерфейсу. Вивід термінала, імена вузлів і команди ніколи не перекладаються.",
+        ),
         ("settings.theme.label", "Тема"),
         (
             "settings.theme.help",
@@ -292,6 +317,16 @@ mod uk {
         ("settings.section.remote_desktop", "Віддалений робочий стіл"),
         ("settings.section.security", "Безпека"),
         ("settings.section.updates", "Оновлення"),
+        ("settings.language.label", "Язык"),
+        (
+            "settings.language.help",
+            "Язык интерфейса. Вывод терминала, имена узлов и команды никогда не переводятся.",
+        ),
+        ("settings.language.label", "Мова"),
+        (
+            "settings.language.help",
+            "Мова інтерфейсу. Вивід термінала, імена вузлів і команди ніколи не перекладаються.",
+        ),
         ("settings.theme.label", "Тема"),
         (
             "settings.theme.help",
@@ -338,6 +373,16 @@ mod pt_br {
         ("settings.section.remote_desktop", "Área de trabalho remota"),
         ("settings.section.security", "Segurança"),
         ("settings.section.updates", "Atualizações"),
+        ("settings.language.label", "Idioma"),
+        (
+            "settings.language.help",
+            "O idioma da interface. A saída do terminal, os nomes de host e os comandos nunca são traduzidos.",
+        ),
+        ("settings.language.label", "Idioma"),
+        (
+            "settings.language.help",
+            "El idioma de la interfaz. La salida del terminal, los nombres de host y los comandos nunca se traducen.",
+        ),
         ("settings.theme.label", "Tema"),
         (
             "settings.theme.help",
@@ -384,6 +429,16 @@ mod es {
         ("settings.section.remote_desktop", "Escritorio remoto"),
         ("settings.section.security", "Seguridad"),
         ("settings.section.updates", "Actualizaciones"),
+        ("settings.language.label", "Idioma"),
+        (
+            "settings.language.help",
+            "O idioma da interface. A saída do terminal, os nomes de host e os comandos nunca são traduzidos.",
+        ),
+        ("settings.language.label", "Idioma"),
+        (
+            "settings.language.help",
+            "El idioma de la interfaz. La salida del terminal, los nombres de host y los comandos nunca se traducen.",
+        ),
         ("settings.theme.label", "Tema"),
         (
             "settings.theme.help",

@@ -1261,7 +1261,7 @@ impl Workspace {
             .child(
                 div()
                     .flex_1()
-                    .min_w_0()
+                    .min_w(px(220.0))
                     .flex()
                     .flex_col()
                     .gap_1()
@@ -1320,8 +1320,12 @@ impl Workspace {
 
     /// The language picker (APP-111): one chip per language the build ships, each in its own language, so a
     /// user who cannot read the current one can still find theirs.
+    ///
+    /// The chips wrap inside a bounded box. Without the bound the row would be as wide as eight chips, and the
+    /// label column beside it (flex_1 + min_w_0) would be squeezed to nothing — its text then wrapped one
+    /// character per line.
     fn language_chips(&self, enabled: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut row = div().flex().flex_wrap().gap_2();
+        let mut row = div().w(px(420.0)).max_w_full().flex().flex_wrap().gap_2();
         for lang in myxterm_i18n::Lang::all() {
             let on = self.lang == *lang;
             let picked = *lang;
