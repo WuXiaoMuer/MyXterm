@@ -429,7 +429,7 @@ impl Workspace {
                             .text_color(c(color::TEXT_SECONDARY))
                             .when(open, |d| d.bg(c(color::HOVER)).text_color(c(color::TEXT)))
                             .hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT)))
-                            .child(*name)
+                            .child(crate::palette::tr_section(name))
                             .on_click(cx.listener(move |ws, ev: &gpui::ClickEvent, _, cx| {
                                 ws.open_menu(MenuTarget::Menu(i), menu_anchor(ev), cx)
                             })),

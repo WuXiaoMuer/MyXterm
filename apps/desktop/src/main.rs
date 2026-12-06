@@ -347,7 +347,7 @@ fn menus(cx: &mut App) {
                 disabled: false,
             })
             .collect();
-        menus.push(Menu::new(name).items(items));
+        menus.push(Menu::new(palette::tr_section(name)).items(items));
     }
     menus.push(Menu::new("Window").items(window_menu()));
     cx.set_menus(menus);

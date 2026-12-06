@@ -7010,7 +7010,7 @@ impl Workspace {
                 let at = m.at;
                 for (i, name) in crate::palette::MENUS.iter().enumerate() {
                     items = items.child(
-                        Self::menu_item(MENU_IDS[i], "", (*name).into(), false)
+                        Self::menu_item(MENU_IDS[i], "", crate::palette::tr_section(name), false)
                             .child(icon("chevron-right", 12.0, color::TEXT_TERTIARY))
                             .on_click(cx.listener(move |ws, _, _, cx| {
                                 ws.open_menu(MenuTarget::Menu(i), at, cx)
