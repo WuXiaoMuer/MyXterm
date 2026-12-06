@@ -1532,10 +1532,8 @@ mod tests {
         assert_eq!(session_target(None, None), None);
         // The palette lists the entry exactly when the menu bar would run it.
         let c = commands();
-        assert!(
-            c.iter()
-                .any(|c| c.id == "a-edit" && c.label == "Edit selected session…")
-        );
+        // By id, not by label: the label is translated now, so it depends on the current language.
+        assert!(c.iter().any(|c| c.id == "a-edit"));
         assert!(c.iter().any(|c| c.id == "a-tab-actions"));
     }
 

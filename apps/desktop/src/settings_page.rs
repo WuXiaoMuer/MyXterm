@@ -1527,7 +1527,8 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 31] = [
+const SETTING_RESET_IDS: [&str; 32] = [
+    "reset-language",
     "reset-theme",
     "reset-pin",
     "reset-labels",
