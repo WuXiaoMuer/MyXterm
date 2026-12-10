@@ -62,27 +62,39 @@ def palette_sections() -> list[str]:
 
 
 def literal_keys() -> dict[str, str]:
-    """Keys used as string literals in the desktop sources: `t("k")`, `t_fmt("k", ..)`, `("k", "English")`."""
+    """Keys used as string literals in the desktop sources.
+
+    Every way a key reaches the catalogue is read here: a `t("k")` call, a `(key, English)` label pair, a
+    `key:` field, a `t_static_in(.., "k")` helper, and the `t(if c { "a" } else { "b" })` form.
+    """
+    # A key is a dotted lowercase identifier; anything else in a string literal is not one.
+    KEY = r'"([a-z][\w]*(?:\.[\w]+)+)"'
+    PREFIXES = ("settings.", "seg.", "env.", "upd.", "date.", "menu.", "action.", "palette.")
     out: dict[str, str] = {}
     for path in sorted(desktop.glob("*.rs")):
         src = path.read_text(encoding="utf-8")
-        for key in re.findall(r'myxterm_i18n::t(?:_fmt|_static)?\(\s*"([^"]+)"', src):
+        for key in re.findall(rf"myxterm_i18n::t(?:_fmt|_static)?\(\s*{KEY}", src):
             out[key] = f"{path.name}: t()"
-        # `segments_i18n` / the theme picker's (key, english) pairs: the first element is the key.
-        for key in re.findall(r'\(\s*"([a-z][\w.]*)",\s*"[^"]*"\s*\)', src):
-            if key.startswith(("settings.", "seg.", "env.", "date.", "menu.", "action.", "palette.")):
+        # `segments_i18n` / `upd_fact` / the theme picker's (key, english) pairs: the first element is the key.
+        for key in re.findall(rf"\(\s*{KEY},\s*\"[^\"]*\"\s*\)", src):
+            if key.startswith(PREFIXES):
                 out[key] = f"{path.name}: label pair"
         # The command bar's buttons carry their key in a `key:` field, not in a call.
-        for key in re.findall(r'\bkey:\s*"([^"]+)"', src):
-            if key.startswith(("action.", "settings.", "seg.", "env.", "menu.", "palette.")):
+        for key in re.findall(rf"\bkey:\s*{KEY}", src):
+            if key.startswith(PREFIXES):
                 out[key] = f"{path.name}: key field"
         # `t_static_in(current(), "menu.app")`: a literal key passed through a helper.
-        for key in re.findall(r't_static_in\([^,]+,\s*"([^"]+)"', src):
+        for key in re.findall(rf"t_static_in\([^,]+,\s*{KEY}", src):
             out[key] = f"{path.name}: t_static_in"
         # A local `let t = |key| myxterm_i18n::t_static_in(...)` helper, then `t("menu.app")`.
         if re.search(r"let t = \|key: &'static str\| myxterm_i18n::t_static_in", src):
-            for key in re.findall(r'\bt\("([^"]+)"\)', src):
+            for key in re.findall(rf"\bt\({KEY}\)", src):
                 out[key] = f"{path.name}: t() helper"
+        # `t(if cond { "upd.mute" } else { "upd.skip" })`: both arms are keys.
+        for m in re.finditer(r"myxterm_i18n::t\(\s*if\b(.*?)\n\s*\)", src, re.S):
+            for key in re.findall(KEY, m.group(1)):
+                if key.startswith(PREFIXES):
+                    out[key] = f"{path.name}: t(if)"
     # `month_name` in the i18n crate builds `date.month.{m}` for m in 1..=12.
     if "date.month.{m}" in lib:
         for m in range(1, 13):

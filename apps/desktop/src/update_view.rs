@@ -351,33 +351,48 @@ impl Workspace {
                         .flex_1()
                         .min_w(px(240.0))
                         .text_color(c(color::TEXT))
-                        .child("Check for updates daily? Fetches a small signed file from github.com. No identifiers, no version, no system details. GitHub sees your IP address, as with any download."),
+                        .child(myxterm_i18n::t("upd.strip.ask")),
                 )
                 .child(
-                    Self::button_kind("upd-turn-on", "", "Turn on", ButtonKind::Primary).on_click(
-                        cx.listener(|ws, _, _, cx| {
-                            ws.upd.answer(true);
-                            // The first check runs 10 s later, so a mis-click can be undone before any packet leaves.
-                            ws.upd_timer = Some(cx.spawn(async move |ws, cx| {
-                                cx.background_executor().timer(Duration::from_secs(10)).await;
-                                let _ = ws.update(cx, |ws, cx| ws.updates_run(Trigger::Launch, cx));
-                            }));
-                            cx.notify();
-                        }),
-                    ),
+                    Self::button_kind(
+                        "upd-turn-on",
+                        "",
+                        myxterm_i18n::t("upd.strip.turn_on").into_owned(),
+                        ButtonKind::Primary,
+                    )
+                    .on_click(cx.listener(|ws, _, _, cx| {
+                        ws.upd.answer(true);
+                        // The first check runs 10 s later, so a mis-click can be undone before any packet leaves.
+                        ws.upd_timer = Some(cx.spawn(async move |ws, cx| {
+                            cx.background_executor()
+                                .timer(Duration::from_secs(10))
+                                .await;
+                            let _ = ws.update(cx, |ws, cx| ws.updates_run(Trigger::Launch, cx));
+                        }));
+                        cx.notify();
+                    })),
                 )
                 .child(
-                    Self::button_kind("upd-keep-off", "", "Keep off", ButtonKind::Secondary).on_click(
-                        cx.listener(|ws, _, _, cx| {
-                            ws.upd.answer(false);
-                            ws.upd_timer = None;
-                            cx.notify();
-                        }),
-                    ),
+                    Self::button_kind(
+                        "upd-keep-off",
+                        "",
+                        myxterm_i18n::t("upd.strip.keep_off").into_owned(),
+                        ButtonKind::Secondary,
+                    )
+                    .on_click(cx.listener(|ws, _, _, cx| {
+                        ws.upd.answer(false);
+                        ws.upd_timer = None;
+                        cx.notify();
+                    })),
                 )
                 .child(
-                    Self::button_kind("upd-details", "", "Details", ButtonKind::Ghost)
-                        .on_click(cx.listener(|ws, _, window, cx| ws.open_updates(window, cx))),
+                    Self::button_kind(
+                        "upd-details",
+                        "",
+                        myxterm_i18n::t("upd.strip.details").into_owned(),
+                        ButtonKind::Ghost,
+                    )
+                    .on_click(cx.listener(|ws, _, window, cx| ws.open_updates(window, cx))),
                 )
                 .child(
                     focusable(div().id("upd-strip-close"))
@@ -390,7 +405,7 @@ impl Workspace {
                         .cursor_pointer()
                         .hover(|s| s.bg(c(color::HOVER)))
                         .tooltip(crate::files_panel::tip(
-                            "Not now (asked once more on a later launch)",
+                            myxterm_i18n::t("upd.strip.not_now").into_owned(),
                             &[],
                         ))
                         .on_click(cx.listener(|ws, _, _, cx| {
@@ -473,7 +488,17 @@ impl Workspace {
         card
     }
 
-    fn upd_fact(label: &'static str, value: impl Into<gpui::SharedString>) -> gpui::AnyElement {
+    /// A "label: value" row of the Updates page. `label` is a catalogue key (`"upd.fact.now"`): the English text
+    /// is the fallback when the catalogue has no entry for it.
+    fn upd_fact(
+        label: (&'static str, &'static str),
+        value: impl Into<gpui::SharedString>,
+    ) -> gpui::AnyElement {
+        let text = if myxterm_i18n::has(label.0) {
+            myxterm_i18n::t(label.0).into_owned()
+        } else {
+            label.1.to_string()
+        };
         div()
             .flex()
             .gap_4()
@@ -482,7 +507,7 @@ impl Workspace {
                     .w(px(150.0))
                     .flex_none()
                     .text_color(c(color::TEXT_TERTIARY))
-                    .child(label),
+                    .child(text),
             )
             .child(
                 div()
@@ -494,7 +519,13 @@ impl Workspace {
             .into_any_element()
     }
 
-    fn upd_section(title: &'static str, card: gpui::Div) -> gpui::Div {
+    /// A titled card of the Updates page. `title` is a catalogue key and its English text, as in [`upd_fact`].
+    fn upd_section(title: (&'static str, &'static str), card: gpui::Div) -> gpui::Div {
+        let text = if myxterm_i18n::has(title.0) {
+            myxterm_i18n::t(title.0).into_owned()
+        } else {
+            title.1.to_string()
+        };
         div()
             .flex()
             .flex_col()
@@ -503,7 +534,7 @@ impl Workspace {
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(c(color::TEXT))
-                    .child(title),
+                    .child(text),
             )
             .child(card)
     }
@@ -543,7 +574,7 @@ impl Workspace {
         // Status.
         let mut status: Vec<gpui::AnyElement> = Vec::new();
         if let myxterm_update::policy::Loaded::Untrusted(why) = &u.policy_load {
-            status.push(Self::upd_fact("Policy", why.clone()));
+            status.push(Self::upd_fact(("upd.fact.policy", "Policy"), why.clone()));
         }
         if let Some(why) = &u.unavailable {
             status.push(
@@ -554,55 +585,65 @@ impl Workspace {
             );
         } else {
             let consent = match u.state.consent {
-                Consent::Undecided => {
-                    "You have not chosen yet: no checks are made until you do.".to_string()
-                }
-                Consent::Off => "Update checks are off.".to_string(),
-                Consent::On => format!("On: {}.", u.state.frequency.label()),
+                Consent::Undecided => myxterm_i18n::t("upd.consent.undecided").into_owned(),
+                Consent::Off => myxterm_i18n::t("upd.consent.off").into_owned(),
+                Consent::On => myxterm_i18n::t_fmt(
+                    "upd.consent.on",
+                    &[("frequency", u.state.frequency.label())],
+                ),
             };
-            status.push(Self::upd_fact("Checks", consent));
+            status.push(Self::upd_fact(("upd.fact.checks", "Checks"), consent));
             status.push(Self::upd_fact(
-                "Last check",
+                ("upd.fact.last", "Last check"),
                 match &u.state.last_result {
                     Some(r) => format!("{} · {}", local_time(r.at), r.text),
-                    None => "Never".into(),
+                    None => myxterm_i18n::t("upd.never").into_owned(),
                 },
             ));
             status.push(Self::upd_fact(
-                "Next check",
+                ("upd.fact.next", "Next check"),
                 match u.next_due() {
                     Some(t) => local_time(t.max(myxterm_update::now_secs())),
-                    None => "Only when you ask".into(),
+                    None => myxterm_i18n::t("upd.only_when_asked").into_owned(),
                 },
             ));
             if let Some(contact) = &u.policy.contact {
-                status.push(Self::upd_fact("Managed by", contact.clone()));
+                status.push(Self::upd_fact(
+                    ("upd.fact.managed_by", "Managed by"),
+                    contact.clone(),
+                ));
             }
             if !u.policy.mirrors.is_empty() {
                 status.push(Self::upd_fact(
-                    "Source",
-                    format!("Mirror only: {}", u.policy.mirrors.join(", ")),
+                    ("upd.fact.source", "Source"),
+                    myxterm_i18n::t_fmt(
+                        "upd.mirror_only",
+                        &[("mirrors", &u.policy.mirrors.join(", "))],
+                    ),
                 ));
             }
             let phase_line = match &u.phase {
                 Phase::Idle => None,
-                Phase::Checking { since } => Some(format!(
-                    "Checking… {} s",
-                    (myxterm_update::now_secs() - since).max(0)
+                Phase::Checking { since } => Some(myxterm_i18n::t_fmt(
+                    "upd.phase.checking",
+                    &[(
+                        "seconds",
+                        &(myxterm_update::now_secs() - since).max(0).to_string(),
+                    )],
                 )),
-                Phase::Downloading { bytes, total } => Some(format!(
-                    "Downloading {} of {}",
-                    size_text(*bytes),
-                    size_text(*total)
+                Phase::Downloading { bytes, total } => Some(myxterm_i18n::t_fmt(
+                    "upd.phase.downloading",
+                    &[("done", &size_text(*bytes)), ("total", &size_text(*total))],
                 )),
-                Phase::Verifying => Some("Verifying the download…".into()),
-                Phase::Ready { version } => {
-                    Some(format!("{version} is ready and installs when you quit."))
-                }
+                Phase::Verifying => Some(myxterm_i18n::t("upd.phase.verifying").into_owned()),
+                Phase::Ready { version } => Some(myxterm_i18n::t_fmt(
+                    "upd.phase.ready",
+                    &[("version", version)],
+                )),
                 Phase::Failed(e) => Some(e.clone()),
             };
             if let Some(p) = phase_line {
-                status.push(Self::upd_fact("Now", p));
+                status.push(Self::upd_fact(("upd.fact.now", "Now"), p));
             }
             status.push(
                 div()
@@ -612,7 +653,7 @@ impl Workspace {
                         Self::button_kind(
                             "upd-check-now",
                             "refresh",
-                            "Check now",
+                            myxterm_i18n::t("upd.check_now").into_owned(),
                             ButtonKind::Secondary,
                         )
                         .on_click(cx.listener(|ws, _, _, cx| ws.updates_run(Trigger::Manual, cx))),
@@ -622,7 +663,7 @@ impl Workspace {
                             Self::button_kind(
                                 "upd-cancel",
                                 "",
-                                "Cancel download",
+                                myxterm_i18n::t("upd.cancel_download").into_owned(),
                                 ButtonKind::Ghost,
                             )
                             .on_click(cx.listener(|ws, _, _, cx| {
@@ -636,13 +677,16 @@ impl Workspace {
                     .into_any_element(),
             );
         }
-        page = page.child(Self::upd_section("Status", Self::upd_card(status)));
+        page = page.child(Self::upd_section(
+            ("upd.section.status", "Status"),
+            Self::upd_card(status),
+        ));
 
         // The offer.
         #[cfg(feature = "update-checker")]
         if let Some(f) = &u.found {
             page = page.child(Self::upd_section(
-                "Available",
+                ("upd.section.available", "Available"),
                 Self::upd_card(self.updates_offer_rows(f, cx)),
             ));
         }
@@ -652,6 +696,7 @@ impl Workspace {
             .iter()
             .position(|f| *f == u.state.frequency && u.state.consent == Consent::On)
             .unwrap_or(4);
+        // The frequencies' own labels come from the update crate (a fact about the schedule, not UI text).
         let labels: Vec<&'static str> = Frequency::ALL.iter().map(|f| f.label()).collect();
         let settings: Vec<gpui::AnyElement> = vec![
             div()
@@ -659,7 +704,11 @@ impl Workspace {
                 .flex_col()
                 .gap_2()
                 .min_w_0()
-                .child(div().text_color(c(color::TEXT)).child("Check for updates"))
+                .child(
+                    div()
+                        .text_color(c(color::TEXT))
+                        .child(myxterm_i18n::t("upd.check.title")),
+                )
                 .child(self.segments(
                     "upd-freq",
                     &labels,
@@ -685,7 +734,7 @@ impl Workspace {
                         .child(
                             div()
                                 .text_color(c(color::TEXT))
-                                .child("Include preview builds"),
+                                .child(myxterm_i18n::t("upd.previews.title")),
                         )
                         .child(
                             div()
@@ -713,11 +762,14 @@ impl Workspace {
                 .child(
                     div()
                         .text_color(c(color::TEXT))
-                        .child("When an update is found"),
+                        .child(myxterm_i18n::t("upd.when_found.title")),
                 )
-                .child(self.segments(
+                .child(self.segments_i18n(
                     "upd-auto",
-                    &["Tell me", "Download it, install when I quit"],
+                    &[
+                        ("upd.auto.tell_me", "Tell me"),
+                        ("upd.auto.download", "Download it, install when I quit"),
+                    ],
                     usize::from(u.state.auto_download),
                     u.unavailable.is_none(),
                     cx,
@@ -728,7 +780,10 @@ impl Workspace {
                 ))
                 .into_any_element(),
         ];
-        page = page.child(Self::upd_section("Settings", Self::upd_card(settings)));
+        page = page.child(Self::upd_section(
+            ("upd.section.settings", "Settings"),
+            Self::upd_card(settings),
+        ));
 
         // Previous version (revert, 14 days).
         if let Some(l) = u.layout()
@@ -738,7 +793,7 @@ impl Workspace {
             let until = local_time(rec.at + myxterm_update::boot::KEEP);
             let armed = u.revert_on_quit;
             page = page.child(Self::upd_section(
-                "Previous version",
+                ("upd.section.previous", "Previous version"),
                 Self::upd_card(vec![
                     div()
                         .flex()
@@ -746,16 +801,19 @@ impl Workspace {
                         .gap_4()
                         .child(div().flex_1().min_w_0().text_color(c(color::TEXT)).child(
                             if armed {
-                                format!("Reverts to {} when you quit.", rec.from)
+                                myxterm_i18n::t_fmt("upd.revert.reverts", &[("version", &rec.from)])
                             } else {
-                                format!("{} kept until {until}.", rec.from)
+                                myxterm_i18n::t_fmt(
+                                    "upd.revert.kept",
+                                    &[("version", &rec.from), ("until", &until)],
+                                )
                             },
                         ))
                         .child(if armed {
                             Self::button_kind(
                                 "upd-revert-cancel",
                                 "",
-                                "Don't revert",
+                                myxterm_i18n::t("upd.revert.dont").into_owned(),
                                 ButtonKind::Secondary,
                             )
                             .on_click(cx.listener(|ws, _, _, cx| {
@@ -763,15 +821,22 @@ impl Workspace {
                                 cx.notify();
                             }))
                         } else {
-                            Self::button_kind("upd-revert", "", "Revert…", ButtonKind::Secondary)
-                                .on_click(cx.listener(|ws, _, window, cx| {
+                            Self::button_kind(
+                                "upd-revert",
+                                "",
+                                myxterm_i18n::t("upd.revert.do").into_owned(),
+                                ButtonKind::Secondary,
+                            )
+                            .on_click(cx.listener(
+                                |ws, _, window, cx| {
                                     ws.upd_sheet = Some(UpdateSheet {
                                         mode: SheetMode::Revert,
                                         focus: SheetButton::InstallOnQuit,
                                     });
                                     window.focus(&ws.close_focus, cx);
                                     cx.notify();
-                                }))
+                                },
+                            ))
                         })
                         .into_any_element(),
                 ]),
@@ -781,7 +846,7 @@ impl Workspace {
         {
             // BUG-062: an MSI update is Windows Installer's; say why there is no Revert instead of showing nothing.
             page = page.child(Self::upd_section(
-                "Previous version",
+                ("upd.section.previous", "Previous version"),
                 Self::upd_card(vec![
                     div()
                         .min_w_0()
@@ -827,26 +892,31 @@ impl Workspace {
                                     ws.upd.save();
                                     cx.notify();
                                 }))
-                                .child("Un-skip"),
+                                .child(myxterm_i18n::t("upd.unskip")),
                         )
                         .into_any_element()
                 })
                 .collect();
-            page = page.child(Self::upd_section("Skipped versions", Self::upd_card(rows)));
+            page = page.child(Self::upd_section(
+                ("upd.section.skipped", "Skipped versions"),
+                Self::upd_card(rows),
+            ));
         }
 
         // What is sent, and the keys.
         let keys = match myxterm_update::keys::compiled() {
-            Ok(a) => format!(
-                "Release key {} · root key {} (published in docs/release/UPDATE_KEYS.md)",
-                a.release.fingerprint(),
-                a.root.fingerprint()
+            Ok(a) => myxterm_i18n::t_fmt(
+                "upd.keys",
+                &[
+                    ("release", &a.release.fingerprint()),
+                    ("root", &a.root.fingerprint()),
+                ],
             ),
-            Err(_) => "No signing keys in this build: it trusts no update data.".into(),
+            Err(_) => myxterm_i18n::t("upd.no_keys").into_owned(),
         };
         page = page
             .child(Self::upd_section(
-                "What is sent",
+                ("upd.section.what_is_sent", "What is sent"),
                 Self::upd_card(vec![
                     div()
                         .font_family(theme::MONO_FONT)
@@ -857,7 +927,7 @@ impl Workspace {
                 ]),
             ))
             .child(Self::upd_section(
-                "Signing keys",
+                ("upd.section.signing_keys", "Signing keys"),
                 Self::upd_card(vec![
                     div()
                         .font_family(theme::MONO_FONT)
@@ -903,41 +973,65 @@ impl Workspace {
                         .text_color(c(color::TEXT))
                         .child(format!("{} {}", about::NAME, r.version)),
                 )
-                .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
-                    "Released {} · you have {}{}",
-                    myxterm_update::metadata::rfc3339(r.date)
-                        .get(..10)
-                        .unwrap_or_default(),
-                    about::version(),
-                    f.target()
-                        .map(|t| format!(" · download {}", size_text(t.size)))
-                        .unwrap_or_default()
-                )))
+                .child(
+                    div()
+                        .text_color(c(color::TEXT_SECONDARY))
+                        .child(myxterm_i18n::t_fmt(
+                            "upd.released_you_have",
+                            &[
+                                (
+                                    "date",
+                                    myxterm_update::metadata::rfc3339(r.date)
+                                        .get(..10)
+                                        .unwrap_or_default(),
+                                ),
+                                ("version", about::version()),
+                                (
+                                    "download",
+                                    &f.target()
+                                        .map(|t| {
+                                            myxterm_i18n::t_fmt(
+                                                "upd.download_size",
+                                                &[("size", &size_text(t.size))],
+                                            )
+                                        })
+                                        .unwrap_or_default(),
+                                ),
+                            ],
+                        )),
+                )
                 .child(
                     div()
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::OK))
-                        .child(format!(
-                            "Signed by the MyXterm release key …{} · verified {} · source: {}",
-                            f.verified.signer.short,
-                            u.state
-                                .offer
-                                .as_ref()
-                                .map(|o| local_time(o.verified_at))
-                                .unwrap_or_default(),
-                            f.source
+                        .child(myxterm_i18n::t_fmt(
+                            "upd.signed_by",
+                            &[
+                                ("signer", &f.verified.signer.short),
+                                (
+                                    "verified",
+                                    &u.state
+                                        .offer
+                                        .as_ref()
+                                        .map(|o| local_time(o.verified_at))
+                                        .unwrap_or_default(),
+                                ),
+                                ("source", &f.source),
+                            ],
                         )),
                 )
                 .into_any_element(),
         );
         if r.severity.is_high() || u.offer().is_some_and(|o| o.installed_unsafe) {
-            let mut line = format!("Security update, severity {}.", r.severity.word());
+            let mut line =
+                myxterm_i18n::t_fmt("upd.security_severity", &[("severity", r.severity.word())]);
             if !r.advisories.is_empty() {
                 line.push(' ');
                 line.push_str(&r.advisories.join("; "));
             }
             if u.offer().is_some_and(|o| o.installed_unsafe) {
-                line.push_str(" This version has a known security issue. Nothing will restart unless you choose it.");
+                line.push(' ');
+                line.push_str(&myxterm_i18n::t("upd.known_issue"));
             }
             rows.push(
                 div()
@@ -971,18 +1065,19 @@ impl Workspace {
                     .child(
                         div()
                             .text_color(c(color::TEXT_SECONDARY))
-                            .child("Full notes on the web:"),
+                            .child(myxterm_i18n::t("upd.notes_on_web")),
                     )
                     .child(div().min_w_0().child(url.to_string()))
                     .into_any_element(),
             );
         }
         // Actions by install type.
-        let skip_label = if u.offer().is_some_and(|o| o.security_relevant()) {
-            "Mute for 7 days"
+        let skip_label = myxterm_i18n::t(if u.offer().is_some_and(|o| o.security_relevant()) {
+            "upd.mute"
         } else {
-            "Skip this version"
-        };
+            "upd.skip"
+        })
+        .into_owned();
         let mut actions = div().flex().flex_wrap().items_center().gap_2();
         let failed_here = u.state.decisions.failed.contains(&r.version.to_string());
         if failed_here {
@@ -991,18 +1086,23 @@ impl Workspace {
             rows.push(
                 div()
                     .text_color(c(color::WARN))
-                    .child(format!(
-                        "{} failed to start on this computer and was rolled back.",
-                        r.version
+                    .child(myxterm_i18n::t_fmt(
+                        "upd.failed_rolled_back",
+                        &[("version", &r.version.to_string())],
                     ))
                     .into_any_element(),
             );
             actions = actions.child(
-                Self::button_kind("upd-retry", "refresh", "Try again", ButtonKind::Secondary)
-                    .on_click(cx.listener(move |ws, _, _, cx| {
-                        ws.upd.retry(&v);
-                        cx.notify();
-                    })),
+                Self::button_kind(
+                    "upd-retry",
+                    "refresh",
+                    myxterm_i18n::t("upd.try_again").into_owned(),
+                    ButtonKind::Secondary,
+                )
+                .on_click(cx.listener(move |ws, _, _, cx| {
+                    ws.upd.retry(&v);
+                    cx.notify();
+                })),
             );
             rows.push(actions.into_any_element());
             return rows;
@@ -1016,7 +1116,7 @@ impl Workspace {
                             Self::button_kind(
                                 "upd-install-quit",
                                 "arrow-down",
-                                "Download and install when I quit",
+                                myxterm_i18n::t("upd.install_on_quit").into_owned(),
                                 ButtonKind::Primary,
                             )
                             .on_click(cx.listener(|ws, _, _, cx| ws.updates_download(false, cx))),
@@ -1027,7 +1127,7 @@ impl Workspace {
                             Self::button_kind(
                                 "upd-restart",
                                 "",
-                                "Restart now…",
+                                myxterm_i18n::t("upd.restart_now").into_owned(),
                                 ButtonKind::Secondary,
                             )
                             .on_click(cx.listener(|ws, _, _, cx| ws.updates_download(true, cx))),
@@ -1051,7 +1151,7 @@ impl Workspace {
                             Self::button_kind(
                                 "upd-copy-cmd",
                                 "copy",
-                                "Copy command",
+                                myxterm_i18n::t("upd.copy_command").into_owned(),
                                 ButtonKind::Primary,
                             )
                             .on_click(cx.listener(
@@ -1071,7 +1171,7 @@ impl Workspace {
                         Self::button_kind(
                             "upd-open-download",
                             "",
-                            "Download in the browser",
+                            myxterm_i18n::t("upd.open_in_browser").into_owned(),
                             ButtonKind::Secondary,
                         )
                         .tooltip(crate::files_panel::tip(s.clone(), &[]))
@@ -1096,7 +1196,7 @@ impl Workspace {
                 Self::button_kind(
                     "upd-later-day",
                     "clock",
-                    "Remind me tomorrow",
+                    myxterm_i18n::t("upd.remind_tomorrow").into_owned(),
                     ButtonKind::Ghost,
                 )
                 .on_click(cx.listener(|ws, _, _, cx| {
@@ -1105,12 +1205,16 @@ impl Workspace {
                 })),
             )
             .child(
-                Self::button_kind("upd-later-week", "", "In a week", ButtonKind::Ghost).on_click(
-                    cx.listener(|ws, _, _, cx| {
-                        ws.upd.remind_later(Snooze::Week);
-                        cx.notify();
-                    }),
-                ),
+                Self::button_kind(
+                    "upd-later-week",
+                    "",
+                    myxterm_i18n::t("upd.remind_week").into_owned(),
+                    ButtonKind::Ghost,
+                )
+                .on_click(cx.listener(|ws, _, _, cx| {
+                    ws.upd.remind_later(Snooze::Week);
+                    cx.notify();
+                })),
             );
         rows.push(actions.into_any_element());
         rows
@@ -1141,21 +1245,37 @@ impl Workspace {
         let work = self.quit_work(cx).phrase();
         let unsaved = self.editor.is_some();
         let revert = sheet.mode == SheetMode::Revert;
-        let quit_label = if revert {
-            "Revert when I quit"
+        let quit_label = myxterm_i18n::t(if revert {
+            "upd.sheet.revert_on_quit"
         } else {
-            "Install when I quit"
-        };
+            "upd.sheet.install_on_quit"
+        })
+        .into_owned();
         let sessions = if n == 1 {
-            "1 session".to_string()
+            myxterm_i18n::t("upd.sheet.sessions.one").into_owned()
         } else {
-            format!("{n} sessions")
+            myxterm_i18n::t_fmt("upd.sheet.sessions.many", &[("count", &n.to_string())])
         };
-        let verb = if revert { "Revert" } else { "Restart" };
+        let verb = myxterm_i18n::t(if revert {
+            "upd.sheet.verb.revert"
+        } else {
+            "upd.sheet.verb.restart"
+        })
+        .into_owned();
         let restart_label = match (n, prod_n) {
-            (0, _) => format!("{verb} now"),
-            (_, 0) => format!("{verb} now and close {sessions}"),
-            (_, p) => format!("{verb} now and close {sessions} ({p} PRODUCTION)"),
+            (0, _) => myxterm_i18n::t_fmt("upd.sheet.now", &[("verb", &verb)]),
+            (_, 0) => myxterm_i18n::t_fmt(
+                "upd.sheet.now_close",
+                &[("verb", &verb), ("sessions", &sessions)],
+            ),
+            (_, p) => myxterm_i18n::t_fmt(
+                "upd.sheet.now_close_prod",
+                &[
+                    ("verb", &verb),
+                    ("sessions", &sessions),
+                    ("count", &p.to_string()),
+                ],
+            ),
         };
         let focus = sheet.focus;
         // The sheet owns its keyboard (Tab, Space, Enter, Esc): its buttons take no focus of their own, so the ring
@@ -1189,7 +1309,10 @@ impl Workspace {
                 div()
                     .pl(px(52.0))
                     .text_color(c(color::TEXT_TERTIARY))
-                    .child(format!("and {} more", text.more)),
+                    .child(myxterm_i18n::t_fmt(
+                        "upd.sheet.and_more",
+                        &[("count", &text.more.to_string())],
+                    )),
             );
         }
         Some(
@@ -1223,7 +1346,11 @@ impl Workspace {
                         .p_4()
                         .bg(c(color::SURFACE))
                         .border_1()
-                        .border_color(c(if prod_n > 0 { color::PROD } else { color::SEPARATOR_STRONG }))
+                        .border_color(c(if prod_n > 0 {
+                            color::PROD
+                        } else {
+                            color::SEPARATOR_STRONG
+                        }))
                         .rounded(px(size::R_XL))
                         .shadow(theme::elevation(3))
                         .flex()
@@ -1235,33 +1362,56 @@ impl Workspace {
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(c(color::TEXT))
                                 .child(match (n, revert) {
-                                    (0, true) => "Reverting stops what is running".to_string(),
-                                    (0, false) => "Restarting stops what is running".to_string(),
-                                    (_, true) => format!("Reverting will close {sessions}"),
-                                    (_, false) => format!("Restarting will close {sessions}"),
+                                    (0, true) => myxterm_i18n::t("upd.sheet.title.reverting_stops")
+                                        .into_owned(),
+                                    (0, false) => {
+                                        myxterm_i18n::t("upd.sheet.title.restarting_stops")
+                                            .into_owned()
+                                    }
+                                    (_, true) => myxterm_i18n::t_fmt(
+                                        "upd.sheet.title.reverting_close",
+                                        &[("sessions", &sessions)],
+                                    ),
+                                    (_, false) => myxterm_i18n::t_fmt(
+                                        "upd.sheet.title.restarting_close",
+                                        &[("sessions", &sessions)],
+                                    ),
                                 }),
                         )
                         .child(hosts)
                         .when(n > 0 && !text.tail.is_empty(), |d| {
-                            d.child(div().text_color(c(color::TEXT_SECONDARY)).child(text.tail.clone()))
+                            d.child(
+                                div()
+                                    .text_color(c(color::TEXT_SECONDARY))
+                                    .child(text.tail.clone()),
+                            )
                         })
                         .when(!work.is_empty(), |d| {
-                            d.child(div().text_color(c(color::WARN)).child(format!("Also stops: {work}.")))
+                            d.child(div().text_color(c(color::WARN)).child(myxterm_i18n::t_fmt(
+                                "upd.sheet.also_stops",
+                                &[("work", &work)],
+                            )))
                         })
                         .when(n > 0, |d| {
-                            d.child(div().text_color(c(color::TEXT_SECONDARY)).child(
-                                "Sessions will be closed, not suspended. They reopen as cold tabs; nothing reconnects by itself.",
-                            ))
+                            d.child(
+                                div()
+                                    .text_color(c(color::TEXT_SECONDARY))
+                                    .child(myxterm_i18n::t("upd.sheet.closed_not_suspended")),
+                            )
                         })
                         .when(revert, |d| {
-                            d.child(div().text_color(c(color::TEXT_SECONDARY)).child(
-                                "Reverting restores the session store from the snapshot taken before the update: changes made since then are lost unless you export them first.",
-                            ))
+                            d.child(
+                                div()
+                                    .text_color(c(color::TEXT_SECONDARY))
+                                    .child(myxterm_i18n::t("upd.sheet.revert_restores")),
+                            )
                         })
                         .when(unsaved, |d| {
-                            d.child(div().text_color(c(color::WARN)).child(
-                                "The session editor has unsaved changes: save or close it before restarting.",
-                            ))
+                            d.child(
+                                div()
+                                    .text_color(c(color::WARN))
+                                    .child(myxterm_i18n::t("upd.sheet.unsaved")),
+                            )
                         })
                         .child(
                             div()
@@ -1270,10 +1420,17 @@ impl Workspace {
                                 .justify_end()
                                 .gap_2()
                                 .child(
-                                    ring(SheetButton::Cancel, "upd-sheet-cancel", "Cancel".into(), SHEET_CANCEL)
-                                        .on_click(cx.listener(|ws, _, window, cx| {
+                                    ring(
+                                        SheetButton::Cancel,
+                                        "upd-sheet-cancel",
+                                        myxterm_i18n::t("upd.sheet.cancel").into_owned().into(),
+                                        SHEET_CANCEL,
+                                    )
+                                    .on_click(cx.listener(
+                                        |ws, _, window, cx| {
                                             ws.sheet_act(SheetAction::Cancel, window, cx)
-                                        })),
+                                        },
+                                    )),
                                 )
                                 .when(!unsaved, |d| {
                                     d.child(
@@ -1283,9 +1440,11 @@ impl Workspace {
                                             restart_label.clone().into(),
                                             ButtonKind::Danger,
                                         )
-                                        .on_click(cx.listener(|ws, _, window, cx| {
-                                            ws.sheet_act(SheetAction::RestartNow, window, cx)
-                                        })),
+                                        .on_click(
+                                            cx.listener(|ws, _, window, cx| {
+                                                ws.sheet_act(SheetAction::RestartNow, window, cx)
+                                            }),
+                                        ),
                                     )
                                 })
                                 .child(
@@ -1295,20 +1454,22 @@ impl Workspace {
                                         quit_label.into(),
                                         ButtonKind::Primary,
                                     )
-                                    .on_click(cx.listener(|ws, _, window, cx| {
-                                        ws.sheet_act(SheetAction::InstallOnQuit, window, cx)
-                                    })),
+                                    .on_click(cx.listener(
+                                        |ws, _, window, cx| {
+                                            ws.sheet_act(SheetAction::InstallOnQuit, window, cx)
+                                        },
+                                    )),
                                 ),
                         )
                         .child(
                             div()
                                 .text_size(px(size::CAPTION))
                                 .text_color(c(color::TEXT_TERTIARY))
-                                .child(if revert {
-                                    "↩ reverts when you quit · tab, then space to revert now · esc cancels"
+                                .child(myxterm_i18n::t(if revert {
+                                    "upd.sheet.hint.revert"
                                 } else {
-                                    "↩ installs when you quit · tab, then space to restart · esc cancels"
-                                }),
+                                    "upd.sheet.hint.install"
+                                })),
                         ),
                 )
                 .into_any_element(),
