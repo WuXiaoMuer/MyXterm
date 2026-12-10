@@ -537,7 +537,8 @@ impl Workspace {
         self.menu = None;
         self.env_labels_init(cx);
         if self.settings_search.is_none() {
-            let input = cx.new(|cx| TextInput::new("Search settings", "", cx).max_len(80));
+            let placeholder = myxterm_i18n::t("settings.search.placeholder").into_owned();
+            let input = cx.new(|cx| TextInput::new(&placeholder, "", cx).max_len(80));
             self._subs.push(
                 cx.subscribe(&input, |_, _, _: &crate::text_input::InputEvent, cx| {
                     cx.notify()
@@ -548,7 +549,7 @@ impl Workspace {
         if self.log_inputs.is_none() {
             let placeholder = crate::app_settings::default_log_folder()
                 .map(|p| p.display().to_string())
-                .unwrap_or_else(|| "Full path of the log folder".into());
+                .unwrap_or_else(|| myxterm_i18n::t("settings.log_folder.placeholder").into_owned());
             let folder = cx.new(|cx| {
                 TextInput::new(&placeholder, &self.log_settings.folder, cx)
                     .mono()
@@ -738,11 +739,13 @@ impl Workspace {
                             .text_size(px(20.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(c(color::TEXT))
-                            .child("Settings"),
+                            .child(myxterm_i18n::t("settings.title")),
                     )
-                    .child(div().text_color(c(color::TEXT_SECONDARY)).child(
-                        "Saved on this computer in settings.toml. No account, nothing synced.",
-                    )),
+                    .child(
+                        div()
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .child(myxterm_i18n::t("settings.subtitle")),
+                    ),
             )
             .children(
                 self.settings_search
@@ -792,7 +795,7 @@ impl Workspace {
                                 .text_size(px(size::UI_TEXT))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(c(color::TEXT))
-                                .child("Environment labels"),
+                                .child(myxterm_i18n::t("env.title")),
                         )
                         .child(self.env_labels_card(cx))
                     }),
@@ -805,7 +808,10 @@ impl Workspace {
                     .flex()
                     .justify_center()
                     .text_color(c(color::TEXT_SECONDARY))
-                    .child(format!("No setting matches “{}”.", query.trim())),
+                    .child(myxterm_i18n::t_fmt(
+                        "settings.no_match",
+                        &[("query", query.trim())],
+                    )),
             );
         }
         // The scroll container (Windows fix): `min_h_0()` is what makes the box scrollable.
@@ -1021,9 +1027,14 @@ impl Workspace {
                 )
                 .into_any_element(),
             "mouse_paste" => self
-                .segments(
+                .segments_i18n(
                     "set-mouse-paste",
-                    &["Off", "Right click", "Middle click", "Both"],
+                    &[
+                        ("seg.off", "Off"),
+                        ("seg.right_click", "Right click"),
+                        ("seg.middle_click", "Middle click"),
+                        ("seg.both", "Both"),
+                    ],
                     crate::app_settings::MousePaste::ALL
                         .iter()
                         .position(|c| *c == self.mouse_paste)
@@ -1060,9 +1071,14 @@ impl Workspace {
                         .iter()
                         .position(|o| *o == self.option_as_meta)
                         .unwrap_or(0);
-                    self.segments(
+                    self.segments_i18n(
                         "set-option-meta",
-                        &["Off", "Left", "Right", "Both"],
+                        &[
+                            ("seg.off", "Off"),
+                            ("seg.left", "Left"),
+                            ("seg.right", "Right"),
+                            ("seg.both", "Both"),
+                        ],
                         at,
                         locked.is_none(),
                         cx,
@@ -1073,9 +1089,9 @@ impl Workspace {
                     )
                     .into_any_element()
                 } else {
-                    self.segments(
+                    self.segments_i18n(
                         "set-option-meta",
-                        &["Off", "On"],
+                        &[("seg.off", "Off"), ("seg.on", "On")],
                         usize::from(self.option_as_meta != O::Off),
                         locked.is_none(),
                         cx,
@@ -1088,9 +1104,12 @@ impl Workspace {
                 }
             }
             "rdp_client" => self
-                .segments(
+                .segments_i18n(
                     "set-rdp-client",
-                    &["Built-in", "System app"],
+                    &[
+                        ("seg.built_in", "Built-in"),
+                        ("seg.system_app", "System app"),
+                    ],
                     usize::from(self.rdp_client == crate::app_settings::RdpClient::System),
                     locked.is_none(),
                     cx,
@@ -1168,7 +1187,10 @@ impl Workspace {
                 .into_any_element(),
             "recent" => div()
                 .text_color(c(color::TEXT_SECONDARY))
-                .child(format!("{} saved", self.recent.len()))
+                .child(myxterm_i18n::t_fmt(
+                    "settings.recent.saved",
+                    &[("count", &self.recent.len().to_string())],
+                ))
                 .into_any_element(),
             "log_sessions" => self
                 .switch(
@@ -1228,9 +1250,9 @@ impl Workspace {
                     .into_any_element()
             }
             "log_format" => self
-                .segments(
+                .segments_i18n(
                     "set-log-format",
-                    &["Plain", "Raw"],
+                    &[("seg.plain", "Plain"), ("seg.raw", "Raw")],
                     usize::from(self.log_settings.format == LogFormat::Raw),
                     locked.is_none(),
                     cx,
@@ -1244,9 +1266,13 @@ impl Workspace {
                 )
                 .into_any_element(),
             "log_timestamps" => self
-                .segments(
+                .segments_i18n(
                     "set-log-time",
-                    &["Off", "Local", "UTC"],
+                    &[
+                        ("seg.off", "Off"),
+                        ("seg.local", "Local"),
+                        ("seg.utc", "UTC"),
+                    ],
                     match self.log_settings.timestamps {
                         LogStamps::Off => 0,
                         LogStamps::Local => 1,
@@ -1264,9 +1290,12 @@ impl Workspace {
                 )
                 .into_any_element(),
             "log_if_exists" => self
-                .segments(
+                .segments_i18n(
                     "set-log-exists",
-                    &["New file", "Append"],
+                    &[
+                        ("settings.log_if_exists.new", "New file"),
+                        ("settings.log_if_exists.append", "Append"),
+                    ],
                     usize::from(
                         self.log_settings.if_exists == myxterm_sessions::LogIfExists::Append,
                     ),
@@ -1295,9 +1324,15 @@ impl Workspace {
                 )
                 .into_any_element(),
             "log_rotate" => self
-                .segments(
+                .segments_i18n(
                     "set-log-rotate",
-                    &["Never", "10 MB", "100 MB", "1 GB"],
+                    &[
+                        ("seg.never", "Never"),
+                        // Sizes are units, not words: the same text in every language.
+                        ("", "10 MB"),
+                        ("", "100 MB"),
+                        ("", "1 GB"),
+                    ],
                     LOG_ROTATE_MB
                         .iter()
                         .position(|m| *m == self.log_settings.rotate_mb)
@@ -1364,25 +1399,37 @@ impl Workspace {
                 .gap_3()
                 .child(div().text_color(c(color::TEXT_SECONDARY)).child(
                     match self.upd.state.consent {
-                        myxterm_update::schedule::Consent::Undecided => "Not chosen".to_string(),
-                        myxterm_update::schedule::Consent::Off => "Off".to_string(),
+                        myxterm_update::schedule::Consent::Undecided => {
+                            myxterm_i18n::t("settings.updates.not_chosen").into_owned()
+                        }
+                        myxterm_update::schedule::Consent::Off => {
+                            myxterm_i18n::t("settings.updates.off").into_owned()
+                        }
                         myxterm_update::schedule::Consent::On => {
                             self.upd.state.frequency.label().to_string()
                         }
                     },
                 ))
                 .child(
-                    Self::button_kind("set-updates", "", "Open Updates", ButtonKind::Secondary)
-                        .on_click(cx.listener(|ws, _, window, cx| ws.open_updates(window, cx))),
+                    Self::button_kind(
+                        "set-updates",
+                        "",
+                        myxterm_i18n::t("settings.open_updates").into_owned(),
+                        ButtonKind::Secondary,
+                    )
+                    .on_click(cx.listener(|ws, _, window, cx| ws.open_updates(window, cx))),
                 )
                 .into_any_element(),
             "environment_labels" => div()
                 .text_color(c(color::TEXT_SECONDARY))
                 .child(
                     match myxterm_sessions::env_labels::installed().labels().len() {
-                        0 => "None of your own".to_string(),
-                        1 => "1 label".to_string(),
-                        n => format!("{n} labels"),
+                        0 => myxterm_i18n::t("settings.env_labels.none").into_owned(),
+                        1 => myxterm_i18n::t("settings.env_labels.one").into_owned(),
+                        n => myxterm_i18n::t_fmt(
+                            "settings.env_labels.many",
+                            &[("count", &n.to_string())],
+                        ),
                     },
                 )
                 .into_any_element(),
@@ -1393,13 +1440,13 @@ impl Workspace {
                 .into_any_element(),
             _ => div()
                 .text_color(c(color::TEXT_SECONDARY))
-                .child("System")
+                .child(myxterm_i18n::t("settings.font.system"))
                 .into_any_element(),
         };
         let marker = match def.needs {
             Needs::Now => None,
-            Needs::Reconnect => Some("applies to new sessions"),
-            Needs::Restart => Some("needs a restart"),
+            Needs::Reconnect => Some(myxterm_i18n::t("settings.needs.reconnect")),
+            Needs::Restart => Some(myxterm_i18n::t("settings.needs.restart")),
         };
         div()
             .min_h(px(56.0))
@@ -1449,7 +1496,10 @@ impl Workspace {
                                 .text_size(px(size::UI_SECONDARY))
                                 .text_color(c(color::WARN))
                                 .child(icon("lock", 12.0, color::WARN))
-                                .child(format!("Locked by {}: {why}", policy.origin)),
+                                .child(myxterm_i18n::t_fmt(
+                                    "settings.locked_by",
+                                    &[("origin", policy.origin), ("reason", why)],
+                                )),
                         )
                     }),
             )
@@ -1458,7 +1508,12 @@ impl Workspace {
                     Self::button_kind(
                         SETTING_RESET_IDS[SETTINGS.iter().position(|s| s.id == id).unwrap_or(0)],
                         "refresh",
-                        if id == "recent" { "Clear" } else { "Reset" },
+                        myxterm_i18n::t(if id == "recent" {
+                            "settings.clear"
+                        } else {
+                            "settings.reset"
+                        })
+                        .into_owned(),
                         ButtonKind::Ghost,
                     )
                     .on_click(
@@ -1532,18 +1587,42 @@ impl Workspace {
             .rounded(px(size::R_LG))
             .bg(c(theme::segment_track()))
             .when(!enabled, |d| d.opacity(0.45));
-        for (sid, choice, ic, label) in [
-            ("set-theme-system", ThemeChoice::System, "monitor", "System"),
-            ("set-theme-dark", ThemeChoice::Dark, "moon", "Dark"),
-            ("set-theme-light", ThemeChoice::Light, "sun", "Light"),
+        for (sid, choice, ic, key, english) in [
+            (
+                "set-theme-system",
+                ThemeChoice::System,
+                "monitor",
+                "settings.theme.system",
+                "System",
+            ),
+            (
+                "set-theme-dark",
+                ThemeChoice::Dark,
+                "moon",
+                "settings.theme.dark",
+                "Dark",
+            ),
+            (
+                "set-theme-light",
+                ThemeChoice::Light,
+                "sun",
+                "settings.theme.light",
+                "Light",
+            ),
             (
                 "set-theme-hc",
                 ThemeChoice::HighContrast,
                 "contrast",
+                "settings.theme.high_contrast",
                 "High contrast",
             ),
         ] {
             let on = self.theme_choice == choice;
+            let label = if myxterm_i18n::has(key) {
+                myxterm_i18n::t(key).into_owned()
+            } else {
+                english.to_string()
+            };
             track = track.child(
                 focusable(div().id(sid))
                     .h(px(26.0))
@@ -1636,6 +1715,69 @@ impl Workspace {
                         }))
                     })
                     .child(*label),
+            );
+        }
+        track
+    }
+
+    /// [`segments`](Self::segments) whose labels are catalogue keys (`"seg.off"`, `"seg.plain"`): each is
+    /// translated, and a key the catalogue does not have falls back to the English text passed alongside it.
+    ///
+    /// The English text stays in the call, next to the code that owns the choice, so the source reads as it
+    /// always did; only the drawn text is translated.
+    pub(super) fn segments_i18n(
+        &self,
+        group: &'static str,
+        labels: &[(&'static str, &'static str)],
+        selected: usize,
+        enabled: bool,
+        cx: &mut Context<Self>,
+        pick: fn(&mut Workspace, usize),
+    ) -> impl IntoElement {
+        let mut track = div()
+            .flex()
+            .flex_wrap()
+            .p(px(2.0))
+            .gap(px(2.0))
+            .rounded(px(size::R_LG))
+            .bg(c(theme::segment_track()))
+            .when(!enabled, |d| d.opacity(0.45));
+        for (i, (key, english)) in labels.iter().enumerate() {
+            let on = i == selected;
+            let text = if myxterm_i18n::has(key) {
+                myxterm_i18n::t(key).into_owned()
+            } else {
+                (*english).to_string()
+            };
+            track = track.child(
+                focusable(div().id((group, i)))
+                    .h(px(26.0))
+                    .px(px(10.0))
+                    .flex()
+                    .items_center()
+                    .rounded(px(size::R_MD))
+                    .cursor_pointer()
+                    .text_size(px(size::UI_SECONDARY))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(c(if on {
+                        color::TEXT
+                    } else {
+                        color::TEXT_SECONDARY
+                    }))
+                    .when(on, |d| {
+                        d.bg(c(color::RAISED))
+                            .border_1()
+                            .border_color(c(color::BORDER))
+                            .shadow(theme::elevation(1))
+                    })
+                    .when(enabled, |d| {
+                        d.on_click(cx.listener(move |ws, _, _, cx| {
+                            pick(ws, i);
+                            ws.save_settings();
+                            cx.notify();
+                        }))
+                    })
+                    .child(text),
             );
         }
         track

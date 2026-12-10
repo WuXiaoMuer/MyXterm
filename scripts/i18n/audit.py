@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
-"""Audit: which i18n keys does the app generate, and which does EN actually hold?
+"""Audit: which i18n keys does the app use, and which do the catalogues hold?
 
-The keys are built at run time (`settings.{id}.label`, `palette.section.{slug}`,
-`action.*` from `label_key`), so a static grep for `t("...")` finds nothing.
-This walks the same three generators the code uses and diffs the result against
-the English catalogue.
+Three kinds of key, three ways of finding them:
+
+- **Generated** (`settings.{id}.label`, `palette.section.{slug}`, `action.*`): built at run time, so a grep for
+  `t("...")` finds nothing. The generators in the code are walked instead.
+- **Literal** (`myxterm_i18n::t("...")`, `t_fmt("...")`, `("seg.off", "Off")` in a `segments_i18n` call):
+  read straight out of the source.
+- **Tabular** (`chrome.py`): the Settings page's own chrome, which the script that writes the catalogues also
+  holds.
+
+Fails when the Chinese catalogue lacks a key English has: that is what puts an English string in the middle of
+a Chinese page.
 """
 import re
 import sys
@@ -21,30 +28,31 @@ def en_keys() -> set[str]:
     return set(re.findall(r'\(\s*"([^"]+)"', block))
 
 
+def lang_keys(module: str) -> set[str]:
+    """The keys of one `mod <name> { pub(crate) const CATALOGUE: &[...] }` block."""
+    m = re.search(rf"mod {module} \{{(.*?)\n\}}", cats, re.S)
+    if not m:
+        return set()
+    return set(re.findall(r'\(\s*"([^"]+)"', m.group(1)))
+
+
 def setting_ids() -> list[str]:
     src = (desktop / "settings_page.rs").read_text(encoding="utf-8")
     block = src.split("SETTINGS: [SettingDef;", 1)[1].split("\n];", 1)[0]
-    return re.findall(r'SettingDef\s*\{\s*id:\s*"([^"]+)"', block) or re.findall(
-        r'id:\s*"([^"]+)"', block
-    )
+    return re.findall(r'id:\s*"([^"]+)"', block)
 
 
 def sections() -> list[str]:
     src = (desktop / "settings_page.rs").read_text(encoding="utf-8")
     m = re.search(r"SECTIONS[^=]*=\s*&?\[([^\]]*)\]", src, re.S)
-    if not m:
-        return []
-    return re.findall(r'"([^"]+)"', m.group(1))
+    return re.findall(r'"([^"]+)"', m.group(1)) if m else []
 
 
 def palette_label_keys() -> dict[str, str]:
     src = (desktop / "palette.rs").read_text(encoding="utf-8")
     m = re.search(r"fn label_key\(id: &str\) -> String \{(.*?)\n\}", src, re.S)
     body = m.group(1) if m else ""
-    out = {}
-    for cid, key in re.findall(r'"([^"]+)"\s*=>\s*"([^"]+)"', body):
-        out[cid] = key
-    return out
+    return dict(re.findall(r'"([^"]+)"\s*=>\s*"([^"]+)"', body))
 
 
 def palette_sections() -> list[str]:
@@ -53,12 +61,42 @@ def palette_sections() -> list[str]:
     return re.findall(r'"([^"]+)"', m.group(1)) if m else []
 
 
-def lang_keys(module: str) -> set[str]:
-    """The keys of one `mod <name> { pub(crate) const CATALOGUE: &[...] }` block."""
-    m = re.search(rf"mod {module} \{{(.*?)\n\}}", cats, re.S)
-    if not m:
-        return set()
-    return set(re.findall(r'\(\s*"([^"]+)"', m.group(1)))
+def literal_keys() -> dict[str, str]:
+    """Keys used as string literals in the desktop sources: `t("k")`, `t_fmt("k", ..)`, `("k", "English")`."""
+    out: dict[str, str] = {}
+    for path in sorted(desktop.glob("*.rs")):
+        src = path.read_text(encoding="utf-8")
+        for key in re.findall(r'myxterm_i18n::t(?:_fmt|_static)?\(\s*"([^"]+)"', src):
+            out[key] = f"{path.name}: t()"
+        # `segments_i18n` / the theme picker's (key, english) pairs: the first element is the key.
+        for key in re.findall(r'\(\s*"([a-z][\w.]*)",\s*"[^"]*"\s*\)', src):
+            if key.startswith(("settings.", "seg.", "env.", "date.", "menu.", "action.", "palette.")):
+                out[key] = f"{path.name}: label pair"
+        # The command bar's buttons carry their key in a `key:` field, not in a call.
+        for key in re.findall(r'\bkey:\s*"([^"]+)"', src):
+            if key.startswith(("action.", "settings.", "seg.", "env.", "menu.", "palette.")):
+                out[key] = f"{path.name}: key field"
+        # `t_static_in(current(), "menu.app")`: a literal key passed through a helper.
+        for key in re.findall(r't_static_in\([^,]+,\s*"([^"]+)"', src):
+            out[key] = f"{path.name}: t_static_in"
+        # A local `let t = |key| myxterm_i18n::t_static_in(...)` helper, then `t("menu.app")`.
+        if re.search(r"let t = \|key: &'static str\| myxterm_i18n::t_static_in", src):
+            for key in re.findall(r'\bt\("([^"]+)"\)', src):
+                out[key] = f"{path.name}: t() helper"
+    # `month_name` in the i18n crate builds `date.month.{m}` for m in 1..=12.
+    if "date.month.{m}" in lib:
+        for m in range(1, 13):
+            out[f"date.month.{m}"] = "lib.rs: month_name"
+    return out
+
+
+def chrome_keys() -> dict[str, str]:
+    sys.path.insert(0, str(root / "scripts" / "i18n"))
+    try:
+        import chrome
+    except ImportError:
+        return {}
+    return {row[0]: "chrome.py" for row in chrome.CHROME}
 
 
 def slug(s: str) -> str:
@@ -79,27 +117,32 @@ def main() -> int:
         wanted[f"palette.section.{slug(sec)}"] = f"menu {sec}"
     for cid, key in palette_label_keys().items():
         wanted[key] = f"command {cid}"
+    wanted.update(literal_keys())
+    wanted.update(chrome_keys())
 
-    missing_en = sorted(k for k in wanted if k not in en)
+    # `option_as_meta` has no static key: its English text is chosen at run time by platform::key().
+    skipped = {"settings.option_as_meta.label", "settings.option_as_meta.help"}
+    missing_en = sorted(k for k in wanted if k not in en and k not in skipped)
     missing_zh = sorted(k for k in wanted if k in en and k not in zh)
     unused = sorted(k for k in en if k not in wanted)
 
     print(f"EN keys            : {len(en)}")
     print(f"zh-CN keys         : {len(zh)}")
-    print(f"keys the app builds: {len(wanted)}")
+    print(f"keys the app uses  : {len(wanted)}")
     print()
-    print(f"MISSING from EN ({len(missing_en)}) -- fall back to the row's own English text now:")
+    print(f"used but MISSING from EN ({len(missing_en)}) -- fall back to the caller's own English text:")
     for k in missing_en:
         print(f"  {k:52} {wanted[k]}")
     print()
-    print(f"in EN, MISSING from zh-CN ({len(missing_zh)}) -- fall back to English:")
+    print(f"in EN, MISSING from zh-CN ({len(missing_zh)}) -- an English string in a Chinese page:")
     for k in missing_zh:
-        print(f"  {k}")
+        print(f"  {k:52} {wanted[k]}")
     print()
-    print(f"in EN, not built by these three generators ({len(unused)}) -- bar/menu keys, fine:")
+    print(f"in EN, not used by the app ({len(unused)}):")
     for k in unused:
         print(f"  {k}")
-    # Only the catalogue gaps matter: a missing EN key now falls back to the row's own English text.
+    print()
+    print(f"skipped on purpose ({len(skipped)}): {', '.join(sorted(skipped))}")
     return 1 if missing_zh else 0
 
 

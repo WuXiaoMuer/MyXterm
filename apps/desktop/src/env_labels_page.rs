@@ -54,10 +54,18 @@ pub(crate) fn arm_text(names: &[String], n: usize) -> String {
         .map(|n| format!("\u{201c}{n}\u{201d}"))
         .collect::<Vec<_>>()
         .join(", ");
-    format!(
-        "{n} session{} labelled {what} would lose the PROD guards. Press again within {} s to confirm.",
-        if n == 1 { "" } else { "s" },
-        ARM.as_secs()
+    let (key, count) = if n == 1 {
+        ("env.arm.one", "1".to_string())
+    } else {
+        ("env.arm.many", n.to_string())
+    };
+    myxterm_i18n::t_fmt(
+        key,
+        &[
+            ("count", &count),
+            ("labels", &what),
+            ("seconds", &ARM.as_secs().to_string()),
+        ],
     )
 }
 
@@ -68,7 +76,7 @@ impl Workspace {
             return;
         }
         let input = cx.new(|cx| {
-            TextInput::new("New label, e.g. QA or Acme DR", "", cx)
+            TextInput::new(&myxterm_i18n::t("env.new.placeholder").into_owned(), "", cx)
                 .first_line_paste()
                 .max_len(env_labels::MAX_NAME)
         });
@@ -116,7 +124,7 @@ impl Workspace {
         self.envl.armed = None;
         let result = match (env_labels::path(), myxterm_sessions::data_writable()) {
             (_, Err(why)) => Err(why),
-            (None, _) => Err("no data folder".to_string()),
+            (None, _) => Err(myxterm_i18n::t("env.no_data_folder").into_owned()),
             (Some(p), Ok(())) => next.save(&p).map_err(|e| e.to_string()),
         };
         match result {
@@ -130,7 +138,7 @@ impl Workspace {
             }
             Err(e) => {
                 self.envl.notice = Some((
-                    format!("The labels couldn't be saved ({e}); nothing changed."),
+                    myxterm_i18n::t_fmt("env.save_failed", &[("error", &e)]),
                     true,
                 ));
                 cx.notify();
@@ -152,7 +160,10 @@ impl Workspace {
             production_like: self.envl.production_like,
         };
         if let Err(e) = next.add(label) {
-            self.envl.notice = Some((format!("Not added: {e}."), true));
+            self.envl.notice = Some((
+                myxterm_i18n::t_fmt("env.not_added", &[("error", &e.to_string())]),
+                true,
+            ));
             cx.notify();
             return;
         }
@@ -161,7 +172,7 @@ impl Workspace {
             .last()
             .map(|l| l.name.clone())
             .unwrap_or_default();
-        let done = format!("Added \u{201c}{added}\u{201d}. Pick it in a session's Environment.");
+        let done = myxterm_i18n::t_fmt("env.added", &[("name", &added)]);
         if self.env_labels_commit(format!("add {added}"), next, done, cx) {
             input.update(cx, |i, cx| i.set_text("", cx));
             self.envl.production_like = false;
@@ -179,19 +190,25 @@ impl Workspace {
             return;
         };
         change(&mut l);
-        let done = format!(
-            "\u{201c}{}\u{201d}: {}, {}.",
-            l.name,
-            l.colour.name().to_lowercase(),
-            if l.production_like {
-                "production-like (PROD guards)"
-            } else {
-                "not production-like"
-            }
+        let state = if l.production_like {
+            myxterm_i18n::t("env.state.prod_like").into_owned()
+        } else {
+            myxterm_i18n::t("env.state.not_prod_like").into_owned()
+        };
+        let done = myxterm_i18n::t_fmt(
+            "env.changed",
+            &[
+                ("name", &l.name),
+                ("colour", &l.colour.name().to_lowercase()),
+                ("state", &state),
+            ],
         );
         let key = format!("change {name} {} {}", l.colour.name(), l.production_like);
         if let Err(e) = next.update(&name, l) {
-            self.envl.notice = Some((format!("Not changed: {e}."), true));
+            self.envl.notice = Some((
+                myxterm_i18n::t_fmt("env.not_changed", &[("error", &e.to_string())]),
+                true,
+            ));
             cx.notify();
             return;
         }
@@ -204,13 +221,13 @@ impl Workspace {
             return;
         }
         let n = usage(&self.env_entries(), &name);
-        let done = if n == 0 {
-            format!("Deleted \u{201c}{name}\u{201d}.")
-        } else {
-            format!(
-                "Deleted \u{201c}{name}\u{201d}. {n} session{} keep the tag as plain text.",
-                if n == 1 { "" } else { "s" }
-            )
+        let done = match n {
+            0 => myxterm_i18n::t_fmt("env.deleted", &[("name", &name)]),
+            1 => myxterm_i18n::t_fmt("env.deleted.one", &[("name", &name)]),
+            n => myxterm_i18n::t_fmt(
+                "env.deleted.many",
+                &[("name", &name), ("count", &n.to_string())],
+            ),
         };
         self.env_labels_commit(format!("delete {name}"), next, done, cx);
     }
@@ -221,9 +238,19 @@ impl Workspace {
         let rx = cx.prompt_for_new_path(&dir, Some("myxterm-environment-labels.toml"));
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(path))) = rx.await else { return };
+            let shown = path.display().to_string();
             let msg = match myxterm_paths::store::write_atomic(&path, body.as_bytes(), false) {
-                Ok(()) => (format!("Exported to {}.", path.display()), false),
-                Err(e) => (format!("Couldn't export to {}: {e}.", path.display()), true),
+                Ok(()) => (
+                    myxterm_i18n::t_fmt("env.exported", &[("path", &shown)]),
+                    false,
+                ),
+                Err(e) => (
+                    myxterm_i18n::t_fmt(
+                        "env.export_failed",
+                        &[("path", &shown), ("error", &e.to_string())],
+                    ),
+                    true,
+                ),
             };
             let _ = this.update(cx, |ws, cx| {
                 ws.envl.notice = Some(msg);
@@ -238,7 +265,7 @@ impl Workspace {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Import labels".into()),
+            prompt: Some(myxterm_i18n::t("env.import.prompt").into_owned()),
         });
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = rx.await else {
@@ -260,16 +287,25 @@ impl Workspace {
         read: Result<EnvLabels, env_labels::LabelError>,
         cx: &mut Context<Self>,
     ) {
+        let shown = path.display().to_string();
         let imported = match read {
             Ok(l) if l.is_empty() => {
-                self.envl.notice = Some((format!("{} has no labels.", path.display()), true));
+                self.envl.notice = Some((
+                    myxterm_i18n::t_fmt("env.import_empty", &[("path", &shown)]),
+                    true,
+                ));
                 cx.notify();
                 return;
             }
             Ok(l) => l,
             Err(e) => {
-                self.envl.notice =
-                    Some((format!("Not imported from {}: {e}.", path.display()), true));
+                self.envl.notice = Some((
+                    myxterm_i18n::t_fmt(
+                        "env.import_failed",
+                        &[("path", &shown), ("error", &e.to_string())],
+                    ),
+                    true,
+                ));
                 cx.notify();
                 return;
             }
@@ -277,15 +313,24 @@ impl Workspace {
         let mut next = (*env_labels::installed()).clone();
         match next.merge(&imported) {
             Ok((added, replaced)) => {
-                let done = format!(
-                    "Imported from {}: {added} added, {replaced} updated.",
-                    path.display()
+                let done = myxterm_i18n::t_fmt(
+                    "env.imported",
+                    &[
+                        ("path", &shown),
+                        ("added", &added.to_string()),
+                        ("replaced", &replaced.to_string()),
+                    ],
                 );
-                self.env_labels_commit(format!("import {}", path.display()), next, done, cx);
+                self.env_labels_commit(format!("import {shown}"), next, done, cx);
             }
             Err(e) => {
-                self.envl.notice =
-                    Some((format!("Not imported from {}: {e}.", path.display()), true));
+                self.envl.notice = Some((
+                    myxterm_i18n::t_fmt(
+                        "env.import_failed",
+                        &[("path", &shown), ("error", &e.to_string())],
+                    ),
+                    true,
+                ));
                 cx.notify();
             }
         }
@@ -384,84 +429,97 @@ impl Workspace {
                     div()
                         .flex_1()
                         .text_color(c(color::TEXT_SECONDARY))
-                        .child("Built in. PROD always has every production guard."),
+                        .child(myxterm_i18n::t("env.built_in")),
                 ),
         );
         if env_labels::failed_closed() {
-            card = card.child(row().child(div().text_color(c(color::PROD_TEXT)).child(
-                "environments.toml couldn't be read: every custom-labelled session is treated as PROD until it is fixed or replaced here.",
-            )));
+            card = card.child(
+                row().child(
+                    div()
+                        .text_color(c(color::PROD_TEXT))
+                        .child(myxterm_i18n::t("env.failed_closed")),
+                ),
+            );
         }
         for (i, l) in labels.labels().iter().enumerate() {
             let name = l.name.clone();
             let n = usage(&entries, &name);
             let (n1, n2, n3) = (name.clone(), name.clone(), name.clone());
             let prod = l.production_like;
-            card =
-                card.child(
-                    row()
-                        .child(
-                            div()
-                                .w(px(150.0))
-                                .flex_none()
-                                .child(env_plate(&name, false)),
-                        )
-                        .child(Self::env_swatches(
-                            &format!("envl-{i}"),
-                            l.colour,
-                            cx,
-                            move |ws, colour, cx| {
-                                ws.env_label_change(n1.clone(), |l| l.colour = colour, cx)
-                            },
-                        ))
-                        .child(
-                            div()
-                                .flex_1()
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .child(Self::env_switch(
-                                    ("envl-prod", i),
-                                    prod,
-                                    cx,
-                                    move |ws, cx| {
-                                        ws.env_label_change(
-                                            n2.clone(),
-                                            |l| l.production_like = !l.production_like,
-                                            cx,
-                                        )
-                                    },
-                                ))
-                                .child(div().text_color(c(color::TEXT_SECONDARY)).child(if prod {
-                                    "Production-like: PROD guards"
+            card = card.child(
+                row()
+                    .child(
+                        div()
+                            .w(px(150.0))
+                            .flex_none()
+                            .child(env_plate(&name, false)),
+                    )
+                    .child(Self::env_swatches(
+                        &format!("envl-{i}"),
+                        l.colour,
+                        cx,
+                        move |ws, colour, cx| {
+                            ws.env_label_change(n1.clone(), |l| l.colour = colour, cx)
+                        },
+                    ))
+                    .child(
+                        div()
+                            .flex_1()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(Self::env_switch(
+                                ("envl-prod", i),
+                                prod,
+                                cx,
+                                move |ws, cx| {
+                                    ws.env_label_change(
+                                        n2.clone(),
+                                        |l| l.production_like = !l.production_like,
+                                        cx,
+                                    )
+                                },
+                            ))
+                            .child(div().text_color(c(color::TEXT_SECONDARY)).child(
+                                myxterm_i18n::t(if prod {
+                                    "env.prod_like.guards"
                                 } else {
-                                    "Production-like"
-                                })),
-                        )
-                        .child(
-                            div()
-                                .flex_none()
-                                .text_color(c(color::TEXT_SECONDARY))
-                                .child(match n {
-                                    0 => "unused".to_string(),
-                                    1 => "1 session".to_string(),
-                                    n => format!("{n} sessions"),
+                                    "env.prod_like"
                                 }),
+                            )),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .child(match n {
+                                0 => myxterm_i18n::t("env.usage.unused").into_owned(),
+                                1 => myxterm_i18n::t("env.usage.one").into_owned(),
+                                n => myxterm_i18n::t_fmt(
+                                    "env.usage.many",
+                                    &[("count", &n.to_string())],
+                                ),
+                            }),
+                    )
+                    .child(
+                        Self::button_kind(
+                            ("envl-del", i),
+                            "",
+                            myxterm_i18n::t("env.delete").into_owned(),
+                            ButtonKind::Ghost,
                         )
-                        .child(
-                            Self::button_kind(("envl-del", i), "", "Delete", ButtonKind::Ghost)
-                                .on_click(cx.listener(move |ws, _, _, cx| {
-                                    ws.env_label_delete(n3.clone(), cx)
-                                })),
+                        .on_click(
+                            cx.listener(move |ws, _, _, cx| ws.env_label_delete(n3.clone(), cx)),
                         ),
-                );
+                    ),
+            );
         }
         if labels.is_empty() {
             card = card.child(
                 row().child(
                     div()
                         .text_color(c(color::TEXT_SECONDARY))
-                        .child("No labels of your own yet. Add DEV, QA, DR, a customer name…"),
+                        .child(myxterm_i18n::t("env.none_yet")),
                 ),
             );
         }
@@ -498,12 +556,17 @@ impl Workspace {
                         .child(
                             div()
                                 .text_color(c(color::TEXT_SECONDARY))
-                                .child("Production-like"),
+                                .child(myxterm_i18n::t("env.prod_like")),
                         ),
                 )
                 .child(
-                    Self::button_kind("envl-add", "plus", "Add", ButtonKind::Primary)
-                        .on_click(cx.listener(|ws, _, _, cx| ws.env_label_add(cx))),
+                    Self::button_kind(
+                        "envl-add",
+                        "plus",
+                        myxterm_i18n::t("env.add").into_owned(),
+                        ButtonKind::Primary,
+                    )
+                    .on_click(cx.listener(|ws, _, _, cx| ws.env_label_add(cx))),
                 ),
         );
         let mut footer = div()
@@ -513,12 +576,22 @@ impl Workspace {
             .items_center()
             .gap_3()
             .child(
-                Self::button_kind("envl-import", "", "Import…", ButtonKind::Secondary)
-                    .on_click(cx.listener(|ws, _, _, cx| ws.env_labels_import(cx))),
+                Self::button_kind(
+                    "envl-import",
+                    "",
+                    myxterm_i18n::t("env.import").into_owned(),
+                    ButtonKind::Secondary,
+                )
+                .on_click(cx.listener(|ws, _, _, cx| ws.env_labels_import(cx))),
             )
             .child(
-                Self::button_kind("envl-export", "", "Export…", ButtonKind::Secondary)
-                    .on_click(cx.listener(|ws, _, _, cx| ws.env_labels_export(cx))),
+                Self::button_kind(
+                    "envl-export",
+                    "",
+                    myxterm_i18n::t("env.export").into_owned(),
+                    ButtonKind::Secondary,
+                )
+                .on_click(cx.listener(|ws, _, _, cx| ws.env_labels_export(cx))),
             );
         if let Some((text, err)) = &self.envl.notice {
             footer = footer.child(
@@ -575,6 +648,8 @@ mod tests {
         b.environment = Some("ACME DR".into());
         let c = myxterm_sessions::entry("c", "h3", None, None);
         assert_eq!(usage(&[a, b, c], "Acme DR"), 2);
+        // The tests run in whatever language the machine is set to; pin English so the wording is one known text.
+        myxterm_i18n::set(myxterm_i18n::Lang::En);
         let t = arm_text(&["Acme DR".into()], 2);
         assert!(
             t.starts_with(
@@ -583,5 +658,14 @@ mod tests {
             "{t}"
         );
         assert!(arm_text(&["X".into()], 1).starts_with("1 session labelled"));
+        // The count and the label are filled in, never left as a placeholder.
+        assert!(t.contains("within 5 s"), "{t}");
+
+        myxterm_i18n::set(myxterm_i18n::Lang::ZhCn);
+        let zh = arm_text(&["Acme DR".into()], 2);
+        assert!(zh.contains("2 个会话"), "{zh}");
+        assert!(zh.contains("Acme DR"), "{zh}");
+        assert!(zh.contains("5 秒"), "{zh}");
+        myxterm_i18n::set(myxterm_i18n::Lang::En);
     }
 }

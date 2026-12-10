@@ -321,16 +321,20 @@ fn menus(cx: &mut App) {
     // The macOS menu bar is generated from the same command table as the command bar, the in-window menus and the
     // palette (DES-006 F: one table, so they can never disagree).
     let cmds = palette::commands();
-    let mut menus = vec![Menu::new("MyXterm").items([
-        MenuItem::action("About MyXterm", OpenAbout),
-        MenuItem::action("Check for Updates…", CheckForUpdates),
+    // `MenuItem::action` takes a `&'static str`, so each label is looked up once here (`t_static_in` needs a
+    // literal key and copies nothing). `current()` is what the app is set to; the menu is built at start-up, so
+    // a later change of language applies on the next launch (the in-window menus follow at once).
+    let t = |key: &'static str| myxterm_i18n::t_static_in(myxterm_i18n::current(), key);
+    let mut menus = vec![Menu::new(t("menu.app")).items([
+        MenuItem::action(t("menu.about"), OpenAbout),
+        MenuItem::action(t("menu.check_updates"), CheckForUpdates),
         MenuItem::separator(),
         // macOS convention: Settings… (⌘,) lives in the app menu, too (it stays in Tools for the other OSes' menus).
-        MenuItem::action("Settings…", OpenSettings),
+        MenuItem::action(t("menu.settings"), OpenSettings),
         MenuItem::separator(),
-        MenuItem::os_submenu("Services", SystemMenuType::Services),
+        MenuItem::os_submenu(t("menu.services"), SystemMenuType::Services),
         MenuItem::separator(),
-        MenuItem::action("Quit MyXterm", Quit),
+        MenuItem::action(t("menu.quit"), Quit),
     ])];
     for name in palette::MENUS {
         if name == "Help" {
@@ -349,18 +353,19 @@ fn menus(cx: &mut App) {
             .collect();
         menus.push(Menu::new(palette::tr_section(name)).items(items));
     }
-    menus.push(Menu::new("Window").items(window_menu()));
+    menus.push(Menu::new(t("menu.window")).items(window_menu()));
     cx.set_menus(menus);
 }
 
 /// The macOS Window menu: Minimize, then the tab order (S5.02: Move tab left/right were in the palette, the tab menu
 /// and on ⌘⇧←/→ only, because Edit is at its 12-row cap; the Window menu is where macOS apps keep tab commands).
 fn window_menu() -> Vec<MenuItem> {
+    let t = |key: &'static str| myxterm_i18n::t_static_in(myxterm_i18n::current(), key);
     vec![
-        MenuItem::action("Minimize", Minimize),
+        MenuItem::action(t("menu.minimize"), Minimize),
         MenuItem::separator(),
-        MenuItem::action("Move Tab Left", MoveTabLeft),
-        MenuItem::action("Move Tab Right", MoveTabRight),
+        MenuItem::action(t("menu.move_tab_left"), MoveTabLeft),
+        MenuItem::action(t("menu.move_tab_right"), MoveTabRight),
     ]
 }
 
