@@ -1584,6 +1584,15 @@ impl Render for AuthPane {
 
 #[cfg(test)]
 mod tests {
+    /// How many `btn(` calls [`super::buttons`] makes, however rustfmt wrapped their arguments.
+    fn button_calls(code: &str) -> usize {
+        code.split("btn(")
+            .skip(1)
+            // The closure that defines `btn` is `let btn = |…|`, which has no `(` after the name.
+            .filter(|after| after.trim_start().starts_with('"'))
+            .count()
+    }
+
     /// RC1 S7.04: every button of every card is a Tab stop, and Enter / Space on a focused button are left to that
     /// button (nothing else acts on them). `button_count` must match what `buttons` draws.
     #[test]
@@ -1596,7 +1605,9 @@ mod tests {
             .and_then(|b| b.split("\n    fn ").next())
             .expect("fn buttons");
         // Host key 3, passphrase 3, password 2, system password 2, confirm release 2, proxy release 2.
-        assert_eq!(buttons.matches("btn(\"").count(), 3 + 3 + 2 + 2 + 2 + 2);
+        // Counted by a helper, not `matches("btn(\"")`: a call whose arguments rustfmt wrapped onto the
+        // next line would otherwise be missed.
+        assert_eq!(button_calls(buttons), 3 + 3 + 2 + 2 + 2 + 2);
         assert!(buttons.contains(".track_focus(&focus["));
         assert!(code.contains("v.extend(\n            self.button_focus"));
         assert!(code.contains("\"enter\" | \"space\" if on_button => return,"));
