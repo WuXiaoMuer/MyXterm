@@ -192,3 +192,19 @@ jobs:
           echo "changes=${{ needs.changes.result }} rust=${{ needs.changes.outputs.rust }} desktop=${{ needs.desktop.result }}"
           [[ "${{ needs.changes.result }}" == success ]] || exit 1
           case "${{ needs.desktop.result }}" in success|skipped) exit 0 ;; *) exit 1 ;; esac
+
+  # APP-111: the catalogues must not drift. Every key the app builds at run time (`settings.{id}.label`,
+  # `palette.section.{slug}`, `action.*`) has to exist in the English catalogue and in the Chinese one, or the UI
+  # would show the raw key or an English string in the middle of a Chinese page. Cheap, so it runs on every push
+  # and pull request, whatever the diff touches.
+  i18n-catalogue:
+    name: i18n catalogue
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Every key the app builds is in the English and the Chinese catalogue
+        run: python scripts/i18n/audit.py

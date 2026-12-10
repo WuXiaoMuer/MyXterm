@@ -956,6 +956,9 @@ pub(crate) fn civil_from_days(days: i64) -> (i64, u32, u32) {
 
 /// Relative when under 7 days (`now`, `12 min`, `3 h`, `5 d`), else the date (`Sep 17` this year, `Apr 2024`).
 /// Computed when the row is drawn, never ticking.
+///
+/// The date is written the way the current language writes it (`Nov 17` in English, `11月17日` in Chinese), so
+/// the Files panel reads like the rest of the UI. The relative part is a unit, not a sentence: it stays as is.
 pub(crate) fn modified_label(mtime: Option<u32>, now: u64) -> String {
     let Some(t) = mtime.map(u64::from) else {
         return String::new();
@@ -970,16 +973,19 @@ pub(crate) fn modified_label(mtime: Option<u32>, now: u64) -> String {
             _ => {}
         }
     }
-    const MONTHS: [&str; 12] = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ];
     let (y, m, d) = civil_from_days((t / 86_400) as i64);
     let (this_year, _, _) = civil_from_days((now / 86_400) as i64);
-    let month = MONTHS[(m.clamp(1, 12) - 1) as usize];
+    let month = myxterm_i18n::month_name(m as u32);
     if y == this_year {
-        format!("{month} {d}")
+        myxterm_i18n::t_fmt(
+            "date.month_day",
+            &[("month", month.as_str()), ("day", &d.to_string())],
+        )
     } else {
-        format!("{month} {y}")
+        myxterm_i18n::t_fmt(
+            "date.month_year",
+            &[("month", month.as_str()), ("year", &y.to_string())],
+        )
     }
 }
 

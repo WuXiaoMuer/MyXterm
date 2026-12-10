@@ -3777,6 +3777,8 @@ mod tests {
     #[test]
     fn modified_is_relative_within_a_week_then_a_date() {
         let now = 1_764_000_000; // 2025-11-24
+        // The test process starts in the system language; pin it so the dates are one known format.
+        myxterm_i18n::set(myxterm_i18n::Lang::En);
         assert_eq!(modified_label(Some(now as u32), now), "now");
         assert_eq!(modified_label(Some((now - 125) as u32), now), "2 min");
         assert_eq!(modified_label(Some((now - 3 * 3600) as u32), now), "3 h");
@@ -3795,6 +3797,22 @@ mod tests {
         );
         assert_eq!(modified_label(None, now), "");
         assert_eq!(civil_from_days(19_782), (2024, 2, 29));
+    }
+
+    #[test]
+    fn a_date_is_written_the_way_the_language_writes_it() {
+        let now = 1_764_000_000; // 2025-11-24
+        let same_year = Some(1_750_000_000); // 2025-06-15
+        let other_year = Some(1_700_000_000); // 2023-11-14
+
+        myxterm_i18n::set(myxterm_i18n::Lang::En);
+        assert_eq!(modified_label(same_year, now), "Jun 15");
+        assert_eq!(modified_label(other_year, now), "Nov 2023");
+
+        myxterm_i18n::set(myxterm_i18n::Lang::ZhCn);
+        assert_eq!(modified_label(same_year, now), "6月15日");
+        assert_eq!(modified_label(other_year, now), "2023年11月");
+        myxterm_i18n::set(myxterm_i18n::Lang::En);
     }
 
     #[test]

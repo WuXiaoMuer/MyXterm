@@ -25,6 +25,10 @@ fn main() {
         .join("myxterm.ico");
     // rc.exe string literals: backslashes doubled, quotes doubled.
     let rc_str = |s: &str| s.replace('\\', "\\\\").replace('"', "\"\"");
+    // The version resource stays in the neutral language block (040904B0, en-US) although the app's UI ships in
+    // 8 languages: every string here is a product name, a file name or a licence line, none of which is
+    // translated anywhere, and a single block keeps Explorer's Properties > Details correct on every Windows.
+    // The UI language is chosen at run time (crates/i18n), not by this resource.
     let rc = format!(
         r#"#pragma code_page(65001)
 1 ICON "{icon}"

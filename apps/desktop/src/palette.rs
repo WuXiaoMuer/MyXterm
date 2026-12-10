@@ -66,9 +66,14 @@ fn section_key(section: &str) -> String {
     format!("palette.section.{slug}")
 }
 
-/// The translated name of a menu section.
+/// The translated name of a menu section. Falls back to the English name when the catalogue has no key for it.
 pub fn tr_section(section: &str) -> String {
-    myxterm_i18n::t(&section_key(section)).into_owned()
+    let key = section_key(section);
+    if myxterm_i18n::has(&key) {
+        myxterm_i18n::t(&key).into_owned()
+    } else {
+        section.to_string()
+    }
 }
 
 /// Every app command, grouped by `section` (one of [`MENUS`]) in menu order. The command bar, the menus, the macOS
@@ -84,7 +89,7 @@ pub fn commands() -> Vec<Cmd> {
                 // list is rebuilt on every redraw, so a language change shows up at once.
                 label: {
                     let key = label_key($id);
-                    if key.is_empty() {
+                    if key.is_empty() || !myxterm_i18n::has(&key) {
                         $label.to_string()
                     } else {
                         myxterm_i18n::t(&key).into_owned()

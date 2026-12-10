@@ -1342,12 +1342,16 @@ jobs:
           KEEP: "5"
         run: scripts/release/publish-preview.sh dist
 
-  # Opt-in by pushing a v* tag (never on a manual run): a DRAFT pre-release with every package and SHA256SUMS.
-  # Drafts are visible only to the repo's writers until the owner reviews and publishes them.
+  # Opt-in by pushing a v* tag, or by starting a manual run on one: a DRAFT pre-release with every package and
+  # SHA256SUMS. Drafts are visible only to the repo's writers until the owner reviews and publishes them.
+  # The manual run is what a fork uses: GitHub does not start workflows in a fork on its push events, so a
+  # tag pushed to a fork would otherwise build without ever reaching this job.
   draft-release:
     name: Draft GitHub Release
     needs: [checksums, msix]   # msix: the Store package below must exist before it is attested and attached
-    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    if: >-
+      (github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')) ||
+      (github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'v'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -1475,7 +1479,9 @@ jobs:
   publish-metadata:
     name: Attach latest.json (unsigned)
     needs: update-metadata
-    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    if: >-
+      (github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')) ||
+      (github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'v'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

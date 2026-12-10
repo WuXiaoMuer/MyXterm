@@ -33,7 +33,7 @@ mod zh_cn {
         ("settings.section.remote_desktop", "远程桌面"),
         ("settings.section.security", "安全"),
         ("settings.section.updates", "更新"),
-        // --- Settings page: the rows ---------------------------------------------
+        // --- Settings page: the rows (scripts/i18n/zh_rows.py) -------------------
         ("settings.language.label", "语言"),
         (
             "settings.language.help",
@@ -47,7 +47,7 @@ mod zh_cn {
         ("settings.command_bar_pinned.label", "固定命令栏"),
         (
             "settings.command_bar_pinned.help",
-            "不固定时不占空间；标签栏上的图钉按钮可以呼出它。",
+            "不固定时不占空间；标签栏上的 ☰ 按钮可以呼出它。",
         ),
         ("settings.command_bar_labels.label", "命令栏按钮显示文字"),
         (
@@ -59,12 +59,12 @@ mod zh_cn {
         ("settings.terminal_font.label", "终端字体"),
         (
             "settings.terminal_font.help",
-            "内置 JetBrains Mono，关闭连字。可用快捷键缩放。",
+            "内置 JetBrains Mono，关闭连字。用 ⌘+ / ⌘− 缩放（Windows 和 Linux 上是 Ctrl+Shift）。",
         ),
         ("settings.log_sessions.label", "记录会话日志"),
         (
             "settings.log_sessions.help",
-            "把每个新终端窗格收到的内容写入文件。「窗格 > 开始/停止记录」任何时候都可用。",
+            "把每个新终端窗格收到的内容写入文件。「窗格 → 开始/停止记录」任何时候都可用。",
         ),
         ("settings.log_folder.label", "日志文件夹"),
         (
@@ -82,12 +82,130 @@ mod zh_cn {
             "纯文本：所见即所得，去掉颜色和控制码。原始：收到什么字节就存什么（可用 cat 回放）。",
         ),
         ("settings.log_timestamps.label", "每行加时间戳"),
-        ("settings.log_timestamps.help", "给每一行日志加上到达时间。"),
-        ("settings.log_format.plain", "纯文本"),
-        ("settings.log_format.raw", "原始"),
-        ("settings.log_timestamps.off", "关闭"),
-        ("settings.log_timestamps.local", "本地时间"),
-        ("settings.log_timestamps.utc", "UTC"),
+        (
+            "settings.log_timestamps.help",
+            "ISO 8601，带毫秒，可用本地时间或 UTC。仅对纯文本日志生效。",
+        ),
+        ("settings.log_if_exists.label", "日志文件已存在时"),
+        (
+            "settings.log_if_exists.help",
+            "新建文件：自动加序号（name-1.log）。追加：继续写你自己的私有文件，每次连接加一行文件头；追加的日志不会按大小切分。",
+        ),
+        ("settings.log_header.label", "文件头和文件尾"),
+        (
+            "settings.log_header.help",
+            "纯文本日志：新日志和追加日志都会写一行会话、主机和开始时间，结束时再写一行结束时间。默认开启；追加时始终开启。远程主机也能打印出看起来一样的行，所以日志是记录，不是证据。",
+        ),
+        ("settings.log_rotate.label", "达到大小后新建文件"),
+        (
+            "settings.log_rotate.help",
+            "切分永远不会把一行截成两半：文件在超过大小后的第一个行尾结束。",
+        ),
+        ("settings.log_lock_input.label", "写日志失败时锁定输入"),
+        (
+            "settings.log_lock_input.help",
+            "当日志写不进去时（磁盘已满、文件夹被删），在你重试或停止记录之前，你输入的内容不会发给会话。",
+        ),
+        ("settings.highlight_output.label", "高亮输出"),
+        (
+            "settings.highlight_output.help",
+            "给错误、警告和状态变化（链路断开或恢复）上色，并把时间戳调暗。只处理服务器没上色的文字；全屏程序里不生效；复制的文字和日志不受影响。",
+        ),
+        ("settings.highlight_rich.label", "丰富着色"),
+        (
+            "settings.highlight_rich.help",
+            "还会给 IP 和 MAC 地址、接口名、URL 以及 ok、running 这类词上色，和 MobaXterm 一样。画面更花：网络输出的每一行都会出现好几种颜色。",
+        ),
+        ("settings.copy_on_select.label", "选中即复制"),
+        (
+            "settings.copy_on_select.help",
+            "在终端里用鼠标选中文字，松开按钮就进剪贴板，和 PuTTY 一样。它会替换剪贴板里原有的内容。关闭时用 ⌘C 复制（Windows 和 Linux 上是 Ctrl+Shift+C）。",
+        ),
+        ("settings.mouse_paste.label", "鼠标粘贴"),
+        (
+            "settings.mouse_paste.help",
+            "右键、中键或任一按钮把剪贴板粘贴进终端，和 PuTTY 一样。多行内容或含隐藏字符时仍需按回车确认。PROD 会话中永不生效：那里用 ⌘V 粘贴（Windows 和 Linux 上是 Ctrl+Shift+V）。",
+        ),
+        ("settings.files_auto_open.label", "自动打开文件面板"),
+        (
+            "settings.files_auto_open.help",
+            "当 SSH 会话的服务器提供 SFTP 时，文件面板会自动连接并打开。",
+        ),
+        ("settings.environment_labels.label", "环境标签"),
+        (
+            "settings.environment_labels.help",
+            "在 PROD、STG 和 LAB 之外加上你自己的环境：一个名称和一种颜色。类似生产的环境会套用 PROD 的全部保护。在下方编辑。",
+        ),
+        ("settings.recent.label", "最近的主机"),
+        (
+            "settings.recent.help",
+            "你最近打开的会话，显示在主机列表顶部。只保存标识，只存在本机。",
+        ),
+        ("settings.lock_arrangement.label", "锁定会话树"),
+        (
+            "settings.lock_arrangement.help",
+            "会话侧边栏里不能拖动、剪切粘贴、重命名或删除。用于共用控制台。",
+        ),
+        ("settings.rdp_client.label", "RDP 客户端"),
+        (
+            "settings.rdp_client.help",
+            "内置：RDP 会话在 MyXterm 标签页里打开，带身份条和窗格内登录，不需要其他程序。系统程序：在本机的 RDP 程序里打开（Windows App、远程桌面连接、Remmina、FreeRDP）。选中的那个不可用时，会改用另一个并给出提示。会话自己的「打开方式」设置优先。使用 SSH 隧道的会话始终在系统程序里打开。内置客户端目前不支持驱动器和声音。",
+        ),
+        ("settings.rdp_clipboard.label", "RDP 标签页里的剪贴板"),
+        (
+            "settings.rdp_clipboard.help",
+            "在本机和远程会话之间复制粘贴文字。只有当你在该标签页里操作时远程端索要，你的文字才会发过去；远程端复制的文字只有在你刚用过该标签页后才到达你的剪贴板（否则会出现「复制远程文字」）。PROD 主机只在你主动粘贴时才收到你的文字，多行文字需要再按一次粘贴。在 macOS 上，⌘C、⌘X 和 ⌘V 会按 Ctrl 发送。文件（对 PROD 主机不生效）：远程端复制的文件会显示为「保存 N 个远程文件…」，只有你选了文件夹才下载，且绝不覆盖已有文件；你的文件通过「发送文件…」、拖到桌面上，或粘贴在 Finder 或资源管理器里复制的文件发过去，并在你离开该标签页时从远程剪贴板清除。文件夹：暂不支持。",
+        ),
+        ("settings.restore_last_session.label", "启动时恢复上次会话"),
+        (
+            "settings.restore_last_session.help",
+            "重新打开你上次开着的标签页，但不连接：每个都等你点「连接」。会把打开的标签页（包括未保存的主机和文件夹）记在 last-session.toml 里；关闭此项会删除该文件。",
+        ),
+        ("settings.connect_restored.label", "自动连接恢复的标签页"),
+        (
+            "settings.connect_restored.help",
+            "恢复出来的和批量打开的标签页会自己连接，一次四个。PROD、带启动命令的会话和未保存的主机除外：那些等你点「连接」。",
+        ),
+        (
+            "settings.open_many_cold.label",
+            "打开文件夹和所选项但不连接",
+        ),
+        (
+            "settings.open_many_cold.help",
+            "「全部打开」和「打开所选」只添加标签页，每个都等你点「连接」。关闭时它们会一次连接四个（PROD 始终等待）。",
+        ),
+        ("settings.data_location.label", "MyXterm 存放文件的位置"),
+        (
+            "settings.data_location.help",
+            "设置、已保存的会话、隧道、日志和已知主机。密码永远不在这里。",
+        ),
+        ("settings.saved_passwords.label", "已保存的密码"),
+        (
+            "settings.saved_passwords.help",
+            "只存在本机的系统密钥链里，永远不会写进 MyXterm 的文件。",
+        ),
+        ("settings.updates.label", "检查更新"),
+        (
+            "settings.updates.help",
+            "在你选择之前保持关闭。只从 github.com 取一个带签名的小文件，不含任何标识。设置、预览、跳过的版本和回退都在「更新」页。",
+        ),
+        // --- Dates (the Files panel) ----------------------------------------------
+        // Chinese names a month by its number plus 月, so the unit is part of the month's name here and the
+        // patterns only place the day and the year around it.
+        ("date.month_day", "{month}{day}日"),
+        ("date.month_year", "{year}年{month}"),
+        ("date.month.1", "1月"),
+        ("date.month.2", "2月"),
+        ("date.month.3", "3月"),
+        ("date.month.4", "4月"),
+        ("date.month.5", "5月"),
+        ("date.month.6", "6月"),
+        ("date.month.7", "7月"),
+        ("date.month.8", "8月"),
+        ("date.month.9", "9月"),
+        ("date.month.10", "10月"),
+        ("date.month.11", "11月"),
+        ("date.month.12", "12月"),
         // --- Menu bar and application ---------------------------------------------
         ("menu.app", "MyXterm"),
         ("menu.about", "关于 MyXterm"),

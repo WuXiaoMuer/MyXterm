@@ -441,18 +441,36 @@ fn help_key(id: &str) -> String {
 }
 
 /// The translated label of a setting row.
+///
+/// `SettingDef` carries the English text, so a row the catalogues do not know yet shows that instead of the
+/// bare key: a row is never broken while a translation is still missing.
 fn tr_label(def: &SettingDef) -> String {
-    myxterm_i18n::t(&label_key(def.id)).into_owned()
+    let key = label_key(def.id);
+    if myxterm_i18n::has(&key) {
+        myxterm_i18n::t(&key).into_owned()
+    } else {
+        def.label.to_string()
+    }
 }
 
-/// The translated help text of a setting row.
+/// The translated help text of a setting row. Falls back to the English help, like [`tr_label`].
 fn tr_help(def: &SettingDef) -> String {
-    myxterm_i18n::t(&help_key(def.id)).into_owned()
+    let key = help_key(def.id);
+    if myxterm_i18n::has(&key) {
+        myxterm_i18n::t(&key).into_owned()
+    } else {
+        def.help.to_string()
+    }
 }
 
-/// The translated heading of a section.
+/// The translated heading of a section. Falls back to the English heading.
 fn tr_section(section: &str) -> String {
-    myxterm_i18n::t(&section_key(section)).into_owned()
+    let key = section_key(section);
+    if myxterm_i18n::has(&key) {
+        myxterm_i18n::t(&key).into_owned()
+    } else {
+        section.to_string()
+    }
 }
 
 /// Whether `def` matches the search: every word must appear in its label, section, help or synonyms.

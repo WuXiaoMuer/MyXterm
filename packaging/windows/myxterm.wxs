@@ -30,6 +30,10 @@
   <?endif ?>
 
   <!-- UpgradeCode identifies "MyXterm" for Windows Installer forever: never change it, or upgrades install side by side. -->
+  <!-- Language stays 1033 (en-US) although the app's UI ships in 8 languages: Windows Installer refuses a package
+       whose language the system does not support (error 1620), and this installer has no wizard and no localized
+       text of its own, so a single neutral package is what every Windows can install. The app's own language is
+       chosen inside the program (Settings > Language), not by the installer. -->
   <Product Id="*"
            Name="MyXterm"
            Language="1033"
