@@ -3457,6 +3457,84 @@ fn highlighter(rich: bool) -> &'static myxterm_highlight::Highlighter {
     cell.get_or_init(|| Highlighter::with_profile([RuleSet::network(), RuleSet::syslog()], profile))
 }
 
+/// How many lines' spans [`fill_spans`] keeps. A screen is a few hundred lines at most; past this the cache is
+/// dropped rather than grown, so a long scrollback never turns into unbounded memory.
+const SPAN_CACHE_CAP: usize = 1024;
+
+/// The highlight spans of the lines painted so far, keyed by the line's text.
+///
+/// `paint_grid` used to run every regex of the profile against every visible line on every frame. A line whose text
+/// did not change cannot produce different spans, and under steady output (`tail -f`, a build log, a flood) almost
+/// every visible line is unchanged from the frame before, so the same regexes were re-run over the same text dozens
+/// of times a second for nothing. This keeps the answer per line.
+///
+/// UI thread only, like [`role_colours`]: a `thread_local` keeps it out of `TerminalView`, which `paint_grid` (a free
+/// function) does not have.
+struct SpanCache {
+    /// The profile the entries were computed for. Switching it invalidates every entry.
+    rich: bool,
+    entries: std::collections::HashMap<Box<str>, Vec<myxterm_highlight::Span>>,
+    /// Lookups answered from the cache / computed. Read by the test that proves the cache is used.
+    hits: std::cell::Cell<u64>,
+    misses: std::cell::Cell<u64>,
+}
+
+thread_local! {
+    static SPAN_CACHE: std::cell::RefCell<SpanCache> = std::cell::RefCell::new(SpanCache {
+        rich: false,
+        entries: std::collections::HashMap::new(),
+        hits: std::cell::Cell::new(0),
+        misses: std::cell::Cell::new(0),
+    });
+}
+
+/// The highlight spans of `text` in `out` (cleared first), from the cache when the line was seen before.
+///
+/// The same result as `highlighter(rich).spans(text, out)`: the cache only skips work that was already done.
+fn fill_spans(rich: bool, text: &str, out: &mut Vec<myxterm_highlight::Span>) {
+    SPAN_CACHE.with(|cell| {
+        let mut cache = cell.borrow_mut();
+        if cache.rich != rich {
+            cache.entries.clear();
+            cache.rich = rich;
+        }
+        if let Some(hit) = cache.entries.get(text) {
+            out.clear();
+            out.extend_from_slice(hit);
+            let hits = cache.hits.get() + 1;
+            cache.hits.set(hits);
+            return;
+        }
+        let misses = cache.misses.get() + 1;
+        cache.misses.set(misses);
+        highlighter(rich).spans(text, out);
+        if cache.entries.len() >= SPAN_CACHE_CAP {
+            cache.entries.clear();
+        }
+        cache.entries.insert(text.into(), out.clone());
+    });
+}
+
+/// (hits, misses) of the span cache. Tests only.
+#[cfg(test)]
+fn span_cache_counts() -> (u64, u64) {
+    SPAN_CACHE.with(|cell| {
+        let cache = cell.borrow();
+        (cache.hits.get(), cache.misses.get())
+    })
+}
+
+/// Empties the span cache. Tests only.
+#[cfg(test)]
+fn span_cache_clear() {
+    SPAN_CACHE.with(|cell| {
+        let mut cache = cell.borrow_mut();
+        cache.entries.clear();
+        cache.hits.set(0);
+        cache.misses.set(0);
+    });
+}
+
 /// The colour of each highlight role for `palette`: its ANSI colours with the contrast guard and a derived muted
 /// colour (ENV_COLOUR_R1 §4.3-4.5). Resolved once per palette and kept, so painting a frame computes nothing.
 fn role_colours(palette: &Palette) -> myxterm_highlight::RoleColours {
@@ -3619,7 +3697,7 @@ fn paint_grid(
             byte += run.len;
         }
         if highlight {
-            highlighter(rich).spans(&line.text, &mut spans);
+            fill_spans(rich, &line.text, &mut spans);
             // A role the scheme can't show readably keeps the default colour (contrast guard).
             runs = apply_highlight(runs, &spans, default_fg, |role| {
                 roles.get(role).map(lit).unwrap_or(default_fg)
@@ -4608,6 +4686,64 @@ mod tests {
             "a colour the server chose always wins"
         );
         assert_eq!(out[0].color, fg);
+    }
+
+    #[test]
+    fn spans_of_a_line_seen_before_are_not_computed_again() {
+        span_cache_clear();
+        let line = "Gi0/1 changed state to down, 10.0.0.1 unreachable";
+        let mut first = Vec::new();
+        fill_spans(false, line, &mut first);
+        assert_eq!(span_cache_counts(), (0, 1), "the first frame computes");
+        assert!(!first.is_empty(), "the line has something to highlight");
+
+        let mut second = Vec::new();
+        fill_spans(false, line, &mut second);
+        assert_eq!(span_cache_counts(), (1, 1), "the second frame reuses it");
+        assert_eq!(second, first, "a cached line gives the same spans");
+
+        // A different line is computed; a line that is not new again is a hit.
+        let mut other = Vec::new();
+        fill_spans(false, "link is up", &mut other);
+        assert_eq!(span_cache_counts(), (1, 2));
+        fill_spans(false, "link is up", &mut other);
+        assert_eq!(span_cache_counts(), (2, 2));
+    }
+
+    #[test]
+    fn switching_the_profile_invalidates_the_cached_spans() {
+        span_cache_clear();
+        let line = "10.0.0.1 is up";
+        let mut standard = Vec::new();
+        fill_spans(false, line, &mut standard);
+        let mut rich = Vec::new();
+        fill_spans(true, line, &mut rich);
+        // The rich profile colours addresses, which the standard one leaves alone.
+        assert!(rich.len() > standard.len(), "{rich:?} vs {standard:?}");
+
+        // Back to the standard profile: the rich entry must not be served for it.
+        let mut again = Vec::new();
+        fill_spans(false, line, &mut again);
+        assert_eq!(
+            again, standard,
+            "the profile decides, not what was cached last"
+        );
+        span_cache_clear();
+    }
+
+    #[test]
+    fn the_span_cache_never_grows_past_its_cap() {
+        span_cache_clear();
+        let mut out = Vec::new();
+        for i in 0..(SPAN_CACHE_CAP + 50) {
+            fill_spans(false, &format!("line {i}"), &mut out);
+        }
+        // Past the cap the cache was emptied, so the next lookup is a miss again rather than an ever-growing map.
+        let (_, misses_before) = span_cache_counts();
+        fill_spans(false, "a line never seen", &mut out);
+        let (_, misses_after) = span_cache_counts();
+        assert_eq!(misses_after, misses_before + 1);
+        span_cache_clear();
     }
 
     #[test]

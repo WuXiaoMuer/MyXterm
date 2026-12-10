@@ -410,6 +410,12 @@ pub struct Workspace {
     /// Where the Hosts page's card column and list are scrolled: PageUp / PageDown in the search box move them (BUG-080).
     home_scroll: gpui::ScrollHandle,
     home_list_scroll: gpui::UniformListScrollHandle,
+    /// Where the Settings page is scrolled. Tracked so the page can draw its own scrollbar: GPUI's `div` reserves
+    /// space for one (`scrollbar_width`, 0 by default) but never paints it, so without this a long Settings page
+    /// scrolls with no sign that there is more below.
+    settings_scroll: gpui::ScrollHandle,
+    /// The Settings page's scrollbar thumb is being dragged (pointer pressed on it).
+    settings_scroll_drag: bool,
     /// The palette's host texts and the scored hosts of its last query (scored once per keystroke).
     palette_hosts: std::cell::RefCell<crate::host_index::PaletteHosts>,
     theme_choice: crate::app_settings::ThemeChoice,
@@ -759,6 +765,8 @@ impl Workspace {
             home_order: Default::default(),
             home_scroll: gpui::ScrollHandle::new(),
             home_list_scroll: gpui::UniformListScrollHandle::new(),
+            settings_scroll: gpui::ScrollHandle::new(),
+            settings_scroll_drag: false,
             palette_hosts: Default::default(),
             theme_choice: settings.theme,
             // The UI language (APP-111): the saved choice, else the system's. Applied to the catalogue before the

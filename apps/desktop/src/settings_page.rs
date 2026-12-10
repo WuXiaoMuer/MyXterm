@@ -417,6 +417,31 @@ const SECTIONS: [&str; 9] = [
     "Updates",
 ];
 
+/// Width of the Settings page's scrollbar thumb, and the gap between it and the window's right edge.
+const SCROLLBAR_W: f32 = 6.0;
+const SCROLLBAR_INSET: f32 = 3.0;
+/// Width of the strip that takes the scrollbar's clicks: wider than the thumb, so a 6 px bar is still easy to grab.
+const SCROLLBAR_HIT: f32 = 16.0;
+/// A thumb never gets shorter than this, however long the page is.
+const SCROLLBAR_MIN: f32 = 28.0;
+
+/// The scrollbar thumb for a scroller: `(thumb top, thumb height, track height)`, all in px.
+///
+/// `view_h` is the visible height, `max` how far the content can scroll, `offset_y` where it is now (0 at the top,
+/// `-max` at the bottom). `(0, 0, 0)` when there is nothing to scroll: no thumb, nothing to drag.
+fn thumb_geometry(view_h: f32, max: f32, offset_y: f32) -> (f32, f32, f32) {
+    // The first frame has no bounds yet, and a page that fits has nothing to scroll.
+    if view_h <= 0.0 || max <= 0.0 {
+        return (0.0, 0.0, 0.0);
+    }
+    // The thumb shows the visible share of the content: half the content visible, half the track.
+    let content_h = view_h + max;
+    let thumb_h = (view_h * view_h / content_h).clamp(SCROLLBAR_MIN, view_h);
+    // Clamped, so a stale handle can never put the thumb off the track.
+    let at = (-offset_y / max).clamp(0.0, 1.0);
+    (at * (view_h - thumb_h), thumb_h, view_h)
+}
+
 /// The translation key of a section heading: "Appearance" -> "settings.section.appearance".
 ///
 /// The English heading is the fallback, so a section without a translation keeps its English name.
@@ -793,17 +818,125 @@ impl Workspace {
         //
         // `track_scroll` is not needed for the wheel, but it makes the scroll extent observable (and lets the
         // page be scrolled from the keyboard later).
+        //
+        // GPUI reserves space for a scrollbar (`scrollbar_width`, 0 by default) but never draws one, so the page
+        // scrolls with no sign that there is more below. The thumb is drawn here, as a sibling of the scroller so
+        // the scroll offset does not carry it away, and dragged by the handlers below.
+        let (thumb_top, thumb_h, track_h) = self.settings_thumb();
         div()
-            .id("settings-page")
             .size_full()
             .min_h_0()
-            .overflow_y_scroll()
-            .bg(c(color::TERMINAL))
+            .relative()
             .flex()
-            .justify_center()
-            .text_size(px(size::UI_TEXT))
-            .child(page)
+            // A drag wanders off the 16 px strip and over the content, so the move and release handlers live on
+            // the whole page; `settings_scroll_drag` makes them no-ops unless a drag is in progress.
+            .on_mouse_move(cx.listener(Self::settings_scroll_move))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(Self::settings_scroll_release),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(Self::settings_scroll_release),
+            )
+            .child(
+                div()
+                    .id("settings-page")
+                    .flex_1()
+                    .min_w_0()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.settings_scroll)
+                    .bg(c(color::TERMINAL))
+                    .flex()
+                    .justify_center()
+                    .text_size(px(size::UI_TEXT))
+                    .child(page),
+            )
+            .child(
+                div()
+                    .id("settings-thumb")
+                    .absolute()
+                    .top(px(thumb_top))
+                    .right(px(SCROLLBAR_INSET))
+                    .w(px(SCROLLBAR_W))
+                    .h(px(thumb_h))
+                    .rounded(px(SCROLLBAR_W / 2.0))
+                    .bg(c(color::SEPARATOR_STRONG))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(c(color::TEXT_TERTIARY)))
+                    .when(track_h <= 0.0, |d| d.hidden()),
+            )
+            // Only the press is tied to the strip: it is what starts a drag. The content below keeps its own
+            // clicks because this strip is `SCROLLBAR_HIT` wide, at the window's right edge.
+            .child(
+                div()
+                    .id("settings-scrollbar-hit")
+                    .absolute()
+                    .top_0()
+                    .right_0()
+                    .bottom_0()
+                    .w(px(SCROLLBAR_HIT))
+                    .on_mouse_down(MouseButton::Left, cx.listener(Self::settings_scroll_press)),
+            )
             .into_any_element()
+    }
+
+    /// The Settings page's scrollbar thumb: its top and height in px, and the height of the track it travels.
+    fn settings_thumb(&self) -> (f32, f32, f32) {
+        thumb_geometry(
+            f32::from(self.settings_scroll.bounds().size.height),
+            f32::from(self.settings_scroll.max_offset().y),
+            f32::from(self.settings_scroll.offset().y),
+        )
+    }
+
+    /// Scrolls the page so the thumb sits at `y` (a y inside the track, in px).
+    fn settings_scroll_to(&mut self, y: f32, cx: &mut Context<Self>) {
+        let (_, thumb_h, track_h) = self.settings_thumb();
+        if track_h <= 0.0 || thumb_h >= track_h {
+            return;
+        }
+        let max = f32::from(self.settings_scroll.max_offset().y);
+        let at = ((y - thumb_h / 2.0) / (track_h - thumb_h)).clamp(0.0, 1.0);
+        let x = f32::from(self.settings_scroll.offset().x);
+        self.settings_scroll
+            .set_offset(gpui::point(px(x), px(-at * max)));
+        cx.notify();
+    }
+
+    /// A press on the scrollbar track: the thumb jumps there and follows the pointer until it is released.
+    fn settings_scroll_press(
+        &mut self,
+        ev: &gpui::MouseDownEvent,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.settings_scroll_drag = true;
+        let track = self.settings_scroll.bounds();
+        self.settings_scroll_to(f32::from(ev.position.y) - f32::from(track.top()), cx);
+    }
+
+    fn settings_scroll_move(
+        &mut self,
+        ev: &gpui::MouseMoveEvent,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.settings_scroll_drag {
+            return;
+        }
+        let track = self.settings_scroll.bounds();
+        self.settings_scroll_to(f32::from(ev.position.y) - f32::from(track.top()), cx);
+    }
+
+    fn settings_scroll_release(
+        &mut self,
+        _: &gpui::MouseUpEvent,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        self.settings_scroll_drag = false;
     }
 
     fn setting_row(
@@ -1705,5 +1838,98 @@ mod tests {
         assert!(hits("usb").contains(&"data_location"));
         assert!(hits("password").contains(&"saved_passwords"));
         assert!(hits("keychain").contains(&"saved_passwords"));
+    }
+
+    /// The scrollbar's geometry, from the scroll state alone: (thumb top, thumb height, track height).
+    fn thumb_of(view_h: f32, max: f32, offset_y: f32) -> (f32, f32, f32) {
+        thumb_geometry(view_h, max, offset_y)
+    }
+
+    #[test]
+    fn a_page_that_fits_has_no_thumb() {
+        // Nothing to scroll: no thumb, and nothing to drag.
+        assert_eq!(thumb_of(600.0, 0.0, 0.0), (0.0, 0.0, 0.0));
+        // The first frame, before the scroller has bounds.
+        assert_eq!(thumb_of(0.0, 0.0, 0.0), (0.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn the_thumb_is_as_tall_as_the_visible_share_of_the_page() {
+        // Half the page is visible: the thumb is half the track.
+        let (_, h, track) = thumb_of(600.0, 600.0, 0.0);
+        assert!((h - 300.0).abs() < 0.01, "{h}");
+        assert_eq!(track, 600.0);
+        // A very long page still gets a thumb a pointer can grab.
+        let (_, h, _) = thumb_of(600.0, 60_000.0, 0.0);
+        assert_eq!(h, SCROLLBAR_MIN);
+        // A page barely taller than the viewport gets a thumb that nearly fills the track.
+        let (_, h, track) = thumb_of(600.0, 20.0, 0.0);
+        assert!(h < track && h > track * 0.9, "{h} of {track}");
+    }
+
+    #[test]
+    fn the_thumb_travels_from_top_to_bottom_with_the_offset() {
+        let max = 600.0;
+        let (top, h, track) = thumb_of(600.0, max, 0.0);
+        assert_eq!(top, 0.0, "scrolled to the top: the thumb is at the top");
+        let (top_end, _, _) = thumb_of(600.0, max, -max);
+        assert!(
+            (top_end - (track - h)).abs() < 0.01,
+            "scrolled to the bottom: the thumb is at the bottom ({top_end} vs {})",
+            track - h
+        );
+        let (mid, _, _) = thumb_of(600.0, max, -max / 2.0);
+        assert!((mid - (track - h) / 2.0).abs() < 0.01, "{mid}");
+    }
+
+    #[test]
+    fn an_offset_past_the_end_keeps_the_thumb_on_the_track() {
+        // GPUI clamps the offset itself, but a stale handle must never put the thumb off the track.
+        let (top, h, track) = thumb_of(600.0, 600.0, -9_000.0);
+        assert!(top + h <= track + 0.01, "{top} + {h} > {track}");
+        let (top, _, _) = thumb_of(600.0, 600.0, 9_000.0);
+        assert_eq!(top, 0.0);
+    }
+
+    /// The scrollbar is a sibling of the scroller, never a child: a child would be painted at the scroller's
+    /// origin plus the scroll offset, so it would move with the content instead of staying at the window's edge.
+    #[test]
+    fn the_scrollbar_is_drawn_beside_the_scroller_not_inside_it() {
+        let src = include_str!("settings_page.rs");
+        let start = src.find("fn settings_page(").expect("the page function");
+        let body = &src[start..];
+        let end = body
+            .find("\n    fn setting_row(")
+            .expect("the next function");
+        let body = &body[..end];
+        let thumb = body.find("\"settings-thumb\"").expect("the thumb");
+        let scroller = body.find("\"settings-page\"").expect("the scroller");
+        // The scroller closes before the thumb opens: siblings under one parent.
+        let after_scroller = &body[scroller..thumb];
+        assert!(
+            after_scroller.contains(".child(page),\n            )"),
+            "the scroller is closed before the thumb is added"
+        );
+    }
+
+    /// A drag that wanders off the 16 px strip must still follow the pointer, so the move and release handlers
+    /// are on the whole page rather than on the strip.
+    #[test]
+    fn a_drag_is_followed_across_the_whole_page() {
+        let src = include_str!("settings_page.rs");
+        let start = src.find("fn settings_page(").expect("the page function");
+        let body = &src[start..];
+        let end = body
+            .find("\n    fn setting_row(")
+            .expect("the next function");
+        let body = &body[..end];
+        // The outer container carries the move and release handlers; the strip carries only the press.
+        let outer = body
+            .find(".on_mouse_move(cx.listener(Self::settings_scroll_move))")
+            .expect("the move handler on the page");
+        let press = body
+            .find(".on_mouse_down(MouseButton::Left, cx.listener(Self::settings_scroll_press))")
+            .expect("the press handler on the strip");
+        assert!(outer < press, "the move handler is on the outer page");
     }
 }
