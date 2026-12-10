@@ -265,7 +265,7 @@ impl Workspace {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some(myxterm_i18n::t("env.import.prompt").into_owned()),
+            prompt: Some(myxterm_i18n::t("env.import.prompt").into_owned().into()),
         });
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = rx.await else {
