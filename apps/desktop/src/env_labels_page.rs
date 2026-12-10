@@ -76,7 +76,7 @@ impl Workspace {
             return;
         }
         let input = cx.new(|cx| {
-            TextInput::new(&myxterm_i18n::t("env.new.placeholder").into_owned(), "", cx)
+            TextInput::new(&myxterm_i18n::t("env.new.placeholder"), "", cx)
                 .first_line_paste()
                 .max_len(env_labels::MAX_NAME)
         });
