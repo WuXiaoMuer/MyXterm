@@ -796,7 +796,14 @@ fn step_text(hop: &HopLabel, step: &Step) -> String {
 }
 
 /// Label + monospace value, e.g. the fingerprint rows.
+/// A "label: value" row. `label` is a catalogue key (`"auth.kv.key_type"`): the English text is the
+/// fallback when the catalogue has no entry for it.
 fn kv(label: &'static str, value: String, col: u32) -> gpui::Div {
+    let text = if myxterm_i18n::has(label) {
+        myxterm_i18n::t(label).into_owned()
+    } else {
+        label.to_string()
+    };
     div()
         .flex()
         .gap_2()
@@ -805,7 +812,7 @@ fn kv(label: &'static str, value: String, col: u32) -> gpui::Div {
                 .w(px(92.0))
                 .flex_none()
                 .text_color(c(color::TEXT_TERTIARY))
-                .child(label),
+                .child(text),
         )
         .child(
             div()
@@ -832,7 +839,7 @@ fn unverified_box(lines: Vec<String>) -> gpui::Div {
                 .text_size(px(size::TAG))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(c(color::TEXT_TERTIARY))
-                .child("FROM THE SERVER · NOT VERIFIED"),
+                .child(myxterm_i18n::t("auth.unverified")),
         )
         .children(lines.into_iter().filter(|l| !l.is_empty()).map(|l| {
             div()
@@ -924,7 +931,10 @@ impl AuthPane {
             |id: &'static str, icon_name: &'static str, label: &'static str, primary: bool| {
                 let i = next.get();
                 next.set(i + 1);
-                Workspace::button(id, icon_name, label, primary)
+                // `label` is a catalogue key: the button's text is the translation, and the key itself is
+                // what a caller sees if the catalogue has no entry for it.
+                let text = myxterm_i18n::t_static(label);
+                Workspace::button(id, icon_name, text, primary)
                     .h(px(26.0))
                     .track_focus(&focus[i.min(focus.len() - 1)])
                     .debug_selector(move || id.to_string())
@@ -932,70 +942,79 @@ impl AuthPane {
         match &a.card.ask {
             Ask::Ssh(p) => match &p.kind {
                 // No shortcut letters and no primary (default-looking) button: BUG-066, UI_SPEC §5.
-                PromptKind::HostKey { .. } => {
-                    row.child(btn("hk-save", "check", "Trust and save", false).on_click(
-                        Self::press(cx, |p, w, cx| p.finish(Reply::TrustAndSave, Some(w), cx)),
-                    ))
+                PromptKind::HostKey { .. } => row
                     .child(
-                        btn("hk-once", "check", "Trust once", false)
-                            .on_click(Self::press(cx, |p, w, cx| {
+                        btn("hk-save", "check", "auth.btn.trust_save", false).on_click(
+                            Self::press(cx, |p, w, cx| p.finish(Reply::TrustAndSave, Some(w), cx)),
+                        ),
+                    )
+                    .child(
+                        btn("hk-once", "check", "auth.btn.trust_once", false).on_click(
+                            Self::press(cx, |p, w, cx| {
                                 p.finish(Reply::Answer(Answer::AcceptHostKey), Some(w), cx)
-                            })),
+                            }),
+                        ),
                     )
                     .child(
-                        btn("hk-cancel", "close", "Cancel", false)
+                        btn("hk-cancel", "close", "auth.btn.cancel", false)
                             .on_click(Self::press(cx, |p, w, cx| p.cancel(Some(w), cx))),
-                    )
-                }
+                    ),
                 PromptKind::KeyPassphrase { .. } => row
                     .child(
-                        btn("pp-ok", "key", "Unlock key", true)
+                        btn("pp-ok", "key", "auth.btn.unlock_key", true)
                             .on_click(Self::press(cx, |p, w, cx| p.submit(Some(w), cx))),
                     )
-                    .child(btn("pp-skip", "chevron-right", "Skip key", false).on_click(
-                        Self::press(cx, |p, w, cx| {
-                            p.finish(Reply::Answer(Answer::SkipKey), Some(w), cx)
-                        }),
-                    ))
                     .child(
-                        btn("pp-cancel", "close", "Cancel", false)
+                        btn("pp-skip", "chevron-right", "auth.btn.skip_key", false).on_click(
+                            Self::press(cx, |p, w, cx| {
+                                p.finish(Reply::Answer(Answer::SkipKey), Some(w), cx)
+                            }),
+                        ),
+                    )
+                    .child(
+                        btn("pp-cancel", "close", "auth.btn.cancel", false)
                             .on_click(Self::press(cx, |p, w, cx| p.cancel(Some(w), cx))),
                     ),
                 _ => row
                     .child(
-                        btn("pw-ok", "lock", "Sign in", true)
+                        btn("pw-ok", "lock", "auth.btn.sign_in", true)
                             .on_click(Self::press(cx, |p, w, cx| p.submit(Some(w), cx))),
                     )
                     .child(
-                        btn("pw-cancel", "close", "Cancel", false)
+                        btn("pw-cancel", "close", "auth.btn.cancel", false)
                             .on_click(Self::press(cx, |p, w, cx| p.cancel(Some(w), cx))),
                     ),
             },
             Ask::SystemPassword { .. } => row
                 .child(
-                    btn("pw-ok", "lock", "Sign in", true)
+                    btn("pw-ok", "lock", "auth.btn.sign_in", true)
                         .on_click(Self::press(cx, |p, w, cx| p.submit(Some(w), cx))),
                 )
                 .child(
-                    btn("pw-terminal", "terminal", "Type in terminal", false)
-                        .on_click(Self::press(cx, |p, w, cx| p.cancel(Some(w), cx))),
+                    btn(
+                        "pw-terminal",
+                        "terminal",
+                        "auth.btn.type_in_terminal",
+                        false,
+                    )
+                    .on_click(Self::press(cx, |p, w, cx| p.cancel(Some(w), cx))),
                 ),
             Ask::ConfirmRelease { .. } => row
                 .child(
-                    btn("cr-send", "key", "Send stored password", true)
+                    btn("cr-send", "key", "auth.btn.send_stored", true)
                         .on_click(Self::press(cx, |p, w, cx| p.submit(Some(w), cx))),
                 )
                 .child(
-                    btn("cr-type", "close", "Type it instead", false)
+                    btn("cr-type", "close", "auth.btn.type_instead", false)
                         .on_click(Self::press(cx, |p, w, cx| p.cancel(Some(w), cx))),
                 ),
             Ask::ConfirmProxyRelease { .. } => row
                 .child(
-                    btn("cpr-send", "key", "Send to the proxy", true)
+                    btn("cpr-send", "key", "auth.btn.send_to_proxy", true)
                         .on_click(Self::press(cx, |p, w, cx| p.submit(Some(w), cx))),
                 )
                 .child(
-                    btn("cpr-cancel", "close", "Cancel", false)
+                    btn("cpr-cancel", "close", "auth.btn.cancel", false)
                         .on_click(Self::press(cx, |p, w, cx| p.cancel(Some(w), cx))),
                 ),
         }
@@ -1022,164 +1041,242 @@ impl AuthPane {
                     .into_any_element(),
             })
         };
-        let body = match &a.card.ask {
-            Ask::Ssh(p) => match &p.kind {
-                PromptKind::HostKey {
-                    algorithm,
-                    fingerprint,
-                } => frame(prod)
-                    .child(header("server", "New host key".into(), Some(&p.hop), prod))
-                    .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
-                        "First connection to {}:{} from this computer: its identity can't be checked yet. Compare the fingerprint with one from the host's owner before trusting it.",
-                        p.hop.host, p.hop.port
-                    )))
-                    .child(kv("Key type", algorithm.clone(), color::TEXT))
-                    .child(kv("Fingerprint", fingerprint.clone(), color::TEXT))
-                    .child(self.buttons(cx))
-                    .child(hint(format!(
-                        "{}No default: click a button, or Tab to one and press Enter. Trust and save adds the key to known_hosts; Trust once is for this connection only · Esc: cancel",
-                        if prod { "PROD. " } else { "" }
-                    ))),
-                PromptKind::Password => frame(prod)
-                    .child(header("lock", "Password".into(), Some(&p.hop), prod))
-                    .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
-                        "Password for {}@{}{}.",
-                        p.hop.user,
-                        p.hop.host,
-                        if p.hop.is_target() { "" } else { " (a jump host, not the target)" }
-                    )))
-                    .when_some(note, |d, n| d.child(note_line(&n)))
-                    .when_some(field_el(&mut fields), |d, f| d.child(f))
-                    .children(self.remember_row(cx))
-                    .child(self.buttons(cx))
-                    .child(hint(if self.remember_offered() {
-                        "Enter: sign in · Tab: the checkbox, Space ticks it · Esc: cancel this connection".into()
-                    } else {
-                        "Enter: sign in · Esc: cancel this connection".into()
-                    })),
-                PromptKind::KeyPassphrase { path, fingerprint } => frame(prod)
-                    .child(header("key", "Key passphrase".into(), Some(&p.hop), prod))
-                    .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
-                        "Unlock {}{} to sign in. The passphrase never leaves this computer.",
-                        path.display(),
-                        fingerprint
-                            .as_ref()
-                            .map(|f| format!(" ({f})"))
-                            .unwrap_or_default()
-                    )))
-                    .when_some(note, |d, n| d.child(note_line(&n)))
-                    .when_some(field_el(&mut fields), |d, f| d.child(f))
-                    .child(self.buttons(cx))
-                    .child(hint(
-                        "Enter: unlock (on an empty field: skip this key) · Esc: cancel".into(),
-                    )),
-                PromptKind::KeyboardInteractive {
-                    name,
-                    instructions,
-                    prompts,
-                } => {
-                    let mut d = frame(prod)
-                        .child(header("lock", "Sign-in question".into(), Some(&p.hop), prod))
-                        .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
-                            "The server asks {} question{} (keyboard-interactive). The text below is the server's own; check it before answering.",
-                            prompts.len(),
-                            if prompts.len() == 1 { "" } else { "s" }
-                        )))
+        let body =
+            match &a.card.ask {
+                Ask::Ssh(p) => match &p.kind {
+                    PromptKind::HostKey {
+                        algorithm,
+                        fingerprint,
+                    } => frame(prod)
+                        .child(header(
+                            "server",
+                            myxterm_i18n::t("auth.title.host_key").into_owned(),
+                            Some(&p.hop),
+                            prod,
+                        ))
+                        .child(div().text_color(c(color::TEXT_SECONDARY)).child(
+                            myxterm_i18n::t_fmt(
+                                "auth.host_key.first",
+                                &[("host", &p.hop.host), ("port", &p.hop.port.to_string())],
+                            ),
+                        ))
+                        .child(kv("auth.kv.key_type", algorithm.clone(), color::TEXT))
+                        .child(kv("auth.kv.fingerprint", fingerprint.clone(), color::TEXT))
+                        .child(self.buttons(cx))
+                        .child(hint(myxterm_i18n::t_fmt(
+                            "auth.hint.host_key",
+                            &[(
+                                "prod",
+                                if prod {
+                                    myxterm_i18n::t("auth.hint.prod_prefix").into_owned()
+                                } else {
+                                    String::new()
+                                },
+                            )],
+                        ))),
+                    PromptKind::Password => frame(prod)
+                        .child(header(
+                            "lock",
+                            myxterm_i18n::t("auth.title.password").into_owned(),
+                            Some(&p.hop),
+                            prod,
+                        ))
+                        .child(div().text_color(c(color::TEXT_SECONDARY)).child(
+                            myxterm_i18n::t_fmt(
+                                "auth.password.for",
+                                &[
+                                    ("user", &p.hop.user),
+                                    ("host", &p.hop.host),
+                                    (
+                                        "jump",
+                                        if p.hop.is_target() {
+                                            String::new()
+                                        } else {
+                                            myxterm_i18n::t("auth.password.jump").into_owned()
+                                        },
+                                    ),
+                                ],
+                            ),
+                        ))
                         .when_some(note, |d, n| d.child(note_line(&n)))
-                        .child(unverified_box(vec![
-                            name.as_str().to_string(),
-                            instructions.as_str().to_string(),
-                        ]));
-                    for q in prompts {
-                        d = d.child(
+                        .when_some(field_el(&mut fields), |d, f| d.child(f))
+                        .children(self.remember_row(cx))
+                        .child(self.buttons(cx))
+                        .child(hint(if self.remember_offered() {
+                            myxterm_i18n::t("auth.hint.password.remember").into_owned()
+                        } else {
+                            myxterm_i18n::t("auth.hint.password").into_owned()
+                        })),
+                    PromptKind::KeyPassphrase { path, fingerprint } => frame(prod)
+                        .child(header(
+                            "key",
+                            myxterm_i18n::t("auth.title.key_passphrase").into_owned(),
+                            Some(&p.hop),
+                            prod,
+                        ))
+                        .child(
                             div()
-                                .flex()
-                                .flex_col()
-                                .gap(px(2.0))
-                                .child(
-                                    div()
-                                        .flex()
-                                        .gap_2()
-                                        .child(
-                                            div()
-                                                .text_size(px(size::TAG))
-                                                .text_color(c(color::TEXT_TERTIARY))
-                                                .child("SERVER:"),
-                                        )
-                                        .child(
-                                            div()
-                                                .font_family(theme::MONO_FONT)
-                                                .text_color(c(color::TEXT_SECONDARY))
-                                                .child(q.text.as_str().to_string()),
-                                        )
-                                        .when(q.echo, |d| {
-                                            d.child(
+                                .text_color(c(color::TEXT_SECONDARY))
+                                .child(myxterm_i18n::t_fmt(
+                                    "auth.passphrase.unlock",
+                                    &[
+                                        ("path", &path.display().to_string()),
+                                        (
+                                            "fingerprint",
+                                            &fingerprint
+                                                .as_ref()
+                                                .map(|f| format!(" ({f})"))
+                                                .unwrap_or_default(),
+                                        ),
+                                    ],
+                                )),
+                        )
+                        .when_some(note, |d, n| d.child(note_line(&n)))
+                        .when_some(field_el(&mut fields), |d, f| d.child(f))
+                        .child(self.buttons(cx))
+                        .child(hint(myxterm_i18n::t("auth.hint.passphrase").into_owned())),
+                    PromptKind::KeyboardInteractive {
+                        name,
+                        instructions,
+                        prompts,
+                    } => {
+                        let mut d = frame(prod)
+                            .child(header(
+                                "lock",
+                                myxterm_i18n::t("auth.title.question").into_owned(),
+                                Some(&p.hop),
+                                prod,
+                            ))
+                            .child(div().text_color(c(color::TEXT_SECONDARY)).child(
+                                if prompts.len() == 1 {
+                                    myxterm_i18n::t("auth.question.one").into_owned()
+                                } else {
+                                    myxterm_i18n::t_fmt(
+                                        "auth.question.many",
+                                        &[("count", &prompts.len().to_string())],
+                                    )
+                                },
+                            ))
+                            .when_some(note, |d, n| d.child(note_line(&n)))
+                            .child(unverified_box(vec![
+                                name.as_str().to_string(),
+                                instructions.as_str().to_string(),
+                            ]));
+                        for q in prompts {
+                            d = d.child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(2.0))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .gap_2()
+                                            .child(
                                                 div()
                                                     .text_size(px(size::TAG))
-                                                    .text_color(c(color::WARN))
-                                                    .child("shown while typing (server's choice)"),
+                                                    .text_color(c(color::TEXT_TERTIARY))
+                                                    .child(myxterm_i18n::t("auth.server_label")),
                                             )
-                                        }),
-                                )
-                                .when_some(field_el(&mut fields), |d, f| d.child(f)),
-                        );
+                                            .child(
+                                                div()
+                                                    .font_family(theme::MONO_FONT)
+                                                    .text_color(c(color::TEXT_SECONDARY))
+                                                    .child(q.text.as_str().to_string()),
+                                            )
+                                            .when(q.echo, |d| {
+                                                d.child(
+                                                    div()
+                                                        .text_size(px(size::TAG))
+                                                        .text_color(c(color::WARN))
+                                                        .child(myxterm_i18n::t("auth.echo_shown")),
+                                                )
+                                            }),
+                                    )
+                                    .when_some(field_el(&mut fields), |d, f| d.child(f)),
+                            );
+                        }
+                        d.children(self.remember_row(cx))
+                            .child(self.buttons(cx))
+                            .child(hint(myxterm_i18n::t("auth.hint.question").into_owned()))
                     }
-                    d.children(self.remember_row(cx))
-                        .child(self.buttons(cx))
-                        .child(hint(
-                            "Enter: send · Tab: next field · Esc: cancel this connection".into(),
+                },
+                Ask::SystemPassword { hop } => {
+                    frame(prod)
+                        .child(header(
+                            "lock",
+                            myxterm_i18n::t("auth.title.password").into_owned(),
+                            Some(hop),
+                            prod,
                         ))
+                        .child(div().text_color(c(color::TEXT_SECONDARY)).child(
+                            myxterm_i18n::t_fmt(
+                                "auth.password.system",
+                                &[("user", &hop.user), ("host", &hop.host)],
+                            ),
+                        ))
+                        .when_some(note, |d, n| d.child(note_line(&n)))
+                        .when_some(field_el(&mut fields), |d, f| d.child(f))
+                        .children(self.remember_row(cx))
+                        .child(self.buttons(cx))
+                        .child(hint(if self.remember_offered() {
+                            myxterm_i18n::t("auth.hint.system.remember").into_owned()
+                        } else {
+                            myxterm_i18n::t("auth.hint.system").into_owned()
+                        }))
                 }
-            },
-            Ask::SystemPassword { hop } => frame(prod)
-                .child(header("lock", "Password".into(), Some(hop), prod))
-                .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
-                    "Password for {}@{} (system OpenSSH asks for it).",
-                    hop.user, hop.host
-                )))
-                .when_some(note, |d, n| d.child(note_line(&n)))
-                .when_some(field_el(&mut fields), |d, f| d.child(f))
-                .children(self.remember_row(cx))
-                .child(self.buttons(cx))
-                .child(hint(if self.remember_offered() {
-                    "Enter: sign in · Tab: the checkbox, Space ticks it · Esc: type it in the terminal instead".into()
-                } else {
-                    "Enter: sign in · Esc: type it in the terminal instead".into()
-                })),
-            Ask::ConfirmRelease { hop, credential } => frame(prod)
-                .child(header("key", "Send stored password?".into(), Some(hop), prod))
-                .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
-                    "\"{credential}\" asks for confirmation before each use. Send it to {}@{}:{}?",
-                    hop.user, hop.host, hop.port
-                )))
-                .when_some(note, |d, n| d.child(note_line(&n)))
-                .child(self.buttons(cx))
-                .child(hint(
-                    "No default: click Send, or Tab to it and press Enter · Esc: type the password instead"
-                        .into(),
-                )),
-            Ask::ConfirmProxyRelease {
-                proxy,
-                user,
-                credential,
-            } => frame(prod)
-                .child(header("key", "Sign in to the proxy?".into(), None, prod))
-                .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
-                    "\"{credential}\" asks for confirmation before each use. Send it as {user} to the {proxy} proxy?"
-                )))
-                .child(
-                    div()
-                        .text_color(c(color::WARN))
-                        .child("Proxy sign-in is not encrypted: anyone on the path to the proxy can read it."),
-                )
-                .child(self.buttons(cx))
-                .child(hint(
-                    "No default: click Send, or Tab to it and press Enter · Esc: cancel this connection"
-                        .into(),
-                )),
-        };
+                Ask::ConfirmRelease { hop, credential } => {
+                    frame(prod)
+                        .child(header(
+                            "key",
+                            myxterm_i18n::t("auth.title.send_stored").into_owned(),
+                            Some(hop),
+                            prod,
+                        ))
+                        .child(div().text_color(c(color::TEXT_SECONDARY)).child(
+                            myxterm_i18n::t_fmt(
+                                "auth.send_stored.body",
+                                &[
+                                    ("credential", credential),
+                                    ("user", &hop.user),
+                                    ("host", &hop.host),
+                                    ("port", &hop.port.to_string()),
+                                ],
+                            ),
+                        ))
+                        .when_some(note, |d, n| d.child(note_line(&n)))
+                        .child(self.buttons(cx))
+                        .child(hint(myxterm_i18n::t("auth.hint.send_stored").into_owned()))
+                }
+                Ask::ConfirmProxyRelease {
+                    proxy,
+                    user,
+                    credential,
+                } => {
+                    frame(prod)
+                        .child(header(
+                            "key",
+                            myxterm_i18n::t("auth.title.proxy").into_owned(),
+                            None,
+                            prod,
+                        ))
+                        .child(div().text_color(c(color::TEXT_SECONDARY)).child(
+                            myxterm_i18n::t_fmt(
+                                "auth.proxy.body",
+                                &[("credential", credential), ("user", user), ("proxy", proxy)],
+                            ),
+                        ))
+                        .child(
+                            div()
+                                .text_color(c(color::WARN))
+                                .child(myxterm_i18n::t("auth.proxy.unencrypted")),
+                        )
+                        .child(self.buttons(cx))
+                        .child(hint(myxterm_i18n::t("auth.hint.proxy").into_owned()))
+                }
+            };
         Some(body.when(a.guard.paused, |d| {
-            d.child(note_line(paused_text(&a.card.ask)))
+            d.child(note_line(&paused_text(&a.card.ask)))
         }))
     }
 
@@ -1187,56 +1284,74 @@ impl AuthPane {
         let Some(Failure::HostKey { hop, stop }) = &self.failure else {
             return None;
         };
-        let (title, lead, rows): (&str, String, Vec<gpui::Div>) = match stop {
+        let (title, lead, rows): (&'static str, String, Vec<gpui::Div>) = match stop {
             HardStop::Changed {
                 expected,
                 got,
                 line,
             } => (
-                "Host key changed: not connecting",
-                "This host's key changed. This can mean an attack. Verify with the host owner.".into(),
+                "auth.stop.changed.title",
+                myxterm_i18n::t("auth.stop.changed.lead").into_owned(),
                 vec![
-                    kv("Expected", format!("{expected}  (known_hosts line {line})"), color::TEXT),
-                    kv("Presented", got.clone(), color::ERROR),
+                    kv(
+                        "auth.kv.expected",
+                        format!("{expected}  (known_hosts line {line})"),
+                        color::TEXT,
+                    ),
+                    kv("auth.kv.presented", got.clone(), color::ERROR),
                 ],
             ),
             HardStop::Revoked { fingerprint } => (
-                "Host key revoked: not connecting",
-                "known_hosts marks the key this host presented as @revoked. This can mean an attack. Verify with the host owner.".into(),
-                vec![kv("Presented", fingerprint.clone(), color::ERROR)],
+                "auth.stop.revoked.title",
+                myxterm_i18n::t("auth.stop.revoked.lead").into_owned(),
+                vec![kv("auth.kv.presented", fingerprint.clone(), color::ERROR)],
             ),
             HardStop::Unverifiable { got, line, reason } => (
-                "Host key can't be checked: not connecting",
-                format!("known_hosts line {line} pins this host but can't be read ({reason}), so the presented key can't be compared with it. Verify with the host owner."),
-                vec![kv("Presented", got.clone(), color::ERROR)],
+                "auth.stop.unverifiable.title",
+                myxterm_i18n::t_fmt(
+                    "auth.stop.unverifiable.lead",
+                    &[("line", &line.to_string()), ("reason", reason)],
+                ),
+                vec![kv("auth.kv.presented", got.clone(), color::ERROR)],
             ),
-            HardStop::Unsupported { fingerprint, reason } => (
-                "Host key can't be verified: not connecting",
-                format!("{reason}. The built-in engine can't validate this host's key yet; the system ssh may."),
-                vec![kv("Presented", fingerprint.clone(), color::ERROR)],
+            HardStop::Unsupported {
+                fingerprint,
+                reason,
+            } => (
+                "auth.stop.unsupported.title",
+                myxterm_i18n::t_fmt("auth.stop.unsupported.lead", &[("reason", reason)]),
+                vec![kv("auth.kv.presented", fingerprint.clone(), color::ERROR)],
             ),
         };
         Some(
             frame(self.prod)
                 .border_color(c(color::ERROR))
-                .child(header("status-error", title.into(), Some(hop), self.prod))
+                .child(header(
+                    "status-error",
+                    myxterm_i18n::t(title).into_owned(),
+                    Some(hop),
+                    self.prod,
+                ))
                 .child(div().text_color(c(color::TEXT)).child(lead))
                 .children(rows)
                 .child(
                     div()
                         .text_color(c(color::TEXT_SECONDARY))
-                        .child("Nothing was sent to this host: no password, no key signature."),
+                        .child(myxterm_i18n::t("auth.stop.nothing_sent")),
                 )
                 .child(
                     div().flex().justify_end().pt_1().child(
-                        Workspace::button("hk-disconnect", "disconnected", "Disconnect", true)
-                            .h(px(26.0))
-                            .on_click(
-                                cx.listener(|_, _, _, cx| cx.emit(AuthEvent::CloseRequested)),
-                            ),
+                        Workspace::button(
+                            "hk-disconnect",
+                            "disconnected",
+                            myxterm_i18n::t_static("auth.btn.disconnect"),
+                            true,
+                        )
+                        .h(px(26.0))
+                        .on_click(cx.listener(|_, _, _, cx| cx.emit(AuthEvent::CloseRequested))),
                     ),
                 )
-                .child(hint("Enter: disconnect and close this tab".into())),
+                .child(hint(myxterm_i18n::t("auth.hint.disconnect").into_owned())),
         )
     }
 
@@ -1275,7 +1390,7 @@ impl AuthPane {
                 .border_color(c(color::WARN))
                 .child(header(
                     "status-error",
-                    format!("Couldn't connect ({category})"),
+                    myxterm_i18n::t_fmt("auth.fail.title", &[("category", category)]),
                     None,
                     self.prod,
                 ))
@@ -1285,7 +1400,7 @@ impl AuthPane {
                         .text_color(c(color::TEXT_SECONDARY))
                         .child(message.clone()),
                 )
-                .child(hint("Enter: close this tab".into())),
+                .child(hint(myxterm_i18n::t("auth.hint.close").into_owned())),
         )
     }
 
@@ -1316,21 +1431,18 @@ impl AuthPane {
             RememberOffer::None => return None,
             RememberOffer::Unavailable(why) => return Some(hint(why.clone()).into_any_element()),
             RememberOffer::Offered { label, store } => (
-                format!(
-                    "Remember this password in the {store} as \u{201c}{label}\u{201d} (stored only after a successful sign-in)"
-                ),
+                myxterm_i18n::t_fmt("auth.remember.offer", &[("store", store), ("label", label)]),
                 None,
             ),
             // The same credential gets the new secret (no second one); say who else uses it.
             RememberOffer::Update { label, store, .. } => (
-                format!(
-                    "Update the saved password \u{201c}{label}\u{201d} in the {store} (only after a successful sign-in)"
+                myxterm_i18n::t_fmt(
+                    "auth.remember.update",
+                    &[("store", store), ("label", label)],
                 ),
                 Some(match myxterm_vault::remember::shared_text(a.shared) {
-                    Some(n) => format!(
-                        "It is {n}: all of them sign in with the new password. If the sign-in fails, nothing is changed."
-                    ),
-                    None => "If the sign-in fails, nothing is changed.".to_string(),
+                    Some(n) => myxterm_i18n::t_fmt("auth.remember.shared", &[("count", &n)]),
+                    None => myxterm_i18n::t("auth.remember.fail_unchanged").into_owned(),
                 }),
             ),
         };
@@ -1399,15 +1511,12 @@ impl AuthPane {
                         .when(on, |d| {
                             d.child(hint(match &after {
                                 Some(t) => t.clone(),
-                                None if prod => "PROD: the password is kept for this host only and never sent to another one.".into(),
-                                None => "Kept for this host only, never in the sessions file. If the sign-in fails, nothing is stored.".into(),
+                                None if prod => myxterm_i18n::t("auth.remember.prod").into_owned(),
+                                None => myxterm_i18n::t("auth.remember.kept").into_owned(),
                             }))
                         })
                         .when(!on && after.is_some(), |d| {
-                            d.child(hint(
-                                "Unticked: the typed password is used for this sign-in only; the saved one stays as it is."
-                                    .into(),
-                            ))
+                            d.child(hint(myxterm_i18n::t("auth.remember.unticked").into_owned()))
                         })
                         .into_any_element(),
                 )
@@ -1416,17 +1525,18 @@ impl AuthPane {
     }
 }
 
-/// The line a card shows once its guard held a key back (BUG-066).
-fn paused_text(ask: &Ask) -> &'static str {
+/// The line a card shows once its guard held a key back (BUG-066). A catalogue key, looked up by the caller.
+fn paused_key(ask: &Ask) -> &'static str {
     match ask {
-        Ask::Ssh(p) if matches!(p.kind, PromptKind::HostKey { .. }) => {
-            "Typing was paused while this host key is unconfirmed: nothing typed was sent."
-        }
-        _ if decides_trust(ask) => {
-            "Typing was paused while this question is open: nothing typed was sent."
-        }
-        _ => "Typing was paused for a moment when this card appeared: nothing typed was sent.",
+        Ask::Ssh(p) if matches!(p.kind, PromptKind::HostKey { .. }) => "auth.paused.host_key",
+        _ if decides_trust(ask) => "auth.paused.question",
+        _ => "auth.paused.moment",
     }
+}
+
+/// [`paused_key`] in the current language.
+fn paused_text(ask: &Ask) -> String {
+    myxterm_i18n::t(paused_key(ask)).into_owned()
 }
 
 fn note_line(n: &str) -> gpui::Div {

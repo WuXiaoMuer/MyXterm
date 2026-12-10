@@ -654,6 +654,184 @@ pub const EN: &[(&str, &str)] = &[
         "upd.sheet.hint.install",
         "↩ installs when you quit · tab, then space to restart · esc cancels",
     ),
+    // --- Sign-in cards (scripts/i18n/auth.py) --------------------------------
+    ("auth.unverified", "FROM THE SERVER · NOT VERIFIED"),
+    ("auth.server_label", "SERVER:"),
+    ("auth.echo_shown", "shown while typing (server's choice)"),
+    ("auth.title.host_key", "New host key"),
+    ("auth.title.password", "Password"),
+    ("auth.title.key_passphrase", "Key passphrase"),
+    ("auth.title.question", "Sign-in question"),
+    ("auth.title.send_stored", "Send stored password?"),
+    ("auth.title.proxy", "Sign in to the proxy?"),
+    (
+        "auth.host_key.first",
+        "First connection to {host}:{port} from this computer: its identity can't be checked yet. Compare the fingerprint with one from the host's owner before trusting it.",
+    ),
+    ("auth.kv.key_type", "Key type"),
+    ("auth.kv.fingerprint", "Fingerprint"),
+    ("auth.kv.expected", "Expected"),
+    ("auth.kv.presented", "Presented"),
+    ("auth.password.for", "Password for {user}@{host}{jump}."),
+    ("auth.password.jump", " (a jump host, not the target)"),
+    (
+        "auth.password.system",
+        "Password for {user}@{host} (system OpenSSH asks for it).",
+    ),
+    (
+        "auth.passphrase.unlock",
+        "Unlock {path}{fingerprint} to sign in. The passphrase never leaves this computer.",
+    ),
+    (
+        "auth.question.one",
+        "The server asks 1 question (keyboard-interactive). The text below is the server's own; check it before answering.",
+    ),
+    (
+        "auth.question.many",
+        "The server asks {count} questions (keyboard-interactive). The text below is the server's own; check it before answering.",
+    ),
+    (
+        "auth.send_stored.body",
+        "“{credential}” asks for confirmation before each use. Send it to {user}@{host}:{port}?",
+    ),
+    (
+        "auth.proxy.body",
+        "“{credential}” asks for confirmation before each use. Send it as {user} to the {proxy} proxy?",
+    ),
+    (
+        "auth.proxy.unencrypted",
+        "Proxy sign-in is not encrypted: anyone on the path to the proxy can read it.",
+    ),
+    ("auth.btn.trust_save", "Trust and save"),
+    ("auth.btn.trust_once", "Trust once"),
+    ("auth.btn.cancel", "Cancel"),
+    ("auth.btn.unlock_key", "Unlock key"),
+    ("auth.btn.skip_key", "Skip key"),
+    ("auth.btn.sign_in", "Sign in"),
+    ("auth.btn.type_in_terminal", "Type in terminal"),
+    ("auth.btn.send_stored", "Send stored password"),
+    ("auth.btn.type_instead", "Type it instead"),
+    ("auth.btn.send_to_proxy", "Send to the proxy"),
+    ("auth.btn.disconnect", "Disconnect"),
+    (
+        "auth.hint.host_key",
+        "{prod}No default: click a button, or Tab to one and press Enter. Trust and save adds the key to known_hosts; Trust once is for this connection only · Esc: cancel",
+    ),
+    ("auth.hint.prod_prefix", "PROD. "),
+    (
+        "auth.hint.password.remember",
+        "Enter: sign in · Tab: the checkbox, Space ticks it · Esc: cancel this connection",
+    ),
+    (
+        "auth.hint.password",
+        "Enter: sign in · Esc: cancel this connection",
+    ),
+    (
+        "auth.hint.passphrase",
+        "Enter: unlock (on an empty field: skip this key) · Esc: cancel",
+    ),
+    (
+        "auth.hint.question",
+        "Enter: send · Tab: next field · Esc: cancel this connection",
+    ),
+    (
+        "auth.hint.system.remember",
+        "Enter: sign in · Tab: the checkbox, Space ticks it · Esc: type it in the terminal instead",
+    ),
+    (
+        "auth.hint.system",
+        "Enter: sign in · Esc: type it in the terminal instead",
+    ),
+    (
+        "auth.hint.send_stored",
+        "No default: click Send, or Tab to it and press Enter · Esc: type the password instead",
+    ),
+    (
+        "auth.hint.proxy",
+        "No default: click Send, or Tab to it and press Enter · Esc: cancel this connection",
+    ),
+    (
+        "auth.hint.disconnect",
+        "Enter: disconnect and close this tab",
+    ),
+    ("auth.hint.close", "Enter: close this tab"),
+    (
+        "auth.remember.offer",
+        "Remember this password in the {store} as “{label}” (stored only after a successful sign-in)",
+    ),
+    (
+        "auth.remember.update",
+        "Update the saved password “{label}” in the {store} (only after a successful sign-in)",
+    ),
+    (
+        "auth.remember.shared",
+        "It is {count}: all of them sign in with the new password. If the sign-in fails, nothing is changed.",
+    ),
+    (
+        "auth.remember.fail_unchanged",
+        "If the sign-in fails, nothing is changed.",
+    ),
+    (
+        "auth.remember.prod",
+        "PROD: the password is kept for this host only and never sent to another one.",
+    ),
+    (
+        "auth.remember.kept",
+        "Kept for this host only, never in the sessions file. If the sign-in fails, nothing is stored.",
+    ),
+    (
+        "auth.remember.unticked",
+        "Unticked: the typed password is used for this sign-in only; the saved one stays as it is.",
+    ),
+    (
+        "auth.paused.host_key",
+        "Typing was paused while this host key is unconfirmed: nothing typed was sent.",
+    ),
+    (
+        "auth.paused.question",
+        "Typing was paused while this question is open: nothing typed was sent.",
+    ),
+    (
+        "auth.paused.moment",
+        "Typing was paused for a moment when this card appeared: nothing typed was sent.",
+    ),
+    (
+        "auth.stop.changed.title",
+        "Host key changed: not connecting",
+    ),
+    (
+        "auth.stop.changed.lead",
+        "This host's key changed. This can mean an attack. Verify with the host owner.",
+    ),
+    (
+        "auth.stop.revoked.title",
+        "Host key revoked: not connecting",
+    ),
+    (
+        "auth.stop.revoked.lead",
+        "known_hosts marks the key this host presented as @revoked. This can mean an attack. Verify with the host owner.",
+    ),
+    (
+        "auth.stop.unverifiable.title",
+        "Host key can't be checked: not connecting",
+    ),
+    (
+        "auth.stop.unverifiable.lead",
+        "known_hosts line {line} pins this host but can't be read ({reason}), so the presented key can't be compared with it. Verify with the host owner.",
+    ),
+    (
+        "auth.stop.unsupported.title",
+        "Host key can't be verified: not connecting",
+    ),
+    (
+        "auth.stop.unsupported.lead",
+        "{reason}. The built-in engine can't validate this host's key yet; the system ssh may.",
+    ),
+    (
+        "auth.stop.nothing_sent",
+        "Nothing was sent to this host: no password, no key signature.",
+    ),
+    ("auth.fail.title", "Couldn't connect ({category})"),
     // --- Command bar buttons (their own short labels) ----------------------------
     ("action.bar.new_session", "New session"),
     ("action.bar.connect", "Connect"),

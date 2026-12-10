@@ -65,11 +65,12 @@ def literal_keys() -> dict[str, str]:
     """Keys used as string literals in the desktop sources.
 
     Every way a key reaches the catalogue is read here: a `t("k")` call, a `(key, English)` label pair, a
-    `key:` field, a `t_static_in(.., "k")` helper, and the `t(if c { "a" } else { "b" })` form.
+    `key:` field, a `t_static_in(.., "k")` helper, the `t(if c { "a" } else { "b" })` form, and a key handed
+    to a helper as a positional argument (`btn("hk-save", "check", "auth.btn.trust_save", false)`).
     """
     # A key is a dotted lowercase identifier; anything else in a string literal is not one.
     KEY = r'"([a-z][\w]*(?:\.[\w]+)+)"'
-    PREFIXES = ("settings.", "seg.", "env.", "upd.", "date.", "menu.", "action.", "palette.")
+    PREFIXES = ("settings.", "seg.", "env.", "upd.", "auth.", "date.", "menu.", "action.", "palette.")
     out: dict[str, str] = {}
     for path in sorted(desktop.glob("*.rs")):
         src = path.read_text(encoding="utf-8")
@@ -95,6 +96,29 @@ def literal_keys() -> dict[str, str]:
             for key in re.findall(KEY, m.group(1)):
                 if key.startswith(PREFIXES):
                     out[key] = f"{path.name}: t(if)"
+        # A key passed as a positional argument to a helper that looks it up itself: `btn(id, icon, key, ..)`,
+        # `kv("auth.kv.key_type", value, colour)`, `header(icon, key, hop, prod)`. The argument list may span
+        # lines and may contain nested calls, so the match is bracket-balanced rather than a flat regex.
+        for m in re.finditer(r"\b(?:btn|kv|header|upd_fact|upd_section)\(", src):
+            depth, i = 1, m.end()
+            while i < len(src) and depth:
+                depth += {"(": 1, ")": -1}.get(src[i], 0)
+                i += 1
+            for key in re.findall(KEY, src[m.end() : i]):
+                if key.startswith(PREFIXES):
+                    out[key] = f"{path.name}: {m.group(0)[:-1]}()"
+        # A `match` arm whose value is a key, handed to `t` afterwards:
+        # `let (title, …) = match stop { … => ("auth.stop.changed.title", …) }`.
+        for key in re.findall(rf"=>\s*\(\s*{KEY},", src):
+            if key.startswith(PREFIXES):
+                out[key] = f"{path.name}: match arm"
+        # A key chosen by a small function and looked up by the caller: `fn paused_key(..) -> &'static str`.
+        for fn in re.findall(r"fn (\w+)\([^)]*\)\s*->\s*&'static str", src):
+            body = re.search(rf"fn {fn}\([^)]*\)\s*->\s*&'static str\s*\{{(.*?)\n\}}", src, re.S)
+            if body and "myxterm_i18n" not in body.group(1):
+                for key in re.findall(KEY, body.group(1)):
+                    if key.startswith(PREFIXES):
+                        out[key] = f"{path.name}: {fn}()"
     # `month_name` in the i18n crate builds `date.month.{m}` for m in 1..=12.
     if "date.month.{m}" in lib:
         for m in range(1, 13):

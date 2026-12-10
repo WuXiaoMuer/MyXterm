@@ -474,6 +474,163 @@ mod zh_cn {
             "upd.sheet.hint.install",
             "↩ 退出时安装 · Tab 后按空格立即重启 · Esc 取消",
         ),
+        // --- Sign-in cards (scripts/i18n/auth.py) --------------------------------
+        ("auth.unverified", "来自服务器 · 未校验"),
+        ("auth.server_label", "服务器："),
+        ("auth.echo_shown", "输入时显示（服务器的选择）"),
+        ("auth.title.host_key", "新的主机密钥"),
+        ("auth.title.password", "密码"),
+        ("auth.title.key_passphrase", "密钥口令"),
+        ("auth.title.question", "登录提问"),
+        ("auth.title.send_stored", "发送已保存的密码？"),
+        ("auth.title.proxy", "登录代理？"),
+        (
+            "auth.host_key.first",
+            "这是本机首次连接 {host}:{port}：它的身份还无法核对。信任之前，请把指纹与主机所有者提供的一致指纹比对。",
+        ),
+        ("auth.kv.key_type", "密钥类型"),
+        ("auth.kv.fingerprint", "指纹"),
+        ("auth.kv.expected", "期望"),
+        ("auth.kv.presented", "对方出示"),
+        ("auth.password.for", "{user}@{host}{jump} 的密码。"),
+        ("auth.password.jump", "（跳板机，不是目标主机）"),
+        (
+            "auth.password.system",
+            "{user}@{host} 的密码（由系统 OpenSSH 询问）。",
+        ),
+        (
+            "auth.passphrase.unlock",
+            "解锁 {path}{fingerprint} 以登录。口令不会离开本机。",
+        ),
+        (
+            "auth.question.one",
+            "服务器提出了 1 个问题（keyboard-interactive）。下面的文字是服务器自己的；回答前请先核对。",
+        ),
+        (
+            "auth.question.many",
+            "服务器提出了 {count} 个问题（keyboard-interactive）。下面的文字是服务器自己的；回答前请先核对。",
+        ),
+        (
+            "auth.send_stored.body",
+            "“{credential}”每次使用前都要求确认。把它发送给 {user}@{host}:{port}？",
+        ),
+        (
+            "auth.proxy.body",
+            "“{credential}”每次使用前都要求确认。以 {user} 身份发送给 {proxy} 代理？",
+        ),
+        (
+            "auth.proxy.unencrypted",
+            "代理登录未加密：代理路径上的任何人都能读到它。",
+        ),
+        ("auth.btn.trust_save", "信任并保存"),
+        ("auth.btn.trust_once", "仅本次信任"),
+        ("auth.btn.cancel", "取消"),
+        ("auth.btn.unlock_key", "解锁密钥"),
+        ("auth.btn.skip_key", "跳过此密钥"),
+        ("auth.btn.sign_in", "登录"),
+        ("auth.btn.type_in_terminal", "在终端中输入"),
+        ("auth.btn.send_stored", "发送已保存的密码"),
+        ("auth.btn.type_instead", "改为手动输入"),
+        ("auth.btn.send_to_proxy", "发送给代理"),
+        ("auth.btn.disconnect", "断开连接"),
+        (
+            "auth.hint.host_key",
+            "{prod}没有默认按钮：点击某个按钮，或用 Tab 选中后按回车。「信任并保存」把密钥写入 known_hosts；「仅本次信任」只对本次连接有效 · Esc：取消",
+        ),
+        ("auth.hint.prod_prefix", "生产环境。"),
+        (
+            "auth.hint.password.remember",
+            "回车：登录 · Tab：移到复选框，空格勾选 · Esc：取消本次连接",
+        ),
+        ("auth.hint.password", "回车：登录 · Esc：取消本次连接"),
+        (
+            "auth.hint.passphrase",
+            "回车：解锁（输入框为空时：跳过此密钥）· Esc：取消",
+        ),
+        (
+            "auth.hint.question",
+            "回车：发送 · Tab：下一个输入框 · Esc：取消本次连接",
+        ),
+        (
+            "auth.hint.system.remember",
+            "回车：登录 · Tab：移到复选框，空格勾选 · Esc：改为在终端中输入",
+        ),
+        ("auth.hint.system", "回车：登录 · Esc：改为在终端中输入"),
+        (
+            "auth.hint.send_stored",
+            "没有默认按钮：点击「发送」，或用 Tab 选中后按回车 · Esc：改为手动输入密码",
+        ),
+        (
+            "auth.hint.proxy",
+            "没有默认按钮：点击「发送」，或用 Tab 选中后按回车 · Esc：取消本次连接",
+        ),
+        ("auth.hint.disconnect", "回车：断开连接并关闭此标签页"),
+        ("auth.hint.close", "回车：关闭此标签页"),
+        (
+            "auth.remember.offer",
+            "在{store}中把它记为“{label}”（仅在登录成功后才保存）",
+        ),
+        (
+            "auth.remember.update",
+            "更新{store}中已保存的密码“{label}”（仅在登录成功后才写入）",
+        ),
+        (
+            "auth.remember.shared",
+            "它被 {count} 个会话使用：它们都会用新密码登录。如果登录失败，不做任何改动。",
+        ),
+        (
+            "auth.remember.fail_unchanged",
+            "如果登录失败，不做任何改动。",
+        ),
+        (
+            "auth.remember.prod",
+            "生产环境：该密码只为此主机保存，绝不会发给其他主机。",
+        ),
+        (
+            "auth.remember.kept",
+            "只为此主机保存，不写入会话文件。如果登录失败，不保存任何内容。",
+        ),
+        (
+            "auth.remember.unticked",
+            "未勾选：输入的密码只用于本次登录；已保存的密码保持不变。",
+        ),
+        (
+            "auth.paused.host_key",
+            "在此主机密钥未确认期间输入已暂停：输入的内容都没有发送。",
+        ),
+        (
+            "auth.paused.question",
+            "在此问题未回答期间输入已暂停：输入的内容都没有发送。",
+        ),
+        (
+            "auth.paused.moment",
+            "此卡片出现时输入暂停了片刻：输入的内容都没有发送。",
+        ),
+        ("auth.stop.changed.title", "主机密钥已变更：不连接"),
+        (
+            "auth.stop.changed.lead",
+            "此主机的密钥变了。这可能意味着攻击。请与主机所有者核实。",
+        ),
+        ("auth.stop.revoked.title", "主机密钥已吊销：不连接"),
+        (
+            "auth.stop.revoked.lead",
+            "known_hosts 把此主机出示的密钥标记为 @revoked。这可能意味着攻击。请与主机所有者核实。",
+        ),
+        ("auth.stop.unverifiable.title", "无法核对主机密钥：不连接"),
+        (
+            "auth.stop.unverifiable.lead",
+            "known_hosts 第 {line} 行固定了此主机，但无法读取（{reason}），因此无法把对方出示的密钥与它比对。请与主机所有者核实。",
+        ),
+        ("auth.stop.unsupported.title", "无法校验主机密钥：不连接"),
+        (
+            "auth.stop.unsupported.lead",
+            "{reason}。内置引擎目前无法校验此主机的密钥；系统 ssh 也许可以。",
+        ),
+        (
+            "auth.stop.nothing_sent",
+            "没有向此主机发送任何内容：没有密码，也没有密钥签名。",
+        ),
+        ("auth.fail.title", "无法连接（{category}）"),
         // --- Command bar buttons (their own short labels) -------------------------
         ("action.bar.new_session", "新建会话"),
         ("action.bar.connect", "连接"),
