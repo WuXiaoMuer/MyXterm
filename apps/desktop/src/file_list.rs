@@ -975,7 +975,7 @@ pub(crate) fn modified_label(mtime: Option<u32>, now: u64) -> String {
     }
     let (y, m, d) = civil_from_days((t / 86_400) as i64);
     let (this_year, _, _) = civil_from_days((now / 86_400) as i64);
-    let month = myxterm_i18n::month_name(m as u32);
+    let month = myxterm_i18n::month_name(m);
     if y == this_year {
         myxterm_i18n::t_fmt(
             "date.month_day",
