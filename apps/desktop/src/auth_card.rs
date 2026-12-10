@@ -1063,17 +1063,14 @@ impl AuthPane {
                         .child(kv("auth.kv.key_type", algorithm.clone(), color::TEXT))
                         .child(kv("auth.kv.fingerprint", fingerprint.clone(), color::TEXT))
                         .child(self.buttons(cx))
-                        .child(hint(myxterm_i18n::t_fmt(
-                            "auth.hint.host_key",
-                            &[(
-                                "prod",
-                                if prod {
-                                    myxterm_i18n::t("auth.hint.prod_prefix").into_owned()
-                                } else {
-                                    String::new()
-                                },
-                            )],
-                        ))),
+                        .child(hint({
+                            let prefix = if prod {
+                                myxterm_i18n::t("auth.hint.prod_prefix").into_owned()
+                            } else {
+                                String::new()
+                            };
+                            myxterm_i18n::t_fmt("auth.hint.host_key", &[("prod", &prefix)])
+                        })),
                     PromptKind::Password => frame(prod)
                         .child(header(
                             "lock",
@@ -1081,23 +1078,21 @@ impl AuthPane {
                             Some(&p.hop),
                             prod,
                         ))
-                        .child(div().text_color(c(color::TEXT_SECONDARY)).child(
+                        .child(div().text_color(c(color::TEXT_SECONDARY)).child({
+                            let jump = if p.hop.is_target() {
+                                String::new()
+                            } else {
+                                myxterm_i18n::t("auth.password.jump").into_owned()
+                            };
                             myxterm_i18n::t_fmt(
                                 "auth.password.for",
                                 &[
                                     ("user", &p.hop.user),
                                     ("host", &p.hop.host),
-                                    (
-                                        "jump",
-                                        if p.hop.is_target() {
-                                            String::new()
-                                        } else {
-                                            myxterm_i18n::t("auth.password.jump").into_owned()
-                                        },
-                                    ),
+                                    ("jump", &jump),
                                 ],
-                            ),
-                        ))
+                            )
+                        }))
                         .when_some(note, |d, n| d.child(note_line(&n)))
                         .when_some(field_el(&mut fields), |d, f| d.child(f))
                         .children(self.remember_row(cx))
@@ -1114,23 +1109,17 @@ impl AuthPane {
                             Some(&p.hop),
                             prod,
                         ))
-                        .child(
-                            div()
-                                .text_color(c(color::TEXT_SECONDARY))
-                                .child(myxterm_i18n::t_fmt(
-                                    "auth.passphrase.unlock",
-                                    &[
-                                        ("path", &path.display().to_string()),
-                                        (
-                                            "fingerprint",
-                                            &fingerprint
-                                                .as_ref()
-                                                .map(|f| format!(" ({f})"))
-                                                .unwrap_or_default(),
-                                        ),
-                                    ],
-                                )),
-                        )
+                        .child(div().text_color(c(color::TEXT_SECONDARY)).child({
+                            let shown = path.display().to_string();
+                            let fp = fingerprint
+                                .as_ref()
+                                .map(|f| format!(" ({f})"))
+                                .unwrap_or_default();
+                            myxterm_i18n::t_fmt(
+                                "auth.passphrase.unlock",
+                                &[("path", &shown), ("fingerprint", &fp)],
+                            )
+                        }))
                         .when_some(note, |d, n| d.child(note_line(&n)))
                         .when_some(field_el(&mut fields), |d, f| d.child(f))
                         .child(self.buttons(cx))
